@@ -28,8 +28,8 @@ What it shows:
   the whole resource, because UCP treats it as a full replacement. Checkout
   calls go to the endpoint the profile names. After the agent's run, probes on
   a second checkout show the business replaying a duplicate key, refusing a
-  reused key with different body bytes (409), including the same Update key
-  on another checkout, refusing a missing or malformed key or a missing
+  reused key with different body bytes (409) or on another checkout even with
+  the same body (409), refusing a missing or malformed key or a missing
   `Request-Id` (400), treating the same key from another platform as a
   different key, and leaving a checkout unchanged when it is updated during
   `complete_in_progress`.
@@ -48,8 +48,9 @@ What it shows:
   that the record's `content_id` names its own order permalink and that its
   `context_id` matches the `X-atrib-Context` it saw, that the agent's
   signature verifies, and that it has not attested this order before. Probes
-  offer it altered copies of the agent's record and check that each is
-  refused for its specific reason. It then signs the agent's
+  offer it altered copies of the agent's record and a second, separately
+  signed record for the same order, and check that each is refused for its
+  specific reason. It then signs the agent's
   transaction bytes with `signTransactionAttestation`. `verifyRecord` with
   both keys in `trustedCreatorKeys` reports two valid, trusted signers and no
   Sybil signal. Two negative controls check the other side: with the business

@@ -9,7 +9,7 @@ UCP requires. When Get Checkout
 returns `completed`, the agent signs a Path 2 transaction record. The business
 checks that the record names its own order and the context it saw, then signs
 the same bytes. Probes then show the business enforcing UCP's header,
-idempotency and update rules on a second checkout, and refusing altered
+idempotency and update rules, mostly on a second checkout, and refusing altered
 copies of the agent's record against the main checkout: another order,
 another context, a broken signature, and a second record for the same order.
 

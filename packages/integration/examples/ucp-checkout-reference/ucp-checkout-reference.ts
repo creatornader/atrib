@@ -34,6 +34,7 @@ import {
   canonicalRecord,
   computeContentId,
   signTransactionAttestation,
+  signTransactionRecord,
   type AtribRecord,
 } from '@atrib/mcp'
 import { isTrustedCrossAttested, verifyRecord } from '@atrib/verify'
@@ -116,10 +117,13 @@ export interface UcpCheckoutStep {
 }
 
 /**
- * Probes the business answers after the main flow. The request-rule probes
- * run on a second checkout the agent never touches; the record probes offer
- * altered copies of the agent's record against the main checkout. Each
- * checks the specific refusal, not just that something failed.
+ * Probes the business answers after the main flow. Most request-rule probes
+ * run on a second checkout the agent never touches. Two only need a refusal
+ * (a missing Request-Id, and an Update key reused on another checkout), so
+ * they target the agent's completed checkout, which they cannot change. The
+ * record probes offer altered copies of the agent's record, and a second
+ * separately signed record, against the agent's checkout. Each checks the
+ * specific refusal, not just that something failed.
  */
 export interface BusinessChecks {
   idempotent_replay_returns_stored_result: boolean
@@ -455,7 +459,12 @@ export async function runUcpCheckoutReference(): Promise<UcpCheckoutReferenceRes
     }
 
     return {
-      ok: Object.values(proof).every(Boolean),
+      ok:
+        Object.values(proof).every(Boolean) &&
+        agentTransactionRecord.content_id === expectedContentId &&
+        agentTransactionRecord.context_id === contextId &&
+        (interceptor.getSessionPolicyRecord()?.warnings.includes('transaction_emitted_by_agent') ??
+          false),
       strategy: 'ucp-checkout-reference-v1',
       scope: {
         ucp_version: UCP_VERSION,
@@ -615,12 +624,12 @@ async function probeBusiness(
     { line_items: lineItems, buyer: BUYER },
     updateKey,
   )
-  // Keys are unique per operation type, so the same Update key on another
-  // checkout with another body is a reused key.
+  // Keys are unique per operation type, so the same Update key and body on
+  // another checkout is a reused key, not a replay of the first update.
   const crossCheckout = await request(
     'PUT',
     `/checkout-sessions/${checkoutId}`,
-    { line_items: [{ item: { id: 'item_456' }, quantity: 1 }] },
+    { line_items: lineItems, buyer: BUYER },
     updateKey,
   )
   await request(
@@ -680,7 +689,13 @@ async function probeBusiness(
       { ...record, timestamp: record.timestamp + 1 } as AtribRecord,
       'agent_signature_invalid',
     ),
-    second_record_for_the_order_refused: await refusedFor(record, 'already_attested'),
+    second_record_for_the_order_refused: await refusedFor(
+      await signTransactionRecord(
+        { ...record, timestamp: record.timestamp + 1, signers: [] } as AtribRecord,
+        AGENT_PRIVATE_KEY,
+      ),
+      'already_attested',
+    ),
   }
 }
 
@@ -702,7 +717,10 @@ async function startBusiness(): Promise<Business> {
   const log: BusinessLog = { policyLookups: 0, requests: [] }
   const counterSigned: string[] = []
   const attestedOrders = new Set<string>()
-  const idempotent = new Map<string, { bodyHash: string; status: number; response: unknown }>()
+  const idempotent = new Map<
+    string,
+    { path: string; bodyHash: string; status: number; response: unknown }
+  >()
   let nextId = 1
   let baseUrl = ''
 
@@ -775,12 +793,14 @@ async function startBusiness(): Promise<Business> {
     const bodyHash = createHash('sha256').update(rawBody).digest('hex')
     const stored = replayKey ? idempotent.get(replayKey) : undefined
     if (stored) {
-      if (stored.bodyHash !== bodyHash) {
+      // The key is unique per operation type, so the same key on another
+      // checkout is a reuse even with the same body.
+      if (stored.path !== url.pathname || stored.bodyHash !== bodyHash) {
         protocolError(
           res,
           409,
           'idempotency_conflict',
-          'Idempotency-Key reused with a different body',
+          'Idempotency-Key reused with a different request',
         )
         return
       }
@@ -788,7 +808,7 @@ async function startBusiness(): Promise<Business> {
       return
     }
     const reply = (status: number, response: unknown): void => {
-      if (replayKey) idempotent.set(replayKey, { bodyHash, status, response })
+      if (replayKey) idempotent.set(replayKey, { path: url.pathname, bodyHash, status, response })
       send(res, status, response)
     }
     const match = /^\/checkout-sessions(?:\/(chk_[a-z0-9]+))?(\/complete)?$/u.exec(url.pathname)
