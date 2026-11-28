@@ -962,7 +962,7 @@ async function startMerchant(): Promise<Merchant> {
       }
       res.setHeader('Idempotency-Key', idempotencyKey)
       const scope = `${authorization} ${url.pathname} ${idempotencyKey}`
-      // An unparseable body is compared by its raw text.
+      // A body that is not JSON is compared by its raw text.
       const fingerprint = parsed.ok ? `json:${jcs(parsed.value)}` : `raw:${raw}`
       const stored = idempotent.get(scope)
       if (stored) {
