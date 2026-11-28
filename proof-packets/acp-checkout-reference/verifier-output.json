@@ -1,0 +1,164 @@
+{
+  "ok": true,
+  "strategy": "acp-checkout-reference-v1",
+  "scope": {
+    "acp_version": "2026-04-17",
+    "binding": "rest",
+    "merchant": "local-http-server",
+    "real_funds_moved": false,
+    "payment_handler": "placeholder"
+  },
+  "open_protocol_surface": {
+    "operations": [
+      "POST /checkout_sessions",
+      "POST /checkout_sessions/{id}",
+      "GET /checkout_sessions/{id}",
+      "POST /checkout_sessions/{id}/complete"
+    ],
+    "required_headers": [
+      "Authorization",
+      "API-Version",
+      "Idempotency-Key"
+    ],
+    "idempotency_keys_sent": 3,
+    "statuses_observed": [
+      "not_ready_for_payment",
+      "ready_for_payment",
+      "ready_for_payment",
+      "completed"
+    ],
+    "acp_requests": 4,
+    "atrib_policy_lookups": 2
+  },
+  "atrib_product_surface": {
+    "agent_package": "@atrib/agent",
+    "verify_package": "@atrib/verify",
+    "detector": "status completed + order.id, no ucp.version envelope",
+    "context_header": "X-atrib-Context",
+    "event_type": "https://atrib.dev/v1/types/transaction"
+  },
+  "steps": [
+    {
+      "operation": "create",
+      "method": "POST",
+      "path": "/checkout_sessions",
+      "http_status": 201,
+      "checkout_status": "not_ready_for_payment",
+      "order_present": false,
+      "detected_protocol": null,
+      "atrib_context_sent": true,
+      "idempotency_key_echoed": true,
+      "response_hmac": "hmac-sha256:19c89d08f2b4430e40d31ec0a53552f091660dd66fa809c290e405fd5b70459d"
+    },
+    {
+      "operation": "update",
+      "method": "POST",
+      "path": "/checkout_sessions/{id}",
+      "http_status": 200,
+      "checkout_status": "ready_for_payment",
+      "order_present": false,
+      "detected_protocol": null,
+      "atrib_context_sent": true,
+      "idempotency_key_echoed": true,
+      "response_hmac": "hmac-sha256:020e6eed50f9961b8eaa4de7ef97e16b225db86eb8da3074181d99936e250695"
+    },
+    {
+      "operation": "retrieve",
+      "method": "GET",
+      "path": "/checkout_sessions/{id}",
+      "http_status": 200,
+      "checkout_status": "ready_for_payment",
+      "order_present": false,
+      "detected_protocol": null,
+      "atrib_context_sent": true,
+      "idempotency_key_echoed": true,
+      "response_hmac": "hmac-sha256:020e6eed50f9961b8eaa4de7ef97e16b225db86eb8da3074181d99936e250695"
+    },
+    {
+      "operation": "complete",
+      "method": "POST",
+      "path": "/checkout_sessions/{id}/complete",
+      "http_status": 200,
+      "checkout_status": "completed",
+      "order_present": true,
+      "detected_protocol": "ACP",
+      "atrib_context_sent": true,
+      "idempotency_key_echoed": true,
+      "response_hmac": "hmac-sha256:20a572489cd60a7b98d50dc9fb0e3e917680ecb3001b37af1d6658bb05920835"
+    }
+  ],
+  "signed_records": {
+    "agent_transaction_record_hash": "sha256:71fc4fe93a577d94c722c44a3f5213c60b3234b4d9efb8bad8fc509e82d57bf4",
+    "counterparty_attested_transaction_hash": "sha256:7505166ec7fb7e25848bacfd8733eb2a94c7f30db1294e513c09bad076788c40",
+    "transaction_content_id": "sha256:a91b92406730660c9d646c5d1514b680310b6b8e887b2393b4c6d6abf419f605",
+    "transaction_content_id_matches_order_permalink": true,
+    "transaction_context_matches_session": true,
+    "transaction_warning_recorded": true,
+    "transaction_records_signed": 1,
+    "agent_signer_count": 1,
+    "counterparty_attested_signer_count": 2,
+    "verifier": {
+      "valid": true,
+      "signature_ok": true,
+      "cross_attestation_signers_count": 2,
+      "cross_attestation_signers_valid": 2,
+      "cross_attestation_missing": false,
+      "cross_attestation_signers_trusted": 2,
+      "cross_attestation_sybil_suspected": false
+    },
+    "negative_controls": {
+      "merchant_key_untrusted_sybil_suspected": true,
+      "agent_signature_alone_cross_attestation_missing": true
+    }
+  },
+  "merchant_checks": {
+    "idempotent_replay_returns_stored_result": true,
+    "reused_key_with_different_body_refused": true,
+    "missing_idempotency_key_refused": true,
+    "missing_api_version_refused": true,
+    "missing_authorization_refused": true,
+    "cancel_after_completion_refused": true,
+    "record_with_other_content_id_refused": true,
+    "record_with_other_context_id_refused": true,
+    "record_with_broken_agent_signature_refused": true,
+    "second_record_for_the_order_refused": true
+  },
+  "checkout_facts": {
+    "commitment_scheme": "hmac-sha256",
+    "checkout_session_id_hmac": "hmac-sha256:3256ea160f28e24addb4fdeb3d6f6174e30be382df16c11b28902ac3aeaa2fc4",
+    "order_id_hmac": "hmac-sha256:01f499fd6063bb060fa974debed0e50855def8475311fa9da4350e583be85c22",
+    "order_permalink_hmac": "hmac-sha256:5ba7bd205356386c43d575aded9bfb4904c2777ea3346fc753aac964666e0979",
+    "buyer_hmac": "hmac-sha256:25c059aa86e2539c1a3e30b1a10bd0c0cda9be9727d447ac9bf78cf5917287f3",
+    "shipping_address_hmac": "hmac-sha256:328a2e627d5df3807b1efa8da2642513ada62efa22a16c8a95e502804f0d715f",
+    "payment_credential_hmac": "hmac-sha256:9a7f18bb48c460837b4ff048530b46840b6625d39def455f9f288d906d76701d",
+    "currency": "usd",
+    "total_minor_units": 3200
+  },
+  "proof": {
+    "every_acp_request_carried_atrib_context": true,
+    "merchant_saw_session_context_id": true,
+    "no_record_before_completion": true,
+    "completion_response_detected_as_acp": true,
+    "same_body_with_ucp_envelope_detected_as_ucp": true,
+    "order_create_webhook_with_status_created_not_a_transaction": true,
+    "merchant_enforces_acp_request_rules": true,
+    "merchant_checked_record_before_signing": true,
+    "counterparty_attested_same_transaction_bytes": true,
+    "verifier_counts_two_trusted_signers": true,
+    "verifier_flags_untrusted_and_missing_counterparty": true
+  },
+  "privacy": {
+    "raw_buyer_details_omitted": true,
+    "raw_payment_credential_omitted": true,
+    "raw_bearer_token_omitted": true,
+    "raw_checkout_bodies_omitted": true
+  },
+  "caveats": [
+    "The merchant is a local reference server shaped after the ACP 2026-04-17 checkout API. It is not an ACP conformance test: it runs over plain HTTP on 127.0.0.1, where ACP requires TLS 1.3, and it neither signs nor verifies request signatures.",
+    "No payment handler runs, no PSP is called and no funds move. The token, buyer and address are placeholders.",
+    "The merchant counter-signs in process, after checking that the record names its own order permalink and the context it saw. ACP defines no channel for returning an atrib attestation, so a real integration chooses its own.",
+    "The agent signs a transaction for every completed checkout it reads. ACP replays a stored completion for a retried Complete with the same Idempotency-Key, and Retrieve returns the completed session, so a platform that passes either response to the agent signs a second record for one order. This run does neither.",
+    "Commitments use HMAC-SHA256 under a fixed key in the example source, so they hide nothing from someone holding the source. A real integration keeps the key private.",
+    "The transaction record commits to the order permalink through content_id, a plain hash anyone who can guess the permalink can confirm. Amounts, items and buyer details stay outside the signed record."
+  ]
+}

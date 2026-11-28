@@ -123,6 +123,7 @@ atrib/
           paid-x402-action-gate/ # Local Cloudflare x402 paid-agent proof with Action Gate policy and hash-only lifecycle facts.
           x402-path-b-reference/ # Local x402 v2 Path B reference: 402 challenge, paid retry context propagation, PAYMENT-RESPONSE detection, agent-side transaction emission, and counterparty attestation.
           oauth-evidence-infra/ # Cloudflare Worker + Durable Object reference for DPoP replay cache and OAuth introspection evidence.
+        acp-checkout-reference/ # Local ACP 2026-04-17 REST checkout: X-atrib-Context on every request, record signed at the synchronous completion, ACP-versus-UCP detection, ACP idempotency rules, and merchant counter-signature checked with a trust set.
         ucp-checkout-reference/ # Local UCP v2026-08-25 REST checkout: X-atrib-Context on every request, no record until completed, UCP-versus-ACP detection, agent-side transaction emission, and business counter-signature checked with a trust set.
         mcp-interceptor-audit/ # Experimental MCP interceptor proof: exact request/response pairing, hash-only receipt, private sidecar.
         vercel-ai-sdk/         # createMCPClient + AI Gateway example
@@ -157,7 +158,7 @@ atrib/
         graphiti/              # Graphiti MCP-shaped add/search/get episodes boundary proof through @atrib/mcp-wrap, plus optional real Graphiti core + Ollama proof.
         signer-proxy/          # D102 sandboxed-execution signer proxy example. Sandbox requests signatures, host signer keeps the key outside the sandbox.
   python/                       # atrib Python SDK (PyPI distribution `atrib`, published). First non-TypeScript implementation of §1/§5: JCS via rfc8785, Ed25519 via cryptography, bit-for-bit resolve_chain_root port, §5.9 mirror conventions, §2.6.1 client-side validation, AtribClient attest/recall verbs under the §5.8 degradation contract. Byte-identity with the TS implementation is enforced by the shared conformance corpora and python/tests/cross_impl/ (D136). Not a pnpm workspace member; publishing follows docs/publishing-new-pypi-package.md.
-  proof-packets/                # External-facing proof artifacts and draft-only contact copy generated from integration examples. Browserbase Stagehand, Firecrawl web ingestion, Cloudflare x402 paid agent, Cloudflare x402 Path B reference, OpenETR transfer, x401 open credential, and UCP checkout reference proofs keep public evidence narrow and private upstream payloads hash-only.
+  proof-packets/                # External-facing proof artifacts and draft-only contact copy generated from integration examples. Browserbase Stagehand, Firecrawl web ingestion, Cloudflare x402 paid agent, Cloudflare x402 Path B reference, OpenETR transfer, x401 open credential, and UCP and ACP checkout reference proofs keep public evidence narrow and private upstream payloads hash-only.
   policies/                     # Attribution policy templates and guide (6 templates + README)
   skills/
     atrib/SKILL.md             # The atrib practice doc, agent-facing guidance for using atrib from the inside out (memory, reasoning, and continuity across sessions). Source of truth; symlinked into ~/.agents/skills/atrib/SKILL.md and ~/.claude/skills/atrib/SKILL.md so supported local agent hosts discover the same copy.
