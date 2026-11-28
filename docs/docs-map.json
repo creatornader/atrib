@@ -164,6 +164,7 @@
         "services/atrib-recall/src/**",
         "services/atribd/src/**",
         "packages/sdk/src/attest.ts",
+        "packages/sdk/src/client.ts",
         "packages/mcp-wrap/src/wrap.ts"
       ],
       "mode": "warn"
