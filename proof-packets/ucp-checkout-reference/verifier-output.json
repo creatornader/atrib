@@ -17,7 +17,9 @@
       "GET /checkout-sessions/{id}"
     ],
     "required_headers": [
-      "UCP-Agent"
+      "UCP-Agent",
+      "Request-Id",
+      "Idempotency-Key"
     ],
     "idempotency_keys_sent": 3,
     "statuses_observed": [
@@ -101,7 +103,6 @@
     "transaction_context_matches_session": true,
     "transaction_warning_recorded": true,
     "transaction_records_signed": 1,
-    "business_checked_record_before_signing": true,
     "agent_signer_count": 1,
     "counterparty_attested_signer_count": 2,
     "verifier": {
@@ -117,6 +118,14 @@
       "business_key_untrusted_sybil_suspected": true,
       "agent_signature_alone_cross_attestation_missing": true
     }
+  },
+  "business_checks": {
+    "idempotent_replay_returns_stored_result": true,
+    "reused_key_with_different_body_refused": true,
+    "missing_idempotency_key_refused": true,
+    "update_during_complete_in_progress_refused": true,
+    "record_with_other_content_id_refused": true,
+    "record_with_other_context_id_refused": true
   },
   "checkout_facts": {
     "commitment_scheme": "hmac-sha256",
@@ -135,7 +144,7 @@
     "complete_in_progress_not_treated_as_transaction": true,
     "completed_checkout_detected_as_ucp": true,
     "same_body_without_ucp_envelope_detected_as_acp": true,
-    "one_transaction_record_signed": true,
+    "business_enforces_ucp_request_rules": true,
     "business_checked_record_before_signing": true,
     "counterparty_attested_same_transaction_bytes": true,
     "verifier_counts_two_trusted_signers": true,

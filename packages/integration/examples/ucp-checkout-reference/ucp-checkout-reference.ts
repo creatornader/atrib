@@ -28,6 +28,7 @@ import { createHash, createHmac } from 'node:crypto'
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { atrib, detectTransaction } from '@atrib/agent'
+import canonicalize from 'canonicalize'
 import {
   base64urlEncode,
   canonicalRecord,
@@ -45,7 +46,8 @@ const UCP_VERSION = '2026-08-25'
 const AGENT_PRIVATE_KEY = new Uint8Array(32).fill(42)
 const BUSINESS_PRIVATE_KEY = new Uint8Array(32).fill(9)
 const SESSION_TOKEN = 'ucp-checkout-reference'
-const PLATFORM_PROFILE = 'https://platform.example/profile'
+// The UCP-Agent profile URL points to the platform's /.well-known/ucp.
+const PLATFORM_PROFILE = 'https://platform.example/.well-known/ucp'
 const TRANSACTION_EVENT_TYPE = 'https://atrib.dev/v1/types/transaction'
 const LOG_ENDPOINT = 'https://log.local.test/v1/records'
 // Handlers live in the vendor's own reverse-domain namespace; `dev.ucp.*` is
@@ -62,6 +64,7 @@ const COMMITMENT_KEY = new Uint8Array(32).fill(7)
 const TRACE_HEADERS = ['X-atrib-Context', 'traceparent', 'baggage', 'tracestate', 'X-Atrib-Chain']
 // Response headers that could carry a business-side atrib token (§5.4.4).
 const RESPONSE_TRACE_HEADERS = ['tracestate', 'X-Atrib-Chain']
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu
 
 // Placeholder buyer and instrument data. These never appear in the result.
 const BUYER = { email: 'buyer@example.com', first_name: 'Ada', last_name: 'Buyer' }
@@ -112,6 +115,20 @@ export interface UcpCheckoutStep {
   response_hmac: HmacUri
 }
 
+/**
+ * Probes the business answers after the main flow, on a second checkout the
+ * agent never touches. They exercise UCP request rules and the business's
+ * checks before it counter-signs.
+ */
+export interface BusinessChecks {
+  idempotent_replay_returns_stored_result: boolean
+  reused_key_with_different_body_refused: boolean
+  missing_idempotency_key_refused: boolean
+  update_during_complete_in_progress_refused: boolean
+  record_with_other_content_id_refused: boolean
+  record_with_other_context_id_refused: boolean
+}
+
 export interface UcpCheckoutReferenceResult {
   ok: boolean
   strategy: 'ucp-checkout-reference-v1'
@@ -130,7 +147,7 @@ export interface UcpCheckoutReferenceResult {
       'POST /checkout-sessions/{id}/complete',
       'GET /checkout-sessions/{id}',
     ]
-    required_headers: readonly ['UCP-Agent']
+    required_headers: readonly ['UCP-Agent', 'Request-Id', 'Idempotency-Key']
     idempotency_keys_sent: number
     statuses_observed: CheckoutStatus[]
     ucp_requests: number
@@ -152,7 +169,6 @@ export interface UcpCheckoutReferenceResult {
     transaction_context_matches_session: boolean
     transaction_warning_recorded: boolean
     transaction_records_signed: number
-    business_checked_record_before_signing: boolean
     agent_signer_count: number
     counterparty_attested_signer_count: number
     verifier: {
@@ -169,6 +185,7 @@ export interface UcpCheckoutReferenceResult {
       agent_signature_alone_cross_attestation_missing: boolean
     }
   }
+  business_checks: BusinessChecks
   checkout_facts: {
     commitment_scheme: 'hmac-sha256'
     checkout_id_hmac: HmacUri
@@ -186,7 +203,7 @@ export interface UcpCheckoutReferenceResult {
     complete_in_progress_not_treated_as_transaction: boolean
     completed_checkout_detected_as_ucp: boolean
     same_body_without_ucp_envelope_detected_as_acp: boolean
-    one_transaction_record_signed: boolean
+    business_enforces_ucp_request_rules: boolean
     business_checked_record_before_signing: boolean
     counterparty_attested_same_transaction_bytes: boolean
     verifier_counts_two_trusted_signers: boolean
@@ -237,12 +254,13 @@ export async function runUcpCheckoutReference(): Promise<UcpCheckoutReferenceRes
           typeof meta[name] === 'string' ? [[name, meta[name] as string]] : [],
         ),
       )
-      // UCP: state-changing operations carry an Idempotency-Key, and a retry
-      // of the same operation reuses it.
+      // UCP: every request carries a Request-Id, and state-changing ones an
+      // Idempotency-Key that a retry of the same operation reuses.
       const idempotencyKey =
-        method === 'GET' ? undefined : `ucp-reference-${operation}-${String(++idempotencyKeysSent)}`
+        method === 'GET' ? undefined : referenceUuid(`idempotency-${String(++idempotencyKeysSent)}`)
       const headers: Record<string, string> = {
         'UCP-Agent': `profile="${PLATFORM_PROFILE}"`,
+        'Request-Id': referenceUuid(`request-${String(steps.length + 1)}`),
         ...traceHeaders,
         ...(idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {}),
         ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
@@ -322,6 +340,9 @@ export async function runUcpCheckoutReference(): Promise<UcpCheckoutReferenceRes
     // the checkout is completed; see the README on repeated reads.
     await call('get', 'GET', `/checkout-sessions/${checkoutId}`)
 
+    // The agent's run ends here; later requests are business probes.
+    const flowRequests = business.log.requests.slice()
+
     if (!completedBody) throw new Error('expected the checkout to reach completed')
     const order = completedBody['order'] as { id: string; permalink_url: string }
 
@@ -357,6 +378,13 @@ export async function runUcpCheckoutReference(): Promise<UcpCheckoutReferenceRes
     const agentOnly = await verifyRecord(agentTransactionRecord, {
       trustedCreatorKeys: [agentKey, businessKey],
     })
+    const businessChecks = await probeBusiness(
+      endpoint,
+      business,
+      checkoutId,
+      agentTransactionRecord,
+    )
+
     const negativeControls = {
       business_key_untrusted_sybil_suspected:
         untrustedBusiness.cross_attestation?.sybil_suspected === true &&
@@ -377,10 +405,10 @@ export async function runUcpCheckoutReference(): Promise<UcpCheckoutReferenceRes
     const getIndex = steps.findIndex((step) => step.operation === 'get')
 
     const proof: UcpCheckoutReferenceResult['proof'] = {
-      every_ucp_request_carried_atrib_context: business.log.requests.every(
+      every_ucp_request_carried_atrib_context: flowRequests.every(
         (request) => request.atrib_context !== null,
       ),
-      business_saw_session_context_id: business.log.requests.every(
+      business_saw_session_context_id: flowRequests.every(
         (request) => request.atrib_context === contextId,
       ),
       no_record_before_completion: transactionCountAfterStep
@@ -393,8 +421,15 @@ export async function runUcpCheckoutReference(): Promise<UcpCheckoutReferenceRes
       completed_checkout_detected_as_ucp: steps[getIndex]?.detected_protocol === 'UCP',
       same_body_without_ucp_envelope_detected_as_acp:
         acpDetection.detected && acpDetection.protocol === 'ACP',
-      one_transaction_record_signed: transactions.length === 1,
-      business_checked_record_before_signing: business.counterSigned.includes(checkoutId),
+      business_enforces_ucp_request_rules:
+        businessChecks.idempotent_replay_returns_stored_result &&
+        businessChecks.reused_key_with_different_body_refused &&
+        businessChecks.missing_idempotency_key_refused &&
+        businessChecks.update_during_complete_in_progress_refused,
+      business_checked_record_before_signing:
+        business.counterSigned.includes(checkoutId) &&
+        businessChecks.record_with_other_content_id_refused &&
+        businessChecks.record_with_other_context_id_refused,
       counterparty_attested_same_transaction_bytes:
         (crossAttestation?.signers_valid ?? 0) === 2 && verification.signatureOk,
       verifier_counts_two_trusted_signers:
@@ -424,12 +459,12 @@ export async function runUcpCheckoutReference(): Promise<UcpCheckoutReferenceRes
           'POST /checkout-sessions/{id}/complete',
           'GET /checkout-sessions/{id}',
         ],
-        required_headers: ['UCP-Agent'],
+        required_headers: ['UCP-Agent', 'Request-Id', 'Idempotency-Key'],
         idempotency_keys_sent: idempotencyKeysSent,
         statuses_observed: steps
           .map((step) => step.checkout_status)
           .filter((status): status is CheckoutStatus => status !== null),
-        ucp_requests: business.log.requests.length,
+        ucp_requests: flowRequests.length,
         atrib_policy_lookups: business.log.policyLookups,
       },
       atrib_product_surface: {
@@ -451,7 +486,6 @@ export async function runUcpCheckoutReference(): Promise<UcpCheckoutReferenceRes
           interceptor.getSessionPolicyRecord()?.warnings.includes('transaction_emitted_by_agent') ??
           false,
         transaction_records_signed: transactions.length,
-        business_checked_record_before_signing: business.counterSigned.includes(checkoutId),
         agent_signer_count: agentTransactionRecord.signers?.length ?? 0,
         counterparty_attested_signer_count: counterpartyAttested.signers?.length ?? 0,
         verifier: {
@@ -465,6 +499,7 @@ export async function runUcpCheckoutReference(): Promise<UcpCheckoutReferenceRes
         },
         negative_controls: negativeControls,
       },
+      business_checks: businessChecks,
       checkout_facts: {
         commitment_scheme: 'hmac-sha256',
         checkout_id_hmac: commit({ checkout_id: checkoutId }),
@@ -496,6 +531,94 @@ export async function runUcpCheckoutReference(): Promise<UcpCheckoutReferenceRes
     } finally {
       await business.close()
     }
+  }
+}
+
+// ── Business probes ────────────────────────────────────────────────────
+
+async function probeBusiness(
+  endpoint: string,
+  business: Business,
+  checkoutId: string,
+  record: AtribRecord,
+): Promise<BusinessChecks> {
+  let probe = 0
+  const request = async (
+    method: 'GET' | 'POST' | 'PUT',
+    path: string,
+    body: unknown,
+    idempotencyKey: string | null,
+  ): Promise<{ status: number; json: Record<string, unknown> }> => {
+    const response = await fetch(`${endpoint}${path}`, {
+      method,
+      headers: {
+        'UCP-Agent': `profile="${PLATFORM_PROFILE}"`,
+        'Request-Id': referenceUuid(`probe-request-${String(++probe)}`),
+        ...(idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {}),
+        ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+      },
+      ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+    })
+    return { status: response.status, json: (await response.json()) as Record<string, unknown> }
+  }
+  const lineItems: LineItemInput[] = [{ item: { id: 'item_123' }, quantity: 1 }]
+  const createKey = referenceUuid('probe-create')
+
+  const first = await request('POST', '/checkout-sessions', { line_items: lineItems }, createKey)
+  const replay = await request('POST', '/checkout-sessions', { line_items: lineItems }, createKey)
+  const conflict = await request(
+    'POST',
+    '/checkout-sessions',
+    { line_items: [{ item: { id: 'item_123' }, quantity: 3 }] },
+    createKey,
+  )
+  const noKey = await request('POST', '/checkout-sessions', { line_items: lineItems }, null)
+
+  const probeId = String(first.json['id'])
+  await request(
+    'PUT',
+    `/checkout-sessions/${probeId}`,
+    { line_items: lineItems, buyer: BUYER },
+    referenceUuid('probe-update-1'),
+  )
+  await request(
+    'POST',
+    `/checkout-sessions/${probeId}/complete`,
+    { payment: { instruments: [] } },
+    referenceUuid('probe-complete'),
+  )
+  const lateUpdate = await request(
+    'PUT',
+    `/checkout-sessions/${probeId}`,
+    { line_items: lineItems },
+    referenceUuid('probe-update-2'),
+  )
+  const lateMessages = (lateUpdate.json['messages'] ?? []) as Array<{ code?: string }>
+
+  const refuses = async (altered: AtribRecord): Promise<boolean> =>
+    business.counterSign(checkoutId, altered).then(
+      () => false,
+      () => true,
+    )
+
+  return {
+    idempotent_replay_returns_stored_result:
+      first.status === 201 && replay.status === 201 && replay.json['id'] === first.json['id'],
+    reused_key_with_different_body_refused: conflict.status === 409,
+    missing_idempotency_key_refused: noKey.status === 400,
+    update_during_complete_in_progress_refused:
+      lateUpdate.status === 200 &&
+      lateUpdate.json['status'] === 'complete_in_progress' &&
+      lateUpdate.json['buyer'] !== undefined &&
+      lateMessages.some((message) => message.code === 'invalid_state'),
+    record_with_other_content_id_refused: await refuses({
+      ...record,
+      content_id: computeContentId(`${BUSINESS_SITE}/orders/ord_other`, 'checkout'),
+    } as AtribRecord),
+    record_with_other_context_id_refused: await refuses({
+      ...record,
+      context_id: '0'.repeat(32),
+    } as AtribRecord),
   }
 }
 
@@ -558,11 +681,21 @@ async function startBusiness(): Promise<Business> {
       protocolError(res, 400, 'invalid_profile_url', 'UCP-Agent header is required')
       return
     }
+    const requestId = headerValue(req, 'request-id')
+    if (!requestId || !UUID.test(requestId)) {
+      protocolError(res, 400, 'invalid_request', 'Request-Id must be a UUID')
+      return
+    }
     const rawBody = method === 'GET' ? '' : await readBody(req)
     const body = method === 'GET' ? undefined : parseJson(rawBody)
-    // rest.md Idempotency-Key: replay the stored result for a duplicate key
-    // with the same body, and refuse a reused key with a different body.
+    // rest.md Idempotency-Key: required on state changes; replay the stored
+    // result for a duplicate key with the same body, and refuse a reused key
+    // with a different body.
     const idempotencyKey = method === 'GET' ? null : headerValue(req, 'idempotency-key')
+    if (method !== 'GET' && (!idempotencyKey || !UUID.test(idempotencyKey))) {
+      protocolError(res, 400, 'invalid_request', 'Idempotency-Key must be a UUID')
+      return
+    }
     const replayKey = idempotencyKey ? `${method} ${url.pathname} ${idempotencyKey}` : null
     const stored = replayKey ? idempotent.get(replayKey) : undefined
     if (stored) {
@@ -641,12 +774,14 @@ async function startBusiness(): Promise<Business> {
       // Accepted for asynchronous processing: no order yet.
       session.status = 'complete_in_progress'
       reply(200, checkoutBody(session))
-      // Processing finishes before the platform's next Get Checkout.
-      session.status = 'completed'
-      session.orderId = `ord_ref${session.id.slice(-4)}`
       return
     }
     if (method === 'GET' && !complete) {
+      // Processing finishes before the platform's next Get Checkout.
+      if (session.status === 'complete_in_progress') {
+        session.status = 'completed'
+        session.orderId = `ord_ref${session.id.slice(-4)}`
+      }
       reply(200, checkoutBody(session))
       return
     }
@@ -736,7 +871,7 @@ function checkoutBody(
     ],
   }))
   const subtotal = lineItems.reduce((sum, item) => sum + 2500 * item.quantity, 0)
-  const tax = subtotal * 0.08
+  const tax = Math.round(subtotal * 0.08)
   const messages = [
     ...(session.status === 'incomplete' && !session.buyer
       ? [
@@ -792,8 +927,13 @@ function lineItemsOf(body: unknown): LineItemInput[] {
   }
   return items.map((item) => {
     const entry = item as { item?: { id?: unknown }; quantity?: unknown }
-    if (typeof entry.item?.id !== 'string' || typeof entry.quantity !== 'number') {
-      throw new BadRequest('each line item needs item.id and quantity')
+    if (
+      typeof entry.item?.id !== 'string' ||
+      typeof entry.quantity !== 'number' ||
+      !Number.isInteger(entry.quantity) ||
+      entry.quantity < 1
+    ) {
+      throw new BadRequest('each line item needs item.id and an integer quantity of at least 1')
     }
     return { item: { id: entry.item.id }, quantity: entry.quantity }
   })
@@ -924,9 +1064,22 @@ function recordHash(record: AtribRecord): Sha256Uri {
   return `sha256:${createHash('sha256').update(canonicalRecord(record)).digest('hex')}`
 }
 
-/** HMAC-SHA256 commitment (§8.3) over the value's sorted JSON. */
+/** HMAC-SHA256 commitment (§8.3) over the value's JCS bytes (RFC 8785). */
 function commit(value: unknown): HmacUri {
-  return `hmac-sha256:${createHmac('sha256', COMMITMENT_KEY).update(stableJson(value)).digest('hex')}`
+  return `hmac-sha256:${createHmac('sha256', COMMITMENT_KEY).update(jcs(value)).digest('hex')}`
+}
+
+/**
+ * A UUID-shaped value derived from a label. UCP requires UUID
+ * Idempotency-Key and Request-Id values; a real platform draws them at
+ * random. These are derived so the packet is reproducible.
+ */
+function referenceUuid(label: string): string {
+  const bytes = createHash('sha256').update(`ucp-checkout-reference:${label}`).digest()
+  bytes[6] = ((bytes[6] ?? 0) & 0x0f) | 0x40
+  bytes[8] = ((bytes[8] ?? 0) & 0x3f) | 0x80
+  const hex = bytes.subarray(0, 16).toString('hex')
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`
 }
 
 function discoveredEndpoint(profile: Record<string, unknown>, fallback: string): string {
@@ -936,20 +1089,10 @@ function discoveredEndpoint(profile: Record<string, unknown>, fallback: string):
   return rest?.endpoint ?? fallback
 }
 
-function stableJson(value: unknown): string {
-  return JSON.stringify(sortJson(value))
-}
-
-function sortJson(value: unknown): unknown {
-  if (Array.isArray(value)) return value.map(sortJson)
-  if (value && typeof value === 'object') {
-    return Object.fromEntries(
-      Object.entries(value as Record<string, unknown>)
-        .sort(([left], [right]) => left.localeCompare(right))
-        .map(([key, item]) => [key, sortJson(item)]),
-    )
-  }
-  return value
+function jcs(value: unknown): string {
+  const json = canonicalize(value)
+  if (json === undefined) throw new Error('value has no JSON form')
+  return json
 }
 
 const result = await runUcpCheckoutReference()

@@ -55,14 +55,26 @@ describe('UCP checkout reference proof', () => {
     expect(result.steps.find((step) => step.operation === 'complete')?.order_present).toBe(false)
     expect(result.open_protocol_surface.ucp_requests).toBe(5)
     // Create, update and complete each carry their own Idempotency-Key.
+    expect(result.open_protocol_surface.required_headers).toEqual([
+      'UCP-Agent',
+      'Request-Id',
+      'Idempotency-Key',
+    ])
     expect(result.open_protocol_surface.idempotency_keys_sent).toBe(3)
+    expect(result.business_checks).toEqual({
+      idempotent_replay_returns_stored_result: true,
+      reused_key_with_different_body_refused: true,
+      missing_idempotency_key_refused: true,
+      update_during_complete_in_progress_refused: true,
+      record_with_other_content_id_refused: true,
+      record_with_other_context_id_refused: true,
+    })
 
     expect(result.signed_records).toMatchObject({
       transaction_content_id_matches_order_permalink: true,
       transaction_context_matches_session: true,
       transaction_warning_recorded: true,
       transaction_records_signed: 1,
-      business_checked_record_before_signing: true,
       agent_signer_count: 1,
       counterparty_attested_signer_count: 2,
       verifier: {
@@ -86,7 +98,7 @@ describe('UCP checkout reference proof', () => {
       complete_in_progress_not_treated_as_transaction: true,
       completed_checkout_detected_as_ucp: true,
       same_body_without_ucp_envelope_detected_as_acp: true,
-      one_transaction_record_signed: true,
+      business_enforces_ucp_request_rules: true,
       business_checked_record_before_signing: true,
       counterparty_attested_same_transaction_bytes: true,
       verifier_counts_two_trusted_signers: true,

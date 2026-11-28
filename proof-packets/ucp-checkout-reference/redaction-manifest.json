@@ -16,7 +16,7 @@
     {
       "item": "checkout and order identifiers and the order permalink",
       "public_binding": "checkout_facts.checkout_id_hmac, checkout_facts.order_id_hmac and checkout_facts.order_permalink_hmac",
-      "reason": "The record's content_id already commits to the permalink; the packet needs no raw identifiers."
+      "reason": "The packet carries no raw identifiers. The record's content_id is a plain SHA-256 of the permalink (payments profile §3, Path 2), so it binds the order without hiding it from someone who can guess the permalink."
     },
     {
       "item": "checkout request and response bodies",

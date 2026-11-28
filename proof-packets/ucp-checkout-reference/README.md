@@ -4,10 +4,12 @@ This packet shows one UCP v2026-08-25 checkout producing one signed,
 counter-signed atrib transaction record. A local business shaped after the
 UCP REST checkout binding answers over HTTP. An agent creates, updates and
 completes a checkout with `@atrib/agent`, sending `X-atrib-Context` on every
-request and an `Idempotency-Key` on each state change. When Get Checkout
+request, with the `Request-Id` and `Idempotency-Key` headers UCP requires. When Get Checkout
 returns `completed`, the agent signs a Path 2 transaction record. The business
 checks that the record names its own order and the context it saw, then signs
-the same bytes.
+the same bytes. Probes on a second checkout then show the business enforcing
+UCP's idempotency and update rules and refusing records that name another
+order or context.
 
 The packet separates three layers:
 

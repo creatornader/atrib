@@ -21,11 +21,15 @@ What it shows:
   [payments profile §2.2](../../../../docs/payments-profile.md#22-ucp-universal-commerce-protocol)),
   along with `traceparent` and `baggage`, and the business records what it
   received.
-- **UCP request rules.** Update Checkout sends the whole resource, because UCP
-  treats it as a full replacement. Create, Update and Complete each carry an
-  `Idempotency-Key`, which the business replays for a duplicate and refuses
-  with 409 when reused with a different body. Checkout calls go to the
-  endpoint the profile names.
+- **UCP request rules.** Every request carries `UCP-Agent` and a UUID
+  `Request-Id`, and Create, Update and Complete each carry a UUID
+  `Idempotency-Key`, as the UCP REST OpenAPI requires. Update Checkout sends
+  the whole resource, because UCP treats it as a full replacement. Checkout
+  calls go to the endpoint the profile names. After the agent's run, a set of
+  probes on a second checkout shows the business replaying a duplicate key,
+  refusing a reused key with a different body (409) or a missing one (400),
+  and leaving a checkout unchanged when it is updated during
+  `complete_in_progress`.
 - **Only a completed checkout is a transaction.** UCP's asynchronous
   `complete_in_progress` carries no order, so the agent signs nothing until Get
   Checkout returns `completed`. Following UCP's accepted-completion rules, the
@@ -34,10 +38,13 @@ What it shows:
   envelope. The same body without the envelope is detected as ACP.
 - **The record commits to the order.** `content_id` is derived from the
   order's `permalink_url` with tool name `checkout` ([payments profile §3](../../../../docs/payments-profile.md#3-sdk-transaction-detection), Path 2).
-  Amounts, items and buyer details stay outside the signed record.
+  Amounts, items and buyer details stay outside the signed record. The
+  `content_id` is a plain hash, so anyone who can guess the permalink can
+  confirm it; it binds the order, it does not hide it.
 - **Two signers over the same bytes.** Before signing, the business checks
   that the record's `content_id` names its own order permalink and that its
-  `context_id` matches the `X-atrib-Context` it saw. It then signs the agent's
+  `context_id` matches the `X-atrib-Context` it saw, and the probes show it
+  refusing a record that differs in either. It then signs the agent's
   transaction bytes with `signTransactionAttestation`. `verifyRecord` with
   both keys in `trustedCreatorKeys` reports two valid, trusted signers and no
   Sybil signal. Two negative controls check the other side: with the business
@@ -49,6 +56,11 @@ What it shows:
 - **The agent looks for the business's atrib policy.** It requests
   `/.well-known/atrib-policy.json`. This business publishes none, and the agent
   proceeds without one.
+- **Keyed commitments.** Checkout ids, the order, the buyer, the instrument
+  and each response body leave the packet only as HMAC-SHA256 commitments
+  over JCS bytes ([spec §8.3](../../../../atrib-spec.md#83-salted-commitment-posture)).
+  A plain hash of an email can be reversed by guessing; a keyed one cannot
+  without the key.
 
 ## Run
 
@@ -69,12 +81,6 @@ pnpm exec tsx examples/ucp-checkout-reference/ucp-checkout-reference.ts \
   > ../../proof-packets/ucp-checkout-reference/verifier-output.json
 ```
 
-- **Keyed commitments.** Checkout ids, the order, the buyer, the instrument
-  and each response body leave the packet only as HMAC-SHA256 commitments
-  ([spec §8.3](../../../../atrib-spec.md#83-salted-commitment-posture)). A
-  plain hash of an email can be reversed by guessing; a keyed one cannot
-  without the key.
-
 ## Limits
 
 - The business is a local reference, not a UCP conformance test. It runs over
@@ -85,6 +91,11 @@ pnpm exec tsx examples/ucp-checkout-reference/ucp-checkout-reference.ts \
   platform that reads a completed checkout twice signs two records for one
   order. This run reads it once. A platform should stop reading once it has
   the order, until the agent deduplicates by order.
+- The log holds the agent-signed record. Adding the business signer changes
+  the record hash, so the counter-signed record, whose hash the packet prints
+  separately, would be its own submission. This example does not submit it.
+- `Idempotency-Key` and `Request-Id` values are derived from labels so the
+  packet is reproducible. A real platform draws them at random.
 - The HMAC key is fixed in the source so the packet is reproducible. That
   means the commitments hide nothing from someone holding the source, which is
   acceptable only for placeholder data. A real integration keeps the key
