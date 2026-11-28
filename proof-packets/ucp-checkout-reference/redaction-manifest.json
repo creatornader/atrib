@@ -1,0 +1,36 @@
+{
+  "packet": "ucp-checkout-reference",
+  "schema": "atrib.proof-packet-redaction-manifest.v1",
+  "public_artifact": "verifier-output.json",
+  "redactions": [
+    {
+      "item": "buyer email and name",
+      "public_binding": "checkout_facts.buyer_hash",
+      "reason": "The proof binds the buyer without publishing personal details."
+    },
+    {
+      "item": "payment instrument credential",
+      "public_binding": "checkout_facts.payment_instrument_hash",
+      "reason": "Payment credentials never belong in a public artifact."
+    },
+    {
+      "item": "checkout and order identifiers and the order permalink",
+      "public_binding": "checkout_facts.checkout_id_hash, checkout_facts.order_id_hash and checkout_facts.order_permalink_hash",
+      "reason": "The record's content_id already commits to the permalink; the packet needs no raw identifiers."
+    },
+    {
+      "item": "checkout request and response bodies",
+      "public_binding": "steps[].response_hash",
+      "reason": "Line items and totals stay outside the signed record and the packet."
+    }
+  ],
+  "safe_to_publish": [
+    "record hashes",
+    "checkout status sequence",
+    "detected protocol per step",
+    "currency and order total",
+    "verifier output",
+    "proof booleans",
+    "package and protocol surface names"
+  ]
+}

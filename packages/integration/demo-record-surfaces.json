@@ -62,6 +62,13 @@
       "commands": ["cloudflare-x402-path-b-reference"]
     },
     {
+      "id": "ucp-checkout-reference",
+      "path": "examples/ucp-checkout-reference",
+      "record_class": "offline-local",
+      "endpoint_posture": "local-only",
+      "commands": ["ucp-checkout-reference"]
+    },
+    {
       "id": "vercel-ai-sdk",
       "path": "examples/vercel-ai-sdk",
       "record_class": "offline-local",
