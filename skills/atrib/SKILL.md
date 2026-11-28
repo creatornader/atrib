@@ -1,6 +1,6 @@
 ---
 name: atrib
-version: 0.6.0
+version: 0.7.0
 description: |
   Use atrib as the verifiable substrate for memory, reasoning, and getting
   sharper over time, not as instrumentation that observes you from the
@@ -251,6 +251,8 @@ The decision tree at each moment of substantive work:
 
 **`recall` with the `verification` parameter** (ACCEPT / REJECT): another agent, harness, merchant, or archive gives you a packet and asks you to build on it. Check record signatures, body commitment, proof, signer trust, context policy, and freshness before linking work. Returns accepted record hashes for `informed_by`, plus explicit rejection reasons.
 
+**`recall` with `shape: "state"`** (WHERE IT STANDS NOW): you need the current position on something that has been revised, possibly by more than one signer. The shape projects each verified revision lineage to its current heads under the policy you pass: `trusted_creator_keys` (omit it only for a local view that accepts every signer in the mirror; the response warns), `allowed_context_ids` (omit for a cross-context view), optional `root_record_hashes` to project chosen lineages, and `head_limit`. One head is `resolved`. Two or more heads are a `conflict`, and the projector never picks a winner, so settle it yourself with a revision that cites both and says why. The projection checks signatures, not log inclusion (`log_inclusion_verified: false`). See [D174](../../DECISIONS.md#d174-current-state-is-a-policy-bound-revision-projection).
+
 **Digest across many records**: resuming a long context_id, producing a handoff summary, or reading another agent's session-graph at a glance. Pull shape `chain` or `history` and synthesize yourself; the legacy `summarize` tool remains mounted through the alias window if your host wires an LLM key for it.
 
 ### When NOT to invoke either verb
@@ -262,7 +264,7 @@ The decision tree at each moment of substantive work:
 
 The default discipline depends on which auto-signing layers your host has wired:
 
-- **MCP-wrapper layer (canonical, host-agnostic).** Per-MCP-tool-call signing happens automatically via the `@atrib/mcp` middleware for any tool served through a wrapped MCP. Every host that runs `@atrib/mcp-wrap` (or equivalent) gets this for free.
+- **MCP-wrapper layer (canonical, host-agnostic).** Per-MCP-tool-call signing happens automatically via the `@atrib/mcp` middleware for any tool served through a wrapped MCP. Every host that runs `@atrib/mcp-wrap` (or equivalent) gets this for free. The wrapper defaults to verifiable-action mode: each call signs commitments to the tool, its arguments and its result, as a linked request and outcome pair ([D166](../../DECISIONS.md#d166-verifiable-action-mode-commits-request-and-outcome-by-default-in-the-wrapper)).
 - **Host-native-tool layer (optional, host-specific).** Some hosts also auto-sign their native tool surface (for example shell, file edits, reads, searches, web fetches, or subagent dispatches) via a post-tool hook that signs each tool call as a `tool_call` record with verb-based importance grading. Whether this layer is wired is up to the host operator. The Claude Code reference implementation lives in `~/.claude/scripts/atrib-tool-signer-hook.mjs`; other hosts can use the same pattern with their own tool names.
 
 Verify which layers are live: read the SessionStart output (it surfaces signed-action counts split by producer). If only the MCP wrapper is wired, builtin-tool work is silent and you MUST attest explicitly to leave a trail. If both layers are wired, builtin tools are auto-signed at low/medium/high importance per verb + path-pattern + exit-code heuristics, and you only reach for the write verb at decision moments (not for every mechanical edit).
@@ -282,6 +284,14 @@ Before calling the write verb:
 4. **What importance signal does future-me need?** If future-me needs this record surfaced, follow the attest with a second attest annotating the new record's hash with `importance: high` or `critical`.
 
 If you can't answer #1 in one line, you don't need to sign yet.
+
+### Retrying a write safely
+
+A write over the stateless daemon can fail in a way that leaves you unsure whether the record was signed. Send each consequential write with an idempotency key, 16 to 128 visible ASCII characters, in `params._meta["dev.atrib/idempotencyKey"]` (the SDK form is `attest({ ..., idempotency_key })`). After an uncertain failure, retry with the same key and the same arguments: the daemon replays the first result instead of signing twice, and rejects the key if the arguments changed. An "indeterminate outcome" error means the daemon cannot tell whether the first attempt ran; do not switch keys to get past it, because that can sign a duplicate. The operator resolves it with `atribd reconcile-idempotency`. See [D184](../../DECISIONS.md#d184-stateless-mcp-writes-use-action-bound-idempotency-keys).
+
+### What a signature proves
+
+A valid signature proves that a key signed this account. It does not prove that the action happened, and a shared `context_id`, chronology or `informed_by` link does not establish that one record caused another. When you rely on someone else's record, treat it as their signed account and decide what you need on top of it, such as a counterparty signature, log inclusion or source evidence. See [D189](../../DECISIONS.md#d189-source-bound-evidence-separates-signed-accounts-from-receiver-reliance).
 
 ## Code-shape examples
 
@@ -384,6 +394,7 @@ One read verb, dispatched by `shape`. Each shape returns exactly what the legacy
 | `chain`         | chronological context_id chain             | "What happened in this session?"                                 |
 | `orphans`       | records nothing else cites via informed_by | "What did I note and never follow up on?"                        |
 | `by_signer`     | aggregate mirror records by creator_key    | "Who else has records in this mirror?"                           |
+| `state`         | current heads of each verified revision lineage, under your trust and context policy | "Where does this position stand now, after every revision?" |
 
 All shapes read your local signed-record mirror, verify each Ed25519 signature, and return records newest-first by default unless the shape says otherwise. Every compact result keeps `record_hash` so you can chain calls.
 

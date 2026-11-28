@@ -151,9 +151,18 @@
     {
       "doc": "skills/atrib/SKILL.md",
       "covers": [
+        "services/atrib-attest/src/attest.ts",
+        "services/atrib-recall/src/recall-verb.ts"
+      ]
+    },
+    {
+      "doc": "skills/atrib/SKILL.md",
+      "covers": [
         "services/atrib-attest/src/**",
         "services/atrib-recall/src/**",
-        "services/atribd/src/**"
+        "services/atribd/src/**",
+        "!services/atrib-attest/src/attest.ts",
+        "!services/atrib-recall/src/recall-verb.ts"
       ],
       "mode": "warn"
     },
