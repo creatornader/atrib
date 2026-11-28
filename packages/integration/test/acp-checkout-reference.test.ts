@@ -45,23 +45,42 @@ describe('ACP checkout reference proof', () => {
     expect(
       result.steps.map((step) => [step.operation, step.checkout_status, step.detected_protocol]),
     ).toEqual([
+      ['discover', null, null],
       ['create', 'not_ready_for_payment', null],
       ['update', 'ready_for_payment', null],
       ['retrieve', 'ready_for_payment', null],
       ['complete', 'completed', 'ACP'],
     ])
     expect(result.steps.every((step) => step.atrib_context_sent)).toBe(true)
-    expect(result.steps.every((step) => step.idempotency_key_echoed)).toBe(true)
+    // Each POST echoes its own key; a GET carries none.
+    expect(result.steps.map((step) => step.idempotency_key_echoed)).toEqual([
+      null,
+      true,
+      true,
+      null,
+      true,
+    ])
     expect(result.steps.find((step) => step.operation === 'complete')?.order_present).toBe(true)
-    expect(result.open_protocol_surface.acp_requests).toBe(4)
+    expect(result.open_protocol_surface.acp_requests).toBe(5)
+    expect(result.open_protocol_surface.required_headers).toEqual([
+      'Authorization',
+      'API-Version',
+      'Content-Type',
+      'Idempotency-Key',
+    ])
     // Create, update and complete are POSTs and each carry their own key.
     expect(result.open_protocol_surface.idempotency_keys_sent).toBe(3)
     expect(result.merchant_checks).toEqual({
       idempotent_replay_returns_stored_result: true,
       reused_key_with_different_body_refused: true,
+      stored_refusal_replayed_for_same_key: true,
       missing_idempotency_key_refused: true,
+      oversized_idempotency_key_refused: true,
       missing_api_version_refused: true,
       missing_authorization_refused: true,
+      non_json_content_type_refused: true,
+      create_without_capabilities_refused: true,
+      explicit_null_clears_a_field: true,
       cancel_after_completion_refused: true,
       record_with_other_content_id_refused: true,
       record_with_other_context_id_refused: true,
@@ -96,7 +115,7 @@ describe('ACP checkout reference proof', () => {
       no_record_before_completion: true,
       completion_response_detected_as_acp: true,
       same_body_with_ucp_envelope_detected_as_ucp: true,
-      order_create_webhook_with_status_created_not_a_transaction: true,
+      order_webhook_counts_only_when_completed: true,
       merchant_enforces_acp_request_rules: true,
       merchant_checked_record_before_signing: true,
       counterparty_attested_same_transaction_bytes: true,

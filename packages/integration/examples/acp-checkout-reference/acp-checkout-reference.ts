@@ -6,15 +6,17 @@
 // agent's transaction record.
 //
 // Flow:
-//   1. POST /checkout_sessions                  create   -> not_ready_for_payment
-//   2. POST /checkout_sessions/{id}             update   -> ready_for_payment
-//   3. GET  /checkout_sessions/{id}             retrieve -> ready_for_payment
-//   4. POST /checkout_sessions/{id}/complete    complete -> completed + order
+//   1. GET  /.well-known/acp.json               discover -> api_base_url
+//   2. POST {api}/checkout_sessions             create   -> not_ready_for_payment
+//   3. POST {api}/checkout_sessions/{id}        update   -> ready_for_payment
+//   4. GET  {api}/checkout_sessions/{id}        retrieve -> ready_for_payment
+//   5. POST {api}/checkout_sessions/{id}/complete complete -> completed + order
 //
 // Every request carries `X-atrib-Context` (spec §1.5.3.1; payments profile
-// §2.1) with the agent's other trace headers, plus the ACP `Authorization`,
-// `API-Version` and `Request-Id` headers, and every POST an
-// `Idempotency-Key`. ACP completes synchronously, so step 4 is the
+// §2.1) with the agent's other trace headers and a `Request-Id`. Every API
+// request also carries the ACP `Authorization` and `API-Version` headers,
+// every POST an `Idempotency-Key` and a JSON `Content-Type`. Discovery is
+// unauthenticated. ACP completes synchronously, so step 5 is the
 // transaction hook and the only step where the agent signs a Path 2
 // transaction record (payments profile §2.1, §3). The merchant checks that the
 // record names its own order and the context it saw, then signs the same
@@ -35,6 +37,7 @@ import {
   canonicalRecord,
   computeContentId,
   signTransactionAttestation,
+  signTransactionRecord,
   type AtribRecord,
 } from '@atrib/mcp'
 import { isTrustedCrossAttested, verifyRecord } from '@atrib/verify'
@@ -56,6 +59,11 @@ const PAYMENT_HANDLER_ID = 'card_tokenized'
 const PAYMENT_HANDLER_NAME = 'example.merchant.reference_card'
 const STABLE_ORIGIN = 'http://merchant.local'
 const MERCHANT_SITE = 'https://merchant.example'
+// The merchant serves its ACP REST API under this path, as discovery says.
+const API_PREFIX = '/api'
+const DISCOVERY_PATH = '/.well-known/acp.json'
+// ACP: Idempotency-Key is an opaque string of at most 255 characters.
+const MAX_IDEMPOTENCY_KEY_LENGTH = 255
 // Key for the packet's HMAC commitments (§8.3 hmac-sha256). A real integration
 // keeps this key private; here it is fixed so the packet is reproducible, which
 // also means anyone with the source can test guesses against it.
@@ -76,6 +84,8 @@ const SHIPPING_ADDRESS = {
   postal_code: '94000',
 }
 const PAYMENT_CREDENTIAL = { type: 'spt', token: 'reference-shared-payment-token-0001' }
+// The agent's capabilities on create: it can handle no interventions.
+const AGENT_CAPABILITIES = { interventions: { supported: [] as string[] } }
 
 type CheckoutStatus =
   'not_ready_for_payment' | 'ready_for_payment' | 'in_progress' | 'completed' | 'canceled'
@@ -83,9 +93,11 @@ type CheckoutStatus =
 interface CheckoutSession {
   id: string
   status: CheckoutStatus
+  currency: string
   itemIds: string[]
   selectedOptionId?: string
-  buyer?: typeof BUYER
+  fulfillmentDetails?: Record<string, unknown>
+  buyer?: Record<string, unknown>
   orderId?: string
   /** The X-atrib-Context the merchant saw when the session was created. */
   atribContext: string | null
@@ -101,7 +113,7 @@ interface MerchantLog {
 }
 
 export interface AcpCheckoutStep {
-  operation: 'create' | 'update' | 'retrieve' | 'complete'
+  operation: 'discover' | 'create' | 'update' | 'retrieve' | 'complete'
   method: 'GET' | 'POST'
   path: string
   http_status: number
@@ -109,22 +121,29 @@ export interface AcpCheckoutStep {
   order_present: boolean
   detected_protocol: 'UCP' | 'ACP' | null
   atrib_context_sent: boolean
-  idempotency_key_echoed: boolean
+  /** Null for a GET, which carries no Idempotency-Key. */
+  idempotency_key_echoed: boolean | null
   response_hmac: HmacUri
 }
 
 /**
  * Probes the merchant answers after the main flow. The request-rule probes
- * run on a second session the agent never touches; the record probes offer
- * altered copies of the agent's record against the main session. Each checks
- * the specific refusal, not just that something failed.
+ * run on a second session the agent never touches, which the probes take to
+ * completed so cancel can be refused; the record probes offer altered copies
+ * of the agent's record against the main session. Each checks the specific
+ * refusal, not just that something failed.
  */
 export interface MerchantChecks {
   idempotent_replay_returns_stored_result: boolean
   reused_key_with_different_body_refused: boolean
+  stored_refusal_replayed_for_same_key: boolean
   missing_idempotency_key_refused: boolean
+  oversized_idempotency_key_refused: boolean
   missing_api_version_refused: boolean
   missing_authorization_refused: boolean
+  non_json_content_type_refused: boolean
+  create_without_capabilities_refused: boolean
+  explicit_null_clears_a_field: boolean
   cancel_after_completion_refused: boolean
   record_with_other_content_id_refused: boolean
   record_with_other_context_id_refused: boolean
@@ -144,12 +163,13 @@ export interface AcpCheckoutReferenceResult {
   }
   open_protocol_surface: {
     operations: readonly [
+      'GET /.well-known/acp.json',
       'POST /checkout_sessions',
       'POST /checkout_sessions/{id}',
       'GET /checkout_sessions/{id}',
       'POST /checkout_sessions/{id}/complete',
     ]
-    required_headers: readonly ['Authorization', 'API-Version', 'Idempotency-Key']
+    required_headers: readonly ['Authorization', 'API-Version', 'Content-Type', 'Idempotency-Key']
     idempotency_keys_sent: number
     statuses_observed: CheckoutStatus[]
     acp_requests: number
@@ -205,7 +225,7 @@ export interface AcpCheckoutReferenceResult {
     no_record_before_completion: boolean
     completion_response_detected_as_acp: boolean
     same_body_with_ucp_envelope_detected_as_ucp: boolean
-    order_create_webhook_with_status_created_not_a_transaction: boolean
+    order_webhook_counts_only_when_completed: boolean
     merchant_enforces_acp_request_rules: boolean
     merchant_checked_record_before_signing: boolean
     counterparty_attested_same_transaction_bytes: boolean
@@ -239,6 +259,8 @@ export async function runAcpCheckoutReference(): Promise<AcpCheckoutReferenceRes
     const transactionCountAfterStep: number[] = []
     let completedBody: Record<string, unknown> | undefined
     let idempotencyKeysSent = 0
+    // Until discovery answers, the agent knows only the merchant's origin.
+    let apiBaseUrl = merchant.baseUrl
 
     const call = async (
       operation: AcpCheckoutStep['operation'],
@@ -246,6 +268,7 @@ export async function runAcpCheckoutReference(): Promise<AcpCheckoutReferenceRes
       path: string,
       body?: unknown,
     ): Promise<Record<string, unknown>> => {
+      const discovery = operation === 'discover'
       // The interceptor returns X-atrib-Context on every call (§1.5.3.1),
       // plus traceparent and baggage, and the chain token once one exists.
       // Over HTTP they all travel as request headers.
@@ -264,14 +287,16 @@ export async function runAcpCheckoutReference(): Promise<AcpCheckoutReferenceRes
           ? referenceUuid(`idempotency-${String(++idempotencyKeysSent)}`)
           : undefined
       const headers: Record<string, string> = {
-        Authorization: `Bearer ${MERCHANT_API_TOKEN}`,
-        'API-Version': ACP_VERSION,
+        // Discovery is unauthenticated and not versioned.
+        ...(discovery
+          ? {}
+          : { Authorization: `Bearer ${MERCHANT_API_TOKEN}`, 'API-Version': ACP_VERSION }),
         'Request-Id': referenceUuid(`request-${String(steps.length + 1)}`),
         ...traceHeaders,
         ...(idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {}),
         ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
       }
-      const url = `${merchant.baseUrl}${path}`
+      const url = `${discovery ? merchant.baseUrl : apiBaseUrl}${path}`
       const response = await fetch(url, {
         method,
         headers,
@@ -307,8 +332,9 @@ export async function runAcpCheckoutReference(): Promise<AcpCheckoutReferenceRes
             : null,
         atrib_context_sent: atribContext !== undefined,
         idempotency_key_echoed:
-          idempotencyKey === undefined ||
-          response.headers.get('Idempotency-Key') === idempotencyKey,
+          idempotencyKey === undefined
+            ? null
+            : response.headers.get('Idempotency-Key') === idempotencyKey,
         // The merchant listens on a random local port; commit with a stable origin.
         response_hmac: commit(
           JSON.parse(JSON.stringify(json).replaceAll(merchant.baseUrl, STABLE_ORIGIN)),
@@ -319,15 +345,23 @@ export async function runAcpCheckoutReference(): Promise<AcpCheckoutReferenceRes
       return json
     }
 
-    // ACP discovery (/.well-known/acp.json) is still a proposal, so the agent
-    // knows the merchant's base URL out of band.
+    // Discovery (ACP 2026-04-17) names the REST API's base URL, which the
+    // agent uses for every later request.
+    const discovered = await call('discover', 'GET', DISCOVERY_PATH)
+    const discoveredBase = discovered['api_base_url']
+    if (typeof discoveredBase !== 'string' || !discoveredBase.startsWith(merchant.baseUrl)) {
+      throw new Error('expected discovery to name the merchant API base URL')
+    }
+    apiBaseUrl = discoveredBase
+
     const created = await call('create', 'POST', '/checkout_sessions', {
       currency: 'usd',
       line_items: [{ id: 'item_123' }],
+      capabilities: AGENT_CAPABILITIES,
       fulfillment_details: { name: SHIPPING_ADDRESS.name, address: SHIPPING_ADDRESS },
     })
     const sessionId = String(created['id'])
-    // ACP updates are partial: absent fields stay as they are.
+    // ACP updates are partial: absent fields stay as they are, null clears one.
     await call('update', 'POST', `/checkout_sessions/${sessionId}`, {
       selected_fulfillment_options: [
         { type: 'shipping', option_id: 'ship_standard', item_ids: ['item_123'] },
@@ -395,25 +429,33 @@ export async function runAcpCheckoutReference(): Promise<AcpCheckoutReferenceRes
 
     // Discrimination checks (payments profile §2.1, §2.2): the same completed
     // body with a `ucp.version` envelope added is UCP, and an order_create
-    // webhook whose order is only `created` is not a completed transaction.
+    // webhook counts only once its order is `completed`.
     const ucpDetection = detectTransaction('checkout', {
       ...completedBody,
       ucp: { version: '2026-08-25' },
     })
-    const webhookDetection = detectTransaction('checkout', {
-      type: 'order_create',
-      data: {
-        type: 'order',
-        id: order.id,
-        checkout_session_id: sessionId,
-        permalink_url: order.permalink_url,
-        status: 'created',
-      },
-    })
+    const webhookFor = (status: 'created' | 'completed') =>
+      detectTransaction('checkout', {
+        type: 'order_create',
+        data: {
+          type: 'order',
+          id: order.id,
+          checkout_session_id: sessionId,
+          permalink_url: order.permalink_url,
+          status,
+        },
+      })
+    const createdWebhook = webhookFor('created')
+    const completedWebhook = webhookFor('completed')
 
     const expectedContentId = computeContentId(order.permalink_url, 'checkout') as Sha256Uri
     const contextId = interceptor.getSessionPolicyRecord()?.context_id
     const completeIndex = steps.findIndex((step) => step.operation === 'complete')
+    const contentIdMatches = agentTransactionRecord.content_id === expectedContentId
+    const contextMatches = agentTransactionRecord.context_id === contextId
+    const warningRecorded =
+      interceptor.getSessionPolicyRecord()?.warnings.includes('transaction_emitted_by_agent') ??
+      false
 
     const proof: AcpCheckoutReferenceResult['proof'] = {
       every_acp_request_carried_atrib_context: flowRequests.every(
@@ -430,14 +472,13 @@ export async function runAcpCheckoutReference(): Promise<AcpCheckoutReferenceRes
         transactionCountAfterStep[completeIndex] === 1,
       same_body_with_ucp_envelope_detected_as_ucp:
         ucpDetection.detected && ucpDetection.protocol === 'UCP',
-      order_create_webhook_with_status_created_not_a_transaction: !webhookDetection.detected,
-      merchant_enforces_acp_request_rules:
-        merchantChecks.idempotent_replay_returns_stored_result &&
-        merchantChecks.reused_key_with_different_body_refused &&
-        merchantChecks.missing_idempotency_key_refused &&
-        merchantChecks.missing_api_version_refused &&
-        merchantChecks.missing_authorization_refused &&
-        merchantChecks.cancel_after_completion_refused,
+      order_webhook_counts_only_when_completed:
+        !createdWebhook.detected &&
+        completedWebhook.detected &&
+        completedWebhook.protocol === 'ACP',
+      merchant_enforces_acp_request_rules: REQUEST_RULE_CHECKS.every(
+        (check) => merchantChecks[check],
+      ),
       merchant_checked_record_before_signing:
         merchant.counterSigned.includes(sessionId) &&
         merchantChecks.record_with_other_content_id_refused &&
@@ -456,7 +497,16 @@ export async function runAcpCheckoutReference(): Promise<AcpCheckoutReferenceRes
     }
 
     return {
-      ok: Object.values(proof).every(Boolean) && steps.every((step) => step.idempotency_key_echoed),
+      ok:
+        Object.values(proof).every(Boolean) &&
+        contentIdMatches &&
+        contextMatches &&
+        warningRecorded &&
+        steps.every((step) =>
+          step.method === 'POST'
+            ? step.idempotency_key_echoed === true
+            : step.idempotency_key_echoed === null,
+        ),
       strategy: 'acp-checkout-reference-v1',
       scope: {
         acp_version: ACP_VERSION,
@@ -467,12 +517,13 @@ export async function runAcpCheckoutReference(): Promise<AcpCheckoutReferenceRes
       },
       open_protocol_surface: {
         operations: [
+          'GET /.well-known/acp.json',
           'POST /checkout_sessions',
           'POST /checkout_sessions/{id}',
           'GET /checkout_sessions/{id}',
           'POST /checkout_sessions/{id}/complete',
         ],
-        required_headers: ['Authorization', 'API-Version', 'Idempotency-Key'],
+        required_headers: ['Authorization', 'API-Version', 'Content-Type', 'Idempotency-Key'],
         idempotency_keys_sent: idempotencyKeysSent,
         statuses_observed: steps
           .map((step) => step.checkout_status)
@@ -492,12 +543,9 @@ export async function runAcpCheckoutReference(): Promise<AcpCheckoutReferenceRes
         agent_transaction_record_hash: recordHash(agentTransactionRecord),
         counterparty_attested_transaction_hash: recordHash(counterpartyAttested),
         transaction_content_id: agentTransactionRecord.content_id as Sha256Uri,
-        transaction_content_id_matches_order_permalink:
-          agentTransactionRecord.content_id === expectedContentId,
-        transaction_context_matches_session: agentTransactionRecord.context_id === contextId,
-        transaction_warning_recorded:
-          interceptor.getSessionPolicyRecord()?.warnings.includes('transaction_emitted_by_agent') ??
-          false,
+        transaction_content_id_matches_order_permalink: contentIdMatches,
+        transaction_context_matches_session: contextMatches,
+        transaction_warning_recorded: warningRecorded,
         transaction_records_signed: transactions.length,
         agent_signer_count: agentTransactionRecord.signers?.length ?? 0,
         counterparty_attested_signer_count: counterpartyAttested.signers?.length ?? 0,
@@ -521,7 +569,7 @@ export async function runAcpCheckoutReference(): Promise<AcpCheckoutReferenceRes
         buyer_hmac: commit(BUYER),
         shipping_address_hmac: commit(SHIPPING_ADDRESS),
         payment_credential_hmac: commit(PAYMENT_CREDENTIAL),
-        currency: 'usd',
+        currency: completedBody['currency'] === 'usd' ? 'usd' : unexpected('currency'),
         total_minor_units: totalOf(completedBody),
       },
       proof,
@@ -551,6 +599,21 @@ export async function runAcpCheckoutReference(): Promise<AcpCheckoutReferenceRes
 
 // ── Merchant probes ────────────────────────────────────────────────────
 
+/** The request-rule checks that make up `merchant_enforces_acp_request_rules`. */
+const REQUEST_RULE_CHECKS = [
+  'idempotent_replay_returns_stored_result',
+  'reused_key_with_different_body_refused',
+  'stored_refusal_replayed_for_same_key',
+  'missing_idempotency_key_refused',
+  'oversized_idempotency_key_refused',
+  'missing_api_version_refused',
+  'missing_authorization_refused',
+  'non_json_content_type_refused',
+  'create_without_capabilities_refused',
+  'explicit_null_clears_a_field',
+  'cancel_after_completion_refused',
+] as const satisfies ReadonlyArray<keyof MerchantChecks>
+
 async function probeMerchant(
   merchant: Merchant,
   sessionId: string,
@@ -561,9 +624,14 @@ async function probeMerchant(
     method: 'GET' | 'POST',
     path: string,
     body: unknown,
-    options: { idempotencyKey?: string; apiVersion?: boolean; authorization?: boolean } = {},
+    options: {
+      idempotencyKey?: string
+      apiVersion?: boolean
+      authorization?: boolean
+      contentType?: string
+    } = {},
   ): Promise<{ status: number; replayed: boolean; json: Record<string, unknown> }> => {
-    const response = await fetch(`${merchant.baseUrl}${path}`, {
+    const response = await fetch(`${merchant.baseUrl}${API_PREFIX}${path}`, {
       method,
       headers: {
         ...(options.authorization === false
@@ -572,7 +640,9 @@ async function probeMerchant(
         ...(options.apiVersion === false ? {} : { 'API-Version': ACP_VERSION }),
         'Request-Id': referenceUuid(`probe-request-${String(++probe)}`),
         ...(options.idempotencyKey ? { 'Idempotency-Key': options.idempotencyKey } : {}),
-        ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+        ...(body !== undefined
+          ? { 'Content-Type': options.contentType ?? 'application/json' }
+          : {}),
       },
       ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
     })
@@ -582,40 +652,117 @@ async function probeMerchant(
       json: (await response.json()) as Record<string, unknown>,
     }
   }
-  const createBody = { currency: 'usd', line_items: [{ id: 'item_123' }] }
-  const createKey = referenceUuid('probe-create')
+  const key = (label: string): string => referenceUuid(`probe-${label}`)
+  const createBody = {
+    currency: 'usd',
+    line_items: [{ id: 'item_123' }],
+    capabilities: AGENT_CAPABILITIES,
+  }
+  const createKey = key('create')
 
   const first = await request('POST', '/checkout_sessions', createBody, {
     idempotencyKey: createKey,
   })
+  const probeSession = `/checkout_sessions/${String(first.json['id'])}`
   // Same body with its keys in another order is the same request (ACP §6.2).
   const replay = await request(
     'POST',
     '/checkout_sessions',
-    { line_items: [{ id: 'item_123' }], currency: 'usd' },
+    { capabilities: AGENT_CAPABILITIES, line_items: [{ id: 'item_123' }], currency: 'usd' },
     { idempotencyKey: createKey },
   )
   const conflict = await request(
     'POST',
     '/checkout_sessions',
-    { currency: 'usd', line_items: [{ id: 'item_456' }] },
+    { ...createBody, line_items: [{ id: 'item_456' }] },
     { idempotencyKey: createKey },
   )
+  // A 4xx answer is stored against its key like a success (ACP §6.5): the
+  // corrected body under the same key conflicts, and the bad body replays.
+  const badKey = key('bad-update')
+  const badBody = {
+    selected_fulfillment_options: [
+      { type: 'shipping', option_id: 'ship_overnight', item_ids: ['item_123'] },
+    ],
+  }
+  const bad = await request('POST', probeSession, badBody, { idempotencyKey: badKey })
+  const corrected = await request(
+    'POST',
+    probeSession,
+    {
+      selected_fulfillment_options: [
+        { ...badBody.selected_fulfillment_options[0], option_id: 'ship_standard' },
+      ],
+    },
+    { idempotencyKey: badKey },
+  )
+  const badReplay = await request('POST', probeSession, badBody, { idempotencyKey: badKey })
   const noKey = await request('POST', '/checkout_sessions', createBody)
+  const longKey = await request('POST', '/checkout_sessions', createBody, {
+    idempotencyKey: 'k'.repeat(MAX_IDEMPOTENCY_KEY_LENGTH + 1),
+  })
   const noVersion = await request('POST', '/checkout_sessions', createBody, {
-    idempotencyKey: referenceUuid('probe-no-version'),
+    idempotencyKey: key('no-version'),
     apiVersion: false,
   })
-  const noAuth = await request('GET', `/checkout_sessions/${String(first.json['id'])}`, undefined, {
-    authorization: false,
+  const noAuth = await request('GET', probeSession, undefined, { authorization: false })
+  const textBody = await request('POST', '/checkout_sessions', createBody, {
+    idempotencyKey: key('text-body'),
+    contentType: 'text/plain',
   })
+  const noCapabilities = await request(
+    'POST',
+    '/checkout_sessions',
+    { currency: 'usd', line_items: [{ id: 'item_123' }] },
+    { idempotencyKey: key('no-capabilities') },
+  )
+
+  // Take the probe session to ready_for_payment, clear its fulfillment option
+  // with an explicit null, select it again, complete it, then try to cancel.
+  const ready = await request(
+    'POST',
+    probeSession,
+    {
+      fulfillment_details: { name: SHIPPING_ADDRESS.name, address: SHIPPING_ADDRESS },
+      selected_fulfillment_options: [
+        { type: 'shipping', option_id: 'ship_standard', item_ids: ['item_123'] },
+      ],
+    },
+    { idempotencyKey: key('ready') },
+  )
+  const cleared = await request(
+    'POST',
+    probeSession,
+    { selected_fulfillment_options: null },
+    { idempotencyKey: key('clear') },
+  )
+  const reselected = await request(
+    'POST',
+    probeSession,
+    {
+      selected_fulfillment_options: [
+        { type: 'shipping', option_id: 'ship_standard', item_ids: ['item_123'] },
+      ],
+    },
+    { idempotencyKey: key('reselect') },
+  )
+  const completed = await request(
+    'POST',
+    `${probeSession}/complete`,
+    {
+      buyer: BUYER,
+      payment_data: {
+        handler_id: PAYMENT_HANDLER_ID,
+        instrument: { type: 'card', credential: PAYMENT_CREDENTIAL },
+      },
+    },
+    { idempotencyKey: key('complete') },
+  )
   const cancel = await request(
     'POST',
-    `/checkout_sessions/${sessionId}/cancel`,
+    `${probeSession}/cancel`,
     {},
-    {
-      idempotencyKey: referenceUuid('probe-cancel'),
-    },
+    { idempotencyKey: key('cancel') },
   )
 
   // Each record probe expects one specific refusal, so a check that fails
@@ -634,14 +781,39 @@ async function probeMerchant(
       replay.json['id'] === first.json['id'],
     reused_key_with_different_body_refused:
       conflict.status === 422 && conflict.json['code'] === 'idempotency_conflict',
+    stored_refusal_replayed_for_same_key:
+      bad.status === 400 &&
+      !bad.replayed &&
+      corrected.status === 422 &&
+      corrected.json['code'] === 'idempotency_conflict' &&
+      badReplay.status === 400 &&
+      badReplay.replayed &&
+      badReplay.json['code'] === bad.json['code'],
     missing_idempotency_key_refused:
       noKey.status === 400 && noKey.json['code'] === 'idempotency_key_required',
+    oversized_idempotency_key_refused:
+      longKey.status === 400 && longKey.json['code'] === 'invalid_idempotency_key',
     missing_api_version_refused:
       noVersion.status === 400 &&
       noVersion.json['code'] === 'missing_api_version' &&
       Array.isArray(noVersion.json['supported_versions']),
     missing_authorization_refused: noAuth.status === 401,
-    cancel_after_completion_refused: cancel.status === 405,
+    non_json_content_type_refused:
+      textBody.status === 400 && textBody.json['code'] === 'invalid_content_type',
+    create_without_capabilities_refused:
+      noCapabilities.status === 400 &&
+      noCapabilities.json['code'] === 'missing' &&
+      noCapabilities.json['param'] === '$.capabilities',
+    explicit_null_clears_a_field:
+      ready.json['status'] === 'ready_for_payment' &&
+      cleared.status === 200 &&
+      cleared.json['status'] === 'not_ready_for_payment' &&
+      !('selected_fulfillment_options' in cleared.json) &&
+      reselected.json['status'] === 'ready_for_payment',
+    cancel_after_completion_refused:
+      completed.json['status'] === 'completed' &&
+      cancel.status === 405 &&
+      cancel.json['code'] === 'invalid_state',
     record_with_other_content_id_refused: await refusedFor(
       {
         ...record,
@@ -657,7 +829,14 @@ async function probeMerchant(
       { ...record, timestamp: record.timestamp + 1 } as AtribRecord,
       'agent_signature_invalid',
     ),
-    second_record_for_the_order_refused: await refusedFor(record, 'already_attested'),
+    // A second, validly signed record for the same order.
+    second_record_for_the_order_refused: await refusedFor(
+      await signTransactionRecord(
+        { ...record, timestamp: record.timestamp + 1, signers: [] } as AtribRecord,
+        AGENT_PRIVATE_KEY,
+      ),
+      'already_attested',
+    ),
   }
 }
 
@@ -695,10 +874,6 @@ async function startMerchant(): Promise<Merchant> {
         res.destroy()
         return
       }
-      if (err instanceof BadRequest) {
-        acpError(res, 400, 'invalid_request', 'invalid', err.message)
-        return
-      }
       // 5xx responses are never stored against an idempotency key (ACP §6.5).
       acpError(res, 500, 'processing_error', 'internal_error', String(err))
     })
@@ -721,7 +896,18 @@ async function startMerchant(): Promise<Merchant> {
     })
     const requestId = headerValue(req, 'request-id')
     if (requestId) res.setHeader('Request-Id', requestId)
-    if (headerValue(req, 'authorization') !== `Bearer ${MERCHANT_API_TOKEN}`) {
+    if (url.pathname === DISCOVERY_PATH && method === 'GET') {
+      // Discovery is public and does not vary per session.
+      send(res, 200, {
+        protocol: { name: 'acp', version: ACP_VERSION, supported_versions: [ACP_VERSION] },
+        api_base_url: `${baseUrl}${API_PREFIX}`,
+        transports: ['rest'],
+        capabilities: { services: ['checkout'], supported_currencies: ['usd'] },
+      })
+      return
+    }
+    const authorization = headerValue(req, 'authorization')
+    if (authorization !== `Bearer ${MERCHANT_API_TOKEN}`) {
       acpError(res, 401, 'invalid_request', 'unauthorized', 'A valid bearer token is required')
       return
     }
@@ -735,10 +921,22 @@ async function startMerchant(): Promise<Merchant> {
       })
       return
     }
-    const body = method === 'POST' ? parseJson((await readBody(req)).toString('utf8')) : undefined
+    const raw = method === 'POST' ? (await readBody(req)).toString('utf8') : ''
+    if (raw && !/^application\/json(?:;|$)/iu.test(headerValue(req, 'content-type') ?? '')) {
+      acpError(
+        res,
+        400,
+        'invalid_request',
+        'invalid_content_type',
+        'Content-Type: application/json is required on requests with a body',
+      )
+      return
+    }
+    const parsed = parseJson(raw)
 
-    // ACP §6: every POST needs an Idempotency-Key, scoped to the caller and
-    // the endpoint path. Equivalence is semantic JSON equality of the body.
+    // ACP §6: every POST needs an Idempotency-Key, scoped to the caller's
+    // credential and the endpoint path. Equivalence is semantic JSON equality
+    // of the body. Every answer below 500 from here on is stored and replayed.
     let reply = (status: number, response: unknown): void => send(res, status, response)
     if (method === 'POST') {
       const idempotencyKey = headerValue(req, 'idempotency-key')
@@ -752,9 +950,20 @@ async function startMerchant(): Promise<Merchant> {
         )
         return
       }
+      if (idempotencyKey.length > MAX_IDEMPOTENCY_KEY_LENGTH) {
+        acpError(
+          res,
+          400,
+          'invalid_request',
+          'invalid_idempotency_key',
+          `Idempotency-Key must be at most ${String(MAX_IDEMPOTENCY_KEY_LENGTH)} characters`,
+        )
+        return
+      }
       res.setHeader('Idempotency-Key', idempotencyKey)
-      const scope = `${MERCHANT_API_TOKEN} ${url.pathname} ${idempotencyKey}`
-      const fingerprint = jcs(body)
+      const scope = `${authorization} ${url.pathname} ${idempotencyKey}`
+      // An unparseable body is compared by its raw text.
+      const fingerprint = parsed.ok ? `json:${jcs(parsed.value)}` : `raw:${raw}`
       const stored = idempotent.get(scope)
       if (stored) {
         if (stored.bodyFingerprint !== fingerprint) {
@@ -779,32 +988,74 @@ async function startMerchant(): Promise<Merchant> {
       }
     }
 
-    const match = /^\/checkout_sessions(?:\/(cs_[a-z0-9]+))?(?:\/(complete|cancel))?$/u.exec(
-      url.pathname,
+    try {
+      if (!parsed.ok) throw new BadRequest('invalid_json', 'request body is not JSON')
+      route(req, method, url.pathname, parsed.value, reply)
+    } catch (err) {
+      if (!(err instanceof BadRequest)) throw err
+      reply(400, {
+        type: 'invalid_request',
+        code: err.code,
+        message: err.message,
+        ...(err.param ? { param: err.param } : {}),
+      })
+    }
+  }
+
+  function route(
+    req: IncomingMessage,
+    method: string,
+    pathname: string,
+    body: unknown,
+    reply: (status: number, response: unknown) => void,
+  ): void {
+    const fail = (status: number, code: string, message: string): void =>
+      reply(status, { type: 'invalid_request', code, message })
+    const match = /^\/api\/checkout_sessions(?:\/(cs_[a-z0-9]+))?(?:\/(complete|cancel))?$/u.exec(
+      pathname,
     )
     if (!match) {
-      acpError(res, 404, 'invalid_request', 'not_found', 'not found')
+      fail(404, 'not_found', 'not found')
       return
     }
     const [, id, action] = match
     if (!id) {
       if (action || method !== 'POST') {
-        acpError(res, 404, 'invalid_request', 'not_found', 'not found')
+        fail(404, 'not_found', 'not found')
         return
+      }
+      const create = asObject(body)
+      // ACP 2026-04-17: line_items, currency and capabilities are required.
+      for (const field of ['line_items', 'currency', 'capabilities'] as const) {
+        if (create[field] === undefined) {
+          throw new BadRequest('missing', `${field} is required`, `$.${field}`)
+        }
+      }
+      if (create['currency'] !== 'usd') {
+        throw new BadRequest('invalid', 'this merchant sells in usd only', '$.currency')
       }
       const session: CheckoutSession = {
         id: `cs_ref${String(nextId++).padStart(4, '0')}`,
         status: 'not_ready_for_payment',
-        itemIds: itemIdsOf(body),
+        currency: create['currency'],
+        itemIds: itemIdsOf(create['line_items']),
         atribContext: headerValue(req, 'x-atrib-context'),
       }
+      if (create['buyer'] !== undefined) session.buyer = asObject(create['buyer'], '$.buyer')
+      if (create['fulfillment_details'] !== undefined) {
+        session.fulfillmentDetails = asObject(
+          create['fulfillment_details'],
+          '$.fulfillment_details',
+        )
+      }
+      session.status = readiness(session)
       sessions.set(session.id, session)
       reply(201, sessionBody(session))
       return
     }
     const session = sessions.get(id)
     if (!session) {
-      acpError(res, 404, 'invalid_request', 'not_found', 'unknown checkout session')
+      fail(404, 'not_found', 'unknown checkout session')
       return
     }
     if (method === 'GET' && !action) {
@@ -812,32 +1063,20 @@ async function startMerchant(): Promise<Merchant> {
       return
     }
     if (method !== 'POST') {
-      acpError(res, 405, 'invalid_request', 'method_not_allowed', 'method not allowed')
-      return
-    }
-    if (action === 'cancel') {
-      if (session.status === 'completed' || session.status === 'canceled') {
-        acpError(
-          res,
-          405,
-          'invalid_request',
-          'invalid_state',
-          `Checkout session is ${session.status} and cannot be canceled`,
-        )
-        return
-      }
-      session.status = 'canceled'
-      reply(200, sessionBody(session))
+      fail(405, 'method_not_allowed', 'method not allowed')
       return
     }
     if (session.status === 'completed' || session.status === 'canceled') {
-      acpError(
-        res,
+      fail(
         405,
-        'invalid_request',
         'invalid_state',
-        `Checkout session is ${session.status} and cannot change`,
+        `Checkout session is ${session.status} and cannot ${action === 'cancel' ? 'be canceled' : 'change'}`,
       )
+      return
+    }
+    if (action === 'cancel') {
+      session.status = 'canceled'
+      reply(200, sessionBody(session))
       return
     }
     if (action === 'complete') {
@@ -855,36 +1094,62 @@ async function startMerchant(): Promise<Merchant> {
         )
         return
       }
-      const complete = (body ?? {}) as {
-        buyer?: typeof BUYER
+      const complete = asObject(body) as {
+        buyer?: unknown
         payment_data?: { handler_id?: string; instrument?: { credential?: { token?: unknown } } }
       }
       if (
         complete.payment_data?.handler_id !== PAYMENT_HANDLER_ID ||
         typeof complete.payment_data.instrument?.credential?.token !== 'string'
       ) {
-        throw new BadRequest('payment_data needs the advertised handler and a credential token')
+        throw new BadRequest(
+          'invalid',
+          'payment_data needs the advertised handler and a credential token',
+          '$.payment_data',
+        )
       }
-      if (complete.buyer) session.buyer = complete.buyer
+      if (complete.buyer !== undefined) session.buyer = asObject(complete.buyer, '$.buyer')
       // Complete MUST create an order (ACP §4.4).
       session.status = 'completed'
       session.orderId = `ord_ref${session.id.slice(-4)}`
       reply(200, sessionBody(session))
       return
     }
-    // Update: a partial change. Absent fields stay as they are.
-    const update = (body ?? {}) as {
-      line_items?: unknown
-      selected_fulfillment_options?: Array<{ option_id?: unknown }>
+    // Update is partial (ACP §6.2): an absent field stays as it is, and an
+    // explicit null clears it. Validate everything before changing anything.
+    const update = asObject(body)
+    const next: CheckoutSession = { ...session }
+    if (update['line_items'] !== undefined) next.itemIds = itemIdsOf(update['line_items'])
+    if (update['buyer'] !== undefined) {
+      if (update['buyer'] === null) delete next.buyer
+      else next.buyer = asObject(update['buyer'], '$.buyer')
     }
-    if (update.line_items !== undefined) session.itemIds = itemIdsOf(body)
-    const optionId = update.selected_fulfillment_options?.[0]?.option_id
-    if (optionId !== undefined) {
-      if (optionId !== 'ship_standard') throw new BadRequest('unknown fulfillment option')
-      session.selectedOptionId = optionId
+    if (update['fulfillment_details'] !== undefined) {
+      if (update['fulfillment_details'] === null) delete next.fulfillmentDetails
+      else {
+        next.fulfillmentDetails = asObject(update['fulfillment_details'], '$.fulfillment_details')
+      }
     }
-    session.status = session.selectedOptionId ? 'ready_for_payment' : 'not_ready_for_payment'
-    reply(200, sessionBody(session))
+    if (update['selected_fulfillment_options'] !== undefined) {
+      const selected = update['selected_fulfillment_options']
+      if (selected === null) delete next.selectedOptionId
+      else {
+        const optionId = Array.isArray(selected)
+          ? (selected[0] as { option_id?: unknown } | undefined)?.option_id
+          : undefined
+        if (optionId !== 'ship_standard') {
+          throw new BadRequest(
+            'invalid',
+            'unknown fulfillment option',
+            '$.selected_fulfillment_options[0].option_id',
+          )
+        }
+        next.selectedOptionId = optionId
+      }
+    }
+    next.status = readiness(next)
+    sessions.set(session.id, next)
+    reply(200, sessionBody(next))
   }
 
   async function counterSign(sessionId: string, record: AtribRecord): Promise<SignerEntry> {
@@ -935,11 +1200,20 @@ async function startMerchant(): Promise<Merchant> {
 
 const UNIT_AMOUNT = 2500
 const SHIPPING_AMOUNT = 500
+const TAX_RATE = 0.08
+
+/** ready_for_payment needs a fulfillment address and a selected option. */
+function readiness(session: CheckoutSession): CheckoutStatus {
+  return session.fulfillmentDetails && session.selectedOptionId
+    ? 'ready_for_payment'
+    : 'not_ready_for_payment'
+}
 
 function sessionBody(
   session: CheckoutSession,
   extraMessages: Array<Record<string, unknown>> = [],
 ): Record<string, unknown> {
+  const tax = Math.round(UNIT_AMOUNT * TAX_RATE)
   const lineItems = session.itemIds.map((itemId, index) => ({
     id: `li_${String(index + 1)}`,
     item: { id: itemId },
@@ -949,14 +1223,27 @@ function sessionBody(
     totals: [
       { type: 'items_base_amount', display_text: 'Base amount', amount: UNIT_AMOUNT },
       { type: 'subtotal', display_text: 'Subtotal', amount: UNIT_AMOUNT },
-      { type: 'total', display_text: 'Total', amount: UNIT_AMOUNT },
+      { type: 'tax', display_text: 'Tax', amount: tax },
+      { type: 'total', display_text: 'Total', amount: UNIT_AMOUNT + tax },
     ],
   }))
   const subtotal = lineItems.length * UNIT_AMOUNT
-  const tax = Math.round(subtotal * 0.08)
+  const totalTax = lineItems.length * tax
   const fulfillment = session.selectedOptionId ? SHIPPING_AMOUNT : 0
+  const open = session.status === 'not_ready_for_payment'
   const messages = [
-    ...(session.status === 'not_ready_for_payment'
+    ...(open && !session.fulfillmentDetails
+      ? [
+          {
+            type: 'error',
+            code: 'missing',
+            param: '$.fulfillment_details',
+            content_type: 'plain',
+            content: 'Add a shipping address',
+          },
+        ]
+      : []),
+    ...(open && !session.selectedOptionId
       ? [
           {
             type: 'error',
@@ -991,7 +1278,7 @@ function sessionBody(
       },
     },
     status: session.status,
-    currency: 'usd',
+    currency: session.currency,
     line_items: lineItems,
     fulfillment_options: [
       {
@@ -1001,6 +1288,7 @@ function sessionBody(
         totals: [{ type: 'total', display_text: 'Shipping', amount: SHIPPING_AMOUNT }],
       },
     ],
+    ...(session.fulfillmentDetails ? { fulfillment_details: session.fulfillmentDetails } : {}),
     ...(session.selectedOptionId
       ? {
           selected_fulfillment_options: [
@@ -1011,8 +1299,8 @@ function sessionBody(
     totals: [
       { type: 'subtotal', display_text: 'Subtotal', amount: subtotal },
       { type: 'fulfillment', display_text: 'Shipping', amount: fulfillment },
-      { type: 'tax', display_text: 'Tax', amount: tax },
-      { type: 'total', display_text: 'Total', amount: subtotal + fulfillment + tax },
+      { type: 'tax', display_text: 'Tax', amount: totalTax },
+      { type: 'total', display_text: 'Total', amount: subtotal + fulfillment + totalTax },
     ],
     messages,
     links: [
@@ -1032,16 +1320,32 @@ function sessionBody(
   }
 }
 
-function itemIdsOf(body: unknown): string[] {
-  const items = (body as { line_items?: unknown } | null)?.line_items
+function itemIdsOf(items: unknown): string[] {
   if (!Array.isArray(items) || items.length === 0) {
-    throw new BadRequest('line_items is required')
+    throw new BadRequest('missing', 'line_items needs at least one item', '$.line_items')
   }
-  return items.map((item) => {
+  return items.map((item, index) => {
     const id = (item as { id?: unknown } | null)?.id
-    if (typeof id !== 'string') throw new BadRequest('each line item needs an id')
+    if (typeof id !== 'string') {
+      throw new BadRequest(
+        'invalid',
+        'each line item needs an id',
+        `$.line_items[${String(index)}].id`,
+      )
+    }
     return id
   })
+}
+
+function asObject(value: unknown, param = '$'): Record<string, unknown> {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    throw new BadRequest('invalid', 'expected a JSON object', param)
+  }
+  return value as Record<string, unknown>
+}
+
+function unexpected(field: string): never {
+  throw new Error(`unexpected ${field} in the completed session`)
 }
 
 function permalinkOf(orderId: string): string {
@@ -1070,16 +1374,25 @@ async function readBody(req: IncomingMessage): Promise<Buffer> {
   return Buffer.concat(chunks)
 }
 
-function parseJson(text: string): unknown {
-  if (!text) return {}
+function parseJson(text: string): { ok: true; value: unknown } | { ok: false } {
+  if (!text) return { ok: true, value: {} }
   try {
-    return JSON.parse(text) as unknown
+    return { ok: true, value: JSON.parse(text) as unknown }
   } catch {
-    throw new BadRequest('request body is not JSON')
+    return { ok: false }
   }
 }
 
-class BadRequest extends Error {}
+/** A 400 the merchant answers with an ACP flat error. */
+class BadRequest extends Error {
+  constructor(
+    readonly code: string,
+    message: string,
+    readonly param?: string,
+  ) {
+    super(message)
+  }
+}
 
 type RefusalReason =
   | 'no_completed_checkout'

@@ -31,7 +31,7 @@
     {
       "item": "checkout request and response bodies",
       "public_binding": "steps[].response_hmac",
-      "reason": "Line items, totals, the address and the buyer stay outside the signed record and the packet."
+      "reason": "Line items, the address and the buyer stay outside the signed record and the packet. The packet publishes only the currency and the order total."
     }
   ],
   "safe_to_publish": [

@@ -2,20 +2,25 @@
 
 This packet shows one ACP 2026-04-17 checkout producing one signed,
 counter-signed atrib transaction record. A local merchant shaped after the
-ACP checkout API answers over HTTP. An agent creates, updates, retrieves and
-completes a checkout session with `@atrib/agent`, sending `X-atrib-Context`
-on every request with `Authorization`, `API-Version` and `Request-Id`, and an
-`Idempotency-Key` on every POST, as ACP uses them. When Complete returns `completed`, the
+ACP checkout API answers over HTTP. An agent reads the merchant's discovery
+document, then creates, updates, retrieves and completes a checkout session
+with `@atrib/agent`. It sends `X-atrib-Context` on every request, with
+`Authorization`, `API-Version` and `Request-Id` on every API request and an
+`Idempotency-Key` and JSON `Content-Type` on every POST, as ACP uses them.
+When Complete returns `completed`, the
 agent signs a Path 2 transaction record. The merchant checks that the record
 names its own order and the context it saw, then signs the same bytes. Probes
-then show the merchant enforcing ACP's idempotency, version and
-authorization rules on a second session, and refusing altered copies of the
-agent's record against the main session: another order, another context, a
-broken signature, and a second record for the same order.
+then show the merchant enforcing ACP's idempotency, version, authorization,
+content-type and required-field rules on a second session, clearing a field
+on an explicit `null`, and refusing to cancel that session once it is
+completed. Further probes offer the merchant altered copies of the agent's
+record against the main session (another order, another context, a broken
+signature) and a second, validly signed record for the same order, and it
+refuses each.
 
 The packet separates three layers:
 
-- **ACP surface:** the four checkout operations, the request headers, and the
+- **ACP surface:** discovery, the four checkout operations, the request headers, and the
   session status run `not_ready_for_payment`, `ready_for_payment`,
   `completed`.
 - **atrib surface:** context propagation, completion detection with no

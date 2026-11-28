@@ -7,12 +7,15 @@ checkout API answers over real HTTP. An agent drives the checkout session with
 own order and its signature, then counter-signs it once, so a verifier counts
 two trusted signers.
 
-| Step | Request                                 | Session status           | atrib                         |
-| ---- | --------------------------------------- | ------------------------ | ----------------------------- |
-| 1    | `POST /checkout_sessions`               | `not_ready_for_payment`  | no record                     |
-| 2    | `POST /checkout_sessions/{id}`          | `ready_for_payment`      | no record                     |
-| 3    | `GET /checkout_sessions/{id}`           | `ready_for_payment`      | no record                     |
-| 4    | `POST /checkout_sessions/{id}/complete` | `completed` with `order` | one Path 2 transaction record |
+| Step | Request                                      | Session status           | atrib                         |
+| ---- | -------------------------------------------- | ------------------------ | ----------------------------- |
+| 1    | `GET /.well-known/acp.json`                  | none                     | no record                     |
+| 2    | `POST {api}/checkout_sessions`               | `not_ready_for_payment`  | no record                     |
+| 3    | `POST {api}/checkout_sessions/{id}`          | `ready_for_payment`      | no record                     |
+| 4    | `GET {api}/checkout_sessions/{id}`           | `ready_for_payment`      | no record                     |
+| 5    | `POST {api}/checkout_sessions/{id}/complete` | `completed` with `order` | one Path 2 transaction record |
+
+`{api}` is the `api_base_url` the merchant's discovery document names.
 
 What it shows:
 
@@ -20,24 +23,34 @@ What it shows:
   with the session's `context_id` ([spec §1.5.3.1](../../../../atrib-spec.md#1531-context-id-header-x-atrib-context);
   [payments profile §2.1](../../../../docs/payments-profile.md#21-acp-agentic-commerce-protocol)),
   along with `traceparent` and `baggage`, and the merchant records what it
-  received. ACP has no free-form request metadata, so the header is the
-  channel.
-- **ACP request rules.** Every request carries `Authorization`, `API-Version`
-  and `Request-Id`, and every POST an `Idempotency-Key`, which the merchant
-  echoes. Updates are partial: fields the agent leaves out stay as they are.
-  After the agent's run, probes on a second session show the merchant
-  replaying a duplicate request with `Idempotent-Replayed: true` (a body with
-  its keys in another order counts as the same request), refusing a reused key
-  with a different body (422 `idempotency_conflict`), a POST with no key (400
-  `idempotency_key_required`), a request with no `API-Version` (400 with
-  `supported_versions`) and one with no bearer token (401), and refusing to
-  cancel a completed session (405).
+  received. Create accepts a free-form `metadata` object, but update and
+  complete do not, so the header is the channel that reaches every request.
+- **ACP request rules.** Discovery is public. Every API request carries
+  `Authorization`, `API-Version` and `Request-Id`, and every POST an
+  `Idempotency-Key`, which the merchant echoes, and a JSON `Content-Type`.
+  Create carries the required `line_items`, `currency` and `capabilities`.
+  Updates are partial: fields the agent leaves out stay as they are, and an
+  explicit `null` clears one. After the agent's run, probes on a second
+  session show the merchant:
+  - replaying a duplicate request with `Idempotent-Replayed: true` (a body
+    with its keys in another order counts as the same request)
+  - refusing a reused key with a different body (422 `idempotency_conflict`)
+  - storing a 400 against its key like a success: the corrected body under
+    the same key gets 422, and the bad body replays the stored 400
+  - refusing a POST with no key (400 `idempotency_key_required`) or a key
+    over 255 characters
+  - refusing a request with no `API-Version` (400 with `supported_versions`),
+    one with no bearer token (401), a body sent as `text/plain`, and a create
+    without `capabilities`
+  - clearing the selected fulfillment option on an explicit `null`
+  - refusing to cancel the session once it is completed (405 `invalid_state`)
 - **The completion response is the transaction.** ACP completes
   synchronously, so the agent signs nothing on create, update or retrieve and
   one record when Complete returns `completed` with an `order`.
 - **ACP, not UCP.** The completion body is detected as ACP because it has no
   `ucp.version` envelope; the same body with one is detected as UCP. An
-  `order_create` webhook whose order is only `created` is not a transaction.
+  `order_create` webhook counts only once its order is `completed`: the same
+  webhook with the order `created` is not a transaction.
 - **The record commits to the order.** `content_id` is derived from the
   order's `permalink_url` with tool name `checkout` ([payments profile §3](../../../../docs/payments-profile.md#3-sdk-transaction-detection), Path 2).
   Amounts, items and buyer details stay outside the signed record. The
@@ -47,8 +60,9 @@ What it shows:
   that the record's `content_id` names its own order permalink and that its
   `context_id` matches the `X-atrib-Context` it saw, that the agent's
   signature verifies, and that it has not attested this order before. Probes
-  offer it altered copies of the agent's record and check that each is
-  refused for its specific reason. It then signs the agent's
+  offer it altered copies of the agent's record and a second, validly signed
+  record for the same order, and check that each is refused for its specific
+  reason. It then signs the agent's
   transaction bytes with `signTransactionAttestation`. `verifyRecord` with
   both keys in `trustedCreatorKeys` reports two valid, trusted signers and no
   Sybil signal. Two negative controls check the other side: with the merchant
@@ -89,8 +103,9 @@ pnpm exec tsx examples/acp-checkout-reference/acp-checkout-reference.ts \
   over plain HTTP on 127.0.0.1, where ACP requires TLS 1.3, it neither signs
   nor verifies request signatures, and no payment handler or PSP runs. The
   handler is a placeholder in the merchant's own namespace.
-- ACP discovery (`/.well-known/acp.json`) is still a proposal, so the agent
-  is given the merchant's base URL.
+- Discovery is in the 2026-04-17 release, though its RFC is still marked as
+  a proposal. The agent is given the merchant's origin and reads the API base
+  URL from discovery.
 - The agent signs a transaction for every completed checkout it reads. A
   retried Complete with the same `Idempotency-Key` replays the stored
   completion, and Retrieve returns the completed session, so a platform that

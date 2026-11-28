@@ -10,6 +10,7 @@
   },
   "open_protocol_surface": {
     "operations": [
+      "GET /.well-known/acp.json",
       "POST /checkout_sessions",
       "POST /checkout_sessions/{id}",
       "GET /checkout_sessions/{id}",
@@ -18,6 +19,7 @@
     "required_headers": [
       "Authorization",
       "API-Version",
+      "Content-Type",
       "Idempotency-Key"
     ],
     "idempotency_keys_sent": 3,
@@ -27,7 +29,7 @@
       "ready_for_payment",
       "completed"
     ],
-    "acp_requests": 4,
+    "acp_requests": 5,
     "atrib_policy_lookups": 2
   },
   "atrib_product_surface": {
@@ -39,6 +41,18 @@
   },
   "steps": [
     {
+      "operation": "discover",
+      "method": "GET",
+      "path": "/.well-known/acp.json",
+      "http_status": 200,
+      "checkout_status": null,
+      "order_present": false,
+      "detected_protocol": null,
+      "atrib_context_sent": true,
+      "idempotency_key_echoed": null,
+      "response_hmac": "hmac-sha256:8a176ed839719e0cc1f4f61e03849a68ed394ab9a31a26dd7e8994f903c1ccf3"
+    },
+    {
       "operation": "create",
       "method": "POST",
       "path": "/checkout_sessions",
@@ -48,7 +62,7 @@
       "detected_protocol": null,
       "atrib_context_sent": true,
       "idempotency_key_echoed": true,
-      "response_hmac": "hmac-sha256:19c89d08f2b4430e40d31ec0a53552f091660dd66fa809c290e405fd5b70459d"
+      "response_hmac": "hmac-sha256:4f3f895ff6f1b504a3307c76f529bf68be40996af0a4a950325d5f10b4e9c79c"
     },
     {
       "operation": "update",
@@ -60,7 +74,7 @@
       "detected_protocol": null,
       "atrib_context_sent": true,
       "idempotency_key_echoed": true,
-      "response_hmac": "hmac-sha256:020e6eed50f9961b8eaa4de7ef97e16b225db86eb8da3074181d99936e250695"
+      "response_hmac": "hmac-sha256:9443d8fa45b982a1b083b0e353c347c800c3f319d23c3e96d44ba911dbc32142"
     },
     {
       "operation": "retrieve",
@@ -71,8 +85,8 @@
       "order_present": false,
       "detected_protocol": null,
       "atrib_context_sent": true,
-      "idempotency_key_echoed": true,
-      "response_hmac": "hmac-sha256:020e6eed50f9961b8eaa4de7ef97e16b225db86eb8da3074181d99936e250695"
+      "idempotency_key_echoed": null,
+      "response_hmac": "hmac-sha256:9443d8fa45b982a1b083b0e353c347c800c3f319d23c3e96d44ba911dbc32142"
     },
     {
       "operation": "complete",
@@ -84,7 +98,7 @@
       "detected_protocol": "ACP",
       "atrib_context_sent": true,
       "idempotency_key_echoed": true,
-      "response_hmac": "hmac-sha256:20a572489cd60a7b98d50dc9fb0e3e917680ecb3001b37af1d6658bb05920835"
+      "response_hmac": "hmac-sha256:965bf8e154a935b85c2c24d1f64629f4ed876c6c138140ff2f821e40b53a979f"
     }
   ],
   "signed_records": {
@@ -114,9 +128,14 @@
   "merchant_checks": {
     "idempotent_replay_returns_stored_result": true,
     "reused_key_with_different_body_refused": true,
+    "stored_refusal_replayed_for_same_key": true,
     "missing_idempotency_key_refused": true,
+    "oversized_idempotency_key_refused": true,
     "missing_api_version_refused": true,
     "missing_authorization_refused": true,
+    "non_json_content_type_refused": true,
+    "create_without_capabilities_refused": true,
+    "explicit_null_clears_a_field": true,
     "cancel_after_completion_refused": true,
     "record_with_other_content_id_refused": true,
     "record_with_other_context_id_refused": true,
@@ -140,7 +159,7 @@
     "no_record_before_completion": true,
     "completion_response_detected_as_acp": true,
     "same_body_with_ucp_envelope_detected_as_ucp": true,
-    "order_create_webhook_with_status_created_not_a_transaction": true,
+    "order_webhook_counts_only_when_completed": true,
     "merchant_enforces_acp_request_rules": true,
     "merchant_checked_record_before_signing": true,
     "counterparty_attested_same_transaction_bytes": true,
