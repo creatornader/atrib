@@ -19,6 +19,7 @@
     "required_headers": [
       "UCP-Agent"
     ],
+    "idempotency_keys_sent": 3,
     "statuses_observed": [
       "incomplete",
       "ready_for_complete",
@@ -45,7 +46,7 @@
       "order_present": false,
       "detected_protocol": null,
       "atrib_context_sent": true,
-      "response_hash": "sha256:7f4227f0488c9e1bab55deeb713b46dfde4c6a2045bee4f3cb0941bb8da8578f"
+      "response_hmac": "hmac-sha256:ee03958cfad90661529ea253a54e4d5ad2fa9980005b2f9af4e907e49964d66f"
     },
     {
       "operation": "create",
@@ -56,7 +57,7 @@
       "order_present": false,
       "detected_protocol": null,
       "atrib_context_sent": true,
-      "response_hash": "sha256:82bbba5b35abe2d887f4bab45d3782d9cef6a1b67decf0d9cd2758167a5b6a53"
+      "response_hmac": "hmac-sha256:affa6f8f19e780ce1d4d1ab02d9fe1112afaa1c3beab3396e849cc09e14c2ef5"
     },
     {
       "operation": "update",
@@ -67,7 +68,7 @@
       "order_present": false,
       "detected_protocol": null,
       "atrib_context_sent": true,
-      "response_hash": "sha256:da57e67dae5845bb7939cce5e71793e74e9ba468444a3f83042b1d1352dcf312"
+      "response_hmac": "hmac-sha256:dbbeade18f5d6420cb570adfa73275feb63931fbd5e346150b8e089bdb518ee9"
     },
     {
       "operation": "complete",
@@ -78,7 +79,7 @@
       "order_present": false,
       "detected_protocol": null,
       "atrib_context_sent": true,
-      "response_hash": "sha256:890493e81be54b3c9e004a902f93917c908e0de71740ef5e38d7fc4e00ab6aab"
+      "response_hmac": "hmac-sha256:7341cb8b3f1905a6053badf81778350dfdde44834127594fb5942c0a56c6a0f9"
     },
     {
       "operation": "get",
@@ -89,7 +90,7 @@
       "order_present": true,
       "detected_protocol": "UCP",
       "atrib_context_sent": true,
-      "response_hash": "sha256:ab402ba06d2beb54058e85ce0c5dc3c9374a236f794fd7973059c478469f12a6"
+      "response_hmac": "hmac-sha256:30dda7be175a0bb73d0acfee6ece16e2e9904942c2853eadf12a4a01ffc818f5"
     }
   ],
   "signed_records": {
@@ -100,6 +101,7 @@
     "transaction_context_matches_session": true,
     "transaction_warning_recorded": true,
     "transaction_records_signed": 1,
+    "business_checked_record_before_signing": true,
     "agent_signer_count": 1,
     "counterparty_attested_signer_count": 2,
     "verifier": {
@@ -110,14 +112,19 @@
       "cross_attestation_missing": false,
       "cross_attestation_signers_trusted": 2,
       "cross_attestation_sybil_suspected": false
+    },
+    "negative_controls": {
+      "business_key_untrusted_sybil_suspected": true,
+      "agent_signature_alone_cross_attestation_missing": true
     }
   },
   "checkout_facts": {
-    "checkout_id_hash": "sha256:743546432db59d3bbae600cba027debe0082ce2d649360d2357a9d521ecbe180",
-    "order_id_hash": "sha256:210313fd1e2f3de693631e7be6fbfbda736e372b95ad6f75a9483b9eb7c515e2",
-    "order_permalink_hash": "sha256:5984b12ea37e36a6e2294da7f59d415b34c740344def87e7ec9b641888836882",
-    "buyer_hash": "sha256:279bede8beac60068c220c8f58d34fe1db7ddbacaec50daf739a83485591f9da",
-    "payment_instrument_hash": "sha256:9f4cdc4c87b8c54b71a2a1767b111f3c46dfa810f277ead4ce08b0591cb44aa7",
+    "commitment_scheme": "hmac-sha256",
+    "checkout_id_hmac": "hmac-sha256:2ae9c61311f03897b5d1d86917532b189b9e00d5f33668e58c1d3cceacad5dfa",
+    "order_id_hmac": "hmac-sha256:e951ac0958884b8792a542735df8add52211ae67f7f16547a42a300ea5122bd1",
+    "order_permalink_hmac": "hmac-sha256:fbd6a525b899ecedaa02cef4c9f59e92d3573fe75e28342e78cc8f625a256155",
+    "buyer_hmac": "hmac-sha256:923a95ff134377fdef6dabbd1832310f27e3bcbcbce4c2725202a1d113bae5cd",
+    "payment_instrument_hmac": "hmac-sha256:97ca43034f4f45b1029d30c6739deb04a913609effb6433a6b872ee5cb8a27b6",
     "currency": "USD",
     "total_minor_units": 5400
   },
@@ -129,8 +136,10 @@
     "completed_checkout_detected_as_ucp": true,
     "same_body_without_ucp_envelope_detected_as_acp": true,
     "one_transaction_record_signed": true,
+    "business_checked_record_before_signing": true,
     "counterparty_attested_same_transaction_bytes": true,
-    "verifier_counts_two_trusted_signers": true
+    "verifier_counts_two_trusted_signers": true,
+    "verifier_flags_untrusted_and_missing_counterparty": true
   },
   "privacy": {
     "raw_buyer_details_omitted": true,
@@ -138,9 +147,11 @@
     "raw_checkout_bodies_omitted": true
   },
   "caveats": [
-    "The business is a local reference server that follows the UCP v2026-08-25 REST examples; it is not a UCP conformance test.",
+    "The business is a local reference server shaped after the UCP v2026-08-25 REST binding. It is not a UCP conformance test: it runs over plain HTTP on 127.0.0.1, where the binding requires HTTPS with TLS 1.3, and it does not sign messages.",
     "No payment handler runs and no funds move. The instrument and buyer are placeholders.",
-    "The business counter-signs in process. UCP defines no channel for returning an atrib attestation, so a real integration chooses its own.",
+    "The business counter-signs in process, after checking that the record names its own order permalink and the context it saw. UCP defines no channel for returning an atrib attestation, so a real integration chooses its own.",
+    "The agent signs a transaction for every completed checkout it reads, so a platform that reads a completed checkout twice signs two records for one order. This run reads it once.",
+    "Commitments use HMAC-SHA256 under a fixed key in the example source, so they hide nothing from someone holding the source. A real integration keeps the key private.",
     "The transaction record commits to the order permalink through content_id. Amounts, items and buyer details stay outside the signed record."
   ]
 }

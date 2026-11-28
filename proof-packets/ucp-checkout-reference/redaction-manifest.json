@@ -5,32 +5,33 @@
   "redactions": [
     {
       "item": "buyer email and name",
-      "public_binding": "checkout_facts.buyer_hash",
-      "reason": "The proof binds the buyer without publishing personal details."
+      "public_binding": "checkout_facts.buyer_hmac",
+      "reason": "The packet commits to the buyer with HMAC-SHA256 (spec §8.3) instead of publishing personal details. An unkeyed hash of an email can be reversed by guessing, so the commitment is keyed."
     },
     {
       "item": "payment instrument credential",
-      "public_binding": "checkout_facts.payment_instrument_hash",
+      "public_binding": "checkout_facts.payment_instrument_hmac",
       "reason": "Payment credentials never belong in a public artifact."
     },
     {
       "item": "checkout and order identifiers and the order permalink",
-      "public_binding": "checkout_facts.checkout_id_hash, checkout_facts.order_id_hash and checkout_facts.order_permalink_hash",
+      "public_binding": "checkout_facts.checkout_id_hmac, checkout_facts.order_id_hmac and checkout_facts.order_permalink_hmac",
       "reason": "The record's content_id already commits to the permalink; the packet needs no raw identifiers."
     },
     {
       "item": "checkout request and response bodies",
-      "public_binding": "steps[].response_hash",
-      "reason": "Line items and totals stay outside the signed record and the packet."
+      "public_binding": "steps[].response_hmac",
+      "reason": "Line items, totals and the buyer stay outside the signed record and the packet."
     }
   ],
   "safe_to_publish": [
-    "record hashes",
+    "record hashes and HMAC commitments",
     "checkout status sequence",
     "detected protocol per step",
     "currency and order total",
     "verifier output",
     "proof booleans",
     "package and protocol surface names"
-  ]
+  ],
+  "commitment_key": "The reference run uses a fixed HMAC key from the example source so the packet is reproducible. Anyone holding the source can test guesses against these commitments, which is acceptable only because the data are placeholders. A real integration keeps the key private."
 }
