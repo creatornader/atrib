@@ -4,7 +4,8 @@ One checkout through the Universal Commerce Protocol, signed end to end. A
 local business shaped after the [UCP v2026-08-25](https://github.com/Universal-Commerce-Protocol/ucp/releases/tag/v2026-08-25)
 REST checkout binding answers over real HTTP. An agent drives the checkout with
 `@atrib/agent`. The business checks the agent's transaction record against its
-own order, then counter-signs it, so a verifier counts two trusted signers.
+own order and its signature, then counter-signs it once, so a verifier counts
+two trusted signers.
 
 | Step | Request                                  | Checkout status                    | atrib                         |
 | ---- | ---------------------------------------- | ---------------------------------- | ----------------------------- |
@@ -25,10 +26,12 @@ What it shows:
   `Request-Id`, and Create, Update and Complete each carry a UUID
   `Idempotency-Key`, as the UCP REST OpenAPI requires. Update Checkout sends
   the whole resource, because UCP treats it as a full replacement. Checkout
-  calls go to the endpoint the profile names. After the agent's run, a set of
-  probes on a second checkout shows the business replaying a duplicate key,
-  refusing a reused key with a different body (409) or a missing one (400),
-  and leaving a checkout unchanged when it is updated during
+  calls go to the endpoint the profile names. After the agent's run, probes on
+  a second checkout show the business replaying a duplicate key, refusing a
+  reused key with different body bytes (409), including the same Update key
+  on another checkout, refusing a missing or malformed key or a missing
+  `Request-Id` (400), treating the same key from another platform as a
+  different key, and leaving a checkout unchanged when it is updated during
   `complete_in_progress`.
 - **Only a completed checkout is a transaction.** UCP's asynchronous
   `complete_in_progress` carries no order, so the agent signs nothing until Get
@@ -43,8 +46,10 @@ What it shows:
   confirm it; it binds the order, it does not hide it.
 - **Two signers over the same bytes.** Before signing, the business checks
   that the record's `content_id` names its own order permalink and that its
-  `context_id` matches the `X-atrib-Context` it saw, and the probes show it
-  refusing a record that differs in either. It then signs the agent's
+  `context_id` matches the `X-atrib-Context` it saw, that the agent's
+  signature verifies, and that it has not attested this order before. Probes
+  offer it altered copies of the agent's record and check that each is
+  refused for its specific reason. It then signs the agent's
   transaction bytes with `signTransactionAttestation`. `verifyRecord` with
   both keys in `trustedCreatorKeys` reports two valid, trusted signers and no
   Sybil signal. Two negative controls check the other side: with the business
@@ -91,6 +96,10 @@ pnpm exec tsx examples/ucp-checkout-reference/ucp-checkout-reference.ts \
   platform that reads a completed checkout twice signs two records for one
   order. This run reads it once. A platform should stop reading once it has
   the order, until the agent deduplicates by order.
+- The business cannot tell which key belongs to the platform's agent, so
+  anyone who saw the `X-atrib-Context` header and can guess the permalink
+  could get the first record for an order counter-signed. A real business
+  would learn the agent's key out of band, for example from a directory.
 - The log holds the agent-signed record. Adding the business signer changes
   the record hash, so the counter-signed record, whose hash the packet prints
   separately, would be its own submission. This example does not submit it.

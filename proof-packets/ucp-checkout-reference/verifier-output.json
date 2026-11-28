@@ -123,9 +123,15 @@
     "idempotent_replay_returns_stored_result": true,
     "reused_key_with_different_body_refused": true,
     "missing_idempotency_key_refused": true,
+    "malformed_idempotency_key_refused": true,
+    "missing_request_id_refused": true,
+    "key_reused_on_another_checkout_refused": true,
+    "keys_scoped_per_platform": true,
     "update_during_complete_in_progress_refused": true,
     "record_with_other_content_id_refused": true,
-    "record_with_other_context_id_refused": true
+    "record_with_other_context_id_refused": true,
+    "record_with_broken_agent_signature_refused": true,
+    "second_record_for_the_order_refused": true
   },
   "checkout_facts": {
     "commitment_scheme": "hmac-sha256",

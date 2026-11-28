@@ -116,17 +116,24 @@ export interface UcpCheckoutStep {
 }
 
 /**
- * Probes the business answers after the main flow, on a second checkout the
- * agent never touches. They exercise UCP request rules and the business's
- * checks before it counter-signs.
+ * Probes the business answers after the main flow. The request-rule probes
+ * run on a second checkout the agent never touches; the record probes offer
+ * altered copies of the agent's record against the main checkout. Each
+ * checks the specific refusal, not just that something failed.
  */
 export interface BusinessChecks {
   idempotent_replay_returns_stored_result: boolean
   reused_key_with_different_body_refused: boolean
   missing_idempotency_key_refused: boolean
+  malformed_idempotency_key_refused: boolean
+  missing_request_id_refused: boolean
+  key_reused_on_another_checkout_refused: boolean
+  keys_scoped_per_platform: boolean
   update_during_complete_in_progress_refused: boolean
   record_with_other_content_id_refused: boolean
   record_with_other_context_id_refused: boolean
+  record_with_broken_agent_signature_refused: boolean
+  second_record_for_the_order_refused: boolean
 }
 
 export interface UcpCheckoutReferenceResult {
@@ -425,11 +432,17 @@ export async function runUcpCheckoutReference(): Promise<UcpCheckoutReferenceRes
         businessChecks.idempotent_replay_returns_stored_result &&
         businessChecks.reused_key_with_different_body_refused &&
         businessChecks.missing_idempotency_key_refused &&
+        businessChecks.malformed_idempotency_key_refused &&
+        businessChecks.missing_request_id_refused &&
+        businessChecks.key_reused_on_another_checkout_refused &&
+        businessChecks.keys_scoped_per_platform &&
         businessChecks.update_during_complete_in_progress_refused,
       business_checked_record_before_signing:
         business.counterSigned.includes(checkoutId) &&
         businessChecks.record_with_other_content_id_refused &&
-        businessChecks.record_with_other_context_id_refused,
+        businessChecks.record_with_other_context_id_refused &&
+        businessChecks.record_with_broken_agent_signature_refused &&
+        businessChecks.second_record_for_the_order_refused,
       counterparty_attested_same_transaction_bytes:
         (crossAttestation?.signers_valid ?? 0) === 2 && verification.signatureOk,
       verifier_counts_two_trusted_signers:
@@ -548,12 +561,15 @@ async function probeBusiness(
     path: string,
     body: unknown,
     idempotencyKey: string | null,
+    options: { requestId?: boolean; profile?: string } = {},
   ): Promise<{ status: number; json: Record<string, unknown> }> => {
     const response = await fetch(`${endpoint}${path}`, {
       method,
       headers: {
-        'UCP-Agent': `profile="${PLATFORM_PROFILE}"`,
-        'Request-Id': referenceUuid(`probe-request-${String(++probe)}`),
+        'UCP-Agent': `profile="${options.profile ?? PLATFORM_PROFILE}"`,
+        ...(options.requestId === false
+          ? {}
+          : { 'Request-Id': referenceUuid(`probe-request-${String(++probe)}`) }),
         ...(idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {}),
         ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
       },
@@ -563,6 +579,7 @@ async function probeBusiness(
   }
   const lineItems: LineItemInput[] = [{ item: { id: 'item_123' }, quantity: 1 }]
   const createKey = referenceUuid('probe-create')
+  const updateKey = referenceUuid('probe-update-1')
 
   const first = await request('POST', '/checkout-sessions', { line_items: lineItems }, createKey)
   const replay = await request('POST', '/checkout-sessions', { line_items: lineItems }, createKey)
@@ -572,14 +589,39 @@ async function probeBusiness(
     { line_items: [{ item: { id: 'item_123' }, quantity: 3 }] },
     createKey,
   )
+  // The same key from another platform is a different client's key.
+  const otherPlatform = await request(
+    'POST',
+    '/checkout-sessions',
+    { line_items: lineItems },
+    createKey,
+    { profile: 'https://other-platform.example/.well-known/ucp' },
+  )
   const noKey = await request('POST', '/checkout-sessions', { line_items: lineItems }, null)
+  const badKey = await request(
+    'POST',
+    '/checkout-sessions',
+    { line_items: lineItems },
+    'not-a-uuid',
+  )
+  const noRequestId = await request('GET', `/checkout-sessions/${checkoutId}`, undefined, null, {
+    requestId: false,
+  })
 
   const probeId = String(first.json['id'])
   await request(
     'PUT',
     `/checkout-sessions/${probeId}`,
     { line_items: lineItems, buyer: BUYER },
-    referenceUuid('probe-update-1'),
+    updateKey,
+  )
+  // Keys are unique per operation type, so the same Update key on another
+  // checkout with another body is a reused key.
+  const crossCheckout = await request(
+    'PUT',
+    `/checkout-sessions/${checkoutId}`,
+    { line_items: [{ item: { id: 'item_456' }, quantity: 1 }] },
+    updateKey,
   )
   await request(
     'POST',
@@ -595,30 +637,50 @@ async function probeBusiness(
   )
   const lateMessages = (lateUpdate.json['messages'] ?? []) as Array<{ code?: string }>
 
-  const refuses = async (altered: AtribRecord): Promise<boolean> =>
+  // Each record probe expects one specific refusal, so a check that fails
+  // for another reason does not count.
+  const refusedFor = async (altered: AtribRecord, reason: RefusalReason): Promise<boolean> =>
     business.counterSign(checkoutId, altered).then(
       () => false,
-      () => true,
+      (err: unknown) => err instanceof AttestationRefused && err.reason === reason,
     )
 
   return {
     idempotent_replay_returns_stored_result:
       first.status === 201 && replay.status === 201 && replay.json['id'] === first.json['id'],
-    reused_key_with_different_body_refused: conflict.status === 409,
-    missing_idempotency_key_refused: noKey.status === 400,
+    reused_key_with_different_body_refused:
+      conflict.status === 409 && conflict.json['code'] === 'idempotency_conflict',
+    missing_idempotency_key_refused:
+      noKey.status === 400 && noKey.json['code'] === 'idempotency_key_required',
+    malformed_idempotency_key_refused:
+      badKey.status === 400 && badKey.json['code'] === 'idempotency_key_invalid',
+    missing_request_id_refused:
+      noRequestId.status === 400 && noRequestId.json['code'] === 'request_id_required',
+    key_reused_on_another_checkout_refused:
+      crossCheckout.status === 409 && crossCheckout.json['code'] === 'idempotency_conflict',
+    keys_scoped_per_platform:
+      otherPlatform.status === 201 && otherPlatform.json['id'] !== first.json['id'],
     update_during_complete_in_progress_refused:
       lateUpdate.status === 200 &&
       lateUpdate.json['status'] === 'complete_in_progress' &&
       lateUpdate.json['buyer'] !== undefined &&
       lateMessages.some((message) => message.code === 'invalid_state'),
-    record_with_other_content_id_refused: await refuses({
-      ...record,
-      content_id: computeContentId(`${BUSINESS_SITE}/orders/ord_other`, 'checkout'),
-    } as AtribRecord),
-    record_with_other_context_id_refused: await refuses({
-      ...record,
-      context_id: '0'.repeat(32),
-    } as AtribRecord),
+    record_with_other_content_id_refused: await refusedFor(
+      {
+        ...record,
+        content_id: computeContentId(`${BUSINESS_SITE}/orders/ord_other`, 'checkout'),
+      } as AtribRecord,
+      'content_id_mismatch',
+    ),
+    record_with_other_context_id_refused: await refusedFor(
+      { ...record, context_id: '0'.repeat(32) } as AtribRecord,
+      'context_id_mismatch',
+    ),
+    record_with_broken_agent_signature_refused: await refusedFor(
+      { ...record, timestamp: record.timestamp + 1 } as AtribRecord,
+      'agent_signature_invalid',
+    ),
+    second_record_for_the_order_refused: await refusedFor(record, 'already_attested'),
   }
 }
 
@@ -639,7 +701,8 @@ async function startBusiness(): Promise<Business> {
   const sessions = new Map<string, CheckoutSession>()
   const log: BusinessLog = { policyLookups: 0, requests: [] }
   const counterSigned: string[] = []
-  const idempotent = new Map<string, { body: string; status: number; response: unknown }>()
+  const attestedOrders = new Set<string>()
+  const idempotent = new Map<string, { bodyHash: string; status: number; response: unknown }>()
   let nextId = 1
   let baseUrl = ''
 
@@ -682,24 +745,37 @@ async function startBusiness(): Promise<Business> {
       return
     }
     const requestId = headerValue(req, 'request-id')
-    if (!requestId || !UUID.test(requestId)) {
-      protocolError(res, 400, 'invalid_request', 'Request-Id must be a UUID')
+    if (!requestId) {
+      protocolError(res, 400, 'request_id_required', 'Request-Id header is required')
       return
     }
-    const rawBody = method === 'GET' ? '' : await readBody(req)
-    const body = method === 'GET' ? undefined : parseJson(rawBody)
-    // rest.md Idempotency-Key: required on state changes; replay the stored
-    // result for a duplicate key with the same body, and refuse a reused key
-    // with a different body.
+    if (!UUID.test(requestId)) {
+      protocolError(res, 400, 'request_id_invalid', 'Request-Id must be a UUID')
+      return
+    }
+    const rawBody = method === 'GET' ? Buffer.alloc(0) : await readBody(req)
+    const body = method === 'GET' ? undefined : parseJson(rawBody.toString('utf8'))
+    // Idempotency-Key (rest.md; signatures.md replay protection): required on
+    // state changes and unique per client and operation type. A duplicate
+    // with the same body bytes replays the stored result; a reused key with
+    // other bytes is refused.
     const idempotencyKey = method === 'GET' ? null : headerValue(req, 'idempotency-key')
-    if (method !== 'GET' && (!idempotencyKey || !UUID.test(idempotencyKey))) {
-      protocolError(res, 400, 'invalid_request', 'Idempotency-Key must be a UUID')
+    if (method !== 'GET' && !idempotencyKey) {
+      protocolError(res, 400, 'idempotency_key_required', 'Idempotency-Key header is required')
       return
     }
-    const replayKey = idempotencyKey ? `${method} ${url.pathname} ${idempotencyKey}` : null
+    if (idempotencyKey && !UUID.test(idempotencyKey)) {
+      protocolError(res, 400, 'idempotency_key_invalid', 'Idempotency-Key must be a UUID')
+      return
+    }
+    const operation = `${method} ${url.pathname.replace(/chk_[a-z0-9]+/u, '{id}')}`
+    const replayKey = idempotencyKey
+      ? `${headerValue(req, 'ucp-agent') ?? ''} ${operation} ${idempotencyKey}`
+      : null
+    const bodyHash = createHash('sha256').update(rawBody).digest('hex')
     const stored = replayKey ? idempotent.get(replayKey) : undefined
     if (stored) {
-      if (stored.body !== rawBody) {
+      if (stored.bodyHash !== bodyHash) {
         protocolError(
           res,
           409,
@@ -712,7 +788,7 @@ async function startBusiness(): Promise<Business> {
       return
     }
     const reply = (status: number, response: unknown): void => {
-      if (replayKey) idempotent.set(replayKey, { body: rawBody, status, response })
+      if (replayKey) idempotent.set(replayKey, { bodyHash, status, response })
       send(res, status, response)
     }
     const match = /^\/checkout-sessions(?:\/(chk_[a-z0-9]+))?(\/complete)?$/u.exec(url.pathname)
@@ -790,21 +866,29 @@ async function startBusiness(): Promise<Business> {
 
   async function counterSign(checkoutId: string, record: AtribRecord): Promise<SignerEntry> {
     // The business signs only a record that describes its own completed order
-    // in the context it saw on the checkout's requests.
+    // in the context it saw on the checkout's requests, under a valid agent
+    // signature, and only once per order.
     const session = sessions.get(checkoutId)
     if (!session || session.status !== 'completed' || !session.orderId) {
-      throw new Error('business: no completed checkout to attest')
+      throw new AttestationRefused('no_completed_checkout')
     }
     if (record.event_type !== TRANSACTION_EVENT_TYPE) {
-      throw new Error('business: not a transaction record')
+      throw new AttestationRefused('not_a_transaction')
     }
     if (record.content_id !== computeContentId(permalinkOf(session.orderId), 'checkout')) {
-      throw new Error('business: content_id does not name this order')
+      throw new AttestationRefused('content_id_mismatch')
     }
     if (record.context_id !== session.atribContext) {
-      throw new Error('business: context_id differs from the checkout requests')
+      throw new AttestationRefused('context_id_mismatch')
+    }
+    if (!(await verifyRecord(record)).signatureOk) {
+      throw new AttestationRefused('agent_signature_invalid')
+    }
+    if (attestedOrders.has(session.orderId)) {
+      throw new AttestationRefused('already_attested')
     }
     const signer = await signTransactionAttestation(record, BUSINESS_PRIVATE_KEY)
+    attestedOrders.add(session.orderId)
     counterSigned.push(checkoutId)
     return signer
   }
@@ -961,10 +1045,10 @@ function send(res: ServerResponse, status: number, body: unknown): void {
   res.end(JSON.stringify(body))
 }
 
-async function readBody(req: IncomingMessage): Promise<string> {
+async function readBody(req: IncomingMessage): Promise<Buffer> {
   const chunks: Buffer[] = []
   for await (const chunk of req) chunks.push(chunk as Buffer)
-  return Buffer.concat(chunks).toString('utf8')
+  return Buffer.concat(chunks)
 }
 
 function parseJson(text: string): unknown {
@@ -977,6 +1061,20 @@ function parseJson(text: string): unknown {
 }
 
 class BadRequest extends Error {}
+
+type RefusalReason =
+  | 'no_completed_checkout'
+  | 'not_a_transaction'
+  | 'content_id_mismatch'
+  | 'context_id_mismatch'
+  | 'agent_signature_invalid'
+  | 'already_attested'
+
+class AttestationRefused extends Error {
+  constructor(readonly reason: RefusalReason) {
+    super(`refused to counter-sign: ${reason}`)
+  }
+}
 
 function headerValue(req: IncomingMessage, name: string): string | null {
   const value = req.headers[name]
