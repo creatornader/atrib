@@ -152,7 +152,9 @@
       "doc": "skills/atrib/SKILL.md",
       "covers": [
         "services/atrib-attest/src/attest.ts",
-        "services/atrib-recall/src/recall-verb.ts"
+        "services/atrib-recall/src/recall-verb.ts",
+        "services/atrib-recall/src/state-projection.ts",
+        "services/atribd/src/idempotency.ts"
       ]
     },
     {
@@ -161,8 +163,8 @@
         "services/atrib-attest/src/**",
         "services/atrib-recall/src/**",
         "services/atribd/src/**",
-        "!services/atrib-attest/src/attest.ts",
-        "!services/atrib-recall/src/recall-verb.ts"
+        "packages/sdk/src/attest.ts",
+        "packages/mcp-wrap/src/wrap.ts"
       ],
       "mode": "warn"
     },
