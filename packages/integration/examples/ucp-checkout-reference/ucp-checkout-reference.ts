@@ -136,6 +136,7 @@ export interface BusinessChecks {
   update_during_complete_in_progress_refused: boolean
   buyer_without_email_left_incomplete: boolean
   complete_without_advertised_instrument_refused: boolean
+  buyer_email_not_string_refused: boolean
   record_with_other_content_id_refused: boolean
   record_with_other_context_id_refused: boolean
   record_with_broken_agent_signature_refused: boolean
@@ -444,7 +445,8 @@ export async function runUcpCheckoutReference(): Promise<UcpCheckoutReferenceRes
         businessChecks.keys_scoped_per_platform &&
         businessChecks.update_during_complete_in_progress_refused &&
         businessChecks.buyer_without_email_left_incomplete &&
-        businessChecks.complete_without_advertised_instrument_refused,
+        businessChecks.complete_without_advertised_instrument_refused &&
+        businessChecks.buyer_email_not_string_refused,
       business_checked_record_before_signing:
         business.counterSigned.includes(checkoutId) &&
         businessChecks.record_with_other_content_id_refused &&
@@ -634,6 +636,14 @@ async function probeBusiness(
     code?: string
     path?: string
   }>
+  // An email that is present but not a string breaks buyer.json, so it is
+  // refused rather than reported as missing.
+  const badEmail = await request(
+    'PUT',
+    `/checkout-sessions/${probeId}`,
+    { line_items: lineItems, buyer: { email: 42 } },
+    referenceUuid('probe-update-bad-email'),
+  )
   await request(
     'PUT',
     `/checkout-sessions/${probeId}`,
@@ -724,6 +734,8 @@ async function probeBusiness(
       ),
     complete_without_advertised_instrument_refused:
       wrongHandler.status === 400 && wrongHandler.json['code'] === 'invalid_request',
+    buyer_email_not_string_refused:
+      badEmail.status === 400 && badEmail.json['code'] === 'invalid_request',
     record_with_other_content_id_refused: await refusedFor(
       {
         ...record,
@@ -907,6 +919,15 @@ async function startBusiness(): Promise<Business> {
         (typeof buyer !== 'object' || buyer === null || Array.isArray(buyer))
       ) {
         throw new BadRequest('buyer must be an object')
+      }
+      // buyer.json allows a buyer without email, but an email that is present must be a string.
+      if (
+        typeof buyer === 'object' &&
+        buyer !== null &&
+        'email' in buyer &&
+        typeof buyer.email !== 'string'
+      ) {
+        throw new BadRequest('buyer.email must be a string')
       }
       session.lineItems = lineItemsOf(body)
       if (buyer !== undefined) session.buyer = buyer as NonNullable<CheckoutSession['buyer']>

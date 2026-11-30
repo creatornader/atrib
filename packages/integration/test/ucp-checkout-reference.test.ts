@@ -72,6 +72,7 @@ describe('UCP checkout reference proof', () => {
       update_during_complete_in_progress_refused: true,
       buyer_without_email_left_incomplete: true,
       complete_without_advertised_instrument_refused: true,
+      buyer_email_not_string_refused: true,
       record_with_other_content_id_refused: true,
       record_with_other_context_id_refused: true,
       record_with_broken_agent_signature_refused: true,
