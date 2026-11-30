@@ -887,7 +887,9 @@ async function startMerchant(): Promise<Merchant> {
         return
       }
       // 5xx responses are never stored against an idempotency key (ACP §6.5).
-      acpError(res, 500, 'processing_error', 'internal_error', String(err))
+      // Details go to stderr; the response carries no error text or stack.
+      process.stderr.write(`acp-checkout-reference: internal error: ${String(err)}\n`)
+      acpError(res, 500, 'processing_error', 'internal_error', 'Internal error')
     })
   })
 

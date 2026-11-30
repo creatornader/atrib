@@ -796,7 +796,9 @@ async function startBusiness(): Promise<Business> {
         protocolError(res, 400, 'invalid_request', err.message)
         return
       }
-      protocolError(res, 500, 'internal_error', String(err))
+      // Details go to stderr; the response carries no error text or stack.
+      process.stderr.write(`ucp-checkout-reference: internal error: ${String(err)}\n`)
+      protocolError(res, 500, 'internal_error', 'Internal error')
     })
   })
 
