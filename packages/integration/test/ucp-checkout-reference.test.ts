@@ -70,6 +70,8 @@ describe('UCP checkout reference proof', () => {
       key_reused_on_another_checkout_refused: true,
       keys_scoped_per_platform: true,
       update_during_complete_in_progress_refused: true,
+      buyer_without_email_left_incomplete: true,
+      complete_without_advertised_instrument_refused: true,
       record_with_other_content_id_refused: true,
       record_with_other_context_id_refused: true,
       record_with_broken_agent_signature_refused: true,

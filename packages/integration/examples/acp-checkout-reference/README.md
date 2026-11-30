@@ -44,7 +44,8 @@ What it shows:
     without `capabilities`
   - clearing the selected fulfillment option on an explicit `null`
   - refusing to cancel the session once it is completed (405 `invalid_state`),
-    while an open session cancels
+    while an open session cancels. An update or complete on a closed session
+    gets 400 `invalid_state`, since ACP defines 405 only for Cancel.
 - **The completion response is the transaction.** ACP completes
   synchronously, so the agent signs nothing on create, update or retrieve and
   one record when Complete returns `completed` with an `order`.

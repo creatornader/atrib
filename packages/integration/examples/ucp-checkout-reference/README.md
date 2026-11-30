@@ -32,7 +32,9 @@ What it shows:
   checkout, show the business replaying a duplicate key, refusing a reused key
   with different body bytes (409), refusing a missing or malformed key or a
   missing `Request-Id` (400), treating the same key from another platform as a
-  different key, and leaving a checkout unchanged when it is updated during
+  different key, leaving a checkout `incomplete` with a `missing` message when
+  the buyer has no email, refusing a Complete whose instrument names another
+  handler (400), and leaving a checkout unchanged when it is updated during
   `complete_in_progress`. It also refuses a key reused on another checkout
   even with the same body (409). That goes beyond UCP, which matches a
   repeated key on the body bytes alone; this business also binds the key to

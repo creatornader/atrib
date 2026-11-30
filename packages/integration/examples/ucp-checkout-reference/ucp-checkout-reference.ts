@@ -88,7 +88,7 @@ interface CheckoutSession {
   id: string
   status: CheckoutStatus
   lineItems: LineItemInput[]
-  buyer?: typeof BUYER
+  buyer?: { email?: unknown; [field: string]: unknown }
   orderId?: string
   /** The X-atrib-Context the business saw when the checkout was created. */
   atribContext: string | null
@@ -134,6 +134,8 @@ export interface BusinessChecks {
   key_reused_on_another_checkout_refused: boolean
   keys_scoped_per_platform: boolean
   update_during_complete_in_progress_refused: boolean
+  buyer_without_email_left_incomplete: boolean
+  complete_without_advertised_instrument_refused: boolean
   record_with_other_content_id_refused: boolean
   record_with_other_context_id_refused: boolean
   record_with_broken_agent_signature_refused: boolean
@@ -440,7 +442,9 @@ export async function runUcpCheckoutReference(): Promise<UcpCheckoutReferenceRes
         businessChecks.missing_request_id_refused &&
         businessChecks.key_reused_on_another_checkout_refused &&
         businessChecks.keys_scoped_per_platform &&
-        businessChecks.update_during_complete_in_progress_refused,
+        businessChecks.update_during_complete_in_progress_refused &&
+        businessChecks.buyer_without_email_left_incomplete &&
+        businessChecks.complete_without_advertised_instrument_refused,
       business_checked_record_before_signing:
         business.counterSigned.includes(checkoutId) &&
         businessChecks.record_with_other_content_id_refused &&
@@ -618,19 +622,45 @@ async function probeBusiness(
   })
 
   const probeId = String(first.json['id'])
+  // A buyer with no email is a valid UCP buyer, so the business answers with
+  // the checkout, still incomplete, and says what is missing.
+  const noEmail = await request(
+    'PUT',
+    `/checkout-sessions/${probeId}`,
+    { line_items: lineItems, buyer: { first_name: BUYER.first_name } },
+    referenceUuid('probe-update-no-email'),
+  )
+  const noEmailMessages = (noEmail.json['messages'] ?? []) as Array<{
+    code?: string
+    path?: string
+  }>
   await request(
     'PUT',
     `/checkout-sessions/${probeId}`,
     { line_items: lineItems, buyer: BUYER },
     updateKey,
   )
-  // Keys are unique per operation type, so the same Update key and body on
-  // another checkout is a reused key, not a replay of the first update.
+  // This business binds a key to the checkout it was first used on, which is
+  // stricter than UCP's match on body bytes: the same Update key and body on
+  // another checkout is refused, not replayed.
   const crossCheckout = await request(
     'PUT',
     `/checkout-sessions/${checkoutId}`,
     { line_items: lineItems, buyer: BUYER },
     updateKey,
+  )
+  const instrument = {
+    id: 'instr_reference_2',
+    handler_id: PAYMENT_HANDLER_ID,
+    type: 'card',
+    selected: true,
+    credential: INSTRUMENT_CREDENTIAL,
+  }
+  const wrongHandler = await request(
+    'POST',
+    `/checkout-sessions/${probeId}/complete`,
+    { payment: { instruments: [{ ...instrument, handler_id: 'unadvertised_handler' }] } },
+    referenceUuid('probe-complete-wrong-handler'),
   )
   await request(
     'POST',
@@ -686,6 +716,14 @@ async function probeBusiness(
       lateUpdate.json['status'] === 'complete_in_progress' &&
       lateUpdate.json['buyer'] !== undefined &&
       lateMessages.some((message) => message.code === 'invalid_state'),
+    buyer_without_email_left_incomplete:
+      noEmail.status === 200 &&
+      noEmail.json['status'] === 'incomplete' &&
+      noEmailMessages.some(
+        (message) => message.code === 'missing' && message.path === '$.buyer.email',
+      ),
+    complete_without_advertised_instrument_refused:
+      wrongHandler.status === 400 && wrongHandler.json['code'] === 'invalid_request',
     record_with_other_content_id_refused: await refusedFor(
       {
         ...record,
@@ -805,8 +843,9 @@ async function startBusiness(): Promise<Business> {
     const bodyHash = createHash('sha256').update(rawBody).digest('hex')
     const stored = replayKey ? idempotent.get(replayKey) : undefined
     if (stored) {
-      // The key is unique per operation type, so the same key on another
-      // checkout is a reuse even with the same body.
+      // UCP matches a repeated key on the body bytes. This business also binds
+      // the key to the checkout it was first used on, so the same key on
+      // another checkout is refused even with the same body.
       if (stored.path !== url.pathname || stored.bodyHash !== bodyHash) {
         protocolError(
           res,
@@ -863,13 +902,18 @@ async function startBusiness(): Promise<Business> {
       // Full replacement: the supplied resource replaces the session state.
       const update = (body ?? {}) as { buyer?: unknown }
       const buyer = update.buyer
-      if (buyer !== undefined && typeof (buyer as { email?: unknown } | null)?.email !== 'string') {
-        throw new BadRequest('buyer.email must be a string')
+      if (
+        buyer !== undefined &&
+        (typeof buyer !== 'object' || buyer === null || Array.isArray(buyer))
+      ) {
+        throw new BadRequest('buyer must be an object')
       }
       session.lineItems = lineItemsOf(body)
-      if (buyer !== undefined) session.buyer = buyer as typeof BUYER
+      if (buyer !== undefined) session.buyer = buyer as NonNullable<CheckoutSession['buyer']>
       else delete session.buyer
-      session.status = session.buyer ? 'ready_for_complete' : 'incomplete'
+      // The business needs the buyer's email before payment.
+      session.status =
+        typeof session.buyer?.email === 'string' ? 'ready_for_complete' : 'incomplete'
       reply(200, checkoutBody(session))
       return
     }
@@ -889,7 +933,7 @@ async function startBusiness(): Promise<Business> {
       const selected = Array.isArray(instruments)
         ? (
             instruments as Array<{ selected?: unknown; handler_id?: unknown; credential?: unknown }>
-          ).filter((instrument) => instrument.selected === true)
+          ).filter((instrument) => instrument?.selected === true)
         : []
       if (
         selected.length !== 1 ||
@@ -1009,7 +1053,7 @@ function checkoutBody(
   const subtotal = lineItems.reduce((sum, item) => sum + 2500 * item.quantity, 0)
   const tax = Math.round(subtotal * 0.08)
   const messages = [
-    ...(session.status === 'incomplete' && !session.buyer
+    ...(session.status === 'incomplete' && typeof session.buyer?.email !== 'string'
       ? [
           {
             type: 'error',
