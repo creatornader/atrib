@@ -167,6 +167,6 @@
     "The business counter-signs in process, after checking that the record names its own order permalink and the context it saw. UCP defines no channel for returning an atrib attestation, so a real integration chooses its own.",
     "The agent signs a transaction for every completed checkout it reads, so a platform that reads a completed checkout twice signs two records for one order. This run reads it once.",
     "Commitments use HMAC-SHA256 under a fixed key in the example source, so they hide nothing from someone holding the source. A real integration keeps the key private.",
-    "The transaction record commits to the order permalink through content_id. Amounts, items and buyer details stay outside the signed record."
+    "The transaction record commits to the order permalink through content_id, a plain hash anyone who can guess the permalink can confirm. Amounts, items and buyer details stay outside the signed record."
   ]
 }

@@ -544,7 +544,7 @@ export async function runUcpCheckoutReference(): Promise<UcpCheckoutReferenceRes
         'The business counter-signs in process, after checking that the record names its own order permalink and the context it saw. UCP defines no channel for returning an atrib attestation, so a real integration chooses its own.',
         'The agent signs a transaction for every completed checkout it reads, so a platform that reads a completed checkout twice signs two records for one order. This run reads it once.',
         'Commitments use HMAC-SHA256 under a fixed key in the example source, so they hide nothing from someone holding the source. A real integration keeps the key private.',
-        'The transaction record commits to the order permalink through content_id. Amounts, items and buyer details stay outside the signed record.',
+        'The transaction record commits to the order permalink through content_id, a plain hash anyone who can guess the permalink can confirm. Amounts, items and buyer details stay outside the signed record.',
       ],
     }
   } finally {
@@ -635,7 +635,19 @@ async function probeBusiness(
   await request(
     'POST',
     `/checkout-sessions/${probeId}/complete`,
-    { payment: { instruments: [] } },
+    {
+      payment: {
+        instruments: [
+          {
+            id: 'instr_reference_2',
+            handler_id: PAYMENT_HANDLER_ID,
+            type: 'card',
+            selected: true,
+            credential: INSTRUMENT_CREDENTIAL,
+          },
+        ],
+      },
+    },
     referenceUuid('probe-complete'),
   )
   const lateUpdate = await request(
@@ -849,9 +861,13 @@ async function startBusiness(): Promise<Business> {
         return
       }
       // Full replacement: the supplied resource replaces the session state.
-      const update = (body ?? {}) as { buyer?: typeof BUYER }
+      const update = (body ?? {}) as { buyer?: unknown }
+      const buyer = update.buyer
+      if (buyer !== undefined && typeof (buyer as { email?: unknown } | null)?.email !== 'string') {
+        throw new BadRequest('buyer.email must be a string')
+      }
       session.lineItems = lineItemsOf(body)
-      if (update.buyer) session.buyer = update.buyer
+      if (buyer !== undefined) session.buyer = buyer as typeof BUYER
       else delete session.buyer
       session.status = session.buyer ? 'ready_for_complete' : 'incomplete'
       reply(200, checkoutBody(session))
@@ -866,6 +882,22 @@ async function startBusiness(): Promise<Business> {
           ]),
         )
         return
+      }
+      // One selected instrument for the advertised handler, with a credential.
+      const instruments = (body as { payment?: { instruments?: unknown } } | null)?.payment
+        ?.instruments
+      const selected = Array.isArray(instruments)
+        ? (
+            instruments as Array<{ selected?: unknown; handler_id?: unknown; credential?: unknown }>
+          ).filter((instrument) => instrument.selected === true)
+        : []
+      if (
+        selected.length !== 1 ||
+        selected[0]?.handler_id !== PAYMENT_HANDLER_ID ||
+        typeof selected[0].credential !== 'object' ||
+        selected[0].credential === null
+      ) {
+        throw new BadRequest('payment needs one selected instrument for the advertised handler')
       }
       // Accepted for asynchronous processing: no order yet.
       session.status = 'complete_in_progress'

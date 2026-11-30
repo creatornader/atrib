@@ -26,13 +26,17 @@ What it shows:
   `Request-Id`, and Create, Update and Complete each carry a UUID
   `Idempotency-Key`, as the UCP REST OpenAPI requires. Update Checkout sends
   the whole resource, because UCP treats it as a full replacement. Checkout
-  calls go to the endpoint the profile names. After the agent's run, probes on
-  a second checkout show the business replaying a duplicate key, refusing a
-  reused key with different body bytes (409) or on another checkout even with
-  the same body (409), refusing a missing or malformed key or a missing
-  `Request-Id` (400), treating the same key from another platform as a
+  calls go to the endpoint the profile names. Update needs a buyer email to
+  reach `ready_for_complete`, and Complete needs one selected instrument for
+  the advertised handler. After the agent's run, probes, mostly on a second
+  checkout, show the business replaying a duplicate key, refusing a reused key
+  with different body bytes (409), refusing a missing or malformed key or a
+  missing `Request-Id` (400), treating the same key from another platform as a
   different key, and leaving a checkout unchanged when it is updated during
-  `complete_in_progress`.
+  `complete_in_progress`. It also refuses a key reused on another checkout
+  even with the same body (409). That goes beyond UCP, which matches a
+  repeated key on the body bytes alone; this business also binds the key to
+  the checkout it was first used on.
 - **Only a completed checkout is a transaction.** UCP's asynchronous
   `complete_in_progress` carries no order, so the agent signs nothing until Get
   Checkout returns `completed`. Following UCP's accepted-completion rules, the

@@ -677,7 +677,7 @@ async function probeMerchant(
     { ...createBody, line_items: [{ id: 'item_456' }] },
     { idempotencyKey: createKey },
   )
-  // A 4xx answer is stored against its key like a success (ACP §6.5): the
+  // A 4xx answer is stored against its key like a success (ACP §6.3): the
   // corrected body under the same key conflicts, and the bad body replays.
   const badKey = key('bad-update')
   const badBody = {
@@ -764,6 +764,16 @@ async function probeMerchant(
     {},
     { idempotencyKey: key('cancel') },
   )
+  // Positive control: an open session cancels.
+  const openSession = await request('POST', '/checkout_sessions', createBody, {
+    idempotencyKey: key('create-cancelable'),
+  })
+  const cancelOpen = await request(
+    'POST',
+    `/checkout_sessions/${String(openSession.json['id'])}/cancel`,
+    {},
+    { idempotencyKey: key('cancel-open') },
+  )
 
   // Each record probe expects one specific refusal, so a check that fails
   // for another reason does not count.
@@ -813,7 +823,9 @@ async function probeMerchant(
     cancel_after_completion_refused:
       completed.json['status'] === 'completed' &&
       cancel.status === 405 &&
-      cancel.json['code'] === 'invalid_state',
+      cancel.json['code'] === 'invalid_state' &&
+      cancelOpen.status === 200 &&
+      cancelOpen.json['status'] === 'canceled',
     record_with_other_content_id_refused: await refusedFor(
       {
         ...record,
@@ -1067,8 +1079,10 @@ async function startMerchant(): Promise<Merchant> {
       return
     }
     if (session.status === 'completed' || session.status === 'canceled') {
+      // ACP defines 405 for Cancel on a closed session; update and complete
+      // list only 4xx client errors, so they get 400.
       fail(
-        405,
+        action === 'cancel' ? 405 : 400,
         'invalid_state',
         `Checkout session is ${session.status} and cannot ${action === 'cancel' ? 'be canceled' : 'change'}`,
       )

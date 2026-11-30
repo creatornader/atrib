@@ -30,6 +30,7 @@
     "detected protocol per step",
     "currency and order total",
     "verifier output",
+    "business probe results",
     "proof booleans",
     "package and protocol surface names"
   ],

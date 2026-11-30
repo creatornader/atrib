@@ -43,7 +43,8 @@ What it shows:
     one with no bearer token (401), a body sent as `text/plain`, and a create
     without `capabilities`
   - clearing the selected fulfillment option on an explicit `null`
-  - refusing to cancel the session once it is completed (405 `invalid_state`)
+  - refusing to cancel the session once it is completed (405 `invalid_state`),
+    while an open session cancels
 - **The completion response is the transaction.** ACP completes
   synchronously, so the agent signs nothing on create, update or retrieve and
   one record when Complete returns `completed` with an `order`.
