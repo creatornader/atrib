@@ -53,6 +53,23 @@ that can only spawn stdio children use the proxy shim:
 atribd --transport stdio-http-proxy --endpoint http://127.0.0.1:8796/mcp
 ```
 
+A client can spawn the proxy before the daemon is up, for example at login
+before launchd starts it. The proxy then answers the client's `initialize`
+itself and keeps retrying the endpoint with capped backoff (250ms doubling to
+2s). `tools/list` and `tools/call` wait for the connection instead of failing,
+and a call the client cancels while it waits is dropped rather than sent later.
+Only connection-level failures are retried: a refused, reset, or failed fetch.
+An HTTP error or a protocol mismatch fails at once. Progress goes to stderr.
+Each attempt is bounded too, so a daemon that accepts a connection and never
+answers cannot hold the proxy open: one attempt gets the rest of the budget,
+and at least 5 seconds. When the budget runs out, held requests get a JSON-RPC
+error and the proxy exits non-zero with the last connect error. If the client
+closes stdin or the proxy gets SIGTERM while retrying, it stops and exits 0.
+A client's own startup timeout can still be shorter than the budget; the proxy
+cannot extend it.
+Set the budget with `--connect-retry-ms <ms>` or `ATRIBD_CONNECT_RETRY_MS`.
+The default is 30000. `0` restores the old fail-fast behavior.
+
 Direct stdio (no shared daemon) also works:
 
 ```sh
