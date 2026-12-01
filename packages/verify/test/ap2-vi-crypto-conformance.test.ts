@@ -449,6 +449,61 @@ describe('AP2 / VI crypto conformance corpus', () => {
     expect(result.ap2.checkoutReceipt?.jwt?.verified).toBe(true)
   })
 
+  it('rejects a validly signed VI credential whose typ is not the layer typ under sd-jwt-vc', async () => {
+    const bundle = makeViBundle()
+    const issuer = credentialByLayer(bundle, 'L1')
+    const parts = issuer.sdJwt.split('~')
+    const [encodedHeader, encodedPayload] = parts[0]!.split('.')
+    parts[0] = signJwtWithHeader(decodeBase64urlJson(encodedPayload!), keys.issuer, {
+      ...decodeBase64urlJson(encodedHeader!),
+      typ: 'statuslist+jwt',
+    })
+    issuer.sdJwt = parts.join('~')
+
+    const result = await verifyAp2ViEvidenceAsync(bundle, {
+      nowSeconds,
+      clockSkewSeconds,
+      constraintPolicy: 'off',
+      sdJwtConformanceProfile: 'sd-jwt-vc',
+    })
+
+    expect(result.valid).toBe(false)
+    expect(result.errors).toContain('vi_typ_mismatch')
+    expect(result.errors).toContain('vi_sd_jwt_conformance_invalid')
+    expect(result.vi.credentials[0]!.signature.status).toBe('verified')
+    expect(result.vi.credentials[0]!.sdJwtConformance.status).toBe('invalid')
+    expect(result.vi.credentials[0]!.sdJwtConformance.reason).toBe('typ')
+  })
+
+  it('rejects a validly signed dc+sd-jwt L1 credential with vi_typ_mismatch', async () => {
+    const bundle = makeViBundle()
+    const issuer = credentialByLayer(bundle, 'L1')
+    const parts = issuer.sdJwt.split('~')
+    const [encodedHeader, encodedPayload] = parts[0]!.split('.')
+    parts[0] = signJwtWithHeader(decodeBase64urlJson(encodedPayload!), keys.issuer, {
+      ...decodeBase64urlJson(encodedHeader!),
+      typ: 'dc+sd-jwt',
+    })
+    issuer.sdJwt = parts.join('~')
+
+    const result = await verifyAp2ViEvidenceAsync(bundle, {
+      nowSeconds,
+      clockSkewSeconds,
+      constraintPolicy: 'off',
+      sdJwtConformanceProfile: 'sd-jwt-vc',
+    })
+
+    expect(result.valid).toBe(false)
+    expect(result.errors).toContain('vi_typ_mismatch')
+    expect(result.vi.credentials[0]!.typ).toBe('dc+sd-jwt')
+    expect(result.vi.credentials[0]!.signature.status).toBe('verified')
+    expect(result.errors).toContain('vi_sd_jwt_conformance_invalid')
+    // The stock SD-JWT VC typ would pass the library check, so the profile
+    // must reject it against the VI layer typ before calling the library.
+    expect(result.vi.credentials[0]!.sdJwtConformance.status).toBe('invalid')
+    expect(result.vi.credentials[0]!.sdJwtConformance.reason).toBe('typ')
+  })
+
   for (const testCase of cryptoManifest.vi_sd_jwt_cases) {
     it(`rejects VI SD-JWT case: ${testCase.name}`, async () => {
       const bundle = makeViBundle()
