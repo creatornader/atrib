@@ -772,11 +772,11 @@ importers:
         specifier: ^3.2.0
         version: 3.2.0
       '@sd-jwt/core':
-        specifier: 0.22.0
-        version: 0.22.0
+        specifier: 0.25.0
+        version: 0.25.0
       '@sd-jwt/sd-jwt-vc':
-        specifier: 0.22.0
-        version: 0.22.0
+        specifier: 0.25.0
+        version: 0.25.0
       canonicalize:
         specifier: ^5.1.0
         version: 5.1.0
@@ -1718,8 +1718,18 @@ packages:
     cpu: [arm64]
     os: [darwin]
 
+  '@cbor-extract/cbor-extract-darwin-arm64@2.2.3':
+    resolution: {integrity: sha512-qpUy9Yoisi6a7QHOVa+AlnqfN7eVstSRhpLwiLnwi6i3SNLkM5D2Z7MXl4LC5nUGA77mZEt479cPH3u8GD163Q==}
+    cpu: [arm64]
+    os: [darwin]
+
   '@cbor-extract/cbor-extract-darwin-x64@2.2.2':
     resolution: {integrity: sha512-32b1mgc+P61Js+KW9VZv/c+xRw5EfmOcPx990JbCBSkYJFY0l25VinvyyWfl+3KjibQmAcYwmyzKF9J4DyKP/Q==}
+    cpu: [x64]
+    os: [darwin]
+
+  '@cbor-extract/cbor-extract-darwin-x64@2.2.3':
+    resolution: {integrity: sha512-6bZbK7dyKn8BUNmG3UfzSnM4L/OzJ8xGAtBHYycprl+bgvtZmZoQC7CucWXuF/oHJP5skzqkqFr6BLSSGIkoWw==}
     cpu: [x64]
     os: [darwin]
 
@@ -1728,8 +1738,18 @@ packages:
     cpu: [arm64]
     os: [linux]
 
+  '@cbor-extract/cbor-extract-linux-arm64@2.2.3':
+    resolution: {integrity: sha512-QAuFuQkOw0cm4MNc+QwxH9aiMxmrczESnVEu33B8m2Du9fBuH/1AvJfmO8YajpeWLoHqt2iUG3d1/gIWAKY8IQ==}
+    cpu: [arm64]
+    os: [linux]
+
   '@cbor-extract/cbor-extract-linux-arm@2.2.2':
     resolution: {integrity: sha512-tNg0za41TpQfkhWjptD+0gSD2fggMiDCSacuIeELyb2xZhr7PrhPe5h66Jc67B/5dmpIhI2QOUtv4SBsricyYQ==}
+    cpu: [arm]
+    os: [linux]
+
+  '@cbor-extract/cbor-extract-linux-arm@2.2.3':
+    resolution: {integrity: sha512-joCovTc7uEYCL9XxdAJJpGIH7Vvc31Fi7vh3HnlY5zgkLSU/64WxYl5iUi/puE21qT3bmxMfOZEZUbnqVKeJTQ==}
     cpu: [arm]
     os: [linux]
 
@@ -1738,8 +1758,18 @@ packages:
     cpu: [x64]
     os: [linux]
 
+  '@cbor-extract/cbor-extract-linux-x64@2.2.3':
+    resolution: {integrity: sha512-IQMPVLulOvFv9Had7J1idJyfQzsFamDVdjH37qW7suHI7mgO4w1Oo3MisL7AjnWARxo0/ZmEEQ3i81WA7y34Ug==}
+    cpu: [x64]
+    os: [linux]
+
   '@cbor-extract/cbor-extract-win32-x64@2.2.2':
     resolution: {integrity: sha512-dI+9P7cfWxkTQ+oE+7Aa6onEn92PHgfWXZivjNheCRmTBDBf2fx6RyTi0cmgpYLnD1KLZK9ZYrMxaPZ4oiXhGA==}
+    cpu: [x64]
+    os: [win32]
+
+  '@cbor-extract/cbor-extract-win32-x64@2.2.3':
+    resolution: {integrity: sha512-fGFfq6F3l0GCoKOZeyjjm3q+NHO7jo8ILtQ93U3rYJOgG2BGLS/QmBdoFLNEsoWPjyxAS8svWhTyo73MTDawog==}
     cpu: [x64]
     os: [win32]
 
@@ -3112,14 +3142,26 @@ packages:
   '@owf/cose@0.4.2':
     resolution: {integrity: sha512-ISjH/NFxgI2p0jiCY462JdL5m2bHg850iehvYj8sL9dHra06sJy0RTO1dwx78xqpCkFc/4h9Oo8XXLQD1eyLMg==}
 
+  '@owf/cose@0.8.0':
+    resolution: {integrity: sha512-SWT769IAgbam6SXEupQzU7zk2x6vpnj877yXu0EsE0A3sexw1g0oURoThYhvCDq7eRJsM2nft0xtQ6JnCQcQfA==}
+
   '@owf/crypto@0.4.2':
     resolution: {integrity: sha512-fyzz5CkfP0JPUPBG0UnOax+UsLA3elNplPDe/lOmYHVnm4JPHBFHx/9BJ4+QM2yzACW/vjVgjV+sWqPxLuPiMg==}
 
   '@owf/identity-common@0.4.2':
     resolution: {integrity: sha512-z+iFDpBYo2Z2uVnE5UytKlAHPaKHReijHaVXl45Yb9LbeR12hGg5CdfzfY0Tfm5m/Dr8iClfAiFizA9JYuUJ0Q==}
 
+  '@owf/identity-common@0.8.0':
+    resolution: {integrity: sha512-pL+Isfs7JDPv7eFbuQ8K9xDHYUa79KqlJz4ZUImc3L8lFbWfrddIxToICeOsYh6ccOkeKVo4SpcsLPcq+M3cDA==}
+
+  '@owf/jose@0.8.0':
+    resolution: {integrity: sha512-fZvKQk5tJP7AuSQm1vk/F1YFzmgqAG7ANNkj1lXRUcLpaIw9w+My2SvHX4c44Gl9kQOto6Di9bPDqs3jYTGgmA==}
+
   '@owf/token-status-list@0.4.2':
     resolution: {integrity: sha512-vBIpSRvfgRTWq1pjs7ERafdEjKpkRRcPdMRpKM1BEsKp1mwB6p6cinf95oWOgXKWq8s3l0I4yTzZ1SdIM8/z0Q==}
+
+  '@owf/token-status-list@0.8.0':
+    resolution: {integrity: sha512-5u8vDPkwXxJmxa1GeoZIIRge2PTXeDNdVPd9wH23h2uhxg5M4ilWAeiJ74p3jvGt66CgoiIdUirhZlhX3o/sTw==}
 
   '@oxc-project/types@0.154.0':
     resolution: {integrity: sha512-KYOUGQFlLWR+s4QMV2Q9ko38TZm7EdO87Qm7rvZLqk/webse/cDjtyxKhg/47l0byCbs/k46LT8qc4PKjAikzA==}
@@ -3357,14 +3399,14 @@ packages:
   '@sd-jwt/core@0.21.1':
     resolution: {integrity: sha512-lQfUOWTQGrHPVreWvs9ZhLznQqARK+VlkB64eqqKUL9QPJ2v5sEX/LN9yr61mfkDsYCU5veCUxCLd0GT6hGk6g==}
 
-  '@sd-jwt/core@0.22.0':
-    resolution: {integrity: sha512-N6fcXbkkvGZKWnUqESWMVNDXv8VjdhSYudjP+Jq+Tm0yqzumJ27JSxL0aCr25AwFgFy7kRkDctOvgB9biiYWqg==}
+  '@sd-jwt/core@0.25.0':
+    resolution: {integrity: sha512-DIOHz0vTKYcyqWphHTt6OGSbIWen95gAFTktHD+sw+7oeCg6ImQGewDlu9K4DXC2LKT/lFDfYJ0JoL3INMUOwQ==}
 
   '@sd-jwt/sd-jwt-vc@0.21.1':
     resolution: {integrity: sha512-fB+tm3ldm0XSPpMLbUhvpHyUssp48B8k+MsoSPpp7TRVsTXLfZC16yxRTA40Hnh+tRBdvkNtdAUGrWz1y+8BuQ==}
 
-  '@sd-jwt/sd-jwt-vc@0.22.0':
-    resolution: {integrity: sha512-jOHOS9ObTurb7uqUtktMZKnJU1PIPE25WqYxsIQqgGNd3B/r3RYKtBaI+Jsc3sajkr16PxvTvkrnugKBEXW6xg==}
+  '@sd-jwt/sd-jwt-vc@0.25.0':
+    resolution: {integrity: sha512-G8fYYAWCRG6ex2BAwDhbdtNTfjRZXzrU99MwDY329jpW2WY+xVWc5V6UTWD3kEuPbASbDc55o6mIYXPx+kknnQ==}
 
   '@sec-ant/readable-stream@0.4.1':
     resolution: {integrity: sha512-831qok9r2t8AlxLko40y2ebgSDhenenCatLVeW/uBtnHPyhHOvG0C7TvfgecV+wHzIm5KUICgzmVpWS+IMEAeg==}
@@ -4032,8 +4074,15 @@ packages:
     resolution: {integrity: sha512-hlSxxI9XO2yQfe9g6msd3g4xCfDqK5T5P0fRMLuaLHhxn4ViPrm+a+MUfhrvH2W962RGxcBwEGzLQyjbDG1gng==}
     hasBin: true
 
+  cbor-extract@2.2.3:
+    resolution: {integrity: sha512-zTOCEYwiQDChj5DV/sUqccv3jhdZqbhymztwcrW2LncIG2fPPkb1ceK5rmr0bdtxzJCXoWzZ95shA+uaSH8cKw==}
+    hasBin: true
+
   cbor-x@1.6.6:
     resolution: {integrity: sha512-8QiD9PGOxyQHo7s2pzwTBH6lTjqekxPdl9Aq6fXvZgCuCJHOht1puDEA/fTr6mciB76c+M+Gi0qT2i1a4pm4Wg==}
+
+  cbor-x@1.6.9:
+    resolution: {integrity: sha512-TCT9XHLb4iPGQ99fpQjcTRncbus6cXHvSD/RY+bPrDACBCJKiQLmAM6r7/BgQcI5i+8h4gwp4vjfb6S6T8bPGw==}
 
   ccount@2.0.1:
     resolution: {integrity: sha512-eyrF0jiFpY+3drT6383f1qhkbGsLSifNAjA61IUjZjmLCWjItY6LB9ft9YhoDgwfmclB2zhu51Lc7+95b8NRAg==}
@@ -5827,6 +5876,9 @@ packages:
   pako@3.0.2:
     resolution: {integrity: sha512-uBv6IT2aT1A78iU6dpNEbf6+CyhlV/6g9JlJs9kpgjFGFhruIICVRysF/W0SLzXg5+hCl+KroH7e4YUyfEmgLg==}
 
+  pako@3.0.3:
+    resolution: {integrity: sha512-tmrebBBYI5FOw8QICGwJNqE8fotC8R+gwcxOvoFNv+GKehOI6Lc6YBolNcQNnC4v96l1wt7rh102ifD4kVeZAQ==}
+
   parse-ms@4.0.0:
     resolution: {integrity: sha512-TXfryirbmq34y8QBwgqCVLi+8oA3oWx2eAnSn62ITyEhEYaWRlVZ2DvMM9eZbMs/RfxPu/PK/aBLyGj4IrqMHw==}
     engines: {node: '>=18'}
@@ -7451,19 +7503,37 @@ snapshots:
   '@cbor-extract/cbor-extract-darwin-arm64@2.2.2':
     optional: true
 
+  '@cbor-extract/cbor-extract-darwin-arm64@2.2.3':
+    optional: true
+
   '@cbor-extract/cbor-extract-darwin-x64@2.2.2':
+    optional: true
+
+  '@cbor-extract/cbor-extract-darwin-x64@2.2.3':
     optional: true
 
   '@cbor-extract/cbor-extract-linux-arm64@2.2.2':
     optional: true
 
+  '@cbor-extract/cbor-extract-linux-arm64@2.2.3':
+    optional: true
+
   '@cbor-extract/cbor-extract-linux-arm@2.2.2':
+    optional: true
+
+  '@cbor-extract/cbor-extract-linux-arm@2.2.3':
     optional: true
 
   '@cbor-extract/cbor-extract-linux-x64@2.2.2':
     optional: true
 
+  '@cbor-extract/cbor-extract-linux-x64@2.2.3':
+    optional: true
+
   '@cbor-extract/cbor-extract-win32-x64@2.2.2':
+    optional: true
+
+  '@cbor-extract/cbor-extract-win32-x64@2.2.3':
     optional: true
 
   '@cfworker/json-schema@4.1.1': {}
@@ -8877,6 +8947,12 @@ snapshots:
       zod: 4.6.7
       zod-validation-error: 5.0.0(zod@4.6.7)
 
+  '@owf/cose@0.8.0':
+    dependencies:
+      '@owf/identity-common': 0.8.0
+      cbor-x: 1.6.9
+      zod: 4.6.7
+
   '@owf/crypto@0.4.2':
     dependencies:
       '@noble/hashes': 2.4.0
@@ -8884,12 +8960,30 @@ snapshots:
 
   '@owf/identity-common@0.4.2': {}
 
+  '@owf/identity-common@0.8.0':
+    dependencies:
+      zod: 4.6.7
+
+  '@owf/jose@0.8.0':
+    dependencies:
+      '@owf/identity-common': 0.8.0
+      zod: 4.6.7
+
   '@owf/token-status-list@0.4.2':
     dependencies:
       '@owf/cose': 0.4.2
       '@owf/identity-common': 0.4.2
       cbor-x: 1.6.6
       pako: 3.0.2
+      zod: 4.6.7
+
+  '@owf/token-status-list@0.8.0':
+    dependencies:
+      '@owf/cose': 0.8.0
+      '@owf/identity-common': 0.8.0
+      '@owf/jose': 0.8.0
+      cbor-x: 1.6.9
+      pako: 3.0.3
       zod: 4.6.7
 
   '@oxc-project/types@0.154.0': {}
@@ -9059,9 +9153,9 @@ snapshots:
     dependencies:
       '@owf/identity-common': 0.4.2
 
-  '@sd-jwt/core@0.22.0':
+  '@sd-jwt/core@0.25.0':
     dependencies:
-      '@owf/identity-common': 0.4.2
+      '@owf/identity-common': 0.8.0
 
   '@sd-jwt/sd-jwt-vc@0.21.1':
     dependencies:
@@ -9070,11 +9164,11 @@ snapshots:
       '@sd-jwt/core': 0.21.1
       zod: 4.6.7
 
-  '@sd-jwt/sd-jwt-vc@0.22.0':
+  '@sd-jwt/sd-jwt-vc@0.25.0':
     dependencies:
-      '@owf/identity-common': 0.4.2
-      '@owf/token-status-list': 0.4.2
-      '@sd-jwt/core': 0.22.0
+      '@owf/identity-common': 0.8.0
+      '@owf/token-status-list': 0.8.0
+      '@sd-jwt/core': 0.25.0
       zod: 4.6.7
 
   '@sec-ant/readable-stream@0.4.1': {}
@@ -9779,9 +9873,25 @@ snapshots:
       '@cbor-extract/cbor-extract-win32-x64': 2.2.2
     optional: true
 
+  cbor-extract@2.2.3:
+    dependencies:
+      node-gyp-build-optional-packages: 5.1.1
+    optionalDependencies:
+      '@cbor-extract/cbor-extract-darwin-arm64': 2.2.3
+      '@cbor-extract/cbor-extract-darwin-x64': 2.2.3
+      '@cbor-extract/cbor-extract-linux-arm': 2.2.3
+      '@cbor-extract/cbor-extract-linux-arm64': 2.2.3
+      '@cbor-extract/cbor-extract-linux-x64': 2.2.3
+      '@cbor-extract/cbor-extract-win32-x64': 2.2.3
+    optional: true
+
   cbor-x@1.6.6:
     optionalDependencies:
       cbor-extract: 2.2.2
+
+  cbor-x@1.6.9:
+    optionalDependencies:
+      cbor-extract: 2.2.3
 
   ccount@2.0.1: {}
 
@@ -11826,6 +11936,8 @@ snapshots:
   pako@1.0.11: {}
 
   pako@3.0.2: {}
+
+  pako@3.0.3: {}
 
   parse-ms@4.0.0: {}
 

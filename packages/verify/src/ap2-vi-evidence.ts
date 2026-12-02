@@ -3,13 +3,13 @@
 import canonicalize from 'canonicalize'
 import { createPublicKey, verify as verifyEcdsa } from 'node:crypto'
 import { base64urlDecode, base64urlEncode, sha256 } from '@atrib/mcp'
-import { SDJwtInstance } from '@sd-jwt/core'
-import { SDJwtVcInstance } from '@sd-jwt/sd-jwt-vc'
+import { SdJwtInstance } from '@sd-jwt/core'
+import { SdJwtVcInstance } from '@sd-jwt/sd-jwt-vc'
 import type {
-  SDJWTVCConfig,
+  SdJwtVcConfig,
   StatusListFetcher,
   StatusValidator,
-  VCTFetcher,
+  VctFetcher,
 } from '@sd-jwt/sd-jwt-vc'
 import {
   createLocalJWKSet,
@@ -59,7 +59,7 @@ export interface Ap2ReceiptJwtIssuer {
 
 export interface SdJwtVcConformanceOptions {
   loadTypeMetadata?: boolean
-  vctFetcher?: VCTFetcher
+  vctFetcher?: VctFetcher
   statusListFetcher?: StatusListFetcher
   statusValidator?: StatusValidator
   maxVctExtendsDepth?: number
@@ -1341,6 +1341,17 @@ function sdJwtHasher(data: string | ArrayBuffer, alg: string): Uint8Array {
   return sha256(bytes)
 }
 
+// SD-JWT VC 0.25 rejects any typ header other than dc+sd-jwt. VI credentials
+// carry the per-layer typ that expectedTyp checks, so the sd-jwt-vc profile
+// rejects any other typ before this instance is built, and the instance then
+// verifies against the layer's VI typ.
+class ViSdJwtVcInstance extends SdJwtVcInstance {
+  constructor(config: SdJwtVcConfig, typ: string) {
+    super(config)
+    this.type = typ
+  }
+}
+
 function sdJwtVerifier(publicJwk: JsonWebKey): (data: string, signature: string) => boolean {
   return (data, signature) => verifyEs256Signature(data, base64urlDecode(signature), publicJwk)
 }
@@ -1368,6 +1379,7 @@ function sdJwtErrorReason(error: unknown): string {
   const message = error instanceof Error ? error.message.toLowerCase() : ''
   if (message.includes('status_fetcher_unconfigured')) return 'status_fetcher'
   if (message.includes('vct_fetcher_unconfigured')) return 'vct_fetcher'
+  if (message.includes('typ header')) return 'typ'
   if (message.includes('hash') || message.includes('digest')) return 'disclosure_digest'
   if (message.includes('signature')) return 'signature'
   if (message.includes('expired') || message.includes('exp')) return 'exp'
@@ -1493,10 +1505,23 @@ async function verifyCredentialSdJwtConformance(
       continue
     }
 
+    const headerTyp = isString(parsed.header['typ']) ? parsed.header['typ'] : null
+    if (profile === 'sd-jwt-vc' && !expectedTyp(parsed.input.layer, headerTyp)) {
+      checks[checkIndex] = sdJwtConformanceCheck('invalid', profile, 'typ')
+      addSdJwtConformanceFinding(
+        policy,
+        'vi_sd_jwt_conformance_invalid',
+        parsed.input.layer,
+        errors,
+        warnings,
+      )
+      continue
+    }
+
     try {
       const verifier = sdJwtVerifier(key)
       const verifyOptions = { currentDate: nowSeconds, skewSeconds: clockSkewSeconds }
-      // SD-JWT 0.22 requires a separator for a disclosure-free presentation.
+      // @sd-jwt/core requires a separator for a disclosure-free presentation.
       // Keep original VI bytes for signature and parent sd_hash verification.
       const presentation = parsed.input.sdJwt.includes('~')
         ? parsed.input.sdJwt
@@ -1516,7 +1541,7 @@ async function verifyCredentialSdJwtConformance(
                 throw new Error('vct_fetcher_unconfigured')
               }
             : undefined)
-        const vcConfig: SDJWTVCConfig = {
+        const vcConfig: SdJwtVcConfig = {
           hasher: sdJwtHasher,
           hashAlg: 'sha-256',
           verifier,
@@ -1529,11 +1554,12 @@ async function verifyCredentialSdJwtConformance(
           Object.assign(vcConfig, { statusValidator: vcOptions.statusValidator })
         if (vctFetcher !== undefined) Object.assign(vcConfig, { vctFetcher })
 
-        const verifierInstance = new SDJwtVcInstance(vcConfig)
+        // headerTyp passed expectedTyp above, so it is the layer's VI typ.
+        const verifierInstance = new ViSdJwtVcInstance(vcConfig, headerTyp!)
         await verifierInstance.verify(presentation, verifyOptions)
         await verifierInstance.getClaims(presentation)
       } else {
-        const verifierInstance = new SDJwtInstance<Record<string, unknown>>({
+        const verifierInstance = new SdJwtInstance<Record<string, unknown>>({
           hasher: sdJwtHasher,
           hashAlg: 'sha-256',
           verifier,
