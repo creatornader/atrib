@@ -10124,6 +10124,12 @@ walk, and a join code.
 - The person walk is a signal: it never changes record validity.
 - A rotation means re-signing every machine the person keeps, which the holder
   does in the same flow.
+- A rotation needs the retiring person key. A person who loses it restores it
+  from a backup or starts a new genesis, and verifiers pin the new anchor; the
+  recovery key alone cannot rotate, so a stolen recovery code alone takes
+  nothing over.
+- Two links on one statement fork the chain for good, so holders extend one at a
+  time from the head they know; the only recovery is a new anchor.
 - Approval keys, revocation and freeze statements they sign, and the local
   interface that asks a person-key holder for a statement are follow-up work in
   a later revision of
