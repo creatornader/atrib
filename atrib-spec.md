@@ -1196,7 +1196,7 @@ A revocation is an attribution record with `event_type: 'key_revocation'` and th
 | `successor_key`       | string | When `revocation_reason='rotation'`                                        | Base64url-encoded 32-byte Ed25519 public key of the rotation target.                                               |
 | `emergency_signed_by` | string | When `revocation_reason='compromise'` AND signature is by an emergency key | Base64url-encoded 32-byte public key of the emergency key (registered in the directory at the time of compromise). |
 
-Canonical serialization (JCS, [§1.3](#13-canonical-serialization)) places `emergency_signed_by` after `creator_key` and before `revoked_key` in lexicographic order; when the OPTIONAL `delegation_cert_hash` field ([§1.11.5](#1115-run-key-revocation)) is present, the order is `creator_key` < `delegation_cert_hash` < `emergency_signed_by` < `revoked_key`; the OPTIONAL `machine_statement_hash` field ([§1.13.5](#1135-machine-revocation)) slots after `emergency_signed_by` and before `revoked_key`. `revoked_key`, `revocation_reason`, and `successor_key` follow alphabetically.
+Canonical serialization (JCS, [§1.3](#13-canonical-serialization)) sorts every field lexicographically, so the revocation fields and the OPTIONAL `delegation_cert_hash` ([§1.11.5](#1115-run-key-revocation)) and `machine_statement_hash` ([§1.13.5](#1135-machine-revocation)) fields fall in this relative order, with the standard fields between them: `creator_key` < `delegation_cert_hash` < `emergency_signed_by` < `machine_statement_hash` < `revocation_reason` < `revoked_key` < `successor_key`.
 
 #### 1.9.2 Signing Rules
 
@@ -1208,7 +1208,7 @@ A `key_revocation` record MUST be signed by one of:
 
 3. **The principal key of a delegation certificate covering `revoked_key`.** Permitted per [§1.11.5](#1115-run-key-revocation); the record MUST carry `delegation_cert_hash` referencing the certificate, which verifiers MUST resolve before accepting the revoker.
 
-4. **The person key of a machine statement covering `revoked_key`.** Permitted per [§1.13.5](#1135-machine-revocation); the record MUST carry `machine_statement_hash` referencing a machine statement, which verifiers MUST resolve before accepting the revoker: it must be valid per [§1.13.4](#1134-machine-statement), its `machine_key` must equal `revoked_key`, and its `person_key` must equal the record's `creator_key`.
+4. **The person key of a machine statement covering `revoked_key`.** Permitted per [§1.13.5](#1135-machine-revocation) ONLY when `revocation_reason` is `'retirement'` or `'compromise'`, with no `successor_key`. The record MUST carry `machine_statement_hash` and MUST NOT carry `delegation_cert_hash`; a record carrying both is malformed. Verifiers MUST resolve the referenced machine statement before accepting the revoker: it must be valid per [§1.13.4](#1134-machine-statement), whatever its window, its `machine_key` must equal `revoked_key`, and its `person_key` must equal the record's `creator_key`. A verifier that cannot resolve it reports the revocation as unresolved, not as accepted.
 
 A revocation signed by any other key is invalid and MUST be rejected by verifiers as `'unsigned'`.
 
@@ -1448,26 +1448,28 @@ Signing, retention, disclosure and submission are separate operations. An eviden
 
 _This section is normative; issuing a statement is OPTIONAL. Per [D193](DECISIONS.md#d193-person-and-machine-statements-name-the-key-behind-a-delegation-principal)._
 
-A **person key** is an Ed25519 key that stands for one person across their machines. A **machine key** is an Ed25519 key made on one machine and kept for that machine's life. A person certifies each machine key with a **machine statement**, and the machine key then acts as the [§1.11](#111-delegation-certificates) principal for the run keys it certifies. A **person statement** names the person's **recovery key**, which must co-sign any change to the person statement and any rotation of the person key.
+A **person key** is an Ed25519 key that stands for one person across their machines. A **machine key** is an Ed25519 key made on one machine and kept for that machine's life. A person certifies each machine key with a **machine statement**, which the machine key co-signs, and the machine key then acts as the [§1.11](#111-delegation-certificates) principal for the run keys it certifies. A person's **chain** starts at a **genesis** person statement and links each later person statement and **person rotation** to the one before it. Each link names the person's **recovery key**, which must co-sign the next link, so changing the recovery key or rotating the person key needs the recovery key in force.
 
-A machine statement is not a delegation certificate. It delegates no authority under [§1.11](#111-delegation-certificates), it does not count toward the [§1.11.2](#1112-signing-certificate-hash-and-depth) depth limit, and a machine key named in one is a depth-0 principal for that walk. The statement binds a name and an owning person to a key, and limits what the run keys under that key may be certified for. Records, log entries, graph derivation and the [payments profile §8](docs/payments-profile.md#8-the-calculation-algorithm) calculation do not change. Every output of the person walk ([§1.13.6](#1136-person-walk)) is a signal; none alters record validity.
+A machine statement is not a delegation certificate. It delegates no authority under [§1.11](#111-delegation-certificates), it does not count toward the [§1.11.2](#1112-signing-certificate-hash-and-depth) depth limit, and a machine key named in one is a depth-0 principal for that walk. The statement binds a name and an owning person to a key, and limits what the run keys under that key may be certified for. Records, log entries, graph derivation and the [payments profile §8](docs/payments-profile.md#8-the-calculation-algorithm) calculation do not change. Every output of the person walk ([§1.13.7](#1137-person-walk)) is a signal; none alters record validity.
 
 #### 1.13.1 Common Rules
 
-Every statement is a JSON object canonicalized with JCS ([§1.3](#13-canonical-serialization)). Optional fields MUST be omitted, not null, when absent. Keys are base64url 32-byte Ed25519 public keys ([§1.4.1](#141-key-format)); times are Unix milliseconds.
+Every statement is a JSON object canonicalized with JCS ([§1.3](#13-canonical-serialization)). Optional fields MUST be omitted, not null, when absent. Keys are base64url 32-byte Ed25519 public keys ([§1.4.1](#141-key-format)); signatures are unpadded base64url 64-byte Ed25519 signatures; times are Unix milliseconds. In this section `b64u(x)` is the unpadded base64url encoding of the bytes `x`.
 
-- `statement_type` is a literal discriminator. A verifier MUST reject an object whose `statement_type` is not one this section defines. The type is inside the signed bytes, so a statement can never be passed off as a hub item, a delegation certificate or another statement type signed by the same key.
-- `counter` is a non-negative safe integer. A person issues counters in increasing order across all of their statements. For any one subject (the person statement, or one `machine_key`), a statement supersedes every statement for that subject with a lower counter, and a receiver that has accepted a statement for a subject MUST refuse a statement for that subject with a lower or equal counter.
-- **Signing input:** `UTF-8(JCS(statement with every signature field omitted))`. The signature fields are `signature`, `recovery_signature` and `successor_signature`. Each is `base64url(Ed25519-sign(seed, signing_input))` by the key its section names.
-- **Statement hash:** `"sha256:" + hex(SHA-256(UTF-8(JCS(full signed statement))))`, over the signed bytes, as for `cert_hash` ([§1.11.2](#1112-signing-certificate-hash-and-depth)).
+- `statement_type` is a literal discriminator. A verifier MUST reject an object whose `statement_type` is not one this section defines, and an object carrying a field its type does not define (`unknown_field`). The type is inside the signed bytes, so a statement can never be passed off as a hub item, a delegation certificate or another statement type signed by the same key.
+- `counter` is a non-negative safe integer.
+- **Signing input:** `UTF-8(JCS(statement with every signature field omitted))`. The signature fields are `machine_signature`, `recovery_signature`, `signature`, `successor_recovery_signature` and `successor_signature`. Each is `b64u(Ed25519-sign(seed, signing_input))` by the key its section names, over the same signing input.
+- **Statement hash:** `"sha256:" + hex(SHA-256(UTF-8(JCS(full signed statement))))`, over the signed bytes, as for `cert_hash` ([§1.11.2](#1112-signing-certificate-hash-and-depth)). Two statements are the same statement iff their hashes are equal.
 - **Names.** A `machine_name` MUST match `^[a-z0-9][a-z0-9-]{0,31}$`. A name is a label on a key, never the identity: receivers check every claim against the key the name is signed onto, and a name is unique only among one person's live machines.
+- **Trust.** The walk takes the person's **anchor**, the statement hash of their genesis, from a pin, a directory claim ([§6](#6-key-directory)) or caller policy, as it takes any trusted key. Pinning a person means pinning the anchor, not only the person key: the anchor also fixes the first recovery key, which a holder of the person key alone cannot change.
 
 #### 1.13.2 Person Statement
 
 ```jsonc
 {
-  "counter": 0, // MUST
+  "counter": 4, // MUST; 0 for a genesis, otherwise greater than the counter of prev
   "person_key": "...", // MUST; signs the statement
+  "prev": "sha256:...", // MUST except on a genesis; hash of the chain link this one follows
   "recovery_key": "...", // MUST; the recovery key in force from this statement on
   "recovery_signature": "...", // MUST; see below
   "signature": "...", // MUST; Ed25519 by person_key
@@ -1475,24 +1477,26 @@ Every statement is a JSON object canonicalized with JCS ([§1.3](#13-canonical-s
 }
 ```
 
-`recovery_signature` is by the recovery key in force before this statement: for a person key's first statement, the `recovery_key` it names, which proves the person holds it; for every later statement, the `recovery_key` of the statement it supersedes. A person statement is **valid** iff both signatures verify, `recovery_key !== person_key`, and the field rules above hold. A person statement without a valid `recovery_signature` is invalid, so a holder of the person key alone cannot replace the recovery key.
+A **genesis** is a person statement without `prev`. Its `counter` MUST be 0 and its `recovery_signature` is by the `recovery_key` it names, which proves the person holds that key. Every other person statement carries `prev`, the hash of the person statement or rotation it follows, and its `recovery_signature` is by the recovery key in force at `prev`. A person statement is **valid** iff both signatures verify, `recovery_key !== person_key`, and the field rules above hold. Whether it extends a chain is decided by the walk ([§1.13.7](#1137-person-walk) step 2), which also checks that `person_key` is the chain's current key and that the counter is greater than that of `prev`.
 
 #### 1.13.3 Person Rotation
 
 ```jsonc
 {
-  "counter": 12, // MUST
+  "counter": 12, // MUST; greater than the counter of prev
   "person_key": "...", // MUST; the key being retired; signs the statement
-  "recovery_signature": "...", // MUST; by the recovery key in force for person_key
+  "prev": "sha256:...", // MUST; hash of the chain link this one follows
+  "recovery_signature": "...", // MUST; by the recovery key in force at prev
   "signature": "...", // MUST; Ed25519 by person_key
   "statement_type": "atrib/person-rotation/v1", // MUST
   "successor_key": "...", // MUST; the new person key
-  "successor_recovery_key": "...", // MUST; the new key's recovery key
+  "successor_recovery_key": "...", // MUST; the recovery key in force from this rotation on
+  "successor_recovery_signature": "...", // MUST; Ed25519 by successor_recovery_key
   "successor_signature": "...", // MUST; Ed25519 by successor_key
 }
 ```
 
-A rotation is **valid** iff all three signatures verify, `recovery_signature` is by the recovery key of the highest-counter valid person statement for `person_key` with a counter below the rotation's, and `successor_key`, `successor_recovery_key` and `person_key` are pairwise distinct. A valid rotation stands in for the successor's first person statement. From a valid rotation on, a verifier MUST treat statements signed by `person_key` with a higher counter as superseded. If two valid rotations retire the same `person_key`, the verifier MUST surface both, set `rotation_ambiguous: true`, and resolve to neither successor.
+A rotation is **valid** iff all four signatures verify and `person_key`, `successor_key` and `successor_recovery_key` are pairwise distinct. In a chain, a rotation moves the current key to `successor_key` and the recovery key to `successor_recovery_key`; it needs no separate genesis for the successor. **A rotation retires every statement its `person_key` signed, whatever their counters.** A machine the person keeps needs a new machine statement signed by the successor. Retiring by key rather than by counter matters because the signer chooses counters: a thief holding a copy of the old key could otherwise pick a counter that no rotation reaches.
 
 #### 1.13.4 Machine Statement
 
@@ -1501,6 +1505,7 @@ A rotation is **valid** iff all three signatures verify, `recovery_signature` is
   "counter": 3, // MUST
   "machine_key": "...", // MUST; the certified machine key
   "machine_name": "studio", // MUST; §1.13.1 name rule
+  "machine_signature": "...", // MUST; Ed25519 by machine_key
   "not_after": 1774828800000, // MUST
   "not_before": 1767052800000, // OPTIONAL; default 0
   "person_key": "...", // MUST; signs the statement
@@ -1510,7 +1515,20 @@ A rotation is **valid** iff all three signatures verify, `recovery_signature` is
 }
 ```
 
-A machine statement is **valid** iff the signature verifies under `person_key`, `machine_key !== person_key`, `(not_before ?? 0) < not_after`, and the name rule holds. Hosts SHOULD keep `not_after - not_before` short (the reference host uses 90 days) because a machine key typically sits where that machine's own processes can read it. `scope` limits the delegation certificates the machine key may issue: a certificate whose `scope` is not a subset of the machine statement's `scope` is out of attenuation ([§1.13.6](#1136-person-walk) step 4). A host that relies on the statement SHOULD refuse such a certificate; a verifier reports it.
+A machine statement is **valid** iff `signature` verifies under `person_key`, `machine_signature` verifies under `machine_key`, `machine_key !== person_key`, `(not_before ?? 0) < not_after`, and the name rule holds. The machine signature proves the machine holds its key and agreed to this person, so no one can claim another person's machine key, which every record that machine's run keys certify makes public. Validity ignores the window; the walk evaluates it. Hosts SHOULD keep `not_after - not_before` short (the reference host uses 90 days) because a machine key typically sits where that machine's own processes can read it.
+
+For one person key and one `machine_key`, a statement supersedes every statement with a lower counter. Two different statements with the same counter are a **fork**. A host that keeps state SHOULD refuse a statement whose counter is lower than one it has accepted for the same person key and `machine_key`, and SHOULD accept a repeat of a statement it already holds.
+
+`scope` limits the delegation certificates the machine key may issue. A certificate is **within** a machine statement's scope iff the statement has no `scope`, or the certificate has a `scope` and, for each field present in the statement's `scope`, the same field is present in the certificate's `scope` and:
+
+| Field                                               | Within iff                                                                                                                            |
+| --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `tool_names`, `event_types`, `counterparties`       | every certificate entry is also a statement entry                                                                                     |
+| `max_amount`                                        | same `currency`, and the certificate `value` is no greater                                                                            |
+| `expires_at`                                        | the certificate value is no later                                                                                                     |
+| `cost_policy.model_tiers`, `cost_policy.max_tokens` | as above per subfield: set inclusion, and a number no greater; a subfield present in the statement must be present in the certificate |
+
+A field only the certificate carries narrows it further and is always within. A host that relies on a machine statement SHOULD refuse a certificate that is not within its scope; a verifier reports it ([§1.13.7](#1137-person-walk) step 5).
 
 #### 1.13.5 Machine Revocation
 
@@ -1530,19 +1548,50 @@ A person revokes a machine key in either of two carriers.
    }
    ```
 
-   It is **valid** iff the signature verifies and the referenced machine statement resolves, is valid, and has the same `person_key` and `machine_key` and a lower counter. It revokes every machine statement from that person for that `machine_key` with a counter below its own. An off-log revocation carries no log position, so per [D173](DECISIONS.md#d173-revocation-order-is-log-order-never-signer-time) it orders nothing against records: the walk reports it as `machine_revoked: true` with `revocation_ordered: false`.
+   It is **valid** iff the signature verifies and the referenced machine statement resolves in the statement set, is valid, and has the same `person_key` and `machine_key` and a lower counter. It **covers** every machine statement with the same `person_key` and `machine_key` and a counter lower than its own. It carries no log position, so per [D173](DECISIONS.md#d173-revocation-order-is-log-order-never-signer-time) it orders nothing against records.
 
-2. **Log record**, through [§1.9.2](#192-signing-rules) signing rule 4: a `key_revocation` whose `creator_key` is the person key, whose `revoked_key` is the machine key, and which carries `machine_statement_hash`. The [§1.11.4](#1114-verifier-walk) step 6 principal cascade then applies to every run key the machine key certified, ordered by log position. Such a record publishes the link between the person key and the machine key, so a person who wants their machines unlinkable in public uses the off-log carrier unless that machine's records were already shared.
+2. **Log record**, through [§1.9.2](#192-signing-rules) signing rule 4: a `key_revocation` whose `creator_key` is the person key, whose `revoked_key` is the machine key, whose `revocation_reason` is `retirement` or `compromise` with no `successor_key`, and which carries `machine_statement_hash` and not `delegation_cert_hash`. The referenced statement must be valid; its window and any later rotation do not matter. The record revokes the machine key itself, so the [§1.11.4](#1114-verifier-walk) step 6 principal cascade applies to every run key the machine key certified, ordered by log position. A verifier that cannot resolve the referenced statement reports the revocation as unresolved (`machine_statement_not_resolved`), never as accepted. Such a record publishes the link between the person key and the machine key, so a person who wants their machines unlinkable in public uses the off-log carrier unless that machine's records were already shared.
 
-#### 1.13.6 Person Walk
+A revocation only takes away: a thief holding a person key can revoke the machines it certified, and each such machine joins again with a new machine key.
 
-Given record `R`, a certificate set `C`, a statement set `S` and optional caller-owned trusted time, the walk is offline and deterministic:
+#### 1.13.6 Join Code
 
-1. Run the [§1.11.4](#1114-verifier-walk) walk. Let `P` be the resolved principal at depth 1, or `R.creator_key` at depth 0.
-2. Select valid machine statements in `S` with `machine_key === P`. Within each `person_key`, keep the highest counter that no valid revocation in `S` covers. No candidate → the `person` block is `null`, unless a covered candidate exists, in which case report it with `machine_revoked: true`. Candidates from two different person keys → surface both, set `person_ambiguous: true`, and resolve to neither.
-3. Window: evaluate `(not_before ?? 0) <= t <= not_after` with the same `time_basis` / `time_trusted` rules as [§1.11.4](#1114-verifier-walk) step 3.
-4. Attenuation: at depth 1 with a machine statement `scope`, `scope_attenuation_ok` is true iff the certificate's `scope` is present and a subset of it under [§6.7.2](#672-verifier-semantics) semantics; at depth 0, or when the machine statement has no `scope`, it is `null`.
-5. Person: resolve the highest-counter valid person statement for the machine statement's `person_key`, and any valid rotation retiring that key. A machine statement whose counter is higher than a valid rotation of its `person_key` is superseded (`person_rotated: true`).
+A machine joins a person through a holder of the person key, which may be reached through other machines and relays. The joining machine learns the expected person key out of band, from the invitation it was given or from the person. The join binds a short code that the person types into the holder. It is a commit-then-reveal short authentication string:
+
+1. The joining machine builds its **join request** `J`: `{ "machine_key", "machine_name", "person_key" }`, with the expected `person_key`, plus `scope`, `not_before` and `not_after` when it requests them. It draws a fresh 32-byte `machine_nonce` and sends `commitment = "sha256:" + hex(SHA-256(UTF-8(JCS({ "join_request": J, "machine_nonce": b64u(machine_nonce), "v": "atrib/join-commit/v1" }))))`.
+2. The holder draws a fresh 32-byte `holder_nonce` for this join and sends it. It MUST NOT accept a reveal before sending it, and it MUST keep at most one join open at a time.
+3. The joining machine reveals `J` and `machine_nonce`. The holder MUST check the commitment, and MUST end the join if `J.person_key` is not its own person key.
+4. Both compute `digest = SHA-256(UTF-8(JCS({ "commitment": commitment, "holder_nonce": b64u(holder_nonce), "join_request": J, "machine_nonce": b64u(machine_nonce), "v": "atrib/join-code/v1" })))`. The `code` is the first 40 bits of `digest`, most significant bit first, split into eight 5-bit groups, each written as one character of the Crockford alphabet `0123456789ABCDEFGHJKMNPQRSTVWXYZ`. The joining machine shows `code`; the person types it into the holder. The holder compares after removing spaces and hyphens, uppercasing, and reading `I` and `L` as `1` and `O` as `0`.
+5. The holder MUST end the join on the first mismatch. On a match it signs a machine statement whose `machine_key`, `machine_name` and `person_key` equal `J`'s, and whose `scope`, `not_before` and `not_after` are no broader, earlier or later than `J`'s when `J` carries them. The joining machine MUST check those fields against `J` before it adds `machine_signature`.
+
+The key and nonce are fixed before the holder's nonce is known, and the holder takes one typed code per join and one join at a time, so a party relaying the join gets one guess at a 40-bit code per join. A relay that steers the join to a holder of another person key fails the joining machine's `person_key` check. The code defends against relays and other remote parties, not against processes on the joining machine, which can show any code there.
+
+#### 1.13.7 Person Walk
+
+Inputs: record `R`, a certificate set `C`, a statement set `S`, OPTIONAL trusted anchors `A`, OPTIONAL verified revocation evidence `L` (rule 4 `key_revocation` records with their log indexes, as [§1.11.4](#1114-verifier-walk) uses), OPTIONAL log index of `R`, and OPTIONAL caller-owned trusted time. The walk is offline and deterministic. Statements in `S` that are not valid are ignored, and each is reported in `errors` when it names the machine key in question.
+
+1. **Principal.** Run the [§1.11.4](#1114-verifier-walk) walk. If it reports `delegation_ambiguous`, the `person` block is `null`. Otherwise let `P` be the resolved principal at depth 1, or `R.creator_key` at depth 0.
+2. **Chains.** The genesis set is the valid genesis statements in `S` whose hashes are in `A` when `A` is supplied, and every valid genesis in `S` otherwise. From each genesis, follow the chain: the next link is a valid person statement or rotation in `S` whose `prev` is the current link's hash, whose `person_key` is the chain's current key, whose `recovery_signature` is by the chain's current recovery key, and whose counter is greater than the current link's. Stop when there is no next link. If two different next links exist, the chain is **forked**: stop there and mark it. A chain's **keys** are its genesis key and every successor key; the last is its **current key**, and the others are **retired**. Its **head** is its last link.
+3. **Machine statements.** Select the valid machine statements in `S` with `machine_key === P`. Assign each to the chain whose keys include its `person_key`. A statement whose `person_key` is in no chain forms an **unchained** group of its own key.
+   - Statements signed by a retired key are **superseded**.
+   - Among the rest, keep per person key the highest counter that no valid off-log revocation in `S` covers. Two different statements at that counter are a fork (`machine_statement_fork` in `errors`) and resolve to neither.
+   - A kept statement whose `person_key` is in more than one chain or in a forked chain, or kept statements in more than one chain or unchained group → set `person_ambiguous: true`, list each kept statement in `candidates`, and resolve to neither.
+   - No kept statement → if a superseded or covered statement exists, report the highest-counter one with `person_rotated: true` or `machine_revoked: true`; otherwise the `person` block is `null`.
+4. **Window.** Evaluate `(not_before ?? 0) <= t <= not_after` with the same `time_basis` / `time_trusted` rules as [§1.11.4](#1114-verifier-walk) step 3.
+5. **Attenuation.** At depth 1, when the machine statement has a `scope`, `scope_attenuation_ok` is whether the certificate is within it ([§1.13.4](#1134-machine-statement)). At depth 0, or when the machine statement has no `scope`, it is `null`.
+6. **Revocation.** Take the accepted rule 4 revocations in `L` whose `revoked_key` is `P`, and the valid off-log revocations in `S` that cover the kept statement:
+
+   | Evidence                                    | `machine_revoked` | `revocation_ordered` |
+   | ------------------------------------------- | ----------------- | -------------------- |
+   | none                                        | `false`           | `null`               |
+   | log revocation at an index before `R`'s     | `true`            | `true`               |
+   | log revocations only at indexes after `R`'s | `false`           | `true`               |
+   | log revocation, `R`'s index not supplied    | `true`            | `false`              |
+   | off-log revocation and no ordered log fact  | `true`            | `false`              |
+
+   An ordered log fact decides the row when both carriers are present. `revocation_reason` reports the reason of the revocation that decided the row. Because a rule 4 record revokes `P` itself, the [§1.11.4](#1114-verifier-walk) walk's `revoked` agrees with an ordered `machine_revoked: true`.
+
+7. **Person.** For a chained statement, report the chain's genesis hash as `person_anchor`, whether it is in `A` as `person_anchored`, the head's hash as `person_head_hash`, and the recovery key in force at the head as `recovery_key`. For an unchained statement these four are `null` and `person_anchored` is `false`. `person_rotated` is true when the reported statement was superseded; `successor_key` is then the chain's current key.
 
 Output:
 
@@ -1556,39 +1605,32 @@ Output:
   "time_trusted": true,
   "scope_attenuation_ok": true, // boolean | null
   "machine_revoked": false,
-  "revocation_ordered": null, // boolean | null; false for an off-log revocation
+  "revocation_ordered": null, // boolean | null
+  "revocation_reason": null, // 'retirement' | 'compromise' | null
   "person_key": "...",
-  "person_statement_hash": "sha256:...", // string | null when no person statement was supplied
+  "person_anchor": "sha256:...", // string | null
+  "person_anchored": true,
+  "person_head_hash": "sha256:...", // string | null
   "recovery_key": "...", // string | null
   "person_rotated": false,
   "successor_key": null, // string | null
   "person_ambiguous": false,
-  "rotation_ambiguous": false,
+  "candidates": [], // present only with person_ambiguous: true
   "errors": []
 }
 ```
 
-Consumers that act on the block SHOULD require `time_trusted: true`, `in_window: true`, `machine_revoked: false`, `scope_attenuation_ok !== false`, a resolved `person_statement_hash`, and no ambiguity.
+When `person_ambiguous` is true, the statement fields above are `null` and each entry of `candidates` carries `machine_statement_hash`, `person_key` and `person_anchor` (or `null`). `errors` holds codes, each once, sorted: `unknown_field`, `statement_type_unknown`, `signature_invalid`, `machine_signature_invalid`, `recovery_signature_invalid`, `self_statement` (two keys that must differ are equal), `machine_name_invalid`, `window_invalid`, `counter_invalid`, `machine_statement_fork`, `chain_forked`, `machine_statement_not_resolved`.
 
-#### 1.13.7 Join Code
-
-A machine joins a person through a holder of the person key, which may be reached through other machines and relays. The join binds a short code that the person types into the holder. It is a commit-then-reveal short authentication string:
-
-1. The joining machine builds its **join request** `J`: `{ "machine_key", "machine_name" }`, plus `scope` and `not_after` when it requests them. It draws a fresh 32-byte `machine_nonce` and sends `commitment = "sha256:" + hex(SHA-256(UTF-8(JCS({ "join_request": J, "machine_nonce": b64u(machine_nonce), "v": "atrib/join-commit/v1" }))))`.
-2. The holder draws a fresh 32-byte `holder_nonce` for this join and sends it. It MUST NOT accept a reveal before sending it.
-3. The joining machine reveals `J` and `machine_nonce`. The holder MUST check the commitment.
-4. Both compute `digest = SHA-256(UTF-8(JCS({ "commitment": commitment, "holder_nonce": b64u(holder_nonce), "join_request": J, "machine_nonce": b64u(machine_nonce), "v": "atrib/join-code/v1" })))` and `code` = the first 40 bits of `digest`, as 8 Crockford base32 characters. The joining machine shows `code`; the person types it into the holder.
-5. The holder MUST end the join on the first mismatch, and MUST sign a machine statement only with `machine_key` and `machine_name` equal to `J`'s, and `scope` and `not_after` no broader or later than `J`'s when `J` carries them.
-
-The key and nonce are fixed before the holder's nonce is known, so a party relaying the join gets one guess at a 40-bit code per join. The code defends against relays and other remote parties, not against processes on the joining machine, which can show any code there.
+Consumers that act on the block SHOULD require `person_anchored: true`, `time_trusted: true`, `in_window: true`, `scope_attenuation_ok !== false`, `person_rotated: false`, and no ambiguity. A consumer deciding whether to accept new work from a machine SHOULD also require `machine_revoked: false`. For a past record, `machine_revoked: true` with `revocation_ordered: false` says the machine is revoked now but not whether that was before or after the record; a consumer treats it as unverifiable for that record, not as proof of misuse, and needs a log revocation for an ordered answer.
 
 #### 1.13.8 Conformance
 
-Implementations MUST pass all vectors in [`spec/conformance/person-machine/`](spec/conformance/person-machine/). The generator is `packages/log-dev/scripts/generate-conformance-person-machine.ts`; the reference implementation is `packages/verify/src/person-machine.ts`, pinned by `packages/verify/test/conformance-person-machine.test.ts`. Two implementations given the same record, certificates, statements and trusted time MUST produce identical `person` blocks.
+Implementations MUST pass all vectors in [`spec/conformance/person-machine/`](spec/conformance/person-machine/). The generator is `packages/log-dev/scripts/generate-conformance-person-machine.ts`; the reference implementation is `packages/verify/src/person-machine.ts`, pinned by `packages/verify/test/conformance-person-machine.test.ts`. Two implementations given the same inputs MUST produce identical `person` blocks.
 
 #### 1.13.9 What This DOES NOT Cover
 
-Approval keys (P-256 Secure Enclave keys and WebAuthn passkeys certified by the person key), revocation and freeze statements they sign, and the local interface through which a tool asks a person-key holder for a statement: these follow in a later revision of this section. Membership of people in a workspace, which is application policy. Trust in a person key itself: a verifier decides which person keys it trusts, through a pin, a directory claim ([§6](#6-key-directory)) or caller policy. Truthfulness: a machine statement says the person certified the key, not that the machine's records are honest; the [§8.7](#87-adversarial-threat-model) limit applies in full.
+Approval keys (P-256 Secure Enclave keys and WebAuthn passkeys certified by the person key), revocation and freeze statements they sign, and the local interface through which a tool asks a person-key holder for a statement: these follow in a later revision of this section. Membership of people in a workspace, which is application policy. Trust in a person: a verifier decides which anchors it trusts. Truthfulness: a machine statement says the person certified the key and the machine agreed, not that the machine's records are honest; the [§8.7](#87-adversarial-threat-model) limit applies in full.
 
 ## §2 Merkle Log Protocol
 
