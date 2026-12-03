@@ -82,6 +82,14 @@
       "name": "statement-alg-eddsa"
     },
     {
+      "file": "cases/statement-header-not-jcs.json",
+      "name": "statement-header-not-jcs"
+    },
+    {
+      "file": "cases/statement-header-duplicate-member.json",
+      "name": "statement-header-duplicate-member"
+    },
+    {
       "file": "cases/statement-header-extra-parameter.json",
       "name": "statement-header-extra-parameter"
     },
@@ -236,6 +244,14 @@
     {
       "file": "cases/walk-bare-key-not-statement.json",
       "name": "walk-bare-key-not-statement"
+    },
+    {
+      "file": "cases/walk-window-ends-at-exp.json",
+      "name": "walk-window-ends-at-exp"
+    },
+    {
+      "file": "cases/walk-all-copies-invalid.json",
+      "name": "walk-all-copies-invalid"
     },
     {
       "file": "cases/walk-chain-link-invalid.json",

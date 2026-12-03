@@ -10391,19 +10391,24 @@ statement is a JWS in the General JWS JSON Serialization.
    and certificates carry, and keys are compared and reported by `x`.
 3. Each signer has one entry, in a fixed role order per statement type. Its
    protected header has exactly `alg: "Ed25519"`, `kid` (the signer's RFC 7638
-   thumbprint) and `typ` (one value per statement type). No header parameter is
-   unprotected.
+   thumbprint) and `typ` (one value per statement type). The header bytes are
+   the JCS form of those members, so a header that names a member twice is
+   malformed rather than left to the parser. No header parameter is unprotected.
 4. `statement_type` stays in the claims as well as in `typ`, so the type is
    inside the hashed and signed payload.
-5. Windows use the registered JWT claim names `nbf` and `exp` in NumericDate
-   seconds. The statements are not JWTs, which RFC 7519 limits to the compact
-   serialization.
+5. Windows use the registered JWT claim names `nbf` and `exp` in integer
+   NumericDate seconds, with `exp` exclusive as in RFC 7519. The statements are
+   not JWTs, which RFC 7519 limits to the compact serialization.
 6. The statement hash is SHA-256 over the payload bytes. Copies of one
    statement with different signature entries share a hash, and are one
    statement, valid iff one copy is valid. Verifiers check each copy before
    merging and keep every copy valid on its own. The walk's recovery-entry
    check passes if any kept copy passes it, so a broken copy never hides a
-   valid one.
+   valid one. A statement with no valid copy reports the union of its copies'
+   codes, so the result does not depend on their order.
+7. The profile is stricter than RFC 7515 where RFC 7515 leaves a choice: members
+   it says to ignore are malformed, and `typ` is compared as an exact string.
+   Every verifier then reaches the same verdict on the same bytes.
 
 The walk, the chain rules, the revocation table and the join code's steps keep
 their meaning. The join request carries its keys as JWKs and its window as `nbf`
@@ -10421,18 +10426,19 @@ and `exp`.
   fits the same model, but the protocol is JSON and JCS throughout, and
   `@atrib/verify` already uses a JOSE library
   ([D090](#d090-ap2-receipt-jwt-verification-uses-jose-in-atribverify)).
-- _Hash the whole signed object, as [D193](#d193-person-and-machine-statements-name-the-key-behind-a-delegation-principal) did._ Rejected. JWS does not fix the
-  order of entries, and P-256 signatures are not deterministic, so one statement
-  would get many hashes and a resent copy could look like a fork.
+- _Hash the whole signed object, as [D193](#d193-person-and-machine-statements-name-the-key-behind-a-delegation-principal) did._ Rejected. The protected
+  header bytes are chosen by the signer, and P-256 signatures are not
+  deterministic, so one statement would get many hashes and a resent copy could
+  look like a fork.
 - _W3C Verifiable Credentials for machine statements._ Rejected. The VC data
   model adds a JSON-LD context and vocabulary the walk does not use. A machine
   statement can still be wrapped as one later without changing its claims.
 
 **Consequences.**
 
-- `@atrib/verify` checks statements with its own strict parser, and a test
-  verifies every valid corpus statement with the `jose` library and accepts a
-  statement that library signs.
+- `@atrib/verify` checks statements with its own strict parser. A test checks
+  every corpus statement that parser accepts, of all four types, with the `jose`
+  library, and accepts a statement that library signs.
 - The `key_revocation` record format is unchanged. Its `machine_statement_hash`
   now names a statement's payload.
 - The corpus at `spec/conformance/person-machine/` is regenerated, with new

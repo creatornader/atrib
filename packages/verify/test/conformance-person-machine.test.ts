@@ -8,7 +8,7 @@
  * pins the reference implementation in src/person-machine.ts and the
  * rule 4 path in src/delegation.ts:
  *
- *   - statement signing input, hash, and standalone validity codes
+ *   - statement payload, hash, and standalone validity codes
  *   - the §1.13.7 person walk: the whole `person` block per case
  *   - §1.9.2 rule 4 revoker authorization and the §1.9.3 unresolved state
  *   - the §1.13.6 join commitment, code, and typed-code normalization
@@ -55,7 +55,6 @@ const cases: CaseFile[] = manifest.cases.map(
   (c) => JSON.parse(readFileSync(join(ROOT, c.file), 'utf8')) as CaseFile,
 )
 const byFamily = (family: CaseFile['family']) => cases.filter((c) => c.family === family)
-
 
 describe('§1.13 person-machine corpus', () => {
   it('has cases in every family', () => {

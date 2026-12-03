@@ -2,7 +2,7 @@
   "name": "walk-link-multiple-errors",
   "spec_section": "1.13.7",
   "family": "walk",
-  "description": "A link on the genesis whose counter is not greater than its prev and whose recovery_signature is not by the recovery key in force reports both codes.",
+  "description": "A link on the genesis whose counter is not greater than its prev and whose second entry is not by the recovery key in force reports both codes.",
   "input": {
     "genesis_record": null,
     "certificates": [],

@@ -699,7 +699,7 @@ The statement helpers are:
 - the four `*_TYPE` constants, `STATEMENT_TYP` and `STATEMENT_ALG`;
 - `scopeWithin`.
 
-The join code ([§1.13.6](https://github.com/creatornader/atrib/blob/main/atrib-spec.md#1136-join-code)) uses `joinCommitment`, `joinCode`, `normalizeJoinCode` and `machineStatementMatchesJoin`. The `spec/conformance/person-machine/` corpus exercises `statementHash`, `statementErrors`, the walk (and through it `statementView` and `scopeWithin`) and the first three join helpers. `test/person-machine-jose.test.ts` checks every valid corpus statement and one `signStatement` output with the `jose` library, and checks that `statementErrors` accepts a statement `jose` signs. No test covers `machineStatementMatchesJoin`.
+The join code ([§1.13.6](https://github.com/creatornader/atrib/blob/main/atrib-spec.md#1136-join-code)) uses `joinCommitment`, `joinCode`, `normalizeJoinCode` and `machineStatementMatchesJoin`. The `spec/conformance/person-machine/` corpus exercises `statementHash`, `statementErrors`, the walk (and through it `statementView` and `scopeWithin`) and the first three join helpers. `test/person-machine-jose.test.ts` checks every corpus statement `statementErrors` accepts, of all four types, and one `signStatement` output with the `jose` library, and checks that `statementErrors` accepts a statement `jose` signs. No test covers `machineStatementMatchesJoin`.
 
 ### `calculate(options): Promise<RecommendationDocument>`
 

@@ -103,6 +103,8 @@ interface Signer {
   seed: Uint8Array
   kid?: string
   header?: Json
+  /** Exact protected-header text, for headers that are not JCS. */
+  rawHeader?: string
 }
 
 /**
@@ -122,7 +124,7 @@ async function jws(
     const signer: Signer = s instanceof Uint8Array ? { seed: s } : s
     const x = base64urlEncode(await getPublicKey(signer.seed))
     const header = signer.header ?? { alg: 'Ed25519', kid: signer.kid ?? thumb(x), typ }
-    const prot = base64urlEncode(encoder.encode(jcs(header)))
+    const prot = base64urlEncode(encoder.encode(signer.rawHeader ?? jcs(header)))
     const signature = base64urlEncode(
       await ed.signAsync(encoder.encode(`${prot}.${payload}`), signer.seed),
     )
@@ -515,6 +517,30 @@ async function main(): Promise<void> {
       {
         seed: SEEDS.person,
         header: { alg: 'EdDSA', kid: thumb(K.person), typ: 'atrib-machine-statement+json' },
+      },
+      SEEDS.machine,
+    ]),
+    ['statement_malformed'],
+  )
+  statementCase(
+    'statement-header-not-jcs',
+    'A protected header whose members are in another order than JCS gives is malformed: the header must be the JCS form of alg, kid and typ.',
+    await jws(MC, [
+      {
+        seed: SEEDS.person,
+        rawHeader: `{"typ":"atrib-machine-statement+json","kid":"${thumb(K.person)}","alg":"Ed25519"}`,
+      },
+      SEEDS.machine,
+    ]),
+    ['statement_malformed'],
+  )
+  statementCase(
+    'statement-header-duplicate-member',
+    'A protected header naming alg twice is malformed, whichever value a JSON parser keeps: it is not the JCS form of its members.',
+    await jws(MC, [
+      {
+        seed: SEEDS.person,
+        rawHeader: `{"alg":"EdDSA","alg":"Ed25519","kid":"${thumb(K.person)}","typ":"atrib-machine-statement+json"}`,
       },
       SEEDS.machine,
     ]),
@@ -1026,7 +1052,7 @@ async function main(): Promise<void> {
     )
     walkCase(
       'walk-link-multiple-errors',
-      'A link on the genesis whose counter is not greater than its prev and whose recovery_signature is not by the recovery key in force reports both codes.',
+      'A link on the genesis whose counter is not greater than its prev and whose second entry is not by the recovery key in force reports both codes.',
       { record: machineRecord, statements: [G, M, bad], anchors: [hashOf(G)] },
       happy(M, chainG, { errors: ['counter_invalid', 'recovery_signature_invalid'] }),
     )
@@ -1088,6 +1114,33 @@ async function main(): Promise<void> {
         ],
       },
       null,
+    )
+  }
+  {
+    const ending = await machineStatement(4, SEEDS.person, K.person, {
+      name: 'studio',
+      notBefore: REF,
+      notAfter: TRUSTED_TIME,
+    })
+    walkCase(
+      'walk-window-ends-at-exp',
+      'Trusted time equals exp × 1000. exp is exclusive, as in RFC 7519, so the statement is not in window.',
+      { record: machineRecord, statements: [G, ending], anchors: [hashOf(G)] },
+      happy(ending, chainG, { in_window: false }),
+    )
+    walkCase(
+      'walk-all-copies-invalid',
+      'Two copies of the machine statement, one with a broken machine entry and one with a broken person entry, and no valid copy. The statement is not valid and reports the codes of both copies, whatever their order.',
+      {
+        record: machineRecord,
+        statements: [
+          G,
+          await jws(MC, [SEEDS.person, { seed: SEEDS.stranger, kid: thumb(K.machine) }]),
+          await jws(MC, [{ seed: SEEDS.stranger, kid: thumb(K.person) }, SEEDS.machine]),
+        ],
+        anchors: [hashOf(G)],
+      },
+      empty({ errors: ['machine_signature_invalid', 'signature_invalid'] }),
     )
   }
   {

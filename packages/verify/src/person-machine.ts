@@ -328,8 +328,11 @@ function decode(statement: unknown): Decoded {
       const bytes = canonicalB64u(s['protected'])
       if (bytes !== null) {
         try {
-          const parsed: unknown = JSON.parse(decoder.decode(bytes))
-          if (isRecord(parsed)) header = parsed
+          const text = decoder.decode(bytes)
+          const parsed: unknown = JSON.parse(text)
+          // The protected header is the JCS form of its members, so a
+          // duplicate member name or other spelling of it is malformed.
+          if (isRecord(parsed) && canonicalize(parsed) === text) header = parsed
         } catch {
           // not JSON
         }
@@ -1014,6 +1017,10 @@ export async function evaluatePerson(
         byHash.set(hash, entry)
       } else if (seen.errors.length === 0 && errors.length === 0) {
         seen.raws.push(raw)
+      } else if (seen.errors.length > 0 && errors.length > 0) {
+        // No valid copy yet: the statement reports every copy's codes, so
+        // the list does not depend on the order of S.
+        seen.errors = sortedUnique([...seen.errors, ...errors])
       }
       continue
     }
@@ -1095,7 +1102,7 @@ export async function evaluatePerson(
       if (trustedTimeValid) {
         const inForce = current.filter((e) => {
           const w = windowOf(e.statement as unknown as MachineView)
-          if (!(w.from <= t && t <= w.to)) return false
+          if (!(w.from <= t && t < w.to)) return false
           return !current.some(
             (o) =>
               counterOf(o) > counterOf(e) &&
@@ -1307,7 +1314,7 @@ export async function evaluatePerson(
     const w = windowOf(ms)
     outcome.machine_name = ms.machine_name
     outcome.machine_statement_hash = reported.hash
-    outcome.in_window = w.from <= t && t <= w.to
+    outcome.in_window = w.from <= t && t < w.to
     outcome.time_basis = timeBasis
     outcome.time_trusted = trustedTimeValid
     // Step 5: attenuation.
