@@ -23,12 +23,17 @@
     },
     "statements": [
       {
-        "counter": 0,
-        "person_key": "0EqyMnQrtKs6E2i9RhXk5tAiSrcaAWuvhSCjMsl3hzc",
-        "recovery_key": "IEBA42TBDyvsnB_lAKHNTCR8idZQoB7X6CyrqGeHfCE",
-        "statement_type": "atrib/person-statement/v1",
-        "recovery_signature": "I1ukg86Io-PaqITBrW9R_GXTIzmJpPJ79t6ky-yR1eJY6swXuEVdRLW0ts2Pjyia1i8vQMhJwxHqHuaBrS7CDA",
-        "signature": "5STkBr32VophgReMkNbzrHsQdjLhHSAD_d4voWVutJN6byR0fEjpRQkGov8Jhd-hBy729Iexj3-Zh_PyFHACAg"
+        "payload": "eyJjb3VudGVyIjowLCJwZXJzb25fa2V5Ijp7ImNydiI6IkVkMjU1MTkiLCJrdHkiOiJPS1AiLCJ4IjoiMEVxeU1uUXJ0S3M2RTJpOVJoWGs1dEFpU3JjYUFXdXZoU0NqTXNsM2h6YyJ9LCJyZWNvdmVyeV9rZXkiOnsiY3J2IjoiRWQyNTUxOSIsImt0eSI6Ik9LUCIsIngiOiJJRUJBNDJUQkR5dnNuQl9sQUtITlRDUjhpZFpRb0I3WDZDeXJxR2VIZkNFIn0sInN0YXRlbWVudF90eXBlIjoiYXRyaWIvcGVyc29uLXN0YXRlbWVudC92MSJ9",
+        "signatures": [
+          {
+            "protected": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoidmFKUHRlZi12UG5HQUlXRTE5cWxNUERZV0dhRVIzemVlSk1fM3IxV083RSIsInR5cCI6ImF0cmliLXBlcnNvbi1zdGF0ZW1lbnQranNvbiJ9",
+            "signature": "LCg_RI0Oq7oggKn49hnMcm7WPbYGlUgxFUwP4ixRzKyhUb7JW0xjJ4Z6IYcK3MZ1h1RfYAmtgPXXpx1x35P4Dw"
+          },
+          {
+            "protected": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiLTE3a3RXNXJjbWxvYXBlckFCQXludUYyOG5ZNzJ1TkFRVEdpWnhjY2xWSSIsInR5cCI6ImF0cmliLXBlcnNvbi1zdGF0ZW1lbnQranNvbiJ9",
+            "signature": "2XAH6QFfovVU8YyWT2Eduu8vZ9qJ2YAq5UkezlEF52s0ayszysX6ztFahZ3uZoTK4JoNQEbqY8GKoCOUWf32BQ"
+          }
+        ]
       }
     ]
   },

@@ -1,5 +1,5 @@
 /**
- * Generate the person-machine conformance corpus (spec §1.13, D193).
+ * Generate the person-machine conformance corpus (spec §1.13, D193, D194).
  *
  * Run with:
  *   pnpm --filter @atrib/log-dev exec tsx scripts/generate-conformance-person-machine.ts
@@ -8,9 +8,12 @@
  *
  * Four case families:
  *
- *   A. Statements. JCS signing input with every signature field omitted,
- *      the statement hash over the signed bytes, and the standalone
- *      validity error codes (§1.13.1-§1.13.5).
+ *   A. Statements. Each statement is a JWS (RFC 7515) in the General JWS
+ *      JSON Serialization over the JCS form of its claims, with Ed25519
+ *      JWK keys (RFC 8037) and one signature entry per signer role, named
+ *      by RFC 7638 thumbprint. The cases pin the payload, the statement
+ *      hash over the payload bytes, and the standalone validity error
+ *      codes (§1.13.1-§1.13.5).
  *   B. Person walk (§1.13.7): chain building from a trusted anchor,
  *      rotations retiring the old key, a thief's rival genesis, machine
  *      co-signatures, forks, the in-force rule, revocation rows, scope
@@ -20,10 +23,10 @@
  *   D. Join code (§1.13.6): commitment, code, typed-code normalization.
  *
  * Expected walk outputs are written by hand from the spec text; only
- * byte-level values (signing inputs, hashes, the join code) are computed
- * here, with primitives independent of the reference implementation.
- * All keys derive from fixed seeds and every time is hardcoded, so
- * regeneration is byte-identical.
+ * byte-level values (payloads, hashes, the join code) are computed here,
+ * with primitives independent of the reference implementation. All keys
+ * derive from fixed seeds and every time is hardcoded, so regeneration is
+ * byte-identical (Ed25519 signatures are deterministic).
  */
 
 import { writeFileSync, mkdirSync } from 'node:fs'
@@ -32,6 +35,7 @@ import { dirname, join, resolve } from 'node:path'
 import * as ed from '@noble/ed25519'
 import { sha256, sha512 } from '@noble/hashes/sha2.js'
 import {
+  base64urlDecode,
   base64urlEncode,
   canonicalRecord,
   genesisChainRoot,
@@ -69,36 +73,76 @@ const TOOL_CALL_URI = 'https://atrib.dev/v1/types/tool_call'
 const OBSERVATION_URI = 'https://atrib.dev/v1/types/observation'
 const KEY_REVOCATION_URI = 'https://atrib.dev/v1/types/key_revocation'
 
-const SIGNATURE_FIELDS = [
-  'machine_signature',
-  'recovery_signature',
-  'signature',
-  'successor_recovery_signature',
-  'successor_signature',
-]
+const TYP: Record<string, string> = {
+  'atrib/person-statement/v1': 'atrib-person-statement+json',
+  'atrib/person-rotation/v1': 'atrib-person-rotation+json',
+  'atrib/machine-statement/v1': 'atrib-machine-statement+json',
+  'atrib/machine-revocation/v1': 'atrib-machine-revocation+json',
+}
 
 type Json = Record<string, unknown>
 
 const encoder = new TextEncoder()
 const hex = (bytes: Uint8Array) => Buffer.from(bytes).toString('hex')
+const sec = (ms: number) => ms / 1000
 
 /** JCS via the shared @atrib/mcp canonicalization path (no second JCS implementation). */
 function jcs(value: unknown): string {
   return new TextDecoder().decode(canonicalRecord(value as AtribRecord))
 }
 
-function signingInput(statement: Json): string {
-  const unsigned: Json = { ...statement }
-  for (const field of SIGNATURE_FIELDS) delete unsigned[field]
-  return jcs(unsigned)
+/** An Ed25519 JWK (RFC 8037) for a base64url public key. */
+const jwk = (x: string): Json => ({ crv: 'Ed25519', kty: 'OKP', x })
+
+/** RFC 7638 thumbprint: required members in lexicographic order, no whitespace. */
+const thumb = (x: string): string =>
+  base64urlEncode(sha256(encoder.encode(`{"crv":"Ed25519","kty":"OKP","x":"${x}"}`)))
+
+/** One signer of a statement: its seed, and overrides for adversarial cases. */
+interface Signer {
+  seed: Uint8Array
+  kid?: string
+  header?: Json
+  /** Exact protected-header text, for headers that are not JCS. */
+  rawHeader?: string
 }
 
+/**
+ * A statement as a General JWS JSON Serialization object. `payload` is
+ * the base64url of the JCS claims unless `rawPayload` gives other bytes.
+ */
+async function jws(
+  claims: Json,
+  signers: Array<Uint8Array | Signer>,
+  opts: { typ?: string; rawPayload?: string } = {},
+): Promise<Json> {
+  const type = claims['statement_type'] as string
+  const typ = opts.typ ?? (Object.hasOwn(TYP, type) ? TYP[type]! : 'atrib-unknown-statement+json')
+  const payload = base64urlEncode(encoder.encode(opts.rawPayload ?? jcs(claims)))
+  const signatures: Json[] = []
+  for (const s of signers) {
+    const signer: Signer = s instanceof Uint8Array ? { seed: s } : s
+    const x = base64urlEncode(await getPublicKey(signer.seed))
+    const header = signer.header ?? { alg: 'Ed25519', kid: signer.kid ?? thumb(x), typ }
+    const prot = base64urlEncode(encoder.encode(signer.rawHeader ?? jcs(header)))
+    const signature = base64urlEncode(
+      await ed.signAsync(encoder.encode(`${prot}.${payload}`), signer.seed),
+    )
+    signatures.push({ protected: prot, signature })
+  }
+  return { payload, signatures }
+}
+
+/** Decoded claims of a statement built here. */
+function claimsOf(statement: Json): Json {
+  return JSON.parse(
+    new TextDecoder().decode(base64urlDecode(statement['payload'] as string)),
+  ) as Json
+}
+
+/** Statement hash: "sha256:" + hex(SHA-256(payload bytes)). */
 function hashOf(statement: Json): string {
-  return 'sha256:' + hex(sha256(encoder.encode(jcs(statement))))
-}
-
-async function sig(statement: Json, s: Uint8Array): Promise<string> {
-  return base64urlEncode(await ed.signAsync(encoder.encode(signingInput(statement)), s))
+  return 'sha256:' + hex(sha256(base64urlDecode(statement['payload'] as string)))
 }
 
 function writeCase(name: string, body: Json): void {
@@ -120,6 +164,7 @@ async function main(): Promise<void> {
   }
 
   // ── Statement builders ─────────────────────────────────────────────
+  // Signer roles come in a fixed order per type (§1.13.1).
   async function genesis(
     personSeed: Uint8Array,
     personKey: string,
@@ -127,16 +172,14 @@ async function main(): Promise<void> {
     recKey: string,
     extra: Json = {},
   ): Promise<Json> {
-    const st: Json = {
+    const claims: Json = {
       counter: 0,
-      person_key: personKey,
-      recovery_key: recKey,
+      person_key: jwk(personKey),
+      recovery_key: jwk(recKey),
       statement_type: 'atrib/person-statement/v1',
       ...extra,
     }
-    st['recovery_signature'] = await sig(st, recSeed)
-    st['signature'] = await sig(st, personSeed)
-    return st
+    return jws(claims, [personSeed, recSeed])
   }
 
   async function personLink(
@@ -147,16 +190,14 @@ async function main(): Promise<void> {
     newRecKey: string,
     prevRecSeed: Uint8Array,
   ): Promise<Json> {
-    const st: Json = {
+    const claims: Json = {
       counter,
-      person_key: personKey,
+      person_key: jwk(personKey),
       prev: hashOf(prev),
-      recovery_key: newRecKey,
+      recovery_key: jwk(newRecKey),
       statement_type: 'atrib/person-statement/v1',
     }
-    st['recovery_signature'] = await sig(st, prevRecSeed)
-    st['signature'] = await sig(st, personSeed)
-    return st
+    return jws(claims, [personSeed, prevRecSeed])
   }
 
   async function rotation(
@@ -170,19 +211,38 @@ async function main(): Promise<void> {
     successorRecSeed: Uint8Array,
     successorRecKey: string,
   ): Promise<Json> {
-    const st: Json = {
+    const claims: Json = {
       counter,
-      person_key: oldKey,
+      person_key: jwk(oldKey),
       prev: hashOf(prev),
       statement_type: 'atrib/person-rotation/v1',
-      successor_key: successorKey,
-      successor_recovery_key: successorRecKey,
+      successor_key: jwk(successorKey),
+      successor_recovery_key: jwk(successorRecKey),
     }
-    st['recovery_signature'] = await sig(st, recSeed)
-    st['signature'] = await sig(st, oldSeed)
-    st['successor_recovery_signature'] = await sig(st, successorRecSeed)
-    st['successor_signature'] = await sig(st, successorSeed)
-    return st
+    return jws(claims, [oldSeed, recSeed, successorSeed, successorRecSeed])
+  }
+
+  function machineClaims(
+    counter: number,
+    personKey: string,
+    opts: {
+      name?: string
+      notBefore?: number
+      notAfter?: number
+      scope?: Json
+      machineKey?: string
+    } = {},
+  ): Json {
+    return {
+      counter,
+      exp: sec(opts.notAfter ?? REF + 90 * DAY),
+      machine_key: jwk(opts.machineKey ?? K.machine),
+      machine_name: opts.name ?? 'studio',
+      nbf: sec(opts.notBefore ?? REF),
+      person_key: jwk(personKey),
+      statement_type: 'atrib/machine-statement/v1',
+      ...(opts.scope ? { scope: opts.scope } : {}),
+    }
   }
 
   async function machineStatement(
@@ -198,19 +258,10 @@ async function main(): Promise<void> {
       machineKey?: string
     } = {},
   ): Promise<Json> {
-    const st: Json = {
-      counter,
-      machine_key: opts.machineKey ?? K.machine,
-      machine_name: opts.name ?? 'studio',
-      not_after: opts.notAfter ?? REF + 90 * DAY,
-      not_before: opts.notBefore ?? REF,
-      person_key: personKey,
-      statement_type: 'atrib/machine-statement/v1',
-      ...(opts.scope ? { scope: opts.scope } : {}),
-    }
-    st['machine_signature'] = await sig(st, opts.machineSeed ?? SEEDS.machine)
-    st['signature'] = await sig(st, personSeed)
-    return st
+    return jws(machineClaims(counter, personKey, opts), [
+      personSeed,
+      opts.machineSeed ?? SEEDS.machine,
+    ])
   }
 
   async function offLogRevocation(
@@ -219,16 +270,16 @@ async function main(): Promise<void> {
     personSeed: Uint8Array,
     reason = 'retirement',
   ): Promise<Json> {
-    const st: Json = {
+    const t = claimsOf(target)
+    const claims: Json = {
       counter,
-      machine_key: target['machine_key'],
+      machine_key: t['machine_key'],
       machine_statement_hash: hashOf(target),
-      person_key: target['person_key'],
+      person_key: t['person_key'],
       revocation_reason: reason,
       statement_type: 'atrib/machine-revocation/v1',
     }
-    st['signature'] = await sig(st, personSeed)
-    return st
+    return jws(claims, [personSeed])
   }
 
   async function certificate(
@@ -279,62 +330,71 @@ async function main(): Promise<void> {
   // ══ Family A: statements ═══════════════════════════════════════════
   const G = await genesis(SEEDS.person, K.person, SEEDS.recovery, K.recovery)
   const SCOPE = { event_types: [TOOL_CALL_URI, OBSERVATION_URI] }
-  const M = await machineStatement(3, SEEDS.person, K.person, { scope: SCOPE })
+  const MC = machineClaims(3, K.person, { scope: SCOPE })
+  const M = await jws(MC, [SEEDS.person, SEEDS.machine])
 
-  const statementCase = (name: string, description: string, statement: Json, errors: string[]) =>
+  const statementCase = (name: string, description: string, statement: Json, errors: string[]) => {
+    let payload: string | null = null
+    let hash: string | null = null
+    try {
+      const bytes = base64urlDecode(statement['payload'] as string)
+      if (base64urlEncode(bytes) === statement['payload']) {
+        payload = new TextDecoder().decode(bytes)
+        hash = 'sha256:' + hex(sha256(bytes))
+      }
+    } catch {
+      // no canonical payload: no hash
+    }
     add(name, {
       spec_section: '1.13.1',
       family: 'statement',
       description,
       input: { statement },
-      expected: {
-        signing_input_utf8: signingInput(statement),
-        statement_hash: hashOf(statement),
-        errors,
-      },
+      expected: { payload_utf8: payload, statement_hash: hash, errors },
     })
+  }
 
   statementCase(
     'statement-genesis',
-    'A genesis person statement: counter 0, no prev, recovery_signature by the recovery key it names. The signing input omits both signature fields.',
+    'A genesis person statement: counter 0, no prev, signed by the person key and then by the recovery key it names. The payload is the JCS form of the claims, with each key an Ed25519 JWK.',
     G,
     [],
   )
   statementCase(
     'statement-machine',
-    'A machine statement with a scope, signed by the person key and co-signed by the machine key over the same signing input.',
+    'A machine statement with a scope, signed by the person key and co-signed by the machine key over the same payload. nbf and exp are NumericDate seconds.',
     M,
     [],
   )
-  {
-    const st: Json = { ...M }
-    st['machine_signature'] = await sig(st, SEEDS.stranger)
-    statementCase(
-      'statement-machine-signature-wrong-key',
-      'A machine statement whose machine_signature is by another key: no proof the machine holds machine_key, so it is invalid.',
-      st,
-      ['machine_signature_invalid'],
-    )
-  }
-  {
-    const st: Json = {
-      counter: 1,
-      machine_key: K.machine,
-      machine_name: 'studio',
-      nickname: 'x',
-      not_after: REF + DAY,
-      person_key: K.person,
-      statement_type: 'atrib/machine-statement/v1',
-    }
-    st['machine_signature'] = await sig(st, SEEDS.machine)
-    st['signature'] = await sig(st, SEEDS.person)
-    statementCase(
-      'statement-unknown-field',
-      'A field the type does not define makes the statement invalid, even when both signatures cover it.',
-      st,
-      ['unknown_field'],
-    )
-  }
+  statementCase(
+    'statement-machine-signature-wrong-key',
+    'A machine statement whose second entry names the machine key but is signed by another key: no proof the machine holds machine_key, so it is invalid.',
+    await jws(MC, [SEEDS.person, { seed: SEEDS.stranger, kid: thumb(K.machine) }]),
+    ['machine_signature_invalid'],
+  )
+  statementCase(
+    'statement-machine-kid-wrong',
+    'A machine statement whose second entry is signed by another key and names that key: its kid is not the machine key thumbprint, so the machine entry is invalid.',
+    await jws(MC, [SEEDS.person, SEEDS.stranger]),
+    ['machine_signature_invalid'],
+  )
+  statementCase(
+    'statement-unknown-field',
+    'A claim the type does not define makes the statement invalid, even when both signatures cover it.',
+    await jws(
+      {
+        counter: 1,
+        exp: sec(REF + DAY),
+        machine_key: jwk(K.machine),
+        machine_name: 'studio',
+        nickname: 'x',
+        person_key: jwk(K.person),
+        statement_type: 'atrib/machine-statement/v1',
+      },
+      [SEEDS.person, SEEDS.machine],
+    ),
+    ['unknown_field'],
+  )
   statementCase(
     'statement-genesis-counter-nonzero',
     'A genesis (no prev) MUST have counter 0.',
@@ -349,7 +409,7 @@ async function main(): Promise<void> {
   )
   statementCase(
     'statement-window-invalid',
-    'not_before >= not_after makes a machine statement invalid.',
+    'nbf >= exp makes a machine statement invalid.',
     await machineStatement(1, SEEDS.person, K.person, {
       notBefore: REF + DAY,
       notAfter: REF + DAY,
@@ -358,8 +418,11 @@ async function main(): Promise<void> {
   )
   statementCase(
     'statement-type-unknown',
-    'An unknown statement_type is rejected before any other check.',
-    { counter: 0, person_key: K.person, statement_type: 'atrib/person-statement/v9' },
+    'An unknown statement_type is rejected after the envelope and headers parse and before any claim check.',
+    await jws(
+      { counter: 0, person_key: jwk(K.person), statement_type: 'atrib/person-statement/v9' },
+      [SEEDS.person],
+    ),
     ['statement_type_unknown'],
   )
   statementCase(
@@ -380,21 +443,25 @@ async function main(): Promise<void> {
   )
   statementCase(
     'statement-malformed-key',
-    'A machine_key that is not a 32-byte base64url key is malformed; signatures are not checked.',
-    { ...M, machine_key: 'not-a-key' },
+    'A machine_key that is not an Ed25519 JWK is malformed; signatures are not checked.',
+    await jws({ ...MC, machine_key: 'not-a-key' }, [SEEDS.person, SEEDS.machine]),
     ['statement_malformed'],
   )
-
   statementCase(
     'statement-malformed-only-code',
     'A malformed statement reports statement_malformed and no other code, even when its counter type and name would also fail, since its signatures cannot be checked.',
-    { ...M, counter: '3', machine_name: 'BAD', machine_key: 'not-a-key' },
+    await jws({ ...MC, counter: '3', machine_name: 'BAD', machine_key: 'not-a-key' }, [
+      SEEDS.person,
+      SEEDS.machine,
+    ]),
     ['statement_malformed'],
   )
   statementCase(
     'statement-type-prototype-name',
     'A statement_type that is an Object.prototype property name is an unknown type like any other; it must not reach a lookup that finds an inherited value.',
-    { counter: 0, person_key: K.person, statement_type: 'constructor' },
+    await jws({ counter: 0, person_key: jwk(K.person), statement_type: 'constructor' }, [
+      SEEDS.person,
+    ]),
     ['statement_type_unknown'],
   )
   {
@@ -405,8 +472,8 @@ async function main(): Promise<void> {
     const alias = K.machine.slice(0, 42) + alphabet[last | 1]!
     statementCase(
       'statement-key-noncanonical',
-      'A machine_key in a non-canonical base64url form (a nonzero unused trailing bit) decodes to the same 32 bytes but is malformed, so that each key has one string.',
-      { ...M, machine_key: alias },
+      'A machine_key JWK whose x is in a non-canonical base64url form (a nonzero unused trailing bit) decodes to the same 32 bytes but is malformed, so that each key has one string.',
+      await jws({ ...MC, machine_key: jwk(alias) }, [SEEDS.person, SEEDS.machine]),
       ['statement_malformed'],
     )
   }
@@ -415,6 +482,110 @@ async function main(): Promise<void> {
     'A counter that is present but a string is counter_invalid, not statement_malformed.',
     await genesis(SEEDS.person, K.person, SEEDS.recovery, K.recovery, { counter: '0' }),
     ['counter_invalid'],
+  )
+  // JOSE envelope and header rules.
+  statementCase(
+    'statement-jwk-private-member',
+    'A key JWK that carries any member besides crv, kty and x is malformed. Here the machine_key JWK carries d, the private key.',
+    await jws({ ...MC, machine_key: { ...jwk(K.machine), d: base64urlEncode(SEEDS.machine) } }, [
+      SEEDS.person,
+      SEEDS.machine,
+    ]),
+    ['statement_malformed'],
+  )
+  statementCase(
+    'statement-envelope-extra-member',
+    'A statement object with a member besides payload and signatures (here a flattened-serialization header) is malformed.',
+    { ...M, header: { kid: thumb(K.person) } },
+    ['statement_malformed'],
+  )
+  statementCase(
+    'statement-entry-unprotected-header',
+    'A signature entry with an unprotected header member is malformed: every header parameter must be signed.',
+    {
+      payload: M['payload'],
+      signatures: (M['signatures'] as Json[]).map((s, i) =>
+        i === 0 ? { ...s, header: { kid: thumb(K.person) } } : s,
+      ),
+    },
+    ['statement_malformed'],
+  )
+  statementCase(
+    'statement-alg-eddsa',
+    'alg MUST be the RFC 9864 identifier Ed25519; the polymorphic EdDSA is malformed.',
+    await jws(MC, [
+      {
+        seed: SEEDS.person,
+        header: { alg: 'EdDSA', kid: thumb(K.person), typ: 'atrib-machine-statement+json' },
+      },
+      SEEDS.machine,
+    ]),
+    ['statement_malformed'],
+  )
+  statementCase(
+    'statement-header-not-jcs',
+    'A protected header whose members are in another order than JCS gives is malformed: the header must be the JCS form of alg, kid and typ.',
+    await jws(MC, [
+      {
+        seed: SEEDS.person,
+        rawHeader: `{"typ":"atrib-machine-statement+json","kid":"${thumb(K.person)}","alg":"Ed25519"}`,
+      },
+      SEEDS.machine,
+    ]),
+    ['statement_malformed'],
+  )
+  statementCase(
+    'statement-header-duplicate-member',
+    'A protected header naming alg twice is malformed, whichever value a JSON parser keeps: it is not the JCS form of its members.',
+    await jws(MC, [
+      {
+        seed: SEEDS.person,
+        rawHeader: `{"alg":"EdDSA","alg":"Ed25519","kid":"${thumb(K.person)}","typ":"atrib-machine-statement+json"}`,
+      },
+      SEEDS.machine,
+    ]),
+    ['statement_malformed'],
+  )
+  statementCase(
+    'statement-header-extra-parameter',
+    'A protected header with a parameter besides alg, kid and typ (here jku) is malformed.',
+    await jws(MC, [
+      {
+        seed: SEEDS.person,
+        header: {
+          alg: 'Ed25519',
+          jku: 'https://example.test/keys',
+          kid: thumb(K.person),
+          typ: 'atrib-machine-statement+json',
+        },
+      },
+      SEEDS.machine,
+    ]),
+    ['statement_malformed'],
+  )
+  statementCase(
+    'statement-typ-mismatch',
+    'Every protected header must carry the typ of the payload statement_type; a person-statement typ on a machine statement is malformed.',
+    await jws(MC, [SEEDS.person, SEEDS.machine], { typ: 'atrib-person-statement+json' }),
+    ['statement_malformed'],
+  )
+  statementCase(
+    'statement-payload-not-jcs',
+    'Payload bytes that are valid JSON but not the JCS form of the claims they decode to are malformed, so that one set of claims has one payload and one hash.',
+    await jws(MC, [SEEDS.person, SEEDS.machine], { rawPayload: JSON.stringify(MC, null, 1) }),
+    ['statement_malformed'],
+  )
+  statementCase(
+    'statement-signature-count',
+    'A machine statement with one signature entry instead of its two roles (person key, machine key) is malformed.',
+    await jws(MC, [SEEDS.person]),
+    ['statement_malformed'],
+  )
+  statementCase(
+    'statement-hash-ignores-signatures',
+    'The statement hash covers the payload bytes only. This copy of the scoped machine statement has an invalid machine entry; it has the same hash as statement-machine and is invalid on its own.',
+    await jws(MC, [SEEDS.person, { seed: SEEDS.stranger, kid: thumb(K.machine) }]),
+    ['machine_signature_invalid'],
   )
 
   // ══ Family B: person walk ══════════════════════════════════════════
@@ -429,7 +600,7 @@ async function main(): Promise<void> {
     overrides: Json = {},
   ): Json => ({
     machine_key: K.machine,
-    machine_name: statement['machine_name'],
+    machine_name: claimsOf(statement)['machine_name'],
     machine_statement_hash: hashOf(statement),
     in_window: true,
     time_basis: 'trusted_verifier_time',
@@ -438,7 +609,7 @@ async function main(): Promise<void> {
     machine_revoked: false,
     revocation_ordered: null,
     revocation_reason: null,
-    person_key: statement['person_key'],
+    person_key: (claimsOf(statement)['person_key'] as Json)['x'],
     person_anchor: hashOf(chain.anchor),
     person_anchored: true,
     person_head_hash: hashOf(chain.head),
@@ -854,7 +1025,11 @@ async function main(): Promise<void> {
     'An object naming the machine key with statement_type "constructor" is an unknown type. It is reported and takes no part; the walk does not fail.',
     {
       record: machineRecord,
-      statements: [G, M, { machine_key: K.machine, statement_type: 'constructor' }],
+      statements: [
+        G,
+        M,
+        await jws({ machine_key: jwk(K.machine), statement_type: 'constructor' }, [SEEDS.person]),
+      ],
       anchors: [hashOf(G)],
     },
     happy(M, chainG, { errors: ['statement_type_unknown'] }),
@@ -862,10 +1037,125 @@ async function main(): Promise<void> {
   {
     const bad = await personLink(G, 0, SEEDS.person, K.person, K.recovery2, SEEDS.thiefRecovery)
     walkCase(
+      'walk-invalid-copy-does-not-hide',
+      'Two objects carry the scoped machine statement payload: the first has an invalid machine entry, the second is valid. They are one statement because they share a hash, and it is valid because one copy is, so the walk reports it with no error.',
+      {
+        record: machineRecord,
+        statements: [
+          G,
+          await jws(MC, [SEEDS.person, { seed: SEEDS.stranger, kid: thumb(K.machine) }]),
+          M,
+        ],
+        anchors: [hashOf(G)],
+      },
+      happy(M, chainG),
+    )
+    walkCase(
       'walk-link-multiple-errors',
-      'A link on the genesis whose counter is not greater than its prev and whose recovery_signature is not by the recovery key in force reports both codes.',
+      'A link on the genesis whose counter is not greater than its prev and whose second entry is not by the recovery key in force reports both codes.',
       { record: machineRecord, statements: [G, M, bad], anchors: [hashOf(G)] },
       happy(M, chainG, { errors: ['counter_invalid', 'recovery_signature_invalid'] }),
+    )
+  }
+  {
+    // A copy of a statement whose recovery entry (role 1) is replaced by
+    // its person entry: anyone can make it, it is valid on its own, and it
+    // shares the statement's hash. The walk checks role 1 against every
+    // valid copy, so listing it first does not hide the real one.
+    const brokenRecovery = (statement: Json): Json => {
+      const signatures = statement['signatures'] as Json[]
+      return {
+        payload: statement['payload'],
+        signatures: signatures.map((entry, i) =>
+          i === 1 ? { ...entry, signature: signatures[0]!['signature'] } : entry,
+        ),
+      }
+    }
+    const thiefMachine = await machineStatement(99, SEEDS.person, K.person, { name: 'thief-box' })
+    walkCase(
+      'walk-rotation-broken-copy-does-not-hide',
+      "A copy of the rotation whose recovery entry is the old person key's signature comes before the real rotation. Both copies are valid on their own and share a hash. The real copy's recovery entry is by the recovery key in force, so the rotation is a next link and the successor's statement is reported.",
+      {
+        record: machineRecord,
+        statements: [G, brokenRecovery(R1), R1, M, M2],
+        anchors: [hashOf(G)],
+      },
+      happy(M2, chainR1),
+    )
+    walkCase(
+      'walk-rotation-broken-copy-thief',
+      "The high-counter thief case with a broken copy of the rotation listed first. The rotation still links, so the thief's counter-99 statement under the retired key cannot be reported.",
+      {
+        record: machineRecord,
+        statements: [G, brokenRecovery(R1), R1, M2, thiefMachine],
+        anchors: [hashOf(G)],
+      },
+      happy(M2, chainR1),
+    )
+    const link = await personLink(G, 1, SEEDS.person, K.person, K.recovery2, SEEDS.recovery)
+    walkCase(
+      'walk-person-link-broken-copy-does-not-hide',
+      'A copy of a later person statement with a broken recovery entry comes before the real one. The real copy links, so the head is the later statement and its recovery key is in force.',
+      {
+        record: machineRecord,
+        statements: [G, brokenRecovery(link), link, M],
+        anchors: [hashOf(G)],
+      },
+      happy(M, { anchor: G, head: link, recovery: K.recovery2 }),
+    )
+    walkCase(
+      'walk-jwk-extra-member-names-nothing',
+      'The only object with the machine key as machine_key carries it as a JWK with a private d member. That is not a key of §1.13.1 form, so it names nothing and the person block is null.',
+      {
+        record: machineRecord,
+        statements: [
+          G,
+          await jws({ ...claimsOf(M), machine_key: { ...jwk(K.machine), d: 'AAAA' } }, [
+            SEEDS.person,
+            SEEDS.machine,
+          ]),
+        ],
+      },
+      null,
+    )
+    walkCase(
+      'walk-bare-key-not-statement',
+      'An object whose machine_key claim is the machine key as a bare string, not a JWK, does not name the machine key: the person block is null.',
+      {
+        record: machineRecord,
+        statements: [
+          G,
+          await jws({ ...claimsOf(M), machine_key: K.machine }, [SEEDS.person, SEEDS.machine]),
+        ],
+      },
+      null,
+    )
+  }
+  {
+    const ending = await machineStatement(4, SEEDS.person, K.person, {
+      name: 'studio',
+      notBefore: REF,
+      notAfter: TRUSTED_TIME,
+    })
+    walkCase(
+      'walk-window-ends-at-exp',
+      'Trusted time equals exp × 1000. exp is exclusive, as in RFC 7519, so the statement is not in window.',
+      { record: machineRecord, statements: [G, ending], anchors: [hashOf(G)] },
+      happy(ending, chainG, { in_window: false }),
+    )
+    walkCase(
+      'walk-all-copies-invalid',
+      'Two copies of the machine statement, one with a broken machine entry and one with a broken person entry, and no valid copy. The statement is not valid and reports the codes of both copies, whatever their order.',
+      {
+        record: machineRecord,
+        statements: [
+          G,
+          await jws(MC, [SEEDS.person, { seed: SEEDS.stranger, kid: thumb(K.machine) }]),
+          await jws(MC, [{ seed: SEEDS.stranger, kid: thumb(K.person) }, SEEDS.machine]),
+        ],
+        anchors: [hashOf(G)],
+      },
+      empty({ errors: ['machine_signature_invalid', 'signature_invalid'] }),
     )
   }
   {
@@ -1138,7 +1428,11 @@ async function main(): Promise<void> {
 
   // ══ Family D: join code ════════════════════════════════════════════
   {
-    const request = { machine_key: K.machine, machine_name: 'studio', person_key: K.person }
+    const request = {
+      machine_key: jwk(K.machine),
+      machine_name: 'studio',
+      person_key: jwk(K.person),
+    }
     const machineNonce = new Uint8Array(32).fill(0x21)
     const holderNonce = new Uint8Array(32).fill(0x22)
     const commitment =
@@ -1191,7 +1485,7 @@ async function main(): Promise<void> {
   const manifest = {
     spec_section: '1.13',
     spec_title: 'Person and machine statements',
-    decision_link: 'D193',
+    decision_link: 'D193, D194',
     generated_at: REF,
     generator: 'packages/log-dev/scripts/generate-conformance-person-machine.ts',
     cases: cases.map((name) => ({ file: `cases/${name}.json`, name })),
@@ -1206,7 +1500,7 @@ async function main(): Promise<void> {
       thief_recovery: K.thiefRecovery,
       stranger: K.stranger,
     },
-    note: 'Four families: statement signing input, hash and validity (family "statement"); the §1.13.7 person walk (family "walk"); §1.9.2 rule 4 revoker authorization (family "revoker"); the §1.13.6 join code (family "join"). Walk inputs map to evaluatePerson(record, genesis_record, certificates, statements, { anchors, revocations, recordLogIndex, trustedTimeMs }); a null anchors, record_log_index or trusted_time_ms means the input is absent.',
+    note: 'Four families: statement payload, hash and validity, with each statement a General JWS JSON Serialization object (family "statement"); the §1.13.7 person walk (family "walk"); §1.9.2 rule 4 revoker authorization (family "revoker"); the §1.13.6 join code (family "join"). Walk inputs map to evaluatePerson(record, genesis_record, certificates, statements, { anchors, revocations, recordLogIndex, trustedTimeMs }); a null anchors, record_log_index or trusted_time_ms means the input is absent.',
   }
   writeFileSync(join(CORPUS_ROOT, 'manifest.json'), JSON.stringify(manifest, null, 2) + '\n')
   process.stdout.write(`generated ${cases.length} cases at ${CORPUS_ROOT}\n`)

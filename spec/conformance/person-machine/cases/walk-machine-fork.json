@@ -7,7 +7,7 @@
     "genesis_record": null,
     "certificates": [],
     "anchors": [
-      "sha256:114d21fd94ea1d5f0b970b7362291bf602f6c6fa3bfa1c5177e879ef35223820"
+      "sha256:a3633b5a2e548f20ebb9827b19b7a10bbe185ec15a95118a0bcd1af484c94043"
     ],
     "revocations": [],
     "record_log_index": null,
@@ -25,34 +25,43 @@
     },
     "statements": [
       {
-        "counter": 0,
-        "person_key": "0EqyMnQrtKs6E2i9RhXk5tAiSrcaAWuvhSCjMsl3hzc",
-        "recovery_key": "IEBA42TBDyvsnB_lAKHNTCR8idZQoB7X6CyrqGeHfCE",
-        "statement_type": "atrib/person-statement/v1",
-        "recovery_signature": "I1ukg86Io-PaqITBrW9R_GXTIzmJpPJ79t6ky-yR1eJY6swXuEVdRLW0ts2Pjyia1i8vQMhJwxHqHuaBrS7CDA",
-        "signature": "5STkBr32VophgReMkNbzrHsQdjLhHSAD_d4voWVutJN6byR0fEjpRQkGov8Jhd-hBy729Iexj3-Zh_PyFHACAg"
+        "payload": "eyJjb3VudGVyIjowLCJwZXJzb25fa2V5Ijp7ImNydiI6IkVkMjU1MTkiLCJrdHkiOiJPS1AiLCJ4IjoiMEVxeU1uUXJ0S3M2RTJpOVJoWGs1dEFpU3JjYUFXdXZoU0NqTXNsM2h6YyJ9LCJyZWNvdmVyeV9rZXkiOnsiY3J2IjoiRWQyNTUxOSIsImt0eSI6Ik9LUCIsIngiOiJJRUJBNDJUQkR5dnNuQl9sQUtITlRDUjhpZFpRb0I3WDZDeXJxR2VIZkNFIn0sInN0YXRlbWVudF90eXBlIjoiYXRyaWIvcGVyc29uLXN0YXRlbWVudC92MSJ9",
+        "signatures": [
+          {
+            "protected": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoidmFKUHRlZi12UG5HQUlXRTE5cWxNUERZV0dhRVIzemVlSk1fM3IxV083RSIsInR5cCI6ImF0cmliLXBlcnNvbi1zdGF0ZW1lbnQranNvbiJ9",
+            "signature": "LCg_RI0Oq7oggKn49hnMcm7WPbYGlUgxFUwP4ixRzKyhUb7JW0xjJ4Z6IYcK3MZ1h1RfYAmtgPXXpx1x35P4Dw"
+          },
+          {
+            "protected": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiLTE3a3RXNXJjbWxvYXBlckFCQXludUYyOG5ZNzJ1TkFRVEdpWnhjY2xWSSIsInR5cCI6ImF0cmliLXBlcnNvbi1zdGF0ZW1lbnQranNvbiJ9",
+            "signature": "2XAH6QFfovVU8YyWT2Eduu8vZ9qJ2YAq5UkezlEF52s0ayszysX6ztFahZ3uZoTK4JoNQEbqY8GKoCOUWf32BQ"
+          }
+        ]
       },
       {
-        "counter": 4,
-        "machine_key": "Zs1gi5KLiOUODv6qM_rxxDzv4HKUsLh-n-CrpqPPdjM",
-        "machine_name": "studio",
-        "not_after": 1775001600000,
-        "not_before": 1767225600000,
-        "person_key": "0EqyMnQrtKs6E2i9RhXk5tAiSrcaAWuvhSCjMsl3hzc",
-        "statement_type": "atrib/machine-statement/v1",
-        "machine_signature": "bkIHDYUQKllvuAUM2e0qgYhsfgknv9WYupn5s-vQL7aEDaa9qaoKTq_h3HQ-eT_uEgmk5b1YCaDwCmJoHxwMAQ",
-        "signature": "Te95PNnNgnSNYzSeP4HGSagTJ3bqSwApfPsxE7-ADlx8zczWLw4boQTzMomJ7u1ipiLpQa2hzdxzxMa1zFGmCw"
+        "payload": "eyJjb3VudGVyIjo0LCJleHAiOjE3NzUwMDE2MDAsIm1hY2hpbmVfa2V5Ijp7ImNydiI6IkVkMjU1MTkiLCJrdHkiOiJPS1AiLCJ4IjoiWnMxZ2k1S0xpT1VPRHY2cU1fcnh4RHp2NEhLVXNMaC1uLUNycHFQUGRqTSJ9LCJtYWNoaW5lX25hbWUiOiJzdHVkaW8iLCJuYmYiOjE3NjcyMjU2MDAsInBlcnNvbl9rZXkiOnsiY3J2IjoiRWQyNTUxOSIsImt0eSI6Ik9LUCIsIngiOiIwRXF5TW5RcnRLczZFMmk5UmhYazV0QWlTcmNhQVd1dmhTQ2pNc2wzaHpjIn0sInN0YXRlbWVudF90eXBlIjoiYXRyaWIvbWFjaGluZS1zdGF0ZW1lbnQvdjEifQ",
+        "signatures": [
+          {
+            "protected": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoidmFKUHRlZi12UG5HQUlXRTE5cWxNUERZV0dhRVIzemVlSk1fM3IxV083RSIsInR5cCI6ImF0cmliLW1hY2hpbmUtc3RhdGVtZW50K2pzb24ifQ",
+            "signature": "w5czIJBuSKS81ea12DqhkD6onzQ4nfzgoNOQdr3wNGIXgMgtp-vd4yRWylI_bOxbfGgZITrFKrJDoHOx-4EZBw"
+          },
+          {
+            "protected": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiZ0hhaEJIUXRfNTJfWUxqMzloVzh3U05yQW9rTGIxYzZKZG9PbGdLWVJlayIsInR5cCI6ImF0cmliLW1hY2hpbmUtc3RhdGVtZW50K2pzb24ifQ",
+            "signature": "UhpX70o8YZ39roYtwaxZ7feHuv6r79msfErzJ5YdJckXaAaMbpJtPvRu34OXDO8mEHK7xMTiivaiBjN5vrTvAg"
+          }
+        ]
       },
       {
-        "counter": 4,
-        "machine_key": "Zs1gi5KLiOUODv6qM_rxxDzv4HKUsLh-n-CrpqPPdjM",
-        "machine_name": "laptop",
-        "not_after": 1775001600000,
-        "not_before": 1767225600000,
-        "person_key": "0EqyMnQrtKs6E2i9RhXk5tAiSrcaAWuvhSCjMsl3hzc",
-        "statement_type": "atrib/machine-statement/v1",
-        "machine_signature": "mD0Uln7o11GSjwGHVJ2WvJ8aeSYxxjaUu89xoGmPREBla_mtnVZjnoJ8CnVbfu1_nPInWaEjtujvCz51EzxpAw",
-        "signature": "Glztd2806bzLPC62fyZwZSpWfwxKqz0269-7cIiiQIqGRSsaE7M52yAB1nKc3Ii5mug3cwA71hoSKePkIqLrBA"
+        "payload": "eyJjb3VudGVyIjo0LCJleHAiOjE3NzUwMDE2MDAsIm1hY2hpbmVfa2V5Ijp7ImNydiI6IkVkMjU1MTkiLCJrdHkiOiJPS1AiLCJ4IjoiWnMxZ2k1S0xpT1VPRHY2cU1fcnh4RHp2NEhLVXNMaC1uLUNycHFQUGRqTSJ9LCJtYWNoaW5lX25hbWUiOiJsYXB0b3AiLCJuYmYiOjE3NjcyMjU2MDAsInBlcnNvbl9rZXkiOnsiY3J2IjoiRWQyNTUxOSIsImt0eSI6Ik9LUCIsIngiOiIwRXF5TW5RcnRLczZFMmk5UmhYazV0QWlTcmNhQVd1dmhTQ2pNc2wzaHpjIn0sInN0YXRlbWVudF90eXBlIjoiYXRyaWIvbWFjaGluZS1zdGF0ZW1lbnQvdjEifQ",
+        "signatures": [
+          {
+            "protected": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoidmFKUHRlZi12UG5HQUlXRTE5cWxNUERZV0dhRVIzemVlSk1fM3IxV083RSIsInR5cCI6ImF0cmliLW1hY2hpbmUtc3RhdGVtZW50K2pzb24ifQ",
+            "signature": "i0MbrSL-_l0htBs-ixrmzlyzF1bzn16GQGo0pQOpLwRdTdC3mJv7l5EVvxN0eXFY9OSSAuMb7TVvNv0tfA7bDg"
+          },
+          {
+            "protected": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiZ0hhaEJIUXRfNTJfWUxqMzloVzh3U05yQW9rTGIxYzZKZG9PbGdLWVJlayIsInR5cCI6ImF0cmliLW1hY2hpbmUtc3RhdGVtZW50K2pzb24ifQ",
+            "signature": "KdHZMSc_AJl9rfYcktVDhKiGGtq1geab4R2gnThiu_XH_7iobcj7P5II0Qztk7o7HlZBjkJiDnKwil9-8Z29CQ"
+          }
+        ]
       }
     ]
   },
@@ -81,14 +90,14 @@
       ],
       "candidates": [
         {
-          "machine_statement_hash": "sha256:08c0622996d006ea06e04b5dd372038c39217910dd4f019fa8fde884384ae405",
+          "machine_statement_hash": "sha256:40608019da0c77c67c9347164dce2bddad71d17e2a2fb2addd4bdc925d81fbc4",
           "person_key": "0EqyMnQrtKs6E2i9RhXk5tAiSrcaAWuvhSCjMsl3hzc",
-          "person_anchor": "sha256:114d21fd94ea1d5f0b970b7362291bf602f6c6fa3bfa1c5177e879ef35223820"
+          "person_anchor": "sha256:a3633b5a2e548f20ebb9827b19b7a10bbe185ec15a95118a0bcd1af484c94043"
         },
         {
-          "machine_statement_hash": "sha256:3b14b9b6d98e0d1c6b86935cd25513c5eccb7f3a969069b6289f708a296b5b95",
+          "machine_statement_hash": "sha256:94d8f5a466b1d0db5f03755fd3052c62194ca2645f52ae5593e01363321f5796",
           "person_key": "0EqyMnQrtKs6E2i9RhXk5tAiSrcaAWuvhSCjMsl3hzc",
-          "person_anchor": "sha256:114d21fd94ea1d5f0b970b7362291bf602f6c6fa3bfa1c5177e879ef35223820"
+          "person_anchor": "sha256:a3633b5a2e548f20ebb9827b19b7a10bbe185ec15a95118a0bcd1af484c94043"
         }
       ]
     }

@@ -8,7 +8,7 @@
  * pins the reference implementation in src/person-machine.ts and the
  * rule 4 path in src/delegation.ts:
  *
- *   - statement signing input, hash, and standalone validity codes
+ *   - statement payload, hash, and standalone validity codes
  *   - the §1.13.7 person walk: the whole `person` block per case
  *   - §1.9.2 rule 4 revoker authorization and the §1.9.3 unresolved state
  *   - the §1.13.6 join commitment, code, and typed-code normalization
@@ -17,7 +17,7 @@
 import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { hexDecode } from '@atrib/mcp'
+import { base64urlDecode, hexDecode } from '@atrib/mcp'
 import {
   evaluatePerson,
   joinCode,
@@ -25,7 +25,6 @@ import {
   normalizeJoinCode,
   statementErrors,
   statementHash,
-  statementSigningInput,
   type JoinRequest,
   type PersonRevocationEvidence,
 } from '../src/person-machine.js'
@@ -57,8 +56,6 @@ const cases: CaseFile[] = manifest.cases.map(
 )
 const byFamily = (family: CaseFile['family']) => cases.filter((c) => c.family === family)
 
-const decoder = new TextDecoder()
-
 describe('§1.13 person-machine corpus', () => {
   it('has cases in every family', () => {
     for (const family of ['statement', 'walk', 'revoker', 'join'] as const) {
@@ -71,15 +68,14 @@ describe('§1.13.1 statements', () => {
   for (const c of byFamily('statement')) {
     it(c.name, async () => {
       const statement = c.input['statement'] as Record<string, unknown>
-      if (
-        c.expected['errors'] &&
-        !(c.expected['errors'] as string[]).includes('statement_type_unknown')
-      ) {
-        expect(decoder.decode(statementSigningInput(statement))).toBe(
-          c.expected['signing_input_utf8'],
-        )
+      const payload = c.expected['payload_utf8'] as string | null
+      if (payload !== null) {
+        const encoded = statement['payload'] as string
+        expect(new TextDecoder().decode(base64urlDecode(encoded))).toBe(payload)
+        expect(statementHash(statement)).toBe(c.expected['statement_hash'])
+      } else {
+        expect(() => statementHash(statement)).toThrow()
       }
-      expect(statementHash(statement)).toBe(c.expected['statement_hash'])
       expect(await statementErrors(statement)).toEqual(c.expected['errors'])
     })
   }
@@ -131,6 +127,8 @@ describe('§1.13.7 person walk', () => {
     }
   })
 
+  // Replays every walk case several times with repeated statements; it
+  // takes seconds on a shared CI runner, so it gets its own timeout.
   it('is deterministic under shuffles and repeated statements', async () => {
     // Small fixed-seed LCG so the permutations are the same on every run.
     let seed = 0x5eed
@@ -165,7 +163,7 @@ describe('§1.13.7 person walk', () => {
         expect(outcome, `${c.name} round ${round}`).toEqual(c.expected['person'])
       }
     }
-  })
+  }, 60_000)
 })
 
 describe('§1.9.2 rule 4 revoker authorization', () => {

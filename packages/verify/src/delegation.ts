@@ -37,7 +37,12 @@ import {
   type AtribRecord,
 } from '@atrib/mcp'
 import type { IdentityResolution } from './resolve-identity.js'
-import { MACHINE_STATEMENT_TYPE, statementErrors, statementHash } from './person-machine.js'
+import {
+  MACHINE_STATEMENT_TYPE,
+  statementErrors,
+  statementHash,
+  statementView,
+} from './person-machine.js'
 
 // @noble/ed25519 v3 needs sha512 wired (idempotent; @atrib/mcp wires the
 // same instance at import time — kept here so this module stands alone).
@@ -754,11 +759,29 @@ async function evaluateMachineStatementRevoker(
   const objects = statements.filter(
     (s): s is Record<string, unknown> => typeof s === 'object' && s !== null && !Array.isArray(s),
   )
-  const isCoveringMachineStatement = (s: Record<string, unknown>) =>
-    s['statement_type'] === MACHINE_STATEMENT_TYPE &&
-    s['machine_key'] === revocation.revoked_key &&
-    s['person_key'] === revocation.creator_key
-  const target = objects.find((s) => safeStatementHash(s) === revocation.machine_statement_hash)
+  // Statement keys are compared by their JWK `x`, the §1.4.1 form of the
+  // record's revoked_key and creator_key (§1.13.1).
+  const isCoveringMachineStatement = (s: Record<string, unknown>) => {
+    const v = statementView(s)
+    return (
+      v['statement_type'] === MACHINE_STATEMENT_TYPE &&
+      v['machine_key'] === revocation.revoked_key &&
+      v['person_key'] === revocation.creator_key
+    )
+  }
+  // Objects with one statement hash are one statement, valid iff one copy
+  // is valid (§1.13.1), so prefer a valid copy.
+  const copies = objects.filter((s) => safeStatementHash(s) === revocation.machine_statement_hash)
+  let target: Record<string, unknown> | undefined
+  for (const s of copies) {
+    if ((await statementErrors(s)).length === 0) {
+      target = s
+      break
+    }
+  }
+  if (target === undefined && copies.length > 0) {
+    return { authorized: false, reason: 'machine_statement_invalid' }
+  }
   if (target === undefined) {
     // §1.9.3: unresolved only when the revoker has standing, shown by
     // another valid machine statement from creator_key for revoked_key.
@@ -769,16 +792,14 @@ async function evaluateMachineStatementRevoker(
     }
     return { authorized: false, reason: 'machine_statement_not_resolved' }
   }
-  if (
-    target['statement_type'] !== MACHINE_STATEMENT_TYPE ||
-    (await statementErrors(target)).length > 0
-  ) {
+  const view = statementView(target)
+  if (view['statement_type'] !== MACHINE_STATEMENT_TYPE) {
     return { authorized: false, reason: 'machine_statement_invalid' }
   }
-  if (target['machine_key'] !== revocation.revoked_key) {
+  if (view['machine_key'] !== revocation.revoked_key) {
     return { authorized: false, reason: 'machine_statement_does_not_cover_revoked_key' }
   }
-  if (target['person_key'] !== revocation.creator_key) {
+  if (view['person_key'] !== revocation.creator_key) {
     return { authorized: false, reason: 'signer_is_not_machine_statement_person' }
   }
   return { authorized: true, rule: 'person_via_machine_statement' }

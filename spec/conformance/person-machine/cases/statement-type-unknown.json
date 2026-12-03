@@ -2,17 +2,21 @@
   "name": "statement-type-unknown",
   "spec_section": "1.13.1",
   "family": "statement",
-  "description": "An unknown statement_type is rejected before any other check.",
+  "description": "An unknown statement_type is rejected after the envelope and headers parse and before any claim check.",
   "input": {
     "statement": {
-      "counter": 0,
-      "person_key": "0EqyMnQrtKs6E2i9RhXk5tAiSrcaAWuvhSCjMsl3hzc",
-      "statement_type": "atrib/person-statement/v9"
+      "payload": "eyJjb3VudGVyIjowLCJwZXJzb25fa2V5Ijp7ImNydiI6IkVkMjU1MTkiLCJrdHkiOiJPS1AiLCJ4IjoiMEVxeU1uUXJ0S3M2RTJpOVJoWGs1dEFpU3JjYUFXdXZoU0NqTXNsM2h6YyJ9LCJzdGF0ZW1lbnRfdHlwZSI6ImF0cmliL3BlcnNvbi1zdGF0ZW1lbnQvdjkifQ",
+      "signatures": [
+        {
+          "protected": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoidmFKUHRlZi12UG5HQUlXRTE5cWxNUERZV0dhRVIzemVlSk1fM3IxV083RSIsInR5cCI6ImF0cmliLXVua25vd24tc3RhdGVtZW50K2pzb24ifQ",
+          "signature": "alpTO7Iq3IRofXqiAMQcUn2DMSNbuDrvr-E4GJT2DpqBow_SxpnrSsp1H9lR9s_AfFRZ9_pe_kTNKGBnp6-ZCA"
+        }
+      ]
     }
   },
   "expected": {
-    "signing_input_utf8": "{\"counter\":0,\"person_key\":\"0EqyMnQrtKs6E2i9RhXk5tAiSrcaAWuvhSCjMsl3hzc\",\"statement_type\":\"atrib/person-statement/v9\"}",
-    "statement_hash": "sha256:6d513ae8bee6aa1f80dca2bc48c8ef35239944faffaaa0e48445a3116f8a1c15",
+    "payload_utf8": "{\"counter\":0,\"person_key\":{\"crv\":\"Ed25519\",\"kty\":\"OKP\",\"x\":\"0EqyMnQrtKs6E2i9RhXk5tAiSrcaAWuvhSCjMsl3hzc\"},\"statement_type\":\"atrib/person-statement/v9\"}",
+    "statement_hash": "sha256:9a0a9938e03e8707f2c24b2a6d86388174c0f0845d31065fd3769ccf4ea39832",
     "errors": [
       "statement_type_unknown"
     ]

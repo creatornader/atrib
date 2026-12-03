@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 /**
- * Person and machine statements per spec §1.13 (D193).
+ * Person and machine statements per spec §1.13 (D193, D194).
  *
  * A person key certifies machine keys through machine statements that the
  * machine key co-signs; each machine key is then a depth-0 §1.11 principal
@@ -10,7 +10,14 @@
  * rotation to the one before it by hash, with a co-signature from the
  * recovery key in force.
  *
- * This module holds the statement primitives (signing input, hash,
+ * Every statement is a JWS (RFC 7515) in the General JSON Serialization:
+ * the payload is the JCS form of the statement's claims, keys inside the
+ * claims are Ed25519 JWKs (RFC 7517, RFC 8037), each signature entry
+ * names its signer by RFC 7638 thumbprint, and `alg` is the RFC 9864
+ * `Ed25519` identifier. Signature entries come in a fixed role order per
+ * statement type.
+ *
+ * This module holds the statement primitives (decoding, signing, hash,
  * standalone validity, the scope "within" check), the commit-then-reveal
  * join code (§1.13.6), and the person walk (§1.13.7). Every output of the
  * walk is a signal; nothing here alters record validity. The caller
@@ -34,60 +41,84 @@ ed.hashes.sha512 = sha512
 ed.hashes.sha512Async = (m) => Promise.resolve(sha512(m))
 
 const encoder = new TextEncoder()
+const decoder = new TextDecoder('utf-8', { fatal: true })
 
 export const PERSON_STATEMENT_TYPE = 'atrib/person-statement/v1'
 export const PERSON_ROTATION_TYPE = 'atrib/person-rotation/v1'
 export const MACHINE_STATEMENT_TYPE = 'atrib/machine-statement/v1'
 export const MACHINE_REVOCATION_TYPE = 'atrib/machine-revocation/v1'
 
-export interface PersonStatement {
-  counter: number
-  person_key: string
-  prev?: string
-  recovery_key: string
-  recovery_signature: string
+/** The JWS `typ` header value each statement type carries (§1.13.1). */
+export const STATEMENT_TYP: Readonly<Record<string, string>> = {
+  [PERSON_STATEMENT_TYPE]: 'atrib-person-statement+json',
+  [PERSON_ROTATION_TYPE]: 'atrib-person-rotation+json',
+  [MACHINE_STATEMENT_TYPE]: 'atrib-machine-statement+json',
+  [MACHINE_REVOCATION_TYPE]: 'atrib-machine-revocation+json',
+}
+
+/** The RFC 9864 fully specified JOSE algorithm identifier. */
+export const STATEMENT_ALG = 'Ed25519'
+
+/** An Ed25519 public key as a JWK (RFC 7517, RFC 8037), with no other members. */
+export interface Ed25519Jwk {
+  crv: 'Ed25519'
+  kty: 'OKP'
+  x: string
+}
+
+/** One entry of a JWS General JSON Serialization `signatures` array. */
+export interface StatementSignature {
+  protected: string
   signature: string
+}
+
+/** A statement: a JWS in the General JSON Serialization (RFC 7515 §7.2.1). */
+export interface Statement {
+  payload: string
+  signatures: StatementSignature[]
+}
+
+export interface PersonStatementClaims {
+  counter: number
+  person_key: Ed25519Jwk
+  prev?: string
+  recovery_key: Ed25519Jwk
   statement_type: typeof PERSON_STATEMENT_TYPE
 }
 
-export interface PersonRotation {
+export interface PersonRotationClaims {
   counter: number
-  person_key: string
+  person_key: Ed25519Jwk
   prev: string
-  recovery_signature: string
-  signature: string
   statement_type: typeof PERSON_ROTATION_TYPE
-  successor_key: string
-  successor_recovery_key: string
-  successor_recovery_signature: string
-  successor_signature: string
+  successor_key: Ed25519Jwk
+  successor_recovery_key: Ed25519Jwk
 }
 
-export interface MachineStatement {
+export interface MachineStatementClaims {
   counter: number
-  machine_key: string
+  /** NumericDate (RFC 7519): seconds since the epoch. */
+  exp: number
+  machine_key: Ed25519Jwk
   machine_name: string
-  machine_signature: string
-  not_after: number
-  not_before?: number
-  person_key: string
+  /** NumericDate (RFC 7519): seconds since the epoch. */
+  nbf?: number
+  person_key: Ed25519Jwk
   scope?: DelegationScope
-  signature: string
   statement_type: typeof MACHINE_STATEMENT_TYPE
 }
 
-export interface MachineRevocation {
+export interface MachineRevocationClaims {
   counter: number
-  machine_key: string
+  machine_key: Ed25519Jwk
   machine_statement_hash: string
-  person_key: string
+  person_key: Ed25519Jwk
   revocation_reason: 'retirement' | 'compromise'
-  signature: string
   statement_type: typeof MACHINE_REVOCATION_TYPE
 }
 
-export type PersonMachineStatement =
-  PersonStatement | PersonRotation | MachineStatement | MachineRevocation
+export type StatementClaims =
+  PersonStatementClaims | PersonRotationClaims | MachineStatementClaims | MachineRevocationClaims
 
 /** Error codes from the §1.13.7 table. */
 export type PersonWalkError =
@@ -109,13 +140,27 @@ export type PersonWalkError =
   | 'unknown_field'
   | 'window_invalid'
 
-const SIGNATURE_FIELDS = [
-  'machine_signature',
-  'recovery_signature',
-  'signature',
-  'successor_recovery_signature',
-  'successor_signature',
-] as const
+/**
+ * Signer roles in the fixed order of the `signatures` array (§1.13.1).
+ * `recovery` is the recovery key the statement names on a genesis, and
+ * the recovery key in force at `prev` otherwise, which only the walk knows.
+ */
+type Role = 'person_key' | 'machine_key' | 'recovery' | 'successor_key' | 'successor_recovery_key'
+
+const ROLES: Record<string, readonly Role[]> = {
+  [PERSON_STATEMENT_TYPE]: ['person_key', 'recovery'],
+  [PERSON_ROTATION_TYPE]: ['person_key', 'recovery', 'successor_key', 'successor_recovery_key'],
+  [MACHINE_STATEMENT_TYPE]: ['person_key', 'machine_key'],
+  [MACHINE_REVOCATION_TYPE]: ['person_key'],
+}
+
+const ROLE_ERROR: Record<Role, PersonWalkError> = {
+  person_key: 'signature_invalid',
+  machine_key: 'machine_signature_invalid',
+  recovery: 'recovery_signature_invalid',
+  successor_key: 'successor_signature_invalid',
+  successor_recovery_key: 'successor_signature_invalid',
+}
 
 interface FieldSpec {
   required: readonly string[]
@@ -124,14 +169,7 @@ interface FieldSpec {
 
 const FIELDS: Record<string, FieldSpec> = {
   [PERSON_STATEMENT_TYPE]: {
-    required: [
-      'counter',
-      'person_key',
-      'recovery_key',
-      'recovery_signature',
-      'signature',
-      'statement_type',
-    ],
+    required: ['counter', 'person_key', 'recovery_key', 'statement_type'],
     optional: ['prev'],
   },
   [PERSON_ROTATION_TYPE]: {
@@ -139,28 +177,15 @@ const FIELDS: Record<string, FieldSpec> = {
       'counter',
       'person_key',
       'prev',
-      'recovery_signature',
-      'signature',
       'statement_type',
       'successor_key',
       'successor_recovery_key',
-      'successor_recovery_signature',
-      'successor_signature',
     ],
     optional: [],
   },
   [MACHINE_STATEMENT_TYPE]: {
-    required: [
-      'counter',
-      'machine_key',
-      'machine_name',
-      'machine_signature',
-      'not_after',
-      'person_key',
-      'signature',
-      'statement_type',
-    ],
-    optional: ['not_before', 'scope'],
+    required: ['counter', 'exp', 'machine_key', 'machine_name', 'person_key', 'statement_type'],
+    optional: ['nbf', 'scope'],
   },
   [MACHINE_REVOCATION_TYPE]: {
     required: [
@@ -169,7 +194,6 @@ const FIELDS: Record<string, FieldSpec> = {
       'machine_statement_hash',
       'person_key',
       'revocation_reason',
-      'signature',
       'statement_type',
     ],
     optional: [],
@@ -186,50 +210,182 @@ const KEY_FIELDS = [
 const HASH_FIELDS = ['prev', 'machine_statement_hash']
 const MACHINE_NAME_RE = /^[a-z0-9][a-z0-9-]{0,31}$/
 const HASH_RE = /^sha256:[0-9a-f]{64}$/
+const B64U_RE = /^[A-Za-z0-9_-]*$/
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
-function isKey(value: unknown): value is string {
-  if (typeof value !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(value)) return false
+/** Canonical unpadded base64url: decoding and re-encoding gives the same string. */
+function canonicalB64u(value: unknown): Uint8Array | null {
+  if (typeof value !== 'string' || !B64U_RE.test(value)) return null
   try {
-    // Canonical encoding only: the two unused trailing bits must be zero, so
-    // that one key has one string and key comparisons can be by string.
     const bytes = base64urlDecode(value)
-    return bytes.length === 32 && base64urlEncode(bytes) === value
+    return base64urlEncode(bytes) === value ? bytes : null
   } catch {
-    return false
+    return null
   }
 }
 
-function isSignature(value: unknown): value is string {
-  if (typeof value !== 'string' || !/^[A-Za-z0-9_-]{86}$/.test(value)) return false
-  try {
-    return base64urlDecode(value).length === 64
-  } catch {
-    return false
-  }
+function isKeyX(value: unknown): value is string {
+  if (typeof value !== 'string' || value.length !== 43) return false
+  const bytes = canonicalB64u(value)
+  return bytes !== null && bytes.length === 32
 }
 
-function isTime(value: unknown): value is number {
-  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0
+/** An Ed25519 JWK with exactly `crv`, `kty` and a canonical 32-byte `x`. */
+function isJwk(value: unknown): value is Ed25519Jwk {
+  if (!isRecord(value)) return false
+  const keys = Object.keys(value).sort()
+  return (
+    keys.length === 3 &&
+    keys[0] === 'crv' &&
+    keys[1] === 'kty' &&
+    keys[2] === 'x' &&
+    value['crv'] === 'Ed25519' &&
+    value['kty'] === 'OKP' &&
+    isKeyX(value['x'])
+  )
 }
 
-/** Signing input (§1.13.1): UTF-8(JCS(statement with every signature field omitted)). */
-export function statementSigningInput(statement: object): Uint8Array {
-  const unsigned: Record<string, unknown> = { ...(statement as Record<string, unknown>) }
-  for (const field of SIGNATURE_FIELDS) delete unsigned[field]
-  const json = canonicalize(unsigned)
+function isSeconds(value: unknown): value is number {
+  return (
+    typeof value === 'number' &&
+    Number.isSafeInteger(value) &&
+    value >= 0 &&
+    Number.isSafeInteger(value * 1000)
+  )
+}
+
+/** The Ed25519 JWK for a §1.4.1 base64url public key. */
+export function ed25519Jwk(x: string): Ed25519Jwk {
+  return { crv: 'Ed25519', kty: 'OKP', x }
+}
+
+/** RFC 7638 JWK Thumbprint (SHA-256, base64url) of an Ed25519 key given by its `x`. */
+export function jwkThumbprint(x: string): string {
+  return base64urlEncode(sha256(encoder.encode(`{"crv":"Ed25519","kty":"OKP","x":"${x}"}`)))
+}
+
+function jcsBytes(value: unknown): Uint8Array {
+  const json = canonicalize(value)
   if (json === undefined) throw new Error('atrib: statement canonicalization produced undefined')
   return encoder.encode(json)
 }
 
-/** Statement hash (§1.13.1): "sha256:" + hex(SHA-256(UTF-8(JCS(full signed statement)))). */
+interface DecodedEntry {
+  protectedB64: string
+  header: Record<string, unknown> | null
+  signature: string
+}
+
+interface Decoded {
+  /** The envelope has exactly `payload` and `signatures`, each well formed. */
+  envelopeOk: boolean
+  payloadB64: string | null
+  /** Exact payload bytes, or null when not canonical base64url. */
+  payloadBytes: Uint8Array | null
+  claims: Record<string, unknown> | null
+  entries: DecodedEntry[]
+}
+
+function decode(statement: unknown): Decoded {
+  const out: Decoded = {
+    envelopeOk: false,
+    payloadB64: null,
+    payloadBytes: null,
+    claims: null,
+    entries: [],
+  }
+  if (!isRecord(statement)) return out
+  const payload = statement['payload']
+  if (typeof payload === 'string') {
+    out.payloadB64 = payload
+    out.payloadBytes = canonicalB64u(payload)
+    if (out.payloadBytes !== null) {
+      try {
+        const parsed: unknown = JSON.parse(decoder.decode(out.payloadBytes))
+        if (isRecord(parsed)) out.claims = parsed
+      } catch {
+        // not JSON
+      }
+    }
+  }
+  const signatures = statement['signatures']
+  let entriesOk = Array.isArray(signatures) && signatures.length > 0
+  if (Array.isArray(signatures)) {
+    for (const s of signatures) {
+      if (
+        !isRecord(s) ||
+        Object.keys(s).length !== 2 ||
+        typeof s['protected'] !== 'string' ||
+        typeof s['signature'] !== 'string'
+      ) {
+        entriesOk = false
+        continue
+      }
+      let header: Record<string, unknown> | null = null
+      const bytes = canonicalB64u(s['protected'])
+      if (bytes !== null) {
+        try {
+          const text = decoder.decode(bytes)
+          const parsed: unknown = JSON.parse(text)
+          // The protected header is the JCS form of its members, so a
+          // duplicate member name or other spelling of it is malformed.
+          if (isRecord(parsed) && canonicalize(parsed) === text) header = parsed
+        } catch {
+          // not JSON
+        }
+      }
+      out.entries.push({ protectedB64: s['protected'], header, signature: s['signature'] })
+    }
+  }
+  const keys = Object.keys(statement).sort()
+  out.envelopeOk =
+    keys.length === 2 &&
+    keys[0] === 'payload' &&
+    keys[1] === 'signatures' &&
+    typeof payload === 'string' &&
+    entriesOk
+  return out
+}
+
+/**
+ * The claims of a statement with each JWK key replaced by its `x` (the
+ * §1.4.1 form records use) and `nbf` / `exp` converted to milliseconds as
+ * `not_before` / `not_after`. Lenient: values that do not have the right
+ * shape pass through unchanged, and an undecodable statement gives `{}`.
+ * Validity is `statementErrors`'s job; the walk reads this view.
+ */
+export function statementView(statement: unknown): Record<string, unknown> {
+  const claims = decode(statement).claims
+  if (claims === null) return {}
+  const view: Record<string, unknown> = { ...claims }
+  for (const field of KEY_FIELDS) {
+    if (isJwk(view[field])) view[field] = (view[field] as Ed25519Jwk).x
+  }
+  delete view['nbf']
+  delete view['exp']
+  if (claims['nbf'] !== undefined) {
+    view['not_before'] = isSeconds(claims['nbf']) ? claims['nbf'] * 1000 : claims['nbf']
+  }
+  if (claims['exp'] !== undefined) {
+    view['not_after'] = isSeconds(claims['exp']) ? claims['exp'] * 1000 : claims['exp']
+  }
+  return view
+}
+
+/**
+ * Statement hash (§1.13.1): "sha256:" + hex(SHA-256(payload bytes)). The
+ * payload bytes are the JCS form of the claims, so the hash names the
+ * claims, not one set of signatures over them. Throws when the payload is
+ * not canonical base64url.
+ */
 export function statementHash(statement: object): string {
-  const json = canonicalize(statement)
-  if (json === undefined) throw new Error('atrib: statement canonicalization produced undefined')
-  return `sha256:${hexEncode(sha256(encoder.encode(json)))}`
+  const d = decode(statement)
+  if (d.payloadBytes === null)
+    throw new Error('atrib: statement payload is not canonical base64url')
+  return `sha256:${hexEncode(sha256(d.payloadBytes))}`
 }
 
 function safeHash(statement: unknown): string {
@@ -240,26 +396,57 @@ function safeHash(statement: unknown): string {
   }
 }
 
-/** Sign a statement's signing input with a 32-byte seed; returns the b64u signature. */
-export async function signStatementInput(statement: object, seed: Uint8Array): Promise<string> {
-  return base64urlEncode(await ed.signAsync(statementSigningInput(statement), seed))
+/**
+ * Build a signed statement (§1.13.1). `seeds` are the 32-byte Ed25519
+ * seeds of the signers in the statement type's role order: person key
+ * then recovery key for a person statement; person key, recovery key in
+ * force, successor key, successor recovery key for a rotation; person key
+ * then machine key for a machine statement; person key for a revocation.
+ */
+export async function signStatement(
+  claims: StatementClaims,
+  seeds: readonly Uint8Array[],
+): Promise<Statement> {
+  if (!Object.hasOwn(STATEMENT_TYP, claims.statement_type)) {
+    throw new Error('atrib: unknown statement_type')
+  }
+  const typ = STATEMENT_TYP[claims.statement_type]!
+  const payload = base64urlEncode(jcsBytes(claims))
+  const signatures: StatementSignature[] = []
+  for (const seed of seeds) {
+    const x = base64urlEncode(await ed.getPublicKeyAsync(seed))
+    const prot = base64urlEncode(jcsBytes({ alg: STATEMENT_ALG, kid: jwkThumbprint(x), typ }))
+    const sig = await ed.signAsync(encoder.encode(`${prot}.${payload}`), seed)
+    signatures.push({ protected: prot, signature: base64urlEncode(sig) })
+  }
+  return { payload, signatures }
 }
 
-async function signatureVerifies(
-  signature: unknown,
-  statement: object,
-  key: unknown,
-): Promise<boolean> {
-  if (!isSignature(signature) || !isKey(key)) return false
+/**
+ * Whether the signature entry at `index` is by the key `x`: its `kid` is
+ * the key's RFC 7638 thumbprint and its signature verifies over
+ * ASCII(protected || "." || payload) (RFC 7515 §5.2).
+ */
+async function entryVerifies(d: Decoded, index: number, x: unknown): Promise<boolean> {
+  const entry = d.entries[index]
+  if (entry === undefined || d.payloadB64 === null || !isKeyX(x)) return false
+  if (entry.header === null || entry.header['kid'] !== jwkThumbprint(x)) return false
+  const sig = canonicalB64u(entry.signature)
+  if (sig === null || sig.length !== 64) return false
   try {
     return await ed.verifyAsync(
-      base64urlDecode(signature),
-      statementSigningInput(statement),
-      base64urlDecode(key),
+      sig,
+      encoder.encode(`${entry.protectedB64}.${d.payloadB64}`),
+      base64urlDecode(x),
     )
   } catch {
     return false
   }
+}
+
+/** Whether the statement's recovery entry (role 1) is by the key `x`; the walk's check. */
+async function recoveryVerifies(statement: unknown, x: string): Promise<boolean> {
+  return entryVerifies(decode(statement), 1, x)
 }
 
 function sortedUnique<T extends string>(codes: Iterable<T>): T[] {
@@ -268,30 +455,66 @@ function sortedUnique<T extends string>(codes: Iterable<T>): T[] {
 
 /**
  * Standalone validity errors for one statement (empty = valid). Checks the
- * type, the field set, field shapes, the key-distinctness rules, counters,
- * names, windows, and every signature whose key the statement itself names.
- * A later person statement's or rotation's `recovery_signature`, and an
- * off-log revocation's reference, depend on other statements and are
- * checked by the walk. Never throws.
+ * JWS envelope and headers, the claims' type, field set and shapes, the
+ * key-distinctness rules, counters, names, windows, and every signature
+ * whose key the statement itself names. A later person statement's or
+ * rotation's recovery signature, and an off-log revocation's reference,
+ * depend on other statements and are checked by the walk. Never throws.
  */
 export async function statementErrors(statement: unknown): Promise<PersonWalkError[]> {
-  if (!isRecord(statement)) return ['statement_malformed']
-  const type = statement['statement_type']
+  const d = decode(statement)
+  if (!d.envelopeOk) return ['statement_malformed']
+  // Headers: exactly alg, kid, typ; alg is Ed25519; one typ for every entry.
+  const headerTypes = new Set<unknown>()
+  for (const entry of d.entries) {
+    const h = entry.header
+    if (h === null) return ['statement_malformed']
+    const hk = Object.keys(h).sort()
+    if (hk.length !== 3 || hk[0] !== 'alg' || hk[1] !== 'kid' || hk[2] !== 'typ') {
+      return ['statement_malformed']
+    }
+    if (
+      h['alg'] !== STATEMENT_ALG ||
+      typeof h['kid'] !== 'string' ||
+      typeof h['typ'] !== 'string'
+    ) {
+      return ['statement_malformed']
+    }
+    headerTypes.add(h['typ'])
+  }
+  if (headerTypes.size !== 1) return ['statement_malformed']
+  const claims = d.claims
+  if (claims === null || d.payloadBytes === null) return ['statement_malformed']
+  // The payload bytes must be the JCS form of the claims they decode to.
+  let canonical: string | undefined
+  try {
+    canonical = canonicalize(claims)
+  } catch {
+    canonical = undefined
+  }
+  if (canonical === undefined || canonical !== decoder.decode(d.payloadBytes)) {
+    return ['statement_malformed']
+  }
+
+  const type = claims['statement_type']
   const spec = typeof type === 'string' && Object.hasOwn(FIELDS, type) ? FIELDS[type] : undefined
   if (spec === undefined) return ['statement_type_unknown']
+  if (!headerTypes.has(STATEMENT_TYP[type as string])) return ['statement_malformed']
+  const roles = ROLES[type as string]!
+  if (d.entries.length !== roles.length) return ['statement_malformed']
 
   const errors: PersonWalkError[] = []
   const allowed = new Set([...spec.required, ...spec.optional])
-  if (Object.keys(statement).some((field) => !allowed.has(field))) errors.push('unknown_field')
+  if (Object.keys(claims).some((field) => !allowed.has(field))) errors.push('unknown_field')
 
-  let malformed = spec.required.some((field) => statement[field] === undefined)
+  let malformed = spec.required.some((field) => claims[field] === undefined)
   for (const field of KEY_FIELDS) {
-    if (allowed.has(field) && statement[field] !== undefined && !isKey(statement[field])) {
+    if (allowed.has(field) && claims[field] !== undefined && !isJwk(claims[field])) {
       malformed = true
     }
   }
   for (const field of HASH_FIELDS) {
-    const value = statement[field]
+    const value = claims[field]
     if (
       allowed.has(field) &&
       value !== undefined &&
@@ -300,80 +523,52 @@ export async function statementErrors(statement: unknown): Promise<PersonWalkErr
       malformed = true
     }
   }
-  for (const field of SIGNATURE_FIELDS) {
-    if (
-      allowed.has(field) &&
-      statement[field] !== undefined &&
-      typeof statement[field] !== 'string'
-    ) {
-      malformed = true
-    }
-  }
   if (type === MACHINE_STATEMENT_TYPE) {
-    if (typeof statement['machine_name'] !== 'string') malformed = true
-    if (!isTime(statement['not_after'])) malformed = true
-    if (statement['not_before'] !== undefined && !isTime(statement['not_before'])) malformed = true
-    if (statement['scope'] !== undefined && !isRecord(statement['scope'])) malformed = true
+    if (typeof claims['machine_name'] !== 'string') malformed = true
+    if (!isSeconds(claims['exp'])) malformed = true
+    if (claims['nbf'] !== undefined && !isSeconds(claims['nbf'])) malformed = true
+    if (claims['scope'] !== undefined && !isRecord(claims['scope'])) malformed = true
   }
   if (
     type === MACHINE_REVOCATION_TYPE &&
-    statement['revocation_reason'] !== 'retirement' &&
-    statement['revocation_reason'] !== 'compromise'
+    claims['revocation_reason'] !== 'retirement' &&
+    claims['revocation_reason'] !== 'compromise'
   ) {
     malformed = true
   }
   if (malformed) return sortedUnique([...errors, 'statement_malformed'])
 
-  const counter = statement['counter']
+  const counter = claims['counter']
   if (typeof counter !== 'number' || !Number.isSafeInteger(counter) || counter < 0) {
     errors.push('counter_invalid')
-  } else if (type === PERSON_STATEMENT_TYPE && statement['prev'] === undefined && counter !== 0) {
+  } else if (type === PERSON_STATEMENT_TYPE && claims['prev'] === undefined && counter !== 0) {
     errors.push('counter_invalid')
   }
 
-  const s = statement as Record<string, string>
+  const v = statementView(statement) as Record<string, string>
+  const keyOf = (role: Role): string | undefined =>
+    role === 'recovery'
+      ? type === PERSON_STATEMENT_TYPE && claims['prev'] === undefined
+        ? v['recovery_key']
+        : undefined
+      : v[role]
+  for (let i = 0; i < roles.length; i++) {
+    const role = roles[i]!
+    const x = keyOf(role)
+    if (x === undefined) continue // checked by the walk
+    if (!(await entryVerifies(d, i, x))) errors.push(ROLE_ERROR[role])
+  }
+
   if (type === PERSON_STATEMENT_TYPE) {
-    if (s['recovery_key'] === s['person_key']) errors.push('self_statement')
-    if (!(await signatureVerifies(s['signature'], statement, s['person_key']))) {
-      errors.push('signature_invalid')
-    }
-    if (
-      statement['prev'] === undefined &&
-      !(await signatureVerifies(s['recovery_signature'], statement, s['recovery_key']))
-    ) {
-      errors.push('recovery_signature_invalid')
-    }
+    if (v['recovery_key'] === v['person_key']) errors.push('self_statement')
   } else if (type === PERSON_ROTATION_TYPE) {
-    const keys = [s['person_key'], s['successor_key'], s['successor_recovery_key']]
+    const keys = [v['person_key'], v['successor_key'], v['successor_recovery_key']]
     if (new Set(keys).size !== keys.length) errors.push('self_statement')
-    if (!(await signatureVerifies(s['signature'], statement, s['person_key']))) {
-      errors.push('signature_invalid')
-    }
-    if (
-      !(await signatureVerifies(s['successor_signature'], statement, s['successor_key'])) ||
-      !(await signatureVerifies(
-        s['successor_recovery_signature'],
-        statement,
-        s['successor_recovery_key'],
-      ))
-    ) {
-      errors.push('successor_signature_invalid')
-    }
   } else if (type === MACHINE_STATEMENT_TYPE) {
-    if (s['machine_key'] === s['person_key']) errors.push('self_statement')
-    if (!MACHINE_NAME_RE.test(s['machine_name']!)) errors.push('machine_name_invalid')
-    const notBefore = (statement['not_before'] as number | undefined) ?? 0
-    if (notBefore >= (statement['not_after'] as number)) errors.push('window_invalid')
-    if (!(await signatureVerifies(s['signature'], statement, s['person_key']))) {
-      errors.push('signature_invalid')
-    }
-    if (!(await signatureVerifies(s['machine_signature'], statement, s['machine_key']))) {
-      errors.push('machine_signature_invalid')
-    }
-  } else {
-    if (!(await signatureVerifies(s['signature'], statement, s['person_key']))) {
-      errors.push('signature_invalid')
-    }
+    if (v['machine_key'] === v['person_key']) errors.push('self_statement')
+    if (!MACHINE_NAME_RE.test(v['machine_name']!)) errors.push('machine_name_invalid')
+    const notBefore = (claims['nbf'] as number | undefined) ?? 0
+    if (notBefore >= (claims['exp'] as number)) errors.push('window_invalid')
   }
   return sortedUnique(errors)
 }
@@ -446,12 +641,14 @@ export function scopeWithin(
 // ── Join code (§1.13.6) ──────────────────────────────────────────────
 
 export interface JoinRequest {
-  machine_key: string
+  /** NumericDate seconds, when the joining machine requests a window end. */
+  exp?: number
+  machine_key: Ed25519Jwk
   machine_name: string
-  person_key: string
+  /** NumericDate seconds, when the joining machine requests a window start. */
+  nbf?: number
+  person_key: Ed25519Jwk
   scope?: DelegationScope
-  not_before?: number
-  not_after?: number
 }
 
 const CROCKFORD = '0123456789ABCDEFGHJKMNPQRSTVWXYZ'
@@ -505,27 +702,25 @@ export function normalizeJoinCode(typed: string): string {
 }
 
 /**
- * Step 5, the joining machine's check before it adds `machine_signature`:
+ * Step 5, the joining machine's check before it adds its signature entry:
  * keys and name equal the request's, and scope and window no broader,
  * earlier or later than the request's when it carries them.
  */
 export function machineStatementMatchesJoin(
-  statement: Omit<MachineStatement, 'machine_signature'> & { machine_signature?: string },
+  statement: MachineStatementClaims,
   request: JoinRequest,
 ): boolean {
-  if (statement.machine_key !== request.machine_key) return false
+  if (statement.machine_key?.x !== request.machine_key?.x) return false
   if (statement.machine_name !== request.machine_name) return false
-  if (statement.person_key !== request.person_key) return false
+  if (statement.person_key?.x !== request.person_key?.x) return false
   if (
     !scopeIsEmpty(request.scope) &&
     (scopeIsEmpty(statement.scope) || !scopeWithin(statement.scope, request.scope))
   ) {
     return false
   }
-  if (request.not_before !== undefined && (statement.not_before ?? 0) < request.not_before) {
-    return false
-  }
-  if (request.not_after !== undefined && statement.not_after > request.not_after) return false
+  if (request.nbf !== undefined && (statement.nbf ?? 0) < request.nbf) return false
+  if (request.exp !== undefined && statement.exp > request.exp) return false
   return true
 }
 
@@ -584,9 +779,37 @@ export interface PersonOutcome {
 }
 
 interface Entry {
+  /** The statement's view (`statementView`): keys as `x`, times in ms. */
   statement: Record<string, unknown>
+  /**
+   * Every copy supplied with this hash that is valid on its own, or the one
+   * invalid copy kept when none is. The walk checks a non-genesis person
+   * statement's or rotation's recovery entry against each copy, so a copy
+   * with a broken recovery entry cannot hide a valid one.
+   */
+  raws: unknown[]
   hash: string
   errors: PersonWalkError[]
+}
+
+/** Off-log revocation fields of a view, as the walk reads them. */
+interface RevocationView {
+  counter: number
+  machine_key: string
+  machine_statement_hash: string
+  person_key: string
+  revocation_reason: 'retirement' | 'compromise'
+}
+
+/** Machine-statement fields of a view, as the walk reads them. */
+interface MachineView {
+  counter: number
+  machine_key: string
+  machine_name: string
+  not_after: number
+  not_before?: number
+  person_key: string
+  scope?: DelegationScope
 }
 
 interface Chain {
@@ -634,7 +857,11 @@ async function buildChains(
 
   const chains: Chain[] = []
   for (const genesis of geneses) {
-    const g = genesis.statement as unknown as PersonStatement
+    const g = genesis.statement as unknown as {
+      counter: number
+      person_key: string
+      recovery_key: string
+    }
     const chain: Chain = {
       anchor: genesis.hash,
       keys: [g.person_key],
@@ -655,7 +882,14 @@ async function buildChains(
         // Every reason this follower is not a next link is reported, not
         // only the first, so the error list does not depend on check order.
         const reasons: PersonWalkError[] = []
-        if (!(await signatureVerifies(st['recovery_signature'], st, chain.currentRecovery))) {
+        let recoveryValid = false
+        for (const raw of f.raws) {
+          if (await recoveryVerifies(raw, chain.currentRecovery)) {
+            recoveryValid = true
+            break
+          }
+        }
+        if (!recoveryValid) {
           reasons.push('recovery_signature_invalid')
         }
         if ((st['counter'] as number) <= headCounter) reasons.push('counter_invalid')
@@ -718,7 +952,7 @@ function hashCompare(a: string, b: string): number {
   return a < b ? -1 : a > b ? 1 : 0
 }
 
-function windowOf(st: MachineStatement): { from: number; to: number } {
+function windowOf(st: MachineView): { from: number; to: number } {
   return { from: st.not_before ?? 0, to: st.not_after }
 }
 
@@ -745,7 +979,13 @@ export async function evaluatePerson(
   const P = delegation.depth === 1 ? delegation.principal_key : record.creator_key
   if (typeof P !== 'string') return null
   const objects = statements.filter(isRecord)
-  if (!objects.some((o) => o['machine_key'] === P)) return null
+  if (
+    !objects.some((o) => {
+      const key = decode(o).claims?.['machine_key']
+      return isJwk(key) && key.x === P
+    })
+  )
+    return null
 
   const trustedTimeValid =
     options.trustedTimeMs !== undefined &&
@@ -759,14 +999,31 @@ export async function evaluatePerson(
         ? 'trusted_verifier_time'
         : 'invalid_trusted_time'
 
-  // One entry per statement: a statement that arrives twice (two sources
-  // merged) is the same statement, not a fork or a second chain.
+  // One entry per statement: objects with one statement hash (the same
+  // claims, from two sources or with different signature entries) are one
+  // statement, valid iff one of them is valid. Validate before merging, and
+  // keep every valid copy, so a copy with a broken signature cannot hide a
+  // valid one: the walk checks recovery entries against each kept copy.
   const entries: Entry[] = []
   const byHash = new Map<string, Entry>()
-  for (const statement of objects) {
-    const hash = safeHash(statement)
-    if (hash !== '' && byHash.has(hash)) continue
-    const entry = { statement, hash, errors: await statementErrors(statement) }
+  for (const raw of objects) {
+    const hash = safeHash(raw)
+    const errors = await statementErrors(raw)
+    const entry: Entry = { statement: statementView(raw), raws: [raw], hash, errors }
+    const seen = hash === '' ? undefined : byHash.get(hash)
+    if (seen !== undefined) {
+      if (seen.errors.length > 0 && errors.length === 0) {
+        entries[entries.indexOf(seen)] = entry
+        byHash.set(hash, entry)
+      } else if (seen.errors.length === 0 && errors.length === 0) {
+        seen.raws.push(raw)
+      } else if (seen.errors.length > 0 && errors.length > 0) {
+        // No valid copy yet: the statement reports every copy's codes, so
+        // the list does not depend on the order of S.
+        seen.errors = sortedUnique([...seen.errors, ...errors])
+      }
+      continue
+    }
     entries.push(entry)
     if (hash !== '') byHash.set(hash, entry)
   }
@@ -779,12 +1036,12 @@ export async function evaluatePerson(
   // machine statement with the same keys, and has a lower counter.
   const revocationValid = (e: Entry): boolean => {
     if (e.errors.length > 0) return false
-    const rev = e.statement as unknown as MachineRevocation
+    const rev = e.statement as unknown as RevocationView
     const target = byHash.get(rev.machine_statement_hash)
     if (target === undefined || target.errors.length > 0) return false
-    const ms = target.statement as unknown as MachineStatement
+    const ms = target.statement as unknown as MachineView
     return (
-      ms.statement_type === MACHINE_STATEMENT_TYPE &&
+      target.statement['statement_type'] === MACHINE_STATEMENT_TYPE &&
       ms.person_key === rev.person_key &&
       ms.machine_key === rev.machine_key &&
       ms.counter < rev.counter
@@ -844,12 +1101,12 @@ export async function evaluatePerson(
       let counter: number
       if (trustedTimeValid) {
         const inForce = current.filter((e) => {
-          const w = windowOf(e.statement as unknown as MachineStatement)
-          if (!(w.from <= t && t <= w.to)) return false
+          const w = windowOf(e.statement as unknown as MachineView)
+          if (!(w.from <= t && t < w.to)) return false
           return !current.some(
             (o) =>
               counterOf(o) > counterOf(e) &&
-              windowOf(o.statement as unknown as MachineStatement).from <= t,
+              windowOf(o.statement as unknown as MachineView).from <= t,
           )
         })
         const pool = inForce.length > 0 ? inForce : current
@@ -946,11 +1203,11 @@ export async function evaluatePerson(
   const ordered = (r: PersonRevocationEvidence) => rIndex !== undefined && isIndex(r.log_index)
   const offLog: Entry[] = []
   if (reported !== null) {
-    const ms = reported.statement as unknown as MachineStatement
+    const ms = reported.statement as unknown as MachineView
     for (const e of entries) {
       if (e.statement['statement_type'] !== MACHINE_REVOCATION_TYPE) continue
       if (!revocationValid(e)) continue
-      const rev = e.statement as unknown as MachineRevocation
+      const rev = e.statement as unknown as RevocationView
       // §1.13.3: a rotation retires the off-log revocations its key signed.
       if (chainsOf(rev.person_key).some((c) => c.currentKey !== rev.person_key)) continue
       if (
@@ -1053,11 +1310,11 @@ export async function evaluatePerson(
   if (candidates) outcome.candidates = candidates
 
   if (reported !== null) {
-    const ms = reported.statement as unknown as MachineStatement
+    const ms = reported.statement as unknown as MachineView
     const w = windowOf(ms)
     outcome.machine_name = ms.machine_name
     outcome.machine_statement_hash = reported.hash
-    outcome.in_window = w.from <= t && t <= w.to
+    outcome.in_window = w.from <= t && t < w.to
     outcome.time_basis = timeBasis
     outcome.time_trusted = trustedTimeValid
     // Step 5: attenuation.
