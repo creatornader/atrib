@@ -90,6 +90,13 @@ updates:
       - dependency-name: typescript
         versions:
           - '>=7.0.0'
+      # browser-use 0.8.0 carries a local pnpm patch (patchedDependencies in
+      # package.json, patches/browser-use@0.8.0.patch). Dependabot cannot
+      # update a patched package: every npm group run tries browser-use 0.9,
+      # pnpm reports ERR_PNPM_PATCH_NOT_APPLIED, and the job is marked
+      # errored even though the rest of the group still updates. Update it by
+      # hand together with its patch.
+      - dependency-name: browser-use
     commit-message:
       prefix: deps
       include: scope
