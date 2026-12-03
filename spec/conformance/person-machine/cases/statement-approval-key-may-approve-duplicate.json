@@ -8,27 +8,27 @@
       "assertions": [
         {
           "authenticator_data": "vZmyirb3IjT3FV0b-z5b_eK-7PKWP6U1IQryP1IpUjMFAAAAAA",
-          "client_data_json": "eyJ0eXBlIjoid2ViYXV0aG4uZ2V0IiwiY2hhbGxlbmdlIjoidW96ZVlTSDVFSE41ZE82cF9ZTmE5SU5vMDZEVmxNX2F6VXJKRHlybm00WSIsIm9yaWdpbiI6Imh0dHBzOi8vYXBwcm92ZS5leGFtcGxlIiwiY3Jvc3NPcmlnaW4iOmZhbHNlfQ",
+          "client_data_json": "eyJ0eXBlIjoid2ViYXV0aG4uZ2V0IiwiY2hhbGxlbmdlIjoiU3A3NkRiVXh3c1QzOUVTenRhRzFFRjhrdEZKc3lYQkdmdzUzTUFYVjNocyIsIm9yaWdpbiI6Imh0dHBzOi8vYXBwcm92ZS5leGFtcGxlIiwiY3Jvc3NPcmlnaW4iOmZhbHNlfQ",
           "kid": "IYSTfWVkEEZyrkea6dxuW3QW2EKDRcVFfBIUXpYO0Rc",
-          "signature": "MEQCIGlU6vzxIxB32zw3IIK0dOt95bYNZzjJE8ysj5tR7U2sAiB6_zY8sGaxSrjyNPBqyxr_7uI3GK9oJJWRz5jXNnd57Q"
+          "signature": "MEQCICgFiRZdvGSR913-uwiukAfBxD0PKY48-C3-xx0gej5SAiAtWIIdChJoqPJ6Hv680Z-aYJo4NFrT3MDJlPiTcYDLRQ"
         }
       ],
-      "payload": "eyJhcHByb3ZhbF9rZXkiOnsiY3J2IjoiUC0yNTYiLCJrdHkiOiJFQyIsIngiOiIxbHFUbDN5cVBSc0lHRkxfVjZlZVJsOFdZRmR6QkxycTFRWGRPa2hZblBNIiwieSI6IlVCaGVpVk55MzJJaDZqb1RkVmZrY18zYloxWHdXOVVIdzhVel9PbkpFb1UifSwiYXBwcm92YWxfa2luZCI6InBhc3NrZXkiLCJhcHByb3ZhbF9uYW1lIjoicGhvbmUiLCJjb3VudGVyIjoyLCJtYXlfYXBwcm92ZSI6WyJ2ZXJkaWN0IiwidmVyZGljdCJdLCJvcmlnaW5zIjpbImh0dHBzOi8vYXBwcm92ZS5leGFtcGxlIl0sInBlcnNvbl9rZXkiOnsiY3J2IjoiRWQyNTUxOSIsImt0eSI6Ik9LUCIsIngiOiIwRXF5TW5RcnRLczZFMmk5UmhYazV0QWlTcmNhQVd1dmhTQ2pNc2wzaHpjIn0sInJwX2lkIjoiYXBwcm92ZS5leGFtcGxlIiwic3RhdGVtZW50X3R5cGUiOiJhdHJpYi9hcHByb3ZhbC1rZXktc3RhdGVtZW50L3YxIn0",
+      "payload": "eyJhcHByb3ZhbF9rZXkiOnsiY3J2IjoiUC0yNTYiLCJrdHkiOiJFQyIsIngiOiIxbHFUbDN5cVBSc0lHRkxfVjZlZVJsOFdZRmR6QkxycTFRWGRPa2hZblBNIiwieSI6IlVCaGVpVk55MzJJaDZqb1RkVmZrY18zYloxWHdXOVVIdzhVel9PbkpFb1UifSwiYXBwcm92YWxfa2luZCI6InBhc3NrZXkiLCJhcHByb3ZhbF9uYW1lIjoicGhvbmUiLCJjb3VudGVyIjoyLCJtYXlfYXBwcm92ZSI6WyJ2ZXJkaWN0IiwidmVyZGljdCJdLCJvcmlnaW5zIjpbImh0dHBzOi8vYXBwcm92ZS5leGFtcGxlIl0sInBlcnNvbl9rZXkiOnsiY3J2IjoiRWQyNTUxOSIsImt0eSI6Ik9LUCIsIngiOiIwRXF5TW5RcnRLczZFMmk5UmhYazV0QWlTcmNhQVd1dmhTQ2pNc2wzaHpjIn0sInJlY292ZXJ5X2tleSI6eyJjcnYiOiJFZDI1NTE5Iiwia3R5IjoiT0tQIiwieCI6IklFQkE0MlRCRHl2c25CX2xBS0hOVENSOGlkWlFvQjdYNkN5cnFHZUhmQ0UifSwicnBfaWQiOiJhcHByb3ZlLmV4YW1wbGUiLCJzdGF0ZW1lbnRfdHlwZSI6ImF0cmliL2FwcHJvdmFsLWtleS1zdGF0ZW1lbnQvdjEifQ",
       "signatures": [
         {
           "protected": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoidmFKUHRlZi12UG5HQUlXRTE5cWxNUERZV0dhRVIzemVlSk1fM3IxV083RSIsInR5cCI6ImF0cmliLWFwcHJvdmFsLWtleS1zdGF0ZW1lbnQranNvbiJ9",
-          "signature": "Srr4jV4y9QpdHev5z_5GHeuSOxdu3TgJb8DGTF8hBvZHkC6lLBCZ9OU07QI15rBcoHOp0pxcqp7b6CiQPye1Dw"
+          "signature": "OHiMGXV1wafI4BYiwl_DnPONjv_k5wS-0rY56OH623m4MT8nbX4R_UlIYH3MVkhu9alSHaU9LZxE92PM_zdSAA"
         },
         {
           "protected": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiLTE3a3RXNXJjbWxvYXBlckFCQXludUYyOG5ZNzJ1TkFRVEdpWnhjY2xWSSIsInR5cCI6ImF0cmliLWFwcHJvdmFsLWtleS1zdGF0ZW1lbnQranNvbiJ9",
-          "signature": "Z0SUDUZF0kecoDKHBFGeqMM-Tf-XjwtSQGobepd20dBHFDrpLEacw0FLNRQ9is0DbWNVo_bhmX_UkH8NfmrIDw"
+          "signature": "a9C_57wyocaXJpy3qhGXWD5JFwIQ_wljy5nPN2i58jfh9tBdvV5tcr0iaU8YLczQrd5fbEaxK6ulQKUnDUiPBw"
         }
       ]
     }
   },
   "expected": {
-    "payload_utf8": "{\"approval_key\":{\"crv\":\"P-256\",\"kty\":\"EC\",\"x\":\"1lqTl3yqPRsIGFL_V6eeRl8WYFdzBLrq1QXdOkhYnPM\",\"y\":\"UBheiVNy32Ih6joTdVfkc_3bZ1XwW9UHw8Uz_OnJEoU\"},\"approval_kind\":\"passkey\",\"approval_name\":\"phone\",\"counter\":2,\"may_approve\":[\"verdict\",\"verdict\"],\"origins\":[\"https://approve.example\"],\"person_key\":{\"crv\":\"Ed25519\",\"kty\":\"OKP\",\"x\":\"0EqyMnQrtKs6E2i9RhXk5tAiSrcaAWuvhSCjMsl3hzc\"},\"rp_id\":\"approve.example\",\"statement_type\":\"atrib/approval-key-statement/v1\"}",
-    "statement_hash": "sha256:a752843d83d3ebaf4b0a65b1bff8838559836489d7ab9ae8da09ef1f00345763",
+    "payload_utf8": "{\"approval_key\":{\"crv\":\"P-256\",\"kty\":\"EC\",\"x\":\"1lqTl3yqPRsIGFL_V6eeRl8WYFdzBLrq1QXdOkhYnPM\",\"y\":\"UBheiVNy32Ih6joTdVfkc_3bZ1XwW9UHw8Uz_OnJEoU\"},\"approval_kind\":\"passkey\",\"approval_name\":\"phone\",\"counter\":2,\"may_approve\":[\"verdict\",\"verdict\"],\"origins\":[\"https://approve.example\"],\"person_key\":{\"crv\":\"Ed25519\",\"kty\":\"OKP\",\"x\":\"0EqyMnQrtKs6E2i9RhXk5tAiSrcaAWuvhSCjMsl3hzc\"},\"recovery_key\":{\"crv\":\"Ed25519\",\"kty\":\"OKP\",\"x\":\"IEBA42TBDyvsnB_lAKHNTCR8idZQoB7X6CyrqGeHfCE\"},\"rp_id\":\"approve.example\",\"statement_type\":\"atrib/approval-key-statement/v1\"}",
+    "statement_hash": "sha256:2b8d0682e71365becae918d2ad9ed4533da82e34dde571852f73fc24ec996f6c",
     "errors": ["statement_malformed"]
   }
 }

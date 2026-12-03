@@ -761,20 +761,26 @@ async function main(): Promise<void> {
     origin: ORIGIN,
     ...extra,
   })
+  /** Claims with `recovery_key` set to the co-signing seed's key, unless they name one. */
+  const withRecovery = async (claims: Json, recSeed: Uint8Array): Promise<Json> =>
+    claims['recovery_key'] !== undefined
+      ? claims
+      : { ...claims, recovery_key: jwk(await key(recSeed)) }
   /** An approval-key statement by a secure-enclave key: person, recovery, ES256. */
   const enclaveStatement = (
     claims: Json,
     recSeed: Uint8Array = SEEDS.recovery,
     personSeed: Uint8Array = SEEDS.person,
     approval: P256Signer = { p256: P256.enclave },
-  ) => jws(claims, [personSeed, recSeed, approval])
+  ) => withRecovery(claims, recSeed).then((c) => jws(c, [personSeed, recSeed, approval]))
   /** An approval-key statement by a passkey: person, recovery, then an assertion. */
   const passkeyStatement = (
     claims: Json,
     spec: AssertionSpec = passkeyAssertion(),
     recSeed: Uint8Array = SEEDS.recovery,
     personSeed: Uint8Array = SEEDS.person,
-  ) => jws(claims, [personSeed, recSeed], { assertions: [spec] })
+  ) =>
+    withRecovery(claims, recSeed).then((c) => jws(c, [personSeed, recSeed], { assertions: [spec] }))
 
   const AE = await enclaveStatement(enclaveClaims(1))
   const AP = await passkeyStatement(passkeyClaims(2))
@@ -1084,14 +1090,16 @@ async function main(): Promise<void> {
   statementCase(
     'statement-freeze-enclave',
     'A freeze signed by a Secure Enclave approval key through signer_key, as one ES256 entry.',
-    await jws(freezeClaims(5, { signer_key: J.enclave }), [{ p256: P256.enclave }]),
+    await jws(freezeClaims(5, { signer_key: J.enclave, signer_statement_hash: hashOf(AE) }), [
+      { p256: P256.enclave },
+    ]),
     [],
     '1.13.9',
   )
   statementCase(
     'statement-freeze-passkey',
     "A freeze signed by a passkey through signer_key: signatures is empty and the one role is an assertion. Standalone validity cannot know the relying party, so it checks the rest of the assertion; the approval walk checks rp_id and origin against the signer key's statement.",
-    await jws(freezeClaims(5, { signer_key: J.passkey }), [], {
+    await jws(freezeClaims(5, { signer_key: J.passkey, signer_statement_hash: hashOf(AP) }), [], {
       assertions: [passkeyAssertion({ rpId: 'other.example', origin: 'https://other.example' })],
     }),
     [],
@@ -1100,7 +1108,7 @@ async function main(): Promise<void> {
   statementCase(
     'statement-freeze-signer-wrong-key',
     'A freeze whose signer_key entry is signed by another P-256 key.',
-    await jws(freezeClaims(5, { signer_key: J.enclave }), [
+    await jws(freezeClaims(5, { signer_key: J.enclave, signer_statement_hash: hashOf(AE) }), [
       { p256: P256.thief, kid: p256Thumb(J.enclave) },
     ]),
     ['signature_invalid'],
@@ -1109,23 +1117,56 @@ async function main(): Promise<void> {
   statementCase(
     'statement-freeze-signer-ed25519-entry',
     'With signer_key present the one entry must be by that P-256 key; an Ed25519 entry by the person key is malformed (alg mismatch).',
-    await jws(freezeClaims(5, { signer_key: J.enclave }), [SEEDS.person]),
+    await jws(freezeClaims(5, { signer_key: J.enclave, signer_statement_hash: hashOf(AE) }), [
+      SEEDS.person,
+    ]),
     ['statement_malformed'],
     '1.13.9',
   )
   statementCase(
     'statement-unfreeze',
-    'An unfreeze signed by the person key and a recovery key; the walk checks the recovery entry.',
+    'An unfreeze signed by the person key and the recovery key it names; the walk checks that this is the current recovery key.',
     await jws(
       {
         counter: 6,
         freeze_hash: 'sha256:' + 'f0'.repeat(32),
         person_key: jwk(K.person),
+        recovery_key: jwk(K.recovery),
         statement_type: 'atrib/person-unfreeze/v1',
       },
       [SEEDS.person, SEEDS.recovery],
     ),
     [],
+    '1.13.9',
+  )
+  statementCase(
+    'statement-unfreeze-recovery-entry-wrong-key',
+    'An unfreeze whose second entry is by a key other than the recovery_key it names (recovery_signature_invalid).',
+    await jws(
+      {
+        counter: 6,
+        freeze_hash: 'sha256:' + 'f0'.repeat(32),
+        person_key: jwk(K.person),
+        recovery_key: jwk(K.recovery),
+        statement_type: 'atrib/person-unfreeze/v1',
+      },
+      [SEEDS.person, SEEDS.recovery2],
+    ),
+    ['recovery_signature_invalid'],
+    '1.13.9',
+  )
+  statementCase(
+    'statement-approval-key-recovery-entry-wrong-key',
+    'An approval-key statement whose second entry is by a key other than the recovery_key it names (recovery_signature_invalid). The claim binds the co-signer, so a copy re-signed by another recovery key is not a valid copy.',
+    await enclaveStatement(enclaveClaims(1, { recovery_key: jwk(K.recovery) }), SEEDS.recovery2),
+    ['recovery_signature_invalid'],
+    '1.13.8',
+  )
+  statementCase(
+    'statement-freeze-signer-without-hash',
+    'A freeze with signer_key but no signer_statement_hash is malformed: each comes only with the other.',
+    await jws(freezeClaims(5, { signer_key: J.enclave }), [{ p256: P256.enclave }]),
+    ['statement_malformed'],
     '1.13.9',
   )
   statementCase(
@@ -1139,6 +1180,7 @@ async function main(): Promise<void> {
         person_key: jwk(K.person),
         revocation_reason: 'compromise',
         signer_key: J.passkey,
+        signer_statement_hash: hashOf(AP),
         statement_type: 'atrib/approval-key-revocation/v1',
       },
       [],
@@ -1158,6 +1200,7 @@ async function main(): Promise<void> {
         person_key: jwk(K.person),
         revocation_reason: 'compromise',
         signer_key: J.enclave,
+        signer_statement_hash: hashOf(AE),
         statement_type: 'atrib/machine-revocation/v1',
       },
       [{ p256: P256.enclave }],
@@ -1915,14 +1958,45 @@ async function main(): Promise<void> {
   }
 
   // ── Approval keys in the person walk (§1.13.7 steps 6 and 7) ────────
-  type TakeAwaySigner = 'person' | P256Signer | AssertionSpec
+  /**
+   * A signer that takes away: the person key, or an approval key with the
+   * approval-key statement it names as signer_statement_hash (`via`; by
+   * default AE for the enclave key, AP for the passkey, and a hash that
+   * names nothing for any other key).
+   */
+  type TakeAwaySigner = 'person' | (P256Signer & { via?: Json }) | (AssertionSpec & { via?: Json })
+  const NO_STATEMENT = 'sha256:' + '00'.repeat(32)
+  const signerHash = (priv: Uint8Array, via: Json | undefined): string => {
+    if (via !== undefined) return hashOf(via)
+    const thumbOf = p256Thumb(p256Jwk(priv))
+    if (thumbOf === p256Thumb(J.enclave)) return hashOf(AE)
+    if (thumbOf === p256Thumb(J.passkey)) return hashOf(AP)
+    return NO_STATEMENT
+  }
   /** A statement that only takes away, by the person key or an approval key. */
   const takeAway = (claims: Json, signer: TakeAwaySigner, personSeed = SEEDS.person) => {
     if (signer === 'person') return jws(claims, [personSeed])
     if ('p256' in signer) {
-      return jws({ ...claims, signer_key: p256Jwk(signer.p256) }, [signer])
+      const { via, ...entry } = signer
+      return jws(
+        {
+          ...claims,
+          signer_key: p256Jwk(signer.p256),
+          signer_statement_hash: signerHash(signer.p256, via),
+        },
+        [entry],
+      )
     }
-    return jws({ ...claims, signer_key: p256Jwk(signer.priv) }, [], { assertions: [signer] })
+    const { via, ...spec } = signer
+    return jws(
+      {
+        ...claims,
+        signer_key: p256Jwk(signer.priv),
+        signer_statement_hash: signerHash(signer.priv, via),
+      },
+      [],
+      { assertions: [spec] },
+    )
   }
   const machineRevocationBy = (counter: number, signer: TakeAwaySigner, reason = 'compromise') =>
     takeAway(
@@ -1966,7 +2040,7 @@ async function main(): Promise<void> {
       signer,
     )
   }
-  const unfreeze = (
+  const unfreeze = async (
     freeze: Json,
     counter: number,
     recSeed: Uint8Array = SEEDS.recovery,
@@ -1978,6 +2052,7 @@ async function main(): Promise<void> {
         counter,
         freeze_hash: hashOf(freeze),
         person_key: jwk(personKey),
+        recovery_key: jwk(await key(recSeed)),
         statement_type: 'atrib/person-unfreeze/v1',
       },
       [personSeed, recSeed],
@@ -2014,7 +2089,7 @@ async function main(): Promise<void> {
     )
     walkCase(
       'walk-machine-revocation-signer-not-certified',
-      'The same revocation without the approval-key statement in S: its signer is not certified for the chain, so it does not count (signer_not_authorized).',
+      'The same revocation without the approval-key statement it names in S: its signer is not authorized, so it does not count (signer_not_authorized).',
       { record: machineRecord, statements: [G, M, revByEnclave], anchors: [hashOf(G)] },
       happy(M, chainG, { errors: ['signer_not_authorized'] }),
     )
@@ -2469,9 +2544,67 @@ async function main(): Promise<void> {
     const FP = await freezeBy(6, passkeyAssertion())
     approvalCase(
       'approval-freeze-by-superseded-statement',
-      'The person certifies the passkey again for another relying party, dropping the first. A signer is authorized only by its current statement, so a freeze made for the dropped relying party does not count (signer_not_authorized): a page at a dropped origin cannot take away.',
+      'A freeze by the passkey names the statement that certified it for its first relying party. The person then certifies the passkey again for another relying party: the freeze still counts, since a take-away is authorized by the statement it names, whatever came after.',
       [G, AP, FP, APnew],
-      [approvalChain(G, K.person, [keyReport(APnew)], { errors: ['signer_not_authorized'] })],
+      [
+        approvalChain(G, K.person, [keyReport(APnew)], {
+          person_frozen: true,
+          freezes: [hashOf(FP)],
+        }),
+      ],
+    )
+  }
+  {
+    // Attack: a holder of the person key, a replaced recovery key and the
+    // enclave key tries to undo the enclave key's freeze by forking its
+    // statements.
+    const L1 = await personLink(G, 1, SEEDS.person, K.person, K.recovery2, SEEDS.recovery)
+    const AE2 = await enclaveStatement(enclaveClaims(2), SEEDS.recovery2)
+    const F = await freezeBy(6, { p256: P256.enclave, via: AE2 })
+    const rival = await enclaveStatement(
+      enclaveClaims(2, { approval_name: 'rival' }),
+      SEEDS.recovery,
+    )
+    approvalCase(
+      'approval-fork-cannot-undo-take-away',
+      'The enclave key, certified again under the new recovery key, freezes the chain naming that statement. An attacker holding the person key, the replaced recovery key and the enclave key adds a rival statement at the same counter. The fork leaves the enclave key uncertified (approval_statement_fork), but the freeze names a statement of the tenure, so it still counts.',
+      [G, L1, AE, AE2, F, rival],
+      [
+        approvalChain(L1, K.person, [], {
+          person_frozen: true,
+          freezes: [hashOf(F)],
+          errors: ['approval_statement_fork'],
+        }),
+      ],
+    )
+    const resigned = await jws(claimsOf(AE), [
+      SEEDS.person,
+      SEEDS.recovery2,
+      { p256: P256.enclave },
+    ])
+    approvalCase(
+      'approval-recovery-copy-resigned',
+      'After the recovery key is replaced, a holder of the new recovery key alone copies the enclave statement and re-signs its second entry. The statement names the replaced recovery key, so the copy is not valid and the enclave key stays uncertified until the person and the device sign a new statement.',
+      [G, L1, AE, resigned],
+      [approvalChain(L1, K.person, [])],
+    )
+  }
+  {
+    const outsider = await enclaveStatement(
+      enclaveClaims(1, { approval_key: J.thief, approval_name: 'agent' }),
+      SEEDS.thiefRecovery,
+      SEEDS.person,
+      { p256: P256.thief },
+    )
+    approvalCase(
+      'approval-signer-outside-tenure',
+      'A freeze names an approval-key statement co-signed by a recovery key that was never in the chain. That statement takes no part (recovery_signature_invalid), so it authorizes nothing (signer_not_authorized) and the chain is not frozen.',
+      [G, outsider, await freezeBy(6, { p256: P256.thief, via: outsider })],
+      [
+        approvalChain(G, K.person, [], {
+          errors: ['recovery_signature_invalid', 'signer_not_authorized'],
+        }),
+      ],
     )
   }
   approvalCase(
@@ -2488,7 +2621,7 @@ async function main(): Promise<void> {
   )
   approvalCase(
     'approval-revocation-signer-not-certified',
-    'A revocation signed by a P-256 key that is not certified for the chain does not count (signer_not_authorized).',
+    'A revocation signed by a P-256 key whose signer_statement_hash names no statement in S does not count (signer_not_authorized).',
     [G, AE, AP, await approvalRevocationBy(AE, 3, { p256: P256.thief })],
     [
       approvalChain(G, K.person, [keyReport(AE), keyReport(AP)], {

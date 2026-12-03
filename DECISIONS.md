@@ -10488,9 +10488,13 @@ bytes)`, so the bytes a passkey signs for a statement can never be the
    does not check the signature counter or backup flags, since a synced
    passkey cannot be told apart. Origins and relying party IDs follow a strict
    grammar, the form browsers serialize, so the exact origin comparison works.
-3. An approval-key statement is signed by the person key, the chain's current
-   recovery key, and the approval key. Adding an approval key then needs the
-   recovery key, not only the person key that an agent may reach. Replacing
+3. An approval-key statement is signed by the person key, the recovery key
+   it names in a `recovery_key` claim, and the approval key; an unfreeze
+   names its recovery key the same way. The claim binds the co-signer, since
+   the statement hash covers only the claims. The key is certified while
+   that claim is the chain's current recovery key. Adding an approval key
+   then needs the recovery key, not only the person key that an agent may
+   reach. Replacing
    the recovery key leaves every approval key unable to approve until the new
    recovery key certifies it again, so a lost or stolen recovery key leaves
    nothing it certified able to approve. A forked chain has no current
@@ -10498,13 +10502,13 @@ bytes)`, so the bytes a passkey signs for a statement can never be the
    recovery key back.
 4. Approval-key revocations, freezes and machine revocations may be signed by
    any approval key the person certified instead of the person key, through
-   an optional `signer_key`. They only take away, and taking away is one way:
-   a statement counts when its signer matches the key's current statement,
-   co-signed by any recovery key held since the person key became current,
-   and keeps counting after that signer is revoked or the recovery key is
-   replaced. Certifying a key again with other origins drops what the old
-   origins signed. An unfreeze needs the person key and the current recovery
-   key, and lifts one freeze.
+   an optional `signer_key` that comes with `signer_statement_hash`, the
+   approval-key statement that certified it. They only take away, and taking
+   away is one way: a statement counts when the statement it names was
+   co-signed by a recovery key held since the person key became current and
+   its entry matches that statement, whatever came after: a later or rival
+   statement for the key, its revocation, or a new recovery key. An unfreeze
+   needs the person key and the current recovery key, and lifts one freeze.
 5. The approval walk is offline and deterministic. It certifies the highest
    counter per approval key, treats a fork as no certificate, counts every
    revocation and freeze whose signer is authorized, and reports a chain
@@ -10535,9 +10539,17 @@ bytes)`, so the bytes a passkey signs for a statement can never be the
   person key, whose holder can take away anyway, and since otherwise
   replacing the recovery key would bring back every machine an approval key
   had revoked.
-- _Authorize a signer through any statement that ever certified it._
-  Rejected. A page at an origin the person dropped could still freeze and
-  revoke.
+- _Authorize a signer through its key's current statement._ Rejected. A
+  holder of the person key, a replaced recovery key and the approval key
+  could add a later or rival statement and undo every take-away that key
+  made. Naming the statement fixes the authorization; the cost is that a
+  page at an origin the person dropped keeps the power to take away until
+  the person key rotates, which is the limit a stolen approval key already
+  has.
+- _Leave the co-signing recovery key out of the claims._ Rejected. The
+  statement hash covers only the claims, so a holder of a later recovery key
+  alone could re-sign a copy of an old statement and certify its key again,
+  or lift a freeze, without the person key or the device.
 - _Let a later approval-key statement or replacement of the recovery key end
   a freeze._ Rejected. Only an unfreeze under the current recovery key lifts
   one; a stolen approval key that keeps freezing is stopped by rotating the

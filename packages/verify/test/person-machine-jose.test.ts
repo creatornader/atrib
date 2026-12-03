@@ -18,12 +18,10 @@ import { createHash, createPublicKey, verify as nodeVerify } from 'node:crypto'
 import { GeneralSign, exportJWK, generalVerify, generateKeyPair, importJWK } from 'jose'
 import { base64urlEncode, getPublicKey } from '@atrib/mcp'
 import {
-  APPROVAL_KEY_STATEMENT_TYPE,
   MACHINE_STATEMENT_TYPE,
   PERSON_FREEZE_TYPE,
   PERSON_ROTATION_TYPE,
   PERSON_STATEMENT_TYPE,
-  PERSON_UNFREEZE_TYPE,
   STATEMENT_TYP,
   ed25519Jwk,
   jwkThumbprint,
@@ -110,14 +108,11 @@ describe('§1.13 statements interoperate with the jose library', () => {
         statement_type: string
       }
       // The second entry of a later person statement or a rotation is by
-      // the recovery key in force, and that of an approval-key statement or
-      // an unfreeze by the current recovery key, which only the walks
-      // know; a corpus copy may break it on purpose. There, jose must agree
-      // with a direct Ed25519 check rather than accept.
+      // the recovery key in force, which only the walk knows; a corpus copy
+      // may break it on purpose. There, jose must agree with a direct
+      // Ed25519 check rather than accept.
       const walkChecked =
         claims.statement_type === PERSON_ROTATION_TYPE ||
-        claims.statement_type === APPROVAL_KEY_STATEMENT_TYPE ||
-        claims.statement_type === PERSON_UNFREEZE_TYPE ||
         (claims.statement_type === PERSON_STATEMENT_TYPE && claims.prev !== undefined)
       const byKid = new Map(
         Object.entries(manifest.keys)
@@ -200,6 +195,7 @@ describe('§1.13 statements interoperate with the jose library', () => {
       counter: 1,
       person_key: ed25519Jwk(base64urlEncode(await getPublicKey(new Uint8Array(32).fill(0x45)))),
       signer_key: signerKey,
+      signer_statement_hash: 'sha256:' + 'ab'.repeat(32),
       statement_type: PERSON_FREEZE_TYPE,
     }
     const signer = new GeneralSign(new TextEncoder().encode(canonicalize(claims)!))

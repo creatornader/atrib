@@ -266,6 +266,18 @@
       "name": "statement-unfreeze"
     },
     {
+      "file": "cases/statement-unfreeze-recovery-entry-wrong-key.json",
+      "name": "statement-unfreeze-recovery-entry-wrong-key"
+    },
+    {
+      "file": "cases/statement-approval-key-recovery-entry-wrong-key.json",
+      "name": "statement-approval-key-recovery-entry-wrong-key"
+    },
+    {
+      "file": "cases/statement-freeze-signer-without-hash.json",
+      "name": "statement-freeze-signer-without-hash"
+    },
+    {
       "file": "cases/statement-approval-key-revocation-by-passkey.json",
       "name": "statement-approval-key-revocation-by-passkey"
     },
@@ -604,6 +616,18 @@
     {
       "file": "cases/approval-freeze-by-superseded-statement.json",
       "name": "approval-freeze-by-superseded-statement"
+    },
+    {
+      "file": "cases/approval-fork-cannot-undo-take-away.json",
+      "name": "approval-fork-cannot-undo-take-away"
+    },
+    {
+      "file": "cases/approval-recovery-copy-resigned.json",
+      "name": "approval-recovery-copy-resigned"
+    },
+    {
+      "file": "cases/approval-signer-outside-tenure.json",
+      "name": "approval-signer-outside-tenure"
     },
     {
       "file": "cases/approval-mutual-revocation.json",

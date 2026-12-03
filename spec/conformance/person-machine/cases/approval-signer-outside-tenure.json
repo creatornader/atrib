@@ -1,0 +1,66 @@
+{
+  "name": "approval-signer-outside-tenure",
+  "spec_section": "1.13.10",
+  "family": "approval",
+  "description": "A freeze names an approval-key statement co-signed by a recovery key that was never in the chain. That statement takes no part (recovery_signature_invalid), so it authorizes nothing (signer_not_authorized) and the chain is not frozen.",
+  "input": {
+    "statements": [
+      {
+        "payload": "eyJjb3VudGVyIjowLCJwZXJzb25fa2V5Ijp7ImNydiI6IkVkMjU1MTkiLCJrdHkiOiJPS1AiLCJ4IjoiMEVxeU1uUXJ0S3M2RTJpOVJoWGs1dEFpU3JjYUFXdXZoU0NqTXNsM2h6YyJ9LCJyZWNvdmVyeV9rZXkiOnsiY3J2IjoiRWQyNTUxOSIsImt0eSI6Ik9LUCIsIngiOiJJRUJBNDJUQkR5dnNuQl9sQUtITlRDUjhpZFpRb0I3WDZDeXJxR2VIZkNFIn0sInN0YXRlbWVudF90eXBlIjoiYXRyaWIvcGVyc29uLXN0YXRlbWVudC92MSJ9",
+        "signatures": [
+          {
+            "protected": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoidmFKUHRlZi12UG5HQUlXRTE5cWxNUERZV0dhRVIzemVlSk1fM3IxV083RSIsInR5cCI6ImF0cmliLXBlcnNvbi1zdGF0ZW1lbnQranNvbiJ9",
+            "signature": "LCg_RI0Oq7oggKn49hnMcm7WPbYGlUgxFUwP4ixRzKyhUb7JW0xjJ4Z6IYcK3MZ1h1RfYAmtgPXXpx1x35P4Dw"
+          },
+          {
+            "protected": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiLTE3a3RXNXJjbWxvYXBlckFCQXludUYyOG5ZNzJ1TkFRVEdpWnhjY2xWSSIsInR5cCI6ImF0cmliLXBlcnNvbi1zdGF0ZW1lbnQranNvbiJ9",
+            "signature": "2XAH6QFfovVU8YyWT2Eduu8vZ9qJ2YAq5UkezlEF52s0ayszysX6ztFahZ3uZoTK4JoNQEbqY8GKoCOUWf32BQ"
+          }
+        ]
+      },
+      {
+        "payload": "eyJhcHByb3ZhbF9rZXkiOnsiY3J2IjoiUC0yNTYiLCJrdHkiOiJFQyIsIngiOiJKR1NpLUlFLUFIS1p1Y0MtNzV5TmJZMFhSd3N5dTZBeW5CUmZEUHhndG9NIiwieSI6Ii1ER2pVZ1dHamJtRTJuS0thZzRSS2VpVURvdHpWNWptVTJEYTJwTkZka1UifSwiYXBwcm92YWxfa2luZCI6InNlY3VyZS1lbmNsYXZlIiwiYXBwcm92YWxfbmFtZSI6ImFnZW50IiwiY291bnRlciI6MSwicGVyc29uX2tleSI6eyJjcnYiOiJFZDI1NTE5Iiwia3R5IjoiT0tQIiwieCI6IjBFcXlNblFydEtzNkUyaTlSaFhrNXRBaVNyY2FBV3V2aFNDak1zbDNoemMifSwicmVjb3Zlcnlfa2V5Ijp7ImNydiI6IkVkMjU1MTkiLCJrdHkiOiJPS1AiLCJ4IjoiVTBjSllsV0tiZ2c1QWlybVhHc25JN01uY3VYQXhmUjNiTGptby1FTG92TSJ9LCJzdGF0ZW1lbnRfdHlwZSI6ImF0cmliL2FwcHJvdmFsLWtleS1zdGF0ZW1lbnQvdjEifQ",
+        "signatures": [
+          {
+            "protected": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoidmFKUHRlZi12UG5HQUlXRTE5cWxNUERZV0dhRVIzemVlSk1fM3IxV083RSIsInR5cCI6ImF0cmliLWFwcHJvdmFsLWtleS1zdGF0ZW1lbnQranNvbiJ9",
+            "signature": "TveJ20hF9weYWXhmWrIKFm7R-BKKaFYTo2UTYiXVnmTxdEo9OeGEdyj9doFU2LXImGDfhT-PDYiGQqU7y3IPAg"
+          },
+          {
+            "protected": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiUHRzanViMjlndUEzVHBvMEFwSDBTclBHbjF6VHk0VUZ0QkRKTU80SFVJdyIsInR5cCI6ImF0cmliLWFwcHJvdmFsLWtleS1zdGF0ZW1lbnQranNvbiJ9",
+            "signature": "Gul_wIoZEgEoq-rxRfuBbs8W8Iyvm5y2omFZ18XLT8015ynMRiDjbmzKU6tWW0Xh4PIAU_Le6SKWoEP_hXhwAg"
+          },
+          {
+            "protected": "eyJhbGciOiJFUzI1NiIsImtpZCI6Ikl2Z214WE1aSjRqSVZKT3REN1V6OWw2YUp0OWZOXzVGYUIzbXlfZmRTT0EiLCJ0eXAiOiJhdHJpYi1hcHByb3ZhbC1rZXktc3RhdGVtZW50K2pzb24ifQ",
+            "signature": "fZYhuIU30SPPDVmn_K8Jmgm1X1dT8Wg3NgX-w-CC9V3aEJZKYYoumsJ04iS5QF27P0N1bOCDgqi970NRTP5TWg"
+          }
+        ]
+      },
+      {
+        "payload": "eyJjb3VudGVyIjo2LCJwZXJzb25fa2V5Ijp7ImNydiI6IkVkMjU1MTkiLCJrdHkiOiJPS1AiLCJ4IjoiMEVxeU1uUXJ0S3M2RTJpOVJoWGs1dEFpU3JjYUFXdXZoU0NqTXNsM2h6YyJ9LCJzaWduZXJfa2V5Ijp7ImNydiI6IlAtMjU2Iiwia3R5IjoiRUMiLCJ4IjoiSkdTaS1JRS1BSEtadWNDLTc1eU5iWTBYUndzeXU2QXluQlJmRFB4Z3RvTSIsInkiOiItREdqVWdXR2pibUUybktLYWc0UktlaVVEb3R6VjVqbVUyRGEycE5GZGtVIn0sInNpZ25lcl9zdGF0ZW1lbnRfaGFzaCI6InNoYTI1NjoxNzc2NWNmMWY2M2M1NDExYjliZjQwNTkyYmU2OWZhMTM2ZDcxNWRhYzhlMTMzMTA5ZjZhYTgxODBiNmRiMmIyIiwic3RhdGVtZW50X3R5cGUiOiJhdHJpYi9wZXJzb24tZnJlZXplL3YxIn0",
+        "signatures": [
+          {
+            "protected": "eyJhbGciOiJFUzI1NiIsImtpZCI6Ikl2Z214WE1aSjRqSVZKT3REN1V6OWw2YUp0OWZOXzVGYUIzbXlfZmRTT0EiLCJ0eXAiOiJhdHJpYi1wZXJzb24tZnJlZXplK2pzb24ifQ",
+            "signature": "nIAkCJ4QqEwLLdox28Z3ABLHYlYn4j4Lw_BUMsz88CCL3zfT4fjLtweWwHqZtvS1EPcz8zidNW3xYz17zP5HLA"
+          }
+        ]
+      }
+    ],
+    "anchors": ["sha256:a3633b5a2e548f20ebb9827b19b7a10bbe185ec15a95118a0bcd1af484c94043"]
+  },
+  "expected": {
+    "chains": [
+      {
+        "person_anchor": "sha256:a3633b5a2e548f20ebb9827b19b7a10bbe185ec15a95118a0bcd1af484c94043",
+        "person_anchored": true,
+        "person_key": "0EqyMnQrtKs6E2i9RhXk5tAiSrcaAWuvhSCjMsl3hzc",
+        "person_head_hash": "sha256:a3633b5a2e548f20ebb9827b19b7a10bbe185ec15a95118a0bcd1af484c94043",
+        "person_forked": false,
+        "person_ambiguous": false,
+        "person_frozen": false,
+        "freezes": [],
+        "approval_keys": [],
+        "errors": ["recovery_signature_invalid", "signer_not_authorized"]
+      }
+    ]
+  }
+}

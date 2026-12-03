@@ -2,25 +2,25 @@
   "name": "statement-unfreeze",
   "spec_section": "1.13.9",
   "family": "statement",
-  "description": "An unfreeze signed by the person key and a recovery key; the walk checks the recovery entry.",
+  "description": "An unfreeze signed by the person key and the recovery key it names; the walk checks that this is the current recovery key.",
   "input": {
     "statement": {
-      "payload": "eyJjb3VudGVyIjo2LCJmcmVlemVfaGFzaCI6InNoYTI1NjpmMGYwZjBmMGYwZjBmMGYwZjBmMGYwZjBmMGYwZjBmMGYwZjBmMGYwZjBmMGYwZjBmMGYwZjBmMGYwZjBmMGYwIiwicGVyc29uX2tleSI6eyJjcnYiOiJFZDI1NTE5Iiwia3R5IjoiT0tQIiwieCI6IjBFcXlNblFydEtzNkUyaTlSaFhrNXRBaVNyY2FBV3V2aFNDak1zbDNoemMifSwic3RhdGVtZW50X3R5cGUiOiJhdHJpYi9wZXJzb24tdW5mcmVlemUvdjEifQ",
+      "payload": "eyJjb3VudGVyIjo2LCJmcmVlemVfaGFzaCI6InNoYTI1NjpmMGYwZjBmMGYwZjBmMGYwZjBmMGYwZjBmMGYwZjBmMGYwZjBmMGYwZjBmMGYwZjBmMGYwZjBmMGYwZjBmMGYwIiwicGVyc29uX2tleSI6eyJjcnYiOiJFZDI1NTE5Iiwia3R5IjoiT0tQIiwieCI6IjBFcXlNblFydEtzNkUyaTlSaFhrNXRBaVNyY2FBV3V2aFNDak1zbDNoemMifSwicmVjb3Zlcnlfa2V5Ijp7ImNydiI6IkVkMjU1MTkiLCJrdHkiOiJPS1AiLCJ4IjoiSUVCQTQyVEJEeXZzbkJfbEFLSE5UQ1I4aWRaUW9CN1g2Q3lycUdlSGZDRSJ9LCJzdGF0ZW1lbnRfdHlwZSI6ImF0cmliL3BlcnNvbi11bmZyZWV6ZS92MSJ9",
       "signatures": [
         {
           "protected": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoidmFKUHRlZi12UG5HQUlXRTE5cWxNUERZV0dhRVIzemVlSk1fM3IxV083RSIsInR5cCI6ImF0cmliLXBlcnNvbi11bmZyZWV6ZStqc29uIn0",
-          "signature": "5vLkaq1fs9mI56Wm_fSUcuPL35FK9UEB0F8zHr9HCOYHMRgMANigkt_egrvuRT0PuFUlo1TFxWKFt-6zPpJgAg"
+          "signature": "cuXX-NgS9lSxqMS91GjmbeElqPGj_FassCcFwnn0lutoGwqo2p0r-oU7AiFBrlZsyJqLe18f2m-A4ar9SFwWCA"
         },
         {
           "protected": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiLTE3a3RXNXJjbWxvYXBlckFCQXludUYyOG5ZNzJ1TkFRVEdpWnhjY2xWSSIsInR5cCI6ImF0cmliLXBlcnNvbi11bmZyZWV6ZStqc29uIn0",
-          "signature": "Lkqb5AWwiUssUVo_ryfBVjuiPjY6miHB7IBzsWXC6rTMfNv0__MiWsbnS8FkYhtmpg7ndhYuw8-syjWWK2M1Ag"
+          "signature": "3DIZ_tk_Ufvgt9FwbJ6Cs8-uA8bp3MQH6ZaVY2GfEGYfFUQFEcJUKrqGlGMzu1qjm58P25RHqlGQCtH8HYgaDg"
         }
       ]
     }
   },
   "expected": {
-    "payload_utf8": "{\"counter\":6,\"freeze_hash\":\"sha256:f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0\",\"person_key\":{\"crv\":\"Ed25519\",\"kty\":\"OKP\",\"x\":\"0EqyMnQrtKs6E2i9RhXk5tAiSrcaAWuvhSCjMsl3hzc\"},\"statement_type\":\"atrib/person-unfreeze/v1\"}",
-    "statement_hash": "sha256:bd230dd69c00da5768f64cec2defdbe20e1722204aae3064d03d3a5b658e9cef",
+    "payload_utf8": "{\"counter\":6,\"freeze_hash\":\"sha256:f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0\",\"person_key\":{\"crv\":\"Ed25519\",\"kty\":\"OKP\",\"x\":\"0EqyMnQrtKs6E2i9RhXk5tAiSrcaAWuvhSCjMsl3hzc\"},\"recovery_key\":{\"crv\":\"Ed25519\",\"kty\":\"OKP\",\"x\":\"IEBA42TBDyvsnB_lAKHNTCR8idZQoB7X6CyrqGeHfCE\"},\"statement_type\":\"atrib/person-unfreeze/v1\"}",
+    "statement_hash": "sha256:251caf5d321c9517565cb53020d39483f1347da1031fbcb85713ee225ad20cf2",
     "errors": []
   }
 }

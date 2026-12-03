@@ -157,6 +157,8 @@ export interface MachineRevocationClaims {
   person_key: Ed25519Jwk
   revocation_reason: 'retirement' | 'compromise'
   signer_key?: P256Jwk
+  /** With `signer_key`: the approval-key statement that authorizes it (§1.13.9). */
+  signer_statement_hash?: string
   statement_type: typeof MACHINE_REVOCATION_TYPE
 }
 
@@ -168,6 +170,8 @@ export interface ApprovalKeyStatementClaims {
   may_approve?: string[]
   origins?: string[]
   person_key: Ed25519Jwk
+  /** The recovery key that co-signs, as the second role (§1.13.8). */
+  recovery_key: Ed25519Jwk
   rp_id?: string
   statement_type: typeof APPROVAL_KEY_STATEMENT_TYPE
 }
@@ -179,6 +183,7 @@ export interface ApprovalKeyRevocationClaims {
   person_key: Ed25519Jwk
   revocation_reason: 'retirement' | 'compromise'
   signer_key?: P256Jwk
+  signer_statement_hash?: string
   statement_type: typeof APPROVAL_KEY_REVOCATION_TYPE
 }
 
@@ -186,6 +191,7 @@ export interface PersonFreezeClaims {
   counter: number
   person_key: Ed25519Jwk
   signer_key?: P256Jwk
+  signer_statement_hash?: string
   statement_type: typeof PERSON_FREEZE_TYPE
 }
 
@@ -193,6 +199,8 @@ export interface PersonUnfreezeClaims {
   counter: number
   freeze_hash: string
   person_key: Ed25519Jwk
+  /** The recovery key that co-signs, as the second role (§1.13.9). */
+  recovery_key: Ed25519Jwk
   statement_type: typeof PERSON_UNFREEZE_TYPE
 }
 
@@ -233,8 +241,9 @@ export type PersonWalkError =
  * Signer roles in the fixed order of their arrays (§1.13.1).
  * `recovery` is the recovery key the statement names on a genesis, and
  * the recovery key in force at `prev` otherwise, which only the walk knows.
- * `current_recovery` is the recovery key in force at the chain's head
- * (§1.13.10 step 1), which only the walk knows. `signer` is `signer_key`
+ * `recovery_key` is the recovery key an approval-key statement or an
+ * unfreeze names; the walk checks which recovery key it is (§1.13.10 step
+ * 1). `signer` is `signer_key`
  * when present and `person_key` otherwise.
  */
 type Role =
@@ -243,7 +252,7 @@ type Role =
   | 'recovery'
   | 'successor_key'
   | 'successor_recovery_key'
-  | 'current_recovery'
+  | 'recovery_key'
   | 'approval_key'
   | 'signer'
 
@@ -252,10 +261,10 @@ const ROLES: Record<string, readonly Role[]> = {
   [PERSON_ROTATION_TYPE]: ['person_key', 'recovery', 'successor_key', 'successor_recovery_key'],
   [MACHINE_STATEMENT_TYPE]: ['person_key', 'machine_key'],
   [MACHINE_REVOCATION_TYPE]: ['signer'],
-  [APPROVAL_KEY_STATEMENT_TYPE]: ['person_key', 'current_recovery', 'approval_key'],
+  [APPROVAL_KEY_STATEMENT_TYPE]: ['person_key', 'recovery_key', 'approval_key'],
   [APPROVAL_KEY_REVOCATION_TYPE]: ['signer'],
   [PERSON_FREEZE_TYPE]: ['signer'],
-  [PERSON_UNFREEZE_TYPE]: ['person_key', 'current_recovery'],
+  [PERSON_UNFREEZE_TYPE]: ['person_key', 'recovery_key'],
 }
 
 const ROLE_ERROR: Record<Role, PersonWalkError> = {
@@ -264,7 +273,7 @@ const ROLE_ERROR: Record<Role, PersonWalkError> = {
   recovery: 'recovery_signature_invalid',
   successor_key: 'successor_signature_invalid',
   successor_recovery_key: 'successor_signature_invalid',
-  current_recovery: 'recovery_signature_invalid',
+  recovery_key: 'recovery_signature_invalid',
   approval_key: 'approval_signature_invalid',
   signer: 'signature_invalid',
 }
@@ -303,10 +312,17 @@ const FIELDS: Record<string, FieldSpec> = {
       'revocation_reason',
       'statement_type',
     ],
-    optional: ['signer_key'],
+    optional: ['signer_key', 'signer_statement_hash'],
   },
   [APPROVAL_KEY_STATEMENT_TYPE]: {
-    required: ['approval_key', 'approval_kind', 'counter', 'person_key', 'statement_type'],
+    required: [
+      'approval_key',
+      'approval_kind',
+      'counter',
+      'person_key',
+      'recovery_key',
+      'statement_type',
+    ],
     optional: ['approval_name', 'may_approve', 'origins', 'rp_id'],
   },
   [APPROVAL_KEY_REVOCATION_TYPE]: {
@@ -318,14 +334,14 @@ const FIELDS: Record<string, FieldSpec> = {
       'revocation_reason',
       'statement_type',
     ],
-    optional: ['signer_key'],
+    optional: ['signer_key', 'signer_statement_hash'],
   },
   [PERSON_FREEZE_TYPE]: {
     required: ['counter', 'person_key', 'statement_type'],
-    optional: ['signer_key'],
+    optional: ['signer_key', 'signer_statement_hash'],
   },
   [PERSON_UNFREEZE_TYPE]: {
-    required: ['counter', 'freeze_hash', 'person_key', 'statement_type'],
+    required: ['counter', 'freeze_hash', 'person_key', 'recovery_key', 'statement_type'],
     optional: [],
   },
 }
@@ -339,7 +355,13 @@ const KEY_FIELDS = [
 ]
 /** Fields that hold a P-256 approval key, compared by thumbprint. */
 const P256_KEY_FIELDS = ['approval_key', 'signer_key']
-const HASH_FIELDS = ['prev', 'machine_statement_hash', 'approval_key_statement_hash', 'freeze_hash']
+const HASH_FIELDS = [
+  'prev',
+  'machine_statement_hash',
+  'approval_key_statement_hash',
+  'freeze_hash',
+  'signer_statement_hash',
+]
 const MACHINE_NAME_RE = /^[a-z0-9][a-z0-9-]{0,31}$/
 /** One DNS label: lowercase letters, digits and inner hyphens, at most 63 characters. */
 const LABEL_RE = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/
@@ -677,9 +699,10 @@ function safeHash(statement: unknown): string {
  * then recovery key for a person statement; person key, recovery key in
  * force, successor key, successor recovery key for a rotation; person key
  * then machine key for a machine statement; person key for a revocation or
- * freeze without `signer_key`; person key then the current recovery key for
- * an approval-key statement's first two roles or an unfreeze. An approval key's `ES256` entry or assertion is made on
- * its device and added by the caller.
+ * freeze without `signer_key`; person key then the `recovery_key` the
+ * claims name for an approval-key statement's first two roles or an
+ * unfreeze. An approval key's `ES256` entry or assertion is made on its
+ * device and added by the caller.
  */
 export async function signStatement(
   claims: StatementClaims,
@@ -1005,6 +1028,11 @@ export async function statementErrors(statement: unknown): Promise<PersonWalkErr
       malformed = true
     }
   }
+  // signer_statement_hash names the approval-key statement behind
+  // signer_key, so each comes only with the other (§1.13.9).
+  if ((claims['signer_key'] === undefined) !== (claims['signer_statement_hash'] === undefined)) {
+    malformed = true
+  }
   if (type === MACHINE_STATEMENT_TYPE) {
     if (typeof claims['machine_name'] !== 'string') malformed = true
     if (!isSeconds(claims['exp'])) malformed = true
@@ -1075,7 +1103,6 @@ export async function statementErrors(statement: unknown): Promise<PersonWalkErr
   for (const slot of slots) {
     const role = slot.role
     let ok: boolean
-    if (role === 'current_recovery') continue // checked by the approval walk
     if (role === 'recovery') {
       if (!(type === PERSON_STATEMENT_TYPE && claims['prev'] === undefined)) continue // the walk
       ok = await entryVerifies(d, slot.index, v['recovery_key'])
@@ -1100,9 +1127,14 @@ export async function statementErrors(statement: unknown): Promise<PersonWalkErr
     if (!ok) errors.push(ROLE_ERROR[role])
   }
 
-  if (type === PERSON_STATEMENT_TYPE) {
+  if (
+    type === PERSON_STATEMENT_TYPE ||
+    type === APPROVAL_KEY_STATEMENT_TYPE ||
+    type === PERSON_UNFREEZE_TYPE
+  ) {
     if (v['recovery_key'] === v['person_key']) errors.push('self_statement')
-  } else if (type === PERSON_ROTATION_TYPE) {
+  }
+  if (type === PERSON_ROTATION_TYPE) {
     const keys = [v['person_key'], v['successor_key'], v['successor_recovery_key']]
     if (new Set(keys).size !== keys.length) errors.push('self_statement')
   } else if (type === MACHINE_STATEMENT_TYPE) {
@@ -1577,37 +1609,31 @@ async function approvalState(
         e.statement['person_key'] === K,
     )
   const counterOf = (e: Entry) => e.statement['counter'] as number
-  // Whether the second entry, in any copy valid on its own, is by one of
-  // `keys`.
-  const coSigned = async (e: Entry, keys: readonly string[]): Promise<boolean> => {
-    for (const raw of e.raws) {
-      const d = decode(raw)
-      for (const key of keys) if (await entryVerifies(d, 1, key)) return true
-    }
-    return false
-  }
   // A forked chain has no current recovery key: nothing is certified, no
   // unfreeze counts, and only K is authorized (§1.13.10). person_forked
   // already says the chain cannot be relied on, so steps 1 to 5 add no
   // recovery or signer codes there.
   const forked = chain.forked
+  const Q = chain.currentRecovery
 
-  // Steps 1 and 2: certifying statements are co-signed by a recovery key of
-  // the current key's tenure; the current statement per approval key is the
-  // highest counter among them, and its key is certified only when the
-  // current recovery key co-signed it.
+  // Steps 1 and 2: certifying statements name a recovery key of the
+  // current key's tenure (their second entry is by it, which validity
+  // checks); the current statement per approval key is the highest counter
+  // among them, and its key is certified only when it names the current
+  // recovery key.
   const certifying = new Map<string, Entry[]>()
+  const certifyingHashes = new Set<string>()
   if (!forked) {
     for (const e of mine(APPROVAL_KEY_STATEMENT_TYPE)) {
-      if (!(await coSigned(e, chain.tenureRecovery))) {
+      if (!chain.tenureRecovery.includes(e.statement['recovery_key'] as string)) {
         errors.add('recovery_signature_invalid')
         continue
       }
       const thumb = e.statement['approval_key'] as string
       certifying.set(thumb, [...(certifying.get(thumb) ?? []), e])
+      certifyingHashes.add(e.hash)
     }
   }
-  const current = new Map<string, Entry>()
   const certified = new Map<string, Entry>()
   for (const [thumb, group] of certifying) {
     const top = Math.max(...group.map(counterOf))
@@ -1616,18 +1642,19 @@ async function approvalState(
       errors.add('approval_statement_fork')
       continue
     }
-    current.set(thumb, atTop[0]!)
-    if (await coSigned(atTop[0]!, [chain.currentRecovery])) certified.set(thumb, atTop[0]!)
+    if (atTop[0]!.statement['recovery_key'] === Q) certified.set(thumb, atTop[0]!)
   }
 
-  // Step 3: a signer is authorized when its entry matches the current
-  // statement for its key, whether or not that key is revoked or still
-  // certified under the current recovery key.
+  // Step 3: a signer is authorized through the certifying statement its
+  // signer_statement_hash names, whatever came after it: a later statement,
+  // a fork, a revocation of the key or a new recovery key.
   const authorize = async (e: Entry): Promise<string | null | undefined> => {
     const signer = e.statement['signer_key']
     if (signer === undefined) return null
-    const st = typeof signer === 'string' ? current.get(signer) : undefined
-    if (st === undefined) return undefined
+    const named = e.statement['signer_statement_hash']
+    if (typeof named !== 'string' || !certifyingHashes.has(named)) return undefined
+    const st = byHash.get(named)!
+    if (st.statement['approval_key'] !== signer) return undefined
     const passkey = st.statement['approval_kind'] === 'passkey'
     const rp: RelyingParty = {
       rpId: st.statement['rp_id'] as string,
@@ -1697,7 +1724,7 @@ async function approvalState(
   const lifted = new Set<string>()
   for (const e of mine(PERSON_UNFREEZE_TYPE)) {
     if (forked) continue
-    if (!(await coSigned(e, [chain.currentRecovery]))) {
+    if (e.statement['recovery_key'] !== Q) {
       errors.add('recovery_signature_invalid')
       continue
     }

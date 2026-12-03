@@ -2,7 +2,7 @@
   "name": "approval-freeze-by-superseded-statement",
   "spec_section": "1.13.10",
   "family": "approval",
-  "description": "The person certifies the passkey again for another relying party, dropping the first. A signer is authorized only by its current statement, so a freeze made for the dropped relying party does not count (signer_not_authorized): a page at a dropped origin cannot take away.",
+  "description": "A freeze by the passkey names the statement that certified it for its first relying party. The person then certifies the passkey again for another relying party: the freeze still counts, since a take-away is authorized by the statement it names, whatever came after.",
   "input": {
     "statements": [
       {
@@ -22,20 +22,20 @@
         "assertions": [
           {
             "authenticator_data": "vZmyirb3IjT3FV0b-z5b_eK-7PKWP6U1IQryP1IpUjMFAAAAAA",
-            "client_data_json": "eyJ0eXBlIjoid2ViYXV0aG4uZ2V0IiwiY2hhbGxlbmdlIjoiSGtXQlA5Z1NLc1dwdmw1bFBoZmZ6bEotb1dSUmEtVENZZFVxUnA5andMVSIsIm9yaWdpbiI6Imh0dHBzOi8vYXBwcm92ZS5leGFtcGxlIiwiY3Jvc3NPcmlnaW4iOmZhbHNlfQ",
+            "client_data_json": "eyJ0eXBlIjoid2ViYXV0aG4uZ2V0IiwiY2hhbGxlbmdlIjoibkdrakVkWTBiSVNQYzZQVVFyalYwOUs0S0ZmeG1FU0F0NDJ5VGYyLVVJRSIsIm9yaWdpbiI6Imh0dHBzOi8vYXBwcm92ZS5leGFtcGxlIiwiY3Jvc3NPcmlnaW4iOmZhbHNlfQ",
             "kid": "IYSTfWVkEEZyrkea6dxuW3QW2EKDRcVFfBIUXpYO0Rc",
-            "signature": "MEUCIHOq_wIGADOzh8dWTzbYXb8J3SMmah_1E91H-eMJlnFGAiEAjZaFWeOMxFlvONRSTtTtG5o0xHvk_Yk4eQ3cegdBvm0"
+            "signature": "MEYCIQCbH86RY-kkmD8c4Y2hjp78bD7XZkglC63TPRRBOkSsnwIhAJtwIpzFC8oFSTpfFixS2QnyzadG5dsmF25eOauW8ObQ"
           }
         ],
-        "payload": "eyJhcHByb3ZhbF9rZXkiOnsiY3J2IjoiUC0yNTYiLCJrdHkiOiJFQyIsIngiOiIxbHFUbDN5cVBSc0lHRkxfVjZlZVJsOFdZRmR6QkxycTFRWGRPa2hZblBNIiwieSI6IlVCaGVpVk55MzJJaDZqb1RkVmZrY18zYloxWHdXOVVIdzhVel9PbkpFb1UifSwiYXBwcm92YWxfa2luZCI6InBhc3NrZXkiLCJhcHByb3ZhbF9uYW1lIjoicGhvbmUiLCJjb3VudGVyIjoyLCJtYXlfYXBwcm92ZSI6WyJhbnN3ZXIiLCJ2ZXJkaWN0Il0sIm9yaWdpbnMiOlsiaHR0cHM6Ly9hcHByb3ZlLmV4YW1wbGUiXSwicGVyc29uX2tleSI6eyJjcnYiOiJFZDI1NTE5Iiwia3R5IjoiT0tQIiwieCI6IjBFcXlNblFydEtzNkUyaTlSaFhrNXRBaVNyY2FBV3V2aFNDak1zbDNoemMifSwicnBfaWQiOiJhcHByb3ZlLmV4YW1wbGUiLCJzdGF0ZW1lbnRfdHlwZSI6ImF0cmliL2FwcHJvdmFsLWtleS1zdGF0ZW1lbnQvdjEifQ",
+        "payload": "eyJhcHByb3ZhbF9rZXkiOnsiY3J2IjoiUC0yNTYiLCJrdHkiOiJFQyIsIngiOiIxbHFUbDN5cVBSc0lHRkxfVjZlZVJsOFdZRmR6QkxycTFRWGRPa2hZblBNIiwieSI6IlVCaGVpVk55MzJJaDZqb1RkVmZrY18zYloxWHdXOVVIdzhVel9PbkpFb1UifSwiYXBwcm92YWxfa2luZCI6InBhc3NrZXkiLCJhcHByb3ZhbF9uYW1lIjoicGhvbmUiLCJjb3VudGVyIjoyLCJtYXlfYXBwcm92ZSI6WyJhbnN3ZXIiLCJ2ZXJkaWN0Il0sIm9yaWdpbnMiOlsiaHR0cHM6Ly9hcHByb3ZlLmV4YW1wbGUiXSwicGVyc29uX2tleSI6eyJjcnYiOiJFZDI1NTE5Iiwia3R5IjoiT0tQIiwieCI6IjBFcXlNblFydEtzNkUyaTlSaFhrNXRBaVNyY2FBV3V2aFNDak1zbDNoemMifSwicmVjb3Zlcnlfa2V5Ijp7ImNydiI6IkVkMjU1MTkiLCJrdHkiOiJPS1AiLCJ4IjoiSUVCQTQyVEJEeXZzbkJfbEFLSE5UQ1I4aWRaUW9CN1g2Q3lycUdlSGZDRSJ9LCJycF9pZCI6ImFwcHJvdmUuZXhhbXBsZSIsInN0YXRlbWVudF90eXBlIjoiYXRyaWIvYXBwcm92YWwta2V5LXN0YXRlbWVudC92MSJ9",
         "signatures": [
           {
             "protected": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoidmFKUHRlZi12UG5HQUlXRTE5cWxNUERZV0dhRVIzemVlSk1fM3IxV083RSIsInR5cCI6ImF0cmliLWFwcHJvdmFsLWtleS1zdGF0ZW1lbnQranNvbiJ9",
-            "signature": "ziMrM7Si22kd2pyrnODqH06rKGckEVdCXiMQlOQwbI6rUuMf7e6dzKbRrw-8TM8u4nyIMeRV32DgN8GBe5RKCw"
+            "signature": "MwX-XH8ObMpsBqIg-Ht2PelsSVPXDhUDtJlGmWjcGgS8OgwKEK4ZQt4ooJdCoDNc9WDqKmX_IrY1x076ueJsDg"
           },
           {
             "protected": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiLTE3a3RXNXJjbWxvYXBlckFCQXludUYyOG5ZNzJ1TkFRVEdpWnhjY2xWSSIsInR5cCI6ImF0cmliLWFwcHJvdmFsLWtleS1zdGF0ZW1lbnQranNvbiJ9",
-            "signature": "uFq4l624spqXiXrKc7pL4DFQk0ErHLBfMUiYklmUrrq3m8_b-s-zL8yJFNAD-rm8f9n4dt7RLIjS-xf2-VF1Bw"
+            "signature": "mg7aS314FEpQKiH4Wn__8sw2T6dd05XGmqc3-dcZxJvq7CrLR10-x0yzZ4j5hFvPiRT2lZyEk4jnVtZgHiKlAg"
           }
         ]
       },
@@ -43,32 +43,32 @@
         "assertions": [
           {
             "authenticator_data": "vZmyirb3IjT3FV0b-z5b_eK-7PKWP6U1IQryP1IpUjMFAAAAAA",
-            "client_data_json": "eyJ0eXBlIjoid2ViYXV0aG4uZ2V0IiwiY2hhbGxlbmdlIjoiZ25jNTMwOHlyeU1kdzdtWGNpTDJmckJ3MlFZcUlLMlpsbDR1ZU9RWTJscyIsIm9yaWdpbiI6Imh0dHBzOi8vYXBwcm92ZS5leGFtcGxlIiwiY3Jvc3NPcmlnaW4iOmZhbHNlfQ",
+            "client_data_json": "eyJ0eXBlIjoid2ViYXV0aG4uZ2V0IiwiY2hhbGxlbmdlIjoiaUVJRkRac0oxRkw3SHg5aVlvWU80alo0M2FvRWFKdUNFNFgxQzkxN1RIbyIsIm9yaWdpbiI6Imh0dHBzOi8vYXBwcm92ZS5leGFtcGxlIiwiY3Jvc3NPcmlnaW4iOmZhbHNlfQ",
             "kid": "IYSTfWVkEEZyrkea6dxuW3QW2EKDRcVFfBIUXpYO0Rc",
-            "signature": "MEYCIQCtvb4VIyX_VPxw9ix1ZdkD0QU397x_xgH7xxGNTzgQ4QIhAM_foyr8606AHlB7g2swc3Wsj9w_rp_VBWxKvaT2LCcg"
+            "signature": "MEYCIQCKyxi4LnTC2M24azSObI-cXvWbz5AiirszRdwn_4ZK_wIhAMnblMVvYy-zwZxreiFod0LeR5aOhfMRbgiVgabCDl31"
           }
         ],
-        "payload": "eyJjb3VudGVyIjo2LCJwZXJzb25fa2V5Ijp7ImNydiI6IkVkMjU1MTkiLCJrdHkiOiJPS1AiLCJ4IjoiMEVxeU1uUXJ0S3M2RTJpOVJoWGs1dEFpU3JjYUFXdXZoU0NqTXNsM2h6YyJ9LCJzaWduZXJfa2V5Ijp7ImNydiI6IlAtMjU2Iiwia3R5IjoiRUMiLCJ4IjoiMWxxVGwzeXFQUnNJR0ZMX1Y2ZWVSbDhXWUZkekJMcnExUVhkT2toWW5QTSIsInkiOiJVQmhlaVZOeTMySWg2am9UZFZma2NfM2JaMVh3VzlVSHc4VXpfT25KRW9VIn0sInN0YXRlbWVudF90eXBlIjoiYXRyaWIvcGVyc29uLWZyZWV6ZS92MSJ9",
+        "payload": "eyJjb3VudGVyIjo2LCJwZXJzb25fa2V5Ijp7ImNydiI6IkVkMjU1MTkiLCJrdHkiOiJPS1AiLCJ4IjoiMEVxeU1uUXJ0S3M2RTJpOVJoWGs1dEFpU3JjYUFXdXZoU0NqTXNsM2h6YyJ9LCJzaWduZXJfa2V5Ijp7ImNydiI6IlAtMjU2Iiwia3R5IjoiRUMiLCJ4IjoiMWxxVGwzeXFQUnNJR0ZMX1Y2ZWVSbDhXWUZkekJMcnExUVhkT2toWW5QTSIsInkiOiJVQmhlaVZOeTMySWg2am9UZFZma2NfM2JaMVh3VzlVSHc4VXpfT25KRW9VIn0sInNpZ25lcl9zdGF0ZW1lbnRfaGFzaCI6InNoYTI1Njo0NjY5NzJmNDk1MWUyMjBiYmRjZDUxYmUzNWM3MzFhZGUwYzQyMDYyMzI3MjQ3MTFiYTdkMzcwNjhjZjg4NzJiIiwic3RhdGVtZW50X3R5cGUiOiJhdHJpYi9wZXJzb24tZnJlZXplL3YxIn0",
         "signatures": []
       },
       {
         "assertions": [
           {
             "authenticator_data": "SwiP5eP-zaYKQqxIywr_CwrVq_ZlISB6hTqNm6JmLmAFAAAAAA",
-            "client_data_json": "eyJ0eXBlIjoid2ViYXV0aG4uZ2V0IiwiY2hhbGxlbmdlIjoicGpFWk9HaXV4Yk14MzdpeXQwRFIwNDVzcWE1TVJoUFdkT0tSNVEtREZlVSIsIm9yaWdpbiI6Imh0dHBzOi8vbmV3LmV4YW1wbGUiLCJjcm9zc09yaWdpbiI6ZmFsc2V9",
+            "client_data_json": "eyJ0eXBlIjoid2ViYXV0aG4uZ2V0IiwiY2hhbGxlbmdlIjoiVUYzS0s1TlUtQ0dQWUdqZmFKcVhIU3pCaERsYUNTSkUzTDdhbE04OElQZyIsIm9yaWdpbiI6Imh0dHBzOi8vbmV3LmV4YW1wbGUiLCJjcm9zc09yaWdpbiI6ZmFsc2V9",
             "kid": "IYSTfWVkEEZyrkea6dxuW3QW2EKDRcVFfBIUXpYO0Rc",
-            "signature": "MEUCIQCr_PHS6BE8jew3ap4S4RDdxO7hqnLbXY1Q6cyvT7kJSwIgWkDuZiKLO9RZrmtG00tsxtDWErLKjTVofnZtZ-4c-MA"
+            "signature": "MEYCIQCxEqdbi2_MzCZRl4n7pZ5b49vR7QvUi_Z-cx72ScjMUgIhAOfVq9QZwvVBoZlvGSd9emHjxADX831NXsUcSCFlN8Yy"
           }
         ],
-        "payload": "eyJhcHByb3ZhbF9rZXkiOnsiY3J2IjoiUC0yNTYiLCJrdHkiOiJFQyIsIngiOiIxbHFUbDN5cVBSc0lHRkxfVjZlZVJsOFdZRmR6QkxycTFRWGRPa2hZblBNIiwieSI6IlVCaGVpVk55MzJJaDZqb1RkVmZrY18zYloxWHdXOVVIdzhVel9PbkpFb1UifSwiYXBwcm92YWxfa2luZCI6InBhc3NrZXkiLCJhcHByb3ZhbF9uYW1lIjoicGhvbmUiLCJjb3VudGVyIjo5LCJtYXlfYXBwcm92ZSI6WyJhbnN3ZXIiLCJ2ZXJkaWN0Il0sIm9yaWdpbnMiOlsiaHR0cHM6Ly9uZXcuZXhhbXBsZSJdLCJwZXJzb25fa2V5Ijp7ImNydiI6IkVkMjU1MTkiLCJrdHkiOiJPS1AiLCJ4IjoiMEVxeU1uUXJ0S3M2RTJpOVJoWGs1dEFpU3JjYUFXdXZoU0NqTXNsM2h6YyJ9LCJycF9pZCI6Im5ldy5leGFtcGxlIiwic3RhdGVtZW50X3R5cGUiOiJhdHJpYi9hcHByb3ZhbC1rZXktc3RhdGVtZW50L3YxIn0",
+        "payload": "eyJhcHByb3ZhbF9rZXkiOnsiY3J2IjoiUC0yNTYiLCJrdHkiOiJFQyIsIngiOiIxbHFUbDN5cVBSc0lHRkxfVjZlZVJsOFdZRmR6QkxycTFRWGRPa2hZblBNIiwieSI6IlVCaGVpVk55MzJJaDZqb1RkVmZrY18zYloxWHdXOVVIdzhVel9PbkpFb1UifSwiYXBwcm92YWxfa2luZCI6InBhc3NrZXkiLCJhcHByb3ZhbF9uYW1lIjoicGhvbmUiLCJjb3VudGVyIjo5LCJtYXlfYXBwcm92ZSI6WyJhbnN3ZXIiLCJ2ZXJkaWN0Il0sIm9yaWdpbnMiOlsiaHR0cHM6Ly9uZXcuZXhhbXBsZSJdLCJwZXJzb25fa2V5Ijp7ImNydiI6IkVkMjU1MTkiLCJrdHkiOiJPS1AiLCJ4IjoiMEVxeU1uUXJ0S3M2RTJpOVJoWGs1dEFpU3JjYUFXdXZoU0NqTXNsM2h6YyJ9LCJyZWNvdmVyeV9rZXkiOnsiY3J2IjoiRWQyNTUxOSIsImt0eSI6Ik9LUCIsIngiOiJJRUJBNDJUQkR5dnNuQl9sQUtITlRDUjhpZFpRb0I3WDZDeXJxR2VIZkNFIn0sInJwX2lkIjoibmV3LmV4YW1wbGUiLCJzdGF0ZW1lbnRfdHlwZSI6ImF0cmliL2FwcHJvdmFsLWtleS1zdGF0ZW1lbnQvdjEifQ",
         "signatures": [
           {
             "protected": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoidmFKUHRlZi12UG5HQUlXRTE5cWxNUERZV0dhRVIzemVlSk1fM3IxV083RSIsInR5cCI6ImF0cmliLWFwcHJvdmFsLWtleS1zdGF0ZW1lbnQranNvbiJ9",
-            "signature": "iw_oM69T0GLVLldOT08L_qTkzVp5LUC3vKNQ9JayNYdZq_iWBNvzBxlJpmRJtRARf0rzZxR2FVyc69hvFbMbDw"
+            "signature": "PJDl32mVRrtodtnUU5tz-Imc6_RbsLRjLRuFJwdHnEQwMf-0xza1Ae08Im-3LGOMnZTkrRvcEOeVkpTKz480AQ"
           },
           {
             "protected": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiLTE3a3RXNXJjbWxvYXBlckFCQXludUYyOG5ZNzJ1TkFRVEdpWnhjY2xWSSIsInR5cCI6ImF0cmliLWFwcHJvdmFsLWtleS1zdGF0ZW1lbnQranNvbiJ9",
-            "signature": "LQx75WIzDDWBbPtfm5BWkbatKJ2kjYMPGMyoGNtht-iFx51W8fqa0vtaiwhfVuQQgbVwXrktCYxKhkCEUCexBg"
+            "signature": "9IdKYKZ9ekOHvVuAYTxD4IYHRG-oru-lHp8v1RHAp5TQjdYXyO6nCl_Mn_StUPKO4Dao7av4iM0VggRfo-XaBQ"
           }
         ]
       }
@@ -84,8 +84,8 @@
         "person_head_hash": "sha256:a3633b5a2e548f20ebb9827b19b7a10bbe185ec15a95118a0bcd1af484c94043",
         "person_forked": false,
         "person_ambiguous": false,
-        "person_frozen": false,
-        "freezes": [],
+        "person_frozen": true,
+        "freezes": ["sha256:37f890d8d7ca0f06e0de6505956d759aa09421a21e4168dbaf3518eca94f96b3"],
         "approval_keys": [
           {
             "approval_key": {
@@ -100,11 +100,11 @@
             "may_approve": ["answer", "verdict"],
             "origins": ["https://new.example"],
             "rp_id": "new.example",
-            "statement_hash": "sha256:9d92c7ce4c24c1b62f1785bfb20bdaa10d83e710dc1f543fb7faafa4896f4419",
+            "statement_hash": "sha256:f1c607a425f7770f913b8394bfa60c67b5979649532c81b359da894f6a5795b8",
             "revoked": false
           }
         ],
-        "errors": ["signer_not_authorized"]
+        "errors": []
       }
     ]
   }
