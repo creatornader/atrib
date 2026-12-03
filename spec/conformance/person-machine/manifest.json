@@ -222,6 +222,22 @@
       "name": "walk-link-multiple-errors"
     },
     {
+      "file": "cases/walk-rotation-broken-copy-does-not-hide.json",
+      "name": "walk-rotation-broken-copy-does-not-hide"
+    },
+    {
+      "file": "cases/walk-rotation-broken-copy-thief.json",
+      "name": "walk-rotation-broken-copy-thief"
+    },
+    {
+      "file": "cases/walk-person-link-broken-copy-does-not-hide.json",
+      "name": "walk-person-link-broken-copy-does-not-hide"
+    },
+    {
+      "file": "cases/walk-bare-key-not-statement.json",
+      "name": "walk-bare-key-not-statement"
+    },
+    {
       "file": "cases/walk-chain-link-invalid.json",
       "name": "walk-chain-link-invalid"
     },

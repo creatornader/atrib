@@ -1032,6 +1032,65 @@ async function main(): Promise<void> {
     )
   }
   {
+    // A copy of a statement whose recovery entry (role 1) is replaced by
+    // its person entry: anyone can make it, it is valid on its own, and it
+    // shares the statement's hash. The walk checks role 1 against every
+    // valid copy, so listing it first does not hide the real one.
+    const brokenRecovery = (statement: Json): Json => {
+      const signatures = statement['signatures'] as Json[]
+      return {
+        payload: statement['payload'],
+        signatures: signatures.map((entry, i) =>
+          i === 1 ? { ...entry, signature: signatures[0]!['signature'] } : entry,
+        ),
+      }
+    }
+    const thiefMachine = await machineStatement(99, SEEDS.person, K.person, { name: 'thief-box' })
+    walkCase(
+      'walk-rotation-broken-copy-does-not-hide',
+      "A copy of the rotation whose recovery entry is the old person key's signature comes before the real rotation. Both copies are valid on their own and share a hash. The real copy's recovery entry is by the recovery key in force, so the rotation is a next link and the successor's statement is reported.",
+      {
+        record: machineRecord,
+        statements: [G, brokenRecovery(R1), R1, M, M2],
+        anchors: [hashOf(G)],
+      },
+      happy(M2, chainR1),
+    )
+    walkCase(
+      'walk-rotation-broken-copy-thief',
+      "The high-counter thief case with a broken copy of the rotation listed first. The rotation still links, so the thief's counter-99 statement under the retired key cannot be reported.",
+      {
+        record: machineRecord,
+        statements: [G, brokenRecovery(R1), R1, M2, thiefMachine],
+        anchors: [hashOf(G)],
+      },
+      happy(M2, chainR1),
+    )
+    const link = await personLink(G, 1, SEEDS.person, K.person, K.recovery2, SEEDS.recovery)
+    walkCase(
+      'walk-person-link-broken-copy-does-not-hide',
+      'A copy of a later person statement with a broken recovery entry comes before the real one. The real copy links, so the head is the later statement and its recovery key is in force.',
+      {
+        record: machineRecord,
+        statements: [G, brokenRecovery(link), link, M],
+        anchors: [hashOf(G)],
+      },
+      happy(M, { anchor: G, head: link, recovery: K.recovery2 }),
+    )
+    walkCase(
+      'walk-bare-key-not-statement',
+      'An object whose machine_key claim is the machine key as a bare string, not a JWK, does not name the machine key: the person block is null.',
+      {
+        record: machineRecord,
+        statements: [
+          G,
+          await jws({ ...claimsOf(M), machine_key: K.machine }, [SEEDS.person, SEEDS.machine]),
+        ],
+      },
+      null,
+    )
+  }
+  {
     const wrongKey = await personLink(G, 1, SEEDS.person2, K.person2, K.recovery2, SEEDS.recovery)
     walkCase(
       'walk-chain-link-invalid',

@@ -778,8 +778,13 @@ export interface PersonOutcome {
 interface Entry {
   /** The statement's view (`statementView`): keys as `x`, times in ms. */
   statement: Record<string, unknown>
-  /** The statement object as supplied. */
-  raw: unknown
+  /**
+   * Every copy supplied with this hash that is valid on its own, or the one
+   * invalid copy kept when none is. The walk checks a non-genesis person
+   * statement's or rotation's recovery entry against each copy, so a copy
+   * with a broken recovery entry cannot hide a valid one.
+   */
+  raws: unknown[]
   hash: string
   errors: PersonWalkError[]
 }
@@ -874,7 +879,14 @@ async function buildChains(
         // Every reason this follower is not a next link is reported, not
         // only the first, so the error list does not depend on check order.
         const reasons: PersonWalkError[] = []
-        if (!(await recoveryVerifies(f.raw, chain.currentRecovery))) {
+        let recoveryValid = false
+        for (const raw of f.raws) {
+          if (await recoveryVerifies(raw, chain.currentRecovery)) {
+            recoveryValid = true
+            break
+          }
+        }
+        if (!recoveryValid) {
           reasons.push('recovery_signature_invalid')
         }
         if ((st['counter'] as number) <= headCounter) reasons.push('counter_invalid')
@@ -964,7 +976,13 @@ export async function evaluatePerson(
   const P = delegation.depth === 1 ? delegation.principal_key : record.creator_key
   if (typeof P !== 'string') return null
   const objects = statements.filter(isRecord)
-  if (!objects.some((o) => statementView(o)['machine_key'] === P)) return null
+  if (
+    !objects.some((o) => {
+      const key = decode(o).claims?.['machine_key']
+      return isJwk(key) && key.x === P
+    })
+  )
+    return null
 
   const trustedTimeValid =
     options.trustedTimeMs !== undefined &&
@@ -980,19 +998,22 @@ export async function evaluatePerson(
 
   // One entry per statement: objects with one statement hash (the same
   // claims, from two sources or with different signature entries) are one
-  // statement, valid iff one of them is valid. Validate before merging, so
-  // a copy with a broken signature cannot hide a valid one.
+  // statement, valid iff one of them is valid. Validate before merging, and
+  // keep every valid copy, so a copy with a broken signature cannot hide a
+  // valid one: the walk checks recovery entries against each kept copy.
   const entries: Entry[] = []
   const byHash = new Map<string, Entry>()
   for (const raw of objects) {
     const hash = safeHash(raw)
     const errors = await statementErrors(raw)
-    const entry: Entry = { statement: statementView(raw), raw, hash, errors }
+    const entry: Entry = { statement: statementView(raw), raws: [raw], hash, errors }
     const seen = hash === '' ? undefined : byHash.get(hash)
     if (seen !== undefined) {
       if (seen.errors.length > 0 && errors.length === 0) {
         entries[entries.indexOf(seen)] = entry
         byHash.set(hash, entry)
+      } else if (seen.errors.length === 0 && errors.length === 0) {
+        seen.raws.push(raw)
       }
       continue
     }

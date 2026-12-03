@@ -10401,7 +10401,9 @@ statement is a JWS in the General JWS JSON Serialization.
 6. The statement hash is SHA-256 over the payload bytes. Copies of one
    statement with different signature entries share a hash, and are one
    statement, valid iff one copy is valid. Verifiers check each copy before
-   merging, so a broken copy never hides a valid one.
+   merging and keep every copy valid on its own. The walk's recovery-entry
+   check passes if any kept copy passes it, so a broken copy never hides a
+   valid one.
 
 The walk, the chain rules, the revocation table and the join code's steps keep
 their meaning. The join request carries its keys as JWKs and its window as `nbf`
