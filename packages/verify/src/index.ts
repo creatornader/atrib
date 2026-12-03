@@ -411,6 +411,17 @@ export type {
   StatementSignature,
 } from './person-machine.js'
 
+// Person-key signer client (D196, §1.13.11): ask a person-key holder over a
+// local socket and check each answer against the pinned person key.
+export {
+  ATRIB_PERSON_SIGNER_PUBKEY_ENV,
+  ATRIB_PERSON_SIGNER_SOCK_ENV,
+  ATRIB_PERSON_SIGNER_TIMEOUT_MS_ENV,
+  createPersonSigner,
+  personSignerFromEnv,
+} from './person-signer.js'
+export type { PersonSigner, PersonSignerOptions, PersonTakeAwayClaims } from './person-signer.js'
+
 // Anchor plurality (D138, §2.11.7-§2.11.13): anchor_plurality annotation over
 // §2.11.3 log_proofs plus the unchanged §2.11.4 hard conditions.
 export {
