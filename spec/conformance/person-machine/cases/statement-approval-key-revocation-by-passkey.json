@@ -1,0 +1,25 @@
+{
+  "name": "statement-approval-key-revocation-by-passkey",
+  "spec_section": "1.13.9",
+  "family": "statement",
+  "description": "An approval-key revocation of the enclave key, signed by the passkey through signer_key.",
+  "input": {
+    "statement": {
+      "assertions": [
+        {
+          "authenticator_data": "vZmyirb3IjT3FV0b-z5b_eK-7PKWP6U1IQryP1IpUjMFAAAAAA",
+          "client_data_json": "eyJ0eXBlIjoid2ViYXV0aG4uZ2V0IiwiY2hhbGxlbmdlIjoiTmVrbnF5MFktT0hySVQ4RXhPSk5iczBoaXU3eXRkSzV5U1dMZHRpM01kdyIsIm9yaWdpbiI6Imh0dHBzOi8vYXBwcm92ZS5leGFtcGxlIiwiY3Jvc3NPcmlnaW4iOmZhbHNlfQ",
+          "kid": "IYSTfWVkEEZyrkea6dxuW3QW2EKDRcVFfBIUXpYO0Rc",
+          "signature": "MEQCIAd4yHbVCIKzNSYwUqphGNCDlwaFlBkU64LD3d5o5TCJAiBlqozsWRBD1WNtRHP0fM4-0Wjg-DLB59sGIe29UKS-Uw"
+        }
+      ],
+      "payload": "eyJhcHByb3ZhbF9rZXkiOnsiY3J2IjoiUC0yNTYiLCJrdHkiOiJFQyIsIngiOiJSaTI2R3VUOEdwYUxUYXp5RE4xdHZoLXVOS3FYRlJTbVBUUUZ3OUhQMDRNIiwieSI6InRZdTdDTUV6ZzBLTVdGUEhIRXlGSGhOTEJXZ2g1R2otQ3BkNnYwTVQzZUUifSwiYXBwcm92YWxfa2V5X3N0YXRlbWVudF9oYXNoIjoic2hhMjU2OjU2YjZkMGViMDEwOTA5ZTI1ZjYzMzc2Y2QxOGMzM2ViZjM2NmQ0MDM1YzhhOGFiMmRmZmVmYzQzMWIyOGFmOTEiLCJjb3VudGVyIjozLCJwZXJzb25fa2V5Ijp7ImNydiI6IkVkMjU1MTkiLCJrdHkiOiJPS1AiLCJ4IjoiMEVxeU1uUXJ0S3M2RTJpOVJoWGs1dEFpU3JjYUFXdXZoU0NqTXNsM2h6YyJ9LCJyZXZvY2F0aW9uX3JlYXNvbiI6ImNvbXByb21pc2UiLCJzaWduZXJfa2V5Ijp7ImNydiI6IlAtMjU2Iiwia3R5IjoiRUMiLCJ4IjoiMWxxVGwzeXFQUnNJR0ZMX1Y2ZWVSbDhXWUZkekJMcnExUVhkT2toWW5QTSIsInkiOiJVQmhlaVZOeTMySWg2am9UZFZma2NfM2JaMVh3VzlVSHc4VXpfT25KRW9VIn0sInNpZ25lcl9zdGF0ZW1lbnRfaGFzaCI6InNoYTI1Njo0NjY5NzJmNDk1MWUyMjBiYmRjZDUxYmUzNWM3MzFhZGUwYzQyMDYyMzI3MjQ3MTFiYTdkMzcwNjhjZjg4NzJiIiwic3RhdGVtZW50X3R5cGUiOiJhdHJpYi9hcHByb3ZhbC1rZXktcmV2b2NhdGlvbi92MSJ9",
+      "signatures": []
+    }
+  },
+  "expected": {
+    "payload_utf8": "{\"approval_key\":{\"crv\":\"P-256\",\"kty\":\"EC\",\"x\":\"Ri26GuT8GpaLTazyDN1tvh-uNKqXFRSmPTQFw9HP04M\",\"y\":\"tYu7CMEzg0KMWFPHHEyFHhNLBWgh5Gj-Cpd6v0MT3eE\"},\"approval_key_statement_hash\":\"sha256:56b6d0eb010909e25f63376cd18c33ebf366d4035c8a8ab2dffefc431b28af91\",\"counter\":3,\"person_key\":{\"crv\":\"Ed25519\",\"kty\":\"OKP\",\"x\":\"0EqyMnQrtKs6E2i9RhXk5tAiSrcaAWuvhSCjMsl3hzc\"},\"revocation_reason\":\"compromise\",\"signer_key\":{\"crv\":\"P-256\",\"kty\":\"EC\",\"x\":\"1lqTl3yqPRsIGFL_V6eeRl8WYFdzBLrq1QXdOkhYnPM\",\"y\":\"UBheiVNy32Ih6joTdVfkc_3bZ1XwW9UHw8Uz_OnJEoU\"},\"signer_statement_hash\":\"sha256:466972f4951e220bbdcd51be35c731ade0c4206232724711ba7d37068cf8872b\",\"statement_type\":\"atrib/approval-key-revocation/v1\"}",
+    "statement_hash": "sha256:5578c2c03a18441cca3ffc4ddf8976a11bae272bd265d9b161eb0f91bb49cfcb",
+    "errors": []
+  }
+}

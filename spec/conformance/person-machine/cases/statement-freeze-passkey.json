@@ -1,0 +1,25 @@
+{
+  "name": "statement-freeze-passkey",
+  "spec_section": "1.13.9",
+  "family": "statement",
+  "description": "A freeze signed by a passkey through signer_key: signatures is empty and the one role is an assertion. Standalone validity cannot know the relying party, so it checks the rest of the assertion; the approval walk checks rp_id and origin against the signer key's statement.",
+  "input": {
+    "statement": {
+      "assertions": [
+        {
+          "authenticator_data": "6e-yH3QOSH9Sm0SbsRl8QPNuRD-r_Y8AFKDl7FGoxYwFAAAAAA",
+          "client_data_json": "eyJ0eXBlIjoid2ViYXV0aG4uZ2V0IiwiY2hhbGxlbmdlIjoiT3BQdjZvejlwN2lXT3VtMVk4dnZNc0k2WXpoN3ByWi0wODRFNlpIM2x0byIsIm9yaWdpbiI6Imh0dHBzOi8vb3RoZXIuZXhhbXBsZSIsImNyb3NzT3JpZ2luIjpmYWxzZX0",
+          "kid": "IYSTfWVkEEZyrkea6dxuW3QW2EKDRcVFfBIUXpYO0Rc",
+          "signature": "MEYCIQCdV1xkbBCxS_MXb6T_1RIGCQtOwf6JHHTH4ZQKILWVpgIhAK7GngcFnUzyroZXKumVxLYq-uAKclRPpu-qkGcSsCkq"
+        }
+      ],
+      "payload": "eyJjb3VudGVyIjo1LCJwZXJzb25fa2V5Ijp7ImNydiI6IkVkMjU1MTkiLCJrdHkiOiJPS1AiLCJ4IjoiMEVxeU1uUXJ0S3M2RTJpOVJoWGs1dEFpU3JjYUFXdXZoU0NqTXNsM2h6YyJ9LCJzaWduZXJfa2V5Ijp7ImNydiI6IlAtMjU2Iiwia3R5IjoiRUMiLCJ4IjoiMWxxVGwzeXFQUnNJR0ZMX1Y2ZWVSbDhXWUZkekJMcnExUVhkT2toWW5QTSIsInkiOiJVQmhlaVZOeTMySWg2am9UZFZma2NfM2JaMVh3VzlVSHc4VXpfT25KRW9VIn0sInNpZ25lcl9zdGF0ZW1lbnRfaGFzaCI6InNoYTI1Njo0NjY5NzJmNDk1MWUyMjBiYmRjZDUxYmUzNWM3MzFhZGUwYzQyMDYyMzI3MjQ3MTFiYTdkMzcwNjhjZjg4NzJiIiwic3RhdGVtZW50X3R5cGUiOiJhdHJpYi9wZXJzb24tZnJlZXplL3YxIn0",
+      "signatures": []
+    }
+  },
+  "expected": {
+    "payload_utf8": "{\"counter\":5,\"person_key\":{\"crv\":\"Ed25519\",\"kty\":\"OKP\",\"x\":\"0EqyMnQrtKs6E2i9RhXk5tAiSrcaAWuvhSCjMsl3hzc\"},\"signer_key\":{\"crv\":\"P-256\",\"kty\":\"EC\",\"x\":\"1lqTl3yqPRsIGFL_V6eeRl8WYFdzBLrq1QXdOkhYnPM\",\"y\":\"UBheiVNy32Ih6joTdVfkc_3bZ1XwW9UHw8Uz_OnJEoU\"},\"signer_statement_hash\":\"sha256:466972f4951e220bbdcd51be35c731ade0c4206232724711ba7d37068cf8872b\",\"statement_type\":\"atrib/person-freeze/v1\"}",
+    "statement_hash": "sha256:54f44797f1982e6f045af37c2786c50b3753ae086a8c12651596315e54100be6",
+    "errors": []
+  }
+}

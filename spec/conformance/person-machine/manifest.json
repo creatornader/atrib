@@ -110,6 +110,182 @@
       "name": "statement-hash-ignores-signatures"
     },
     {
+      "file": "cases/statement-approval-key-enclave.json",
+      "name": "statement-approval-key-enclave"
+    },
+    {
+      "file": "cases/statement-approval-key-passkey.json",
+      "name": "statement-approval-key-passkey"
+    },
+    {
+      "file": "cases/statement-approval-key-es256-wrong-key.json",
+      "name": "statement-approval-key-es256-wrong-key"
+    },
+    {
+      "file": "cases/statement-approval-key-alg-mismatch.json",
+      "name": "statement-approval-key-alg-mismatch"
+    },
+    {
+      "file": "cases/statement-approval-key-not-on-curve.json",
+      "name": "statement-approval-key-not-on-curve"
+    },
+    {
+      "file": "cases/statement-approval-key-private-member.json",
+      "name": "statement-approval-key-private-member"
+    },
+    {
+      "file": "cases/statement-approval-key-enclave-with-rp-id.json",
+      "name": "statement-approval-key-enclave-with-rp-id"
+    },
+    {
+      "file": "cases/statement-approval-key-passkey-no-origins.json",
+      "name": "statement-approval-key-passkey-no-origins"
+    },
+    {
+      "file": "cases/statement-approval-key-origin-path.json",
+      "name": "statement-approval-key-origin-path"
+    },
+    {
+      "file": "cases/statement-approval-key-may-approve-duplicate.json",
+      "name": "statement-approval-key-may-approve-duplicate"
+    },
+    {
+      "file": "cases/statement-approval-key-name-invalid.json",
+      "name": "statement-approval-key-name-invalid"
+    },
+    {
+      "file": "cases/statement-approval-key-passkey-as-jws.json",
+      "name": "statement-approval-key-passkey-as-jws"
+    },
+    {
+      "file": "cases/statement-assertion-wrong-rp.json",
+      "name": "statement-assertion-wrong-rp"
+    },
+    {
+      "file": "cases/statement-assertion-origin-not-listed.json",
+      "name": "statement-assertion-origin-not-listed"
+    },
+    {
+      "file": "cases/statement-assertion-no-user-verification.json",
+      "name": "statement-assertion-no-user-verification"
+    },
+    {
+      "file": "cases/statement-assertion-wrong-challenge.json",
+      "name": "statement-assertion-wrong-challenge"
+    },
+    {
+      "file": "cases/statement-assertion-create-type.json",
+      "name": "statement-assertion-create-type"
+    },
+    {
+      "file": "cases/statement-assertion-cross-origin.json",
+      "name": "statement-assertion-cross-origin"
+    },
+    {
+      "file": "cases/statement-assertion-top-origin.json",
+      "name": "statement-assertion-top-origin"
+    },
+    {
+      "file": "cases/statement-assertion-der-not-minimal.json",
+      "name": "statement-assertion-der-not-minimal"
+    },
+    {
+      "file": "cases/statement-approval-key-es256-high-s.json",
+      "name": "statement-approval-key-es256-high-s"
+    },
+    {
+      "file": "cases/statement-assertion-high-s.json",
+      "name": "statement-assertion-high-s"
+    },
+    {
+      "file": "cases/statement-approval-key-name-not-string.json",
+      "name": "statement-approval-key-name-not-string"
+    },
+    {
+      "file": "cases/statement-assertion-extra-member.json",
+      "name": "statement-assertion-extra-member"
+    },
+    {
+      "file": "cases/statement-payload-bom.json",
+      "name": "statement-payload-bom"
+    },
+    {
+      "file": "cases/statement-type-unknown-mixed-typ.json",
+      "name": "statement-type-unknown-mixed-typ"
+    },
+    {
+      "file": "cases/statement-malformed-with-unknown-field.json",
+      "name": "statement-malformed-with-unknown-field"
+    },
+    {
+      "file": "cases/statement-approval-key-origin-default-port.json",
+      "name": "statement-approval-key-origin-default-port"
+    },
+    {
+      "file": "cases/statement-approval-key-origin-trailing-slash.json",
+      "name": "statement-approval-key-origin-trailing-slash"
+    },
+    {
+      "file": "cases/statement-approval-key-rp-id-ip.json",
+      "name": "statement-approval-key-rp-id-ip"
+    },
+    {
+      "file": "cases/statement-assertion-duplicate-member.json",
+      "name": "statement-assertion-duplicate-member"
+    },
+    {
+      "file": "cases/statement-assertion-padded.json",
+      "name": "statement-assertion-padded"
+    },
+    {
+      "file": "cases/statement-assertions-empty.json",
+      "name": "statement-assertions-empty"
+    },
+    {
+      "file": "cases/statement-freeze-person.json",
+      "name": "statement-freeze-person"
+    },
+    {
+      "file": "cases/statement-freeze-enclave.json",
+      "name": "statement-freeze-enclave"
+    },
+    {
+      "file": "cases/statement-freeze-passkey.json",
+      "name": "statement-freeze-passkey"
+    },
+    {
+      "file": "cases/statement-freeze-signer-wrong-key.json",
+      "name": "statement-freeze-signer-wrong-key"
+    },
+    {
+      "file": "cases/statement-freeze-signer-ed25519-entry.json",
+      "name": "statement-freeze-signer-ed25519-entry"
+    },
+    {
+      "file": "cases/statement-unfreeze.json",
+      "name": "statement-unfreeze"
+    },
+    {
+      "file": "cases/statement-unfreeze-recovery-entry-wrong-key.json",
+      "name": "statement-unfreeze-recovery-entry-wrong-key"
+    },
+    {
+      "file": "cases/statement-approval-key-recovery-entry-wrong-key.json",
+      "name": "statement-approval-key-recovery-entry-wrong-key"
+    },
+    {
+      "file": "cases/statement-freeze-signer-without-hash.json",
+      "name": "statement-freeze-signer-without-hash"
+    },
+    {
+      "file": "cases/statement-approval-key-revocation-by-passkey.json",
+      "name": "statement-approval-key-revocation-by-passkey"
+    },
+    {
+      "file": "cases/statement-machine-revocation-by-enclave.json",
+      "name": "statement-machine-revocation-by-enclave"
+    },
+    {
       "file": "cases/walk-valid-depth1.json",
       "name": "walk-valid-depth1"
     },
@@ -144,6 +320,10 @@
     {
       "file": "cases/walk-rotation-not-resigned.json",
       "name": "walk-rotation-not-resigned"
+    },
+    {
+      "file": "cases/walk-rotated-chain-forked-frozen.json",
+      "name": "walk-rotated-chain-forked-frozen"
     },
     {
       "file": "cases/walk-rotation-high-counter-thief.json",
@@ -242,6 +422,10 @@
       "name": "walk-person-link-broken-copy-does-not-hide"
     },
     {
+      "file": "cases/walk-bare-key-statement-out-of-scope.json",
+      "name": "walk-bare-key-statement-out-of-scope"
+    },
+    {
       "file": "cases/walk-jwk-extra-member-names-nothing.json",
       "name": "walk-jwk-extra-member-names-nothing"
     },
@@ -302,6 +486,38 @@
       "name": "walk-scope-certificate-unscoped"
     },
     {
+      "file": "cases/walk-person-frozen.json",
+      "name": "walk-person-frozen"
+    },
+    {
+      "file": "cases/walk-person-unfrozen.json",
+      "name": "walk-person-unfrozen"
+    },
+    {
+      "file": "cases/walk-machine-revoked-by-approval-key.json",
+      "name": "walk-machine-revoked-by-approval-key"
+    },
+    {
+      "file": "cases/walk-machine-revocation-signer-not-certified.json",
+      "name": "walk-machine-revocation-signer-not-certified"
+    },
+    {
+      "file": "cases/walk-machine-revocation-survives-signer-revocation.json",
+      "name": "walk-machine-revocation-survives-signer-revocation"
+    },
+    {
+      "file": "cases/walk-machine-revocation-survives-recovery-replacement.json",
+      "name": "walk-machine-revocation-survives-recovery-replacement"
+    },
+    {
+      "file": "cases/walk-machine-revocation-passkey-wrong-rp.json",
+      "name": "walk-machine-revocation-passkey-wrong-rp"
+    },
+    {
+      "file": "cases/walk-machine-revoked-by-passkey.json",
+      "name": "walk-machine-revoked-by-passkey"
+    },
+    {
       "file": "cases/rule4-authorized.json",
       "name": "rule4-authorized"
     },
@@ -332,6 +548,154 @@
     {
       "file": "cases/join-code.json",
       "name": "join-code"
+    },
+    {
+      "file": "cases/approval-certified.json",
+      "name": "approval-certified"
+    },
+    {
+      "file": "cases/approval-unanchored.json",
+      "name": "approval-unanchored"
+    },
+    {
+      "file": "cases/approval-no-recovery.json",
+      "name": "approval-no-recovery"
+    },
+    {
+      "file": "cases/approval-recovery-replaced.json",
+      "name": "approval-recovery-replaced"
+    },
+    {
+      "file": "cases/approval-freeze-survives-recovery-replacement.json",
+      "name": "approval-freeze-survives-recovery-replacement"
+    },
+    {
+      "file": "cases/approval-revocation-survives-recovery-replacement.json",
+      "name": "approval-revocation-survives-recovery-replacement"
+    },
+    {
+      "file": "cases/approval-unfreeze-old-recovery.json",
+      "name": "approval-unfreeze-old-recovery"
+    },
+    {
+      "file": "cases/approval-unfreeze-current-recovery.json",
+      "name": "approval-unfreeze-current-recovery"
+    },
+    {
+      "file": "cases/approval-retired-by-rotation.json",
+      "name": "approval-retired-by-rotation"
+    },
+    {
+      "file": "cases/approval-rotation-recovery-resets.json",
+      "name": "approval-rotation-recovery-resets"
+    },
+    {
+      "file": "cases/approval-highest-counter.json",
+      "name": "approval-highest-counter"
+    },
+    {
+      "file": "cases/approval-fork.json",
+      "name": "approval-fork"
+    },
+    {
+      "file": "cases/approval-revoked-by-person.json",
+      "name": "approval-revoked-by-person"
+    },
+    {
+      "file": "cases/approval-revoked-by-passkey.json",
+      "name": "approval-revoked-by-passkey"
+    },
+    {
+      "file": "cases/approval-revoked-key-revocation-counts.json",
+      "name": "approval-revoked-key-revocation-counts"
+    },
+    {
+      "file": "cases/approval-freeze-survives-signer-revocation.json",
+      "name": "approval-freeze-survives-signer-revocation"
+    },
+    {
+      "file": "cases/approval-thief-cannot-undo-freeze.json",
+      "name": "approval-thief-cannot-undo-freeze"
+    },
+    {
+      "file": "cases/approval-freeze-by-superseded-statement.json",
+      "name": "approval-freeze-by-superseded-statement"
+    },
+    {
+      "file": "cases/approval-fork-cannot-undo-take-away.json",
+      "name": "approval-fork-cannot-undo-take-away"
+    },
+    {
+      "file": "cases/approval-recovery-copy-resigned.json",
+      "name": "approval-recovery-copy-resigned"
+    },
+    {
+      "file": "cases/approval-signer-outside-tenure.json",
+      "name": "approval-signer-outside-tenure"
+    },
+    {
+      "file": "cases/approval-mutual-revocation.json",
+      "name": "approval-mutual-revocation"
+    },
+    {
+      "file": "cases/approval-revocation-signer-not-certified.json",
+      "name": "approval-revocation-signer-not-certified"
+    },
+    {
+      "file": "cases/approval-revocation-signer-wrong-kind.json",
+      "name": "approval-revocation-signer-wrong-kind"
+    },
+    {
+      "file": "cases/approval-revocation-reference-invalid.json",
+      "name": "approval-revocation-reference-invalid"
+    },
+    {
+      "file": "cases/approval-recertified-after-revocation.json",
+      "name": "approval-recertified-after-revocation"
+    },
+    {
+      "file": "cases/approval-frozen-by-person.json",
+      "name": "approval-frozen-by-person"
+    },
+    {
+      "file": "cases/approval-frozen-by-passkey.json",
+      "name": "approval-frozen-by-passkey"
+    },
+    {
+      "file": "cases/approval-freeze-wrong-rp.json",
+      "name": "approval-freeze-wrong-rp"
+    },
+    {
+      "file": "cases/approval-freeze-by-revoked-key.json",
+      "name": "approval-freeze-by-revoked-key"
+    },
+    {
+      "file": "cases/approval-unfreeze.json",
+      "name": "approval-unfreeze"
+    },
+    {
+      "file": "cases/approval-unfreeze-without-recovery.json",
+      "name": "approval-unfreeze-without-recovery"
+    },
+    {
+      "file": "cases/approval-one-unfreeze-per-freeze.json",
+      "name": "approval-one-unfreeze-per-freeze"
+    },
+    {
+      "file": "cases/approval-bare-key-freeze-out-of-scope.json",
+      "name": "approval-bare-key-freeze-out-of-scope"
+    },
+    {
+      "file": "cases/approval-freeze-retired-key.json",
+      "name": "approval-freeze-retired-key"
+    },
+    {
+      "file": "cases/approval-chain-forked.json",
+      "name": "approval-chain-forked"
+    },
+    {
+      "file": "cases/approval-contested-unanchored.json",
+      "name": "approval-contested-unanchored"
     }
   ],
   "keys": {
@@ -343,7 +707,11 @@
     "recovery2": "URw0oaLLUh3xa7JGuN6OeZfOI1x-drIqPXUDokgZ3Yo",
     "thief": "Md6-VdN8cidosTcTHKpghwgLLgtguUvXhdFFdc-kmLw",
     "thief_recovery": "U0cJYlWKbgg5AirmXGsnI7MncuXAxfR3bLjmo-ELovM",
-    "stranger": "ZMMIFf8m1cSv-OESdKOO1t0FUwSdpMEDcqlXW3p3aQk"
+    "stranger": "ZMMIFf8m1cSv-OESdKOO1t0FUwSdpMEDcqlXW3p3aQk",
+    "approval_enclave": "Q6ityJw5hSExs1Tt1BtTHZV1VlRJ6a7CueD5W1hFLCM",
+    "approval_passkey": "IYSTfWVkEEZyrkea6dxuW3QW2EKDRcVFfBIUXpYO0Rc",
+    "approval_thief": "IvgmxXMZJ4jIVJOtD7Uz9l6aJt9fN_5FaB3my_fdSOA",
+    "approval_laptop": "0tgE_M7kgxaW9hPc_EjxtYsyjxMTvBMziW0xTO6tszA"
   },
-  "note": "Four families: statement payload, hash and validity, with each statement a General JWS JSON Serialization object (family \"statement\"); the §1.13.7 person walk (family \"walk\"); §1.9.2 rule 4 revoker authorization (family \"revoker\"); the §1.13.6 join code (family \"join\"). Walk inputs map to evaluatePerson(record, genesis_record, certificates, statements, { anchors, revocations, recordLogIndex, trustedTimeMs }); a null anchors, record_log_index or trusted_time_ms means the input is absent."
+  "note": "Five families: statement payload, hash and validity, with each statement a General JWS JSON Serialization object (family \"statement\"); the §1.13.7 person walk (family \"walk\"); §1.9.2 rule 4 revoker authorization (family \"revoker\"); the §1.13.6 join code (family \"join\"); the §1.13.10 approval walk (family \"approval\"). Walk inputs map to evaluatePerson(record, genesis_record, certificates, statements, { anchors, revocations, recordLogIndex, trustedTimeMs }); a null anchors, record_log_index or trusted_time_ms means the input is absent. Approval inputs map to evaluateApprovalKeys(statements, { anchors }), with null anchors absent. Approval keys in keys are RFC 7638 thumbprints."
 }

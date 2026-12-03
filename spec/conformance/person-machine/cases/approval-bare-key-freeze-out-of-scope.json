@@ -1,0 +1,92 @@
+{
+  "name": "approval-bare-key-freeze-out-of-scope",
+  "spec_section": "1.13.10",
+  "family": "approval",
+  "description": "A malformed freeze carries the person key as a bare string. It names no key, so it is outside the error scope: the chain reports the valid freeze and no code.",
+  "input": {
+    "statements": [
+      {
+        "payload": "eyJjb3VudGVyIjowLCJwZXJzb25fa2V5Ijp7ImNydiI6IkVkMjU1MTkiLCJrdHkiOiJPS1AiLCJ4IjoiMEVxeU1uUXJ0S3M2RTJpOVJoWGs1dEFpU3JjYUFXdXZoU0NqTXNsM2h6YyJ9LCJyZWNvdmVyeV9rZXkiOnsiY3J2IjoiRWQyNTUxOSIsImt0eSI6Ik9LUCIsIngiOiJJRUJBNDJUQkR5dnNuQl9sQUtITlRDUjhpZFpRb0I3WDZDeXJxR2VIZkNFIn0sInN0YXRlbWVudF90eXBlIjoiYXRyaWIvcGVyc29uLXN0YXRlbWVudC92MSJ9",
+        "signatures": [
+          {
+            "protected": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoidmFKUHRlZi12UG5HQUlXRTE5cWxNUERZV0dhRVIzemVlSk1fM3IxV083RSIsInR5cCI6ImF0cmliLXBlcnNvbi1zdGF0ZW1lbnQranNvbiJ9",
+            "signature": "LCg_RI0Oq7oggKn49hnMcm7WPbYGlUgxFUwP4ixRzKyhUb7JW0xjJ4Z6IYcK3MZ1h1RfYAmtgPXXpx1x35P4Dw"
+          },
+          {
+            "protected": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiLTE3a3RXNXJjbWxvYXBlckFCQXludUYyOG5ZNzJ1TkFRVEdpWnhjY2xWSSIsInR5cCI6ImF0cmliLXBlcnNvbi1zdGF0ZW1lbnQranNvbiJ9",
+            "signature": "2XAH6QFfovVU8YyWT2Eduu8vZ9qJ2YAq5UkezlEF52s0ayszysX6ztFahZ3uZoTK4JoNQEbqY8GKoCOUWf32BQ"
+          }
+        ]
+      },
+      {
+        "payload": "eyJhcHByb3ZhbF9rZXkiOnsiY3J2IjoiUC0yNTYiLCJrdHkiOiJFQyIsIngiOiJSaTI2R3VUOEdwYUxUYXp5RE4xdHZoLXVOS3FYRlJTbVBUUUZ3OUhQMDRNIiwieSI6InRZdTdDTUV6ZzBLTVdGUEhIRXlGSGhOTEJXZ2g1R2otQ3BkNnYwTVQzZUUifSwiYXBwcm92YWxfa2luZCI6InNlY3VyZS1lbmNsYXZlIiwiYXBwcm92YWxfbmFtZSI6Im1hYyIsImNvdW50ZXIiOjEsInBlcnNvbl9rZXkiOnsiY3J2IjoiRWQyNTUxOSIsImt0eSI6Ik9LUCIsIngiOiIwRXF5TW5RcnRLczZFMmk5UmhYazV0QWlTcmNhQVd1dmhTQ2pNc2wzaHpjIn0sInJlY292ZXJ5X2tleSI6eyJjcnYiOiJFZDI1NTE5Iiwia3R5IjoiT0tQIiwieCI6IklFQkE0MlRCRHl2c25CX2xBS0hOVENSOGlkWlFvQjdYNkN5cnFHZUhmQ0UifSwic3RhdGVtZW50X3R5cGUiOiJhdHJpYi9hcHByb3ZhbC1rZXktc3RhdGVtZW50L3YxIn0",
+        "signatures": [
+          {
+            "protected": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoidmFKUHRlZi12UG5HQUlXRTE5cWxNUERZV0dhRVIzemVlSk1fM3IxV083RSIsInR5cCI6ImF0cmliLWFwcHJvdmFsLWtleS1zdGF0ZW1lbnQranNvbiJ9",
+            "signature": "hpbbhoSh1uwM3nPZlk1R_OIajduNEBgHP8B1HloBCPl_Rr4tUegY1FOlHOPM7Hl8scsVlBw-nS9xPq5y9RGsDQ"
+          },
+          {
+            "protected": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiLTE3a3RXNXJjbWxvYXBlckFCQXludUYyOG5ZNzJ1TkFRVEdpWnhjY2xWSSIsInR5cCI6ImF0cmliLWFwcHJvdmFsLWtleS1zdGF0ZW1lbnQranNvbiJ9",
+            "signature": "cqQo9xixc0B41ny80QLAmNmyZGLdzCrGPqTbg1MvUMa0Wy2ukFIgIjuA2GcNDm5cEFHfQSssulKtzVLQjuT2CA"
+          },
+          {
+            "protected": "eyJhbGciOiJFUzI1NiIsImtpZCI6IlE2aXR5Snc1aFNFeHMxVHQxQnRUSFpWMVZsUko2YTdDdWVENVcxaEZMQ00iLCJ0eXAiOiJhdHJpYi1hcHByb3ZhbC1rZXktc3RhdGVtZW50K2pzb24ifQ",
+            "signature": "Ck9i3bhJNxN68MO-1MYht0NUSX0gpRXZTYRMBedkM0eeSfZR-GC8sEdGNz5YUpVcMBLtUyQTTG-Vm4zL4zT1Mw"
+          }
+        ]
+      },
+      {
+        "payload": "eyJjb3VudGVyIjo2LCJwZXJzb25fa2V5Ijp7ImNydiI6IkVkMjU1MTkiLCJrdHkiOiJPS1AiLCJ4IjoiMEVxeU1uUXJ0S3M2RTJpOVJoWGs1dEFpU3JjYUFXdXZoU0NqTXNsM2h6YyJ9LCJzdGF0ZW1lbnRfdHlwZSI6ImF0cmliL3BlcnNvbi1mcmVlemUvdjEifQ",
+        "signatures": [
+          {
+            "protected": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoidmFKUHRlZi12UG5HQUlXRTE5cWxNUERZV0dhRVIzemVlSk1fM3IxV083RSIsInR5cCI6ImF0cmliLXBlcnNvbi1mcmVlemUranNvbiJ9",
+            "signature": "zPTuMI2fWQ7G2auvq_E-s022ogekzMIh8qVK7KKJg41ofFNx_25M_S-dDWtSISjb6eBoJPYc7z8D8JpqxZl3CA"
+          }
+        ]
+      },
+      {
+        "payload": "eyJjb3VudGVyIjo3LCJwZXJzb25fa2V5IjoiMEVxeU1uUXJ0S3M2RTJpOVJoWGs1dEFpU3JjYUFXdXZoU0NqTXNsM2h6YyIsInN0YXRlbWVudF90eXBlIjoiYXRyaWIvcGVyc29uLWZyZWV6ZS92MSJ9",
+        "signatures": [
+          {
+            "protected": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoidmFKUHRlZi12UG5HQUlXRTE5cWxNUERZV0dhRVIzemVlSk1fM3IxV083RSIsInR5cCI6ImF0cmliLXBlcnNvbi1mcmVlemUranNvbiJ9",
+            "signature": "oKykdhE3iw2_MrpEVypVst_ZxxygeP64xPVoX4h7ASkbGj8eRMiRH2uNOGcA1lKRBdCxfikQKCaAiK3L8_L3AQ"
+          }
+        ]
+      }
+    ],
+    "anchors": ["sha256:a3633b5a2e548f20ebb9827b19b7a10bbe185ec15a95118a0bcd1af484c94043"]
+  },
+  "expected": {
+    "chains": [
+      {
+        "person_anchor": "sha256:a3633b5a2e548f20ebb9827b19b7a10bbe185ec15a95118a0bcd1af484c94043",
+        "person_anchored": true,
+        "person_key": "0EqyMnQrtKs6E2i9RhXk5tAiSrcaAWuvhSCjMsl3hzc",
+        "person_head_hash": "sha256:a3633b5a2e548f20ebb9827b19b7a10bbe185ec15a95118a0bcd1af484c94043",
+        "person_forked": false,
+        "person_ambiguous": false,
+        "person_frozen": true,
+        "freezes": ["sha256:0f1c945a5f4e42d3275187daf7c233a5a997168d04683e7e39363d94a0d02892"],
+        "approval_keys": [
+          {
+            "approval_key": {
+              "crv": "P-256",
+              "kty": "EC",
+              "x": "Ri26GuT8GpaLTazyDN1tvh-uNKqXFRSmPTQFw9HP04M",
+              "y": "tYu7CMEzg0KMWFPHHEyFHhNLBWgh5Gj-Cpd6v0MT3eE"
+            },
+            "approval_key_thumbprint": "Q6ityJw5hSExs1Tt1BtTHZV1VlRJ6a7CueD5W1hFLCM",
+            "approval_kind": "secure-enclave",
+            "approval_name": "mac",
+            "may_approve": null,
+            "origins": null,
+            "rp_id": null,
+            "statement_hash": "sha256:56b6d0eb010909e25f63376cd18c33ebf366d4035c8a8ab2dffefc431b28af91",
+            "revoked": false
+          }
+        ],
+        "errors": []
+      }
+    ]
+  }
+}

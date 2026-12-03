@@ -1,0 +1,26 @@
+{
+  "name": "statement-unfreeze-recovery-entry-wrong-key",
+  "spec_section": "1.13.9",
+  "family": "statement",
+  "description": "An unfreeze whose second entry is by a key other than the recovery_key it names (recovery_signature_invalid).",
+  "input": {
+    "statement": {
+      "payload": "eyJjb3VudGVyIjo2LCJmcmVlemVfaGFzaCI6InNoYTI1NjpmMGYwZjBmMGYwZjBmMGYwZjBmMGYwZjBmMGYwZjBmMGYwZjBmMGYwZjBmMGYwZjBmMGYwZjBmMGYwZjBmMGYwIiwicGVyc29uX2tleSI6eyJjcnYiOiJFZDI1NTE5Iiwia3R5IjoiT0tQIiwieCI6IjBFcXlNblFydEtzNkUyaTlSaFhrNXRBaVNyY2FBV3V2aFNDak1zbDNoemMifSwicmVjb3Zlcnlfa2V5Ijp7ImNydiI6IkVkMjU1MTkiLCJrdHkiOiJPS1AiLCJ4IjoiSUVCQTQyVEJEeXZzbkJfbEFLSE5UQ1I4aWRaUW9CN1g2Q3lycUdlSGZDRSJ9LCJzdGF0ZW1lbnRfdHlwZSI6ImF0cmliL3BlcnNvbi11bmZyZWV6ZS92MSJ9",
+      "signatures": [
+        {
+          "protected": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoidmFKUHRlZi12UG5HQUlXRTE5cWxNUERZV0dhRVIzemVlSk1fM3IxV083RSIsInR5cCI6ImF0cmliLXBlcnNvbi11bmZyZWV6ZStqc29uIn0",
+          "signature": "cuXX-NgS9lSxqMS91GjmbeElqPGj_FassCcFwnn0lutoGwqo2p0r-oU7AiFBrlZsyJqLe18f2m-A4ar9SFwWCA"
+        },
+        {
+          "protected": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoidkdyNG1UN0MtR1cycWhzXzFrTjlWa3dxeGdFb0p1VEs0WHRJSmxDVy1pOCIsInR5cCI6ImF0cmliLXBlcnNvbi11bmZyZWV6ZStqc29uIn0",
+          "signature": "muybKFpBcYxLn-mc1L9SLUu0jdanfKas2FhwIXAyugIYw7m5EF_IpyIcYN5_FfF0p-aP0bsWzcCoQwBIiypHDQ"
+        }
+      ]
+    }
+  },
+  "expected": {
+    "payload_utf8": "{\"counter\":6,\"freeze_hash\":\"sha256:f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0\",\"person_key\":{\"crv\":\"Ed25519\",\"kty\":\"OKP\",\"x\":\"0EqyMnQrtKs6E2i9RhXk5tAiSrcaAWuvhSCjMsl3hzc\"},\"recovery_key\":{\"crv\":\"Ed25519\",\"kty\":\"OKP\",\"x\":\"IEBA42TBDyvsnB_lAKHNTCR8idZQoB7X6CyrqGeHfCE\"},\"statement_type\":\"atrib/person-unfreeze/v1\"}",
+    "statement_hash": "sha256:251caf5d321c9517565cb53020d39483f1347da1031fbcb85713ee225ad20cf2",
+    "errors": ["recovery_signature_invalid"]
+  }
+}

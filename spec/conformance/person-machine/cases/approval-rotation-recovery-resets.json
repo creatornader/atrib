@@ -1,0 +1,112 @@
+{
+  "name": "approval-rotation-recovery-resets",
+  "spec_section": "1.13.10",
+  "family": "approval",
+  "description": "After a rotation the current recovery key is the successor recovery key: the successor certifying a key with the retired recovery key is refused, and with the successor recovery key it is certified.",
+  "input": {
+    "statements": [
+      {
+        "payload": "eyJjb3VudGVyIjowLCJwZXJzb25fa2V5Ijp7ImNydiI6IkVkMjU1MTkiLCJrdHkiOiJPS1AiLCJ4IjoiMEVxeU1uUXJ0S3M2RTJpOVJoWGs1dEFpU3JjYUFXdXZoU0NqTXNsM2h6YyJ9LCJyZWNvdmVyeV9rZXkiOnsiY3J2IjoiRWQyNTUxOSIsImt0eSI6Ik9LUCIsIngiOiJJRUJBNDJUQkR5dnNuQl9sQUtITlRDUjhpZFpRb0I3WDZDeXJxR2VIZkNFIn0sInN0YXRlbWVudF90eXBlIjoiYXRyaWIvcGVyc29uLXN0YXRlbWVudC92MSJ9",
+        "signatures": [
+          {
+            "protected": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoidmFKUHRlZi12UG5HQUlXRTE5cWxNUERZV0dhRVIzemVlSk1fM3IxV083RSIsInR5cCI6ImF0cmliLXBlcnNvbi1zdGF0ZW1lbnQranNvbiJ9",
+            "signature": "LCg_RI0Oq7oggKn49hnMcm7WPbYGlUgxFUwP4ixRzKyhUb7JW0xjJ4Z6IYcK3MZ1h1RfYAmtgPXXpx1x35P4Dw"
+          },
+          {
+            "protected": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiLTE3a3RXNXJjbWxvYXBlckFCQXludUYyOG5ZNzJ1TkFRVEdpWnhjY2xWSSIsInR5cCI6ImF0cmliLXBlcnNvbi1zdGF0ZW1lbnQranNvbiJ9",
+            "signature": "2XAH6QFfovVU8YyWT2Eduu8vZ9qJ2YAq5UkezlEF52s0ayszysX6ztFahZ3uZoTK4JoNQEbqY8GKoCOUWf32BQ"
+          }
+        ]
+      },
+      {
+        "payload": "eyJjb3VudGVyIjo1LCJwZXJzb25fa2V5Ijp7ImNydiI6IkVkMjU1MTkiLCJrdHkiOiJPS1AiLCJ4IjoiMEVxeU1uUXJ0S3M2RTJpOVJoWGs1dEFpU3JjYUFXdXZoU0NqTXNsM2h6YyJ9LCJwcmV2Ijoic2hhMjU2OmEzNjMzYjVhMmU1NDhmMjBlYmI5ODI3YjE5YjdhMTBiYmUxODVlYzE1YTk1MTE4YTBiY2QxYWY0ODRjOTQwNDMiLCJzdGF0ZW1lbnRfdHlwZSI6ImF0cmliL3BlcnNvbi1yb3RhdGlvbi92MSIsInN1Y2Nlc3Nvcl9rZXkiOnsiY3J2IjoiRWQyNTUxOSIsImt0eSI6Ik9LUCIsIngiOiIxVUlIMmhsSmQ5ejBhdHYtd3J3dWRiVXRXb3BDR0VfdF9jQUFKUERqNk5vIn0sInN1Y2Nlc3Nvcl9yZWNvdmVyeV9rZXkiOnsiY3J2IjoiRWQyNTUxOSIsImt0eSI6Ik9LUCIsIngiOiJVUncwb2FMTFVoM3hhN0pHdU42T2VaZk9JMXgtZHJJcVBYVURva2daM1lvIn19",
+        "signatures": [
+          {
+            "protected": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoidmFKUHRlZi12UG5HQUlXRTE5cWxNUERZV0dhRVIzemVlSk1fM3IxV083RSIsInR5cCI6ImF0cmliLXBlcnNvbi1yb3RhdGlvbitqc29uIn0",
+            "signature": "pCh1AjM6YXT5H_10YDBC_9MSv2Lg9kv1pmLjxZ7LREVruXmxVc_G_4UvezHyOLniuyGrMFxyIYkw_EzXNSlGDA"
+          },
+          {
+            "protected": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiLTE3a3RXNXJjbWxvYXBlckFCQXludUYyOG5ZNzJ1TkFRVEdpWnhjY2xWSSIsInR5cCI6ImF0cmliLXBlcnNvbi1yb3RhdGlvbitqc29uIn0",
+            "signature": "SwMve3EUa6kUV9AA09iDm5u4I4UFP2hZ1MbD7xFSyPGf_sdLI0WbShd9Lfym9d5twZuyYlXWlmFyou2R7FpWCQ"
+          },
+          {
+            "protected": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoibXJQMUxNbXF3VVR3NGJodE9zU3FIbFZPXzZOQUU5UG5jWUZCOFg5b2FkbyIsInR5cCI6ImF0cmliLXBlcnNvbi1yb3RhdGlvbitqc29uIn0",
+            "signature": "Q8qsGKM3yNz4BiA-8HkgGWiZ3_wLmIG3W1WmWF3M2RNVJAjSCuj9ipofhcsXTsIpno3ErCi31SnvzwMFPtbnAQ"
+          },
+          {
+            "protected": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoidkdyNG1UN0MtR1cycWhzXzFrTjlWa3dxeGdFb0p1VEs0WHRJSmxDVy1pOCIsInR5cCI6ImF0cmliLXBlcnNvbi1yb3RhdGlvbitqc29uIn0",
+            "signature": "7fXiO1jr1gvLQ7Z3lfHEIktKnP2PnCDehlKka-bkHe2xGCbTw5ImgpVx3cZ9FpuBC_NzW9eJPUmQkQU-V26oCQ"
+          }
+        ]
+      },
+      {
+        "payload": "eyJhcHByb3ZhbF9rZXkiOnsiY3J2IjoiUC0yNTYiLCJrdHkiOiJFQyIsIngiOiJSaTI2R3VUOEdwYUxUYXp5RE4xdHZoLXVOS3FYRlJTbVBUUUZ3OUhQMDRNIiwieSI6InRZdTdDTUV6ZzBLTVdGUEhIRXlGSGhOTEJXZ2g1R2otQ3BkNnYwTVQzZUUifSwiYXBwcm92YWxfa2luZCI6InNlY3VyZS1lbmNsYXZlIiwiYXBwcm92YWxfbmFtZSI6Im1hYyIsImNvdW50ZXIiOjYsInBlcnNvbl9rZXkiOnsiY3J2IjoiRWQyNTUxOSIsImt0eSI6Ik9LUCIsIngiOiIxVUlIMmhsSmQ5ejBhdHYtd3J3dWRiVXRXb3BDR0VfdF9jQUFKUERqNk5vIn0sInJlY292ZXJ5X2tleSI6eyJjcnYiOiJFZDI1NTE5Iiwia3R5IjoiT0tQIiwieCI6IklFQkE0MlRCRHl2c25CX2xBS0hOVENSOGlkWlFvQjdYNkN5cnFHZUhmQ0UifSwic3RhdGVtZW50X3R5cGUiOiJhdHJpYi9hcHByb3ZhbC1rZXktc3RhdGVtZW50L3YxIn0",
+        "signatures": [
+          {
+            "protected": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoibXJQMUxNbXF3VVR3NGJodE9zU3FIbFZPXzZOQUU5UG5jWUZCOFg5b2FkbyIsInR5cCI6ImF0cmliLWFwcHJvdmFsLWtleS1zdGF0ZW1lbnQranNvbiJ9",
+            "signature": "amHMornPOthG7nEmDpzqbAGKf3iCdA2z2w5cCF0gewkx661d6ER8s2yhA12g0aERuUD58ihsRWRbZ8TA46hhAA"
+          },
+          {
+            "protected": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiLTE3a3RXNXJjbWxvYXBlckFCQXludUYyOG5ZNzJ1TkFRVEdpWnhjY2xWSSIsInR5cCI6ImF0cmliLWFwcHJvdmFsLWtleS1zdGF0ZW1lbnQranNvbiJ9",
+            "signature": "pIv-9KON-01WakzwT_imPrc75u6u5-U2XSM4fuflCUpj2YUx7TiPfALcAiUvqp5swOHpmUvZPx79Q4v6munZDQ"
+          },
+          {
+            "protected": "eyJhbGciOiJFUzI1NiIsImtpZCI6IlE2aXR5Snc1aFNFeHMxVHQxQnRUSFpWMVZsUko2YTdDdWVENVcxaEZMQ00iLCJ0eXAiOiJhdHJpYi1hcHByb3ZhbC1rZXktc3RhdGVtZW50K2pzb24ifQ",
+            "signature": "mrN7PQpNOzPPOjacedkZxCmUQKIeiIzQ7wZKr7RblqIXACA2ZSg4gb8Hk8TRQW2KN2EvTUKtocpmRhe8VbzkIw"
+          }
+        ]
+      },
+      {
+        "payload": "eyJhcHByb3ZhbF9rZXkiOnsiY3J2IjoiUC0yNTYiLCJrdHkiOiJFQyIsIngiOiJYZ3VJbFZSNGRTOGd0U3lHOTg5MnBxTDJYalVDazdDYlc4U0tfaEx2YllnIiwieSI6ImlQemd2ZDJkckMxNlVpeW9SY3RBQ2hHMEZRS0tINFBqYlpjUVM5TlFYaWsifSwiYXBwcm92YWxfa2luZCI6InNlY3VyZS1lbmNsYXZlIiwiYXBwcm92YWxfbmFtZSI6ImxhcHRvcCIsImNvdW50ZXIiOjcsInBlcnNvbl9rZXkiOnsiY3J2IjoiRWQyNTUxOSIsImt0eSI6Ik9LUCIsIngiOiIxVUlIMmhsSmQ5ejBhdHYtd3J3dWRiVXRXb3BDR0VfdF9jQUFKUERqNk5vIn0sInJlY292ZXJ5X2tleSI6eyJjcnYiOiJFZDI1NTE5Iiwia3R5IjoiT0tQIiwieCI6IlVSdzBvYUxMVWgzeGE3Skd1TjZPZVpmT0kxeC1kcklxUFhVRG9rZ1ozWW8ifSwic3RhdGVtZW50X3R5cGUiOiJhdHJpYi9hcHByb3ZhbC1rZXktc3RhdGVtZW50L3YxIn0",
+        "signatures": [
+          {
+            "protected": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoibXJQMUxNbXF3VVR3NGJodE9zU3FIbFZPXzZOQUU5UG5jWUZCOFg5b2FkbyIsInR5cCI6ImF0cmliLWFwcHJvdmFsLWtleS1zdGF0ZW1lbnQranNvbiJ9",
+            "signature": "kMJwvsMSD2GEZbi8ogxfSjc6Pvrqq0wqAMQ2uFqeD_C5roeFZ_cj6ZCMdD8xGawkIPJAG6o1nRSSf1JGmP55CA"
+          },
+          {
+            "protected": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoidkdyNG1UN0MtR1cycWhzXzFrTjlWa3dxeGdFb0p1VEs0WHRJSmxDVy1pOCIsInR5cCI6ImF0cmliLWFwcHJvdmFsLWtleS1zdGF0ZW1lbnQranNvbiJ9",
+            "signature": "ExlVSWovte2BI2VItjxcNnOe5eShpKo_iT89781QS0UCtMaDuK9wDkrtnbruwEUNojxofbUY4j4Y-xk7URViBg"
+          },
+          {
+            "protected": "eyJhbGciOiJFUzI1NiIsImtpZCI6IjB0Z0VfTTdrZ3hhVzloUGNfRWp4dFlzeWp4TVR2Qk16aVcweFRPNnRzekEiLCJ0eXAiOiJhdHJpYi1hcHByb3ZhbC1rZXktc3RhdGVtZW50K2pzb24ifQ",
+            "signature": "6Kwm7q8QqlBuX4UpvuHBZofFyeD5gOvvoHrhdsblpr9-JSw2cda-Zj3QIybXyEG4y-Vp6al3a9rxXcS33A9zkw"
+          }
+        ]
+      }
+    ],
+    "anchors": ["sha256:a3633b5a2e548f20ebb9827b19b7a10bbe185ec15a95118a0bcd1af484c94043"]
+  },
+  "expected": {
+    "chains": [
+      {
+        "person_anchor": "sha256:a3633b5a2e548f20ebb9827b19b7a10bbe185ec15a95118a0bcd1af484c94043",
+        "person_anchored": true,
+        "person_key": "1UIH2hlJd9z0atv-wrwudbUtWopCGE_t_cAAJPDj6No",
+        "person_head_hash": "sha256:01ab6ed585ef327118f5a25ee8c28dc684742ba53b75652d52d011aeafaa436f",
+        "person_forked": false,
+        "person_ambiguous": false,
+        "person_frozen": false,
+        "freezes": [],
+        "approval_keys": [
+          {
+            "approval_key": {
+              "crv": "P-256",
+              "kty": "EC",
+              "x": "XguIlVR4dS8gtSyG9892pqL2XjUCk7CbW8SK_hLvbYg",
+              "y": "iPzgvd2drC16UiyoRctAChG0FQKKH4PjbZcQS9NQXik"
+            },
+            "approval_key_thumbprint": "0tgE_M7kgxaW9hPc_EjxtYsyjxMTvBMziW0xTO6tszA",
+            "approval_kind": "secure-enclave",
+            "approval_name": "laptop",
+            "may_approve": null,
+            "origins": null,
+            "rp_id": null,
+            "statement_hash": "sha256:5ee623f33546008e2115454deae0c2e7418832441aeab259dafa2767c19885fe",
+            "revoked": false
+          }
+        ],
+        "errors": ["recovery_signature_invalid"]
+      }
+    ]
+  }
+}

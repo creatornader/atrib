@@ -1,0 +1,75 @@
+{
+  "name": "approval-unfreeze-old-recovery",
+  "spec_section": "1.13.10",
+  "family": "approval",
+  "description": "An unfreeze naming a recovery key the person has since replaced no longer lifts the freeze. It was sound when made, so it reports no code; the person lifts the freeze again under the new recovery key.",
+  "input": {
+    "statements": [
+      {
+        "payload": "eyJjb3VudGVyIjowLCJwZXJzb25fa2V5Ijp7ImNydiI6IkVkMjU1MTkiLCJrdHkiOiJPS1AiLCJ4IjoiMEVxeU1uUXJ0S3M2RTJpOVJoWGs1dEFpU3JjYUFXdXZoU0NqTXNsM2h6YyJ9LCJyZWNvdmVyeV9rZXkiOnsiY3J2IjoiRWQyNTUxOSIsImt0eSI6Ik9LUCIsIngiOiJJRUJBNDJUQkR5dnNuQl9sQUtITlRDUjhpZFpRb0I3WDZDeXJxR2VIZkNFIn0sInN0YXRlbWVudF90eXBlIjoiYXRyaWIvcGVyc29uLXN0YXRlbWVudC92MSJ9",
+        "signatures": [
+          {
+            "protected": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoidmFKUHRlZi12UG5HQUlXRTE5cWxNUERZV0dhRVIzemVlSk1fM3IxV083RSIsInR5cCI6ImF0cmliLXBlcnNvbi1zdGF0ZW1lbnQranNvbiJ9",
+            "signature": "LCg_RI0Oq7oggKn49hnMcm7WPbYGlUgxFUwP4ixRzKyhUb7JW0xjJ4Z6IYcK3MZ1h1RfYAmtgPXXpx1x35P4Dw"
+          },
+          {
+            "protected": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiLTE3a3RXNXJjbWxvYXBlckFCQXludUYyOG5ZNzJ1TkFRVEdpWnhjY2xWSSIsInR5cCI6ImF0cmliLXBlcnNvbi1zdGF0ZW1lbnQranNvbiJ9",
+            "signature": "2XAH6QFfovVU8YyWT2Eduu8vZ9qJ2YAq5UkezlEF52s0ayszysX6ztFahZ3uZoTK4JoNQEbqY8GKoCOUWf32BQ"
+          }
+        ]
+      },
+      {
+        "payload": "eyJjb3VudGVyIjoxLCJwZXJzb25fa2V5Ijp7ImNydiI6IkVkMjU1MTkiLCJrdHkiOiJPS1AiLCJ4IjoiMEVxeU1uUXJ0S3M2RTJpOVJoWGs1dEFpU3JjYUFXdXZoU0NqTXNsM2h6YyJ9LCJwcmV2Ijoic2hhMjU2OmEzNjMzYjVhMmU1NDhmMjBlYmI5ODI3YjE5YjdhMTBiYmUxODVlYzE1YTk1MTE4YTBiY2QxYWY0ODRjOTQwNDMiLCJyZWNvdmVyeV9rZXkiOnsiY3J2IjoiRWQyNTUxOSIsImt0eSI6Ik9LUCIsIngiOiJVUncwb2FMTFVoM3hhN0pHdU42T2VaZk9JMXgtZHJJcVBYVURva2daM1lvIn0sInN0YXRlbWVudF90eXBlIjoiYXRyaWIvcGVyc29uLXN0YXRlbWVudC92MSJ9",
+        "signatures": [
+          {
+            "protected": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoidmFKUHRlZi12UG5HQUlXRTE5cWxNUERZV0dhRVIzemVlSk1fM3IxV083RSIsInR5cCI6ImF0cmliLXBlcnNvbi1zdGF0ZW1lbnQranNvbiJ9",
+            "signature": "rqmMzHx-hk8nuY_ZSnPv0oYFud83_17THelsrVH9BG8a9TzJuadZ9WZc_zq_5Lqw-UimCZhkI3OtrdGtE4CjDQ"
+          },
+          {
+            "protected": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiLTE3a3RXNXJjbWxvYXBlckFCQXludUYyOG5ZNzJ1TkFRVEdpWnhjY2xWSSIsInR5cCI6ImF0cmliLXBlcnNvbi1zdGF0ZW1lbnQranNvbiJ9",
+            "signature": "q-4MgDZy5mJc5OqPpKL0pdeJef6qHmJbW4pC_m6hQ4ZEtpMK46U1ga7uks1-nuOTDywkF-dHVP3qK2Joz_bMDw"
+          }
+        ]
+      },
+      {
+        "payload": "eyJjb3VudGVyIjo2LCJwZXJzb25fa2V5Ijp7ImNydiI6IkVkMjU1MTkiLCJrdHkiOiJPS1AiLCJ4IjoiMEVxeU1uUXJ0S3M2RTJpOVJoWGs1dEFpU3JjYUFXdXZoU0NqTXNsM2h6YyJ9LCJzdGF0ZW1lbnRfdHlwZSI6ImF0cmliL3BlcnNvbi1mcmVlemUvdjEifQ",
+        "signatures": [
+          {
+            "protected": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoidmFKUHRlZi12UG5HQUlXRTE5cWxNUERZV0dhRVIzemVlSk1fM3IxV083RSIsInR5cCI6ImF0cmliLXBlcnNvbi1mcmVlemUranNvbiJ9",
+            "signature": "zPTuMI2fWQ7G2auvq_E-s022ogekzMIh8qVK7KKJg41ofFNx_25M_S-dDWtSISjb6eBoJPYc7z8D8JpqxZl3CA"
+          }
+        ]
+      },
+      {
+        "payload": "eyJjb3VudGVyIjo3LCJmcmVlemVfaGFzaCI6InNoYTI1NjowZjFjOTQ1YTVmNGU0MmQzMjc1MTg3ZGFmN2MyMzNhNWE5OTcxNjhkMDQ2ODNlN2UzOTM2M2Q5NGEwZDAyODkyIiwicGVyc29uX2tleSI6eyJjcnYiOiJFZDI1NTE5Iiwia3R5IjoiT0tQIiwieCI6IjBFcXlNblFydEtzNkUyaTlSaFhrNXRBaVNyY2FBV3V2aFNDak1zbDNoemMifSwicmVjb3Zlcnlfa2V5Ijp7ImNydiI6IkVkMjU1MTkiLCJrdHkiOiJPS1AiLCJ4IjoiSUVCQTQyVEJEeXZzbkJfbEFLSE5UQ1I4aWRaUW9CN1g2Q3lycUdlSGZDRSJ9LCJzdGF0ZW1lbnRfdHlwZSI6ImF0cmliL3BlcnNvbi11bmZyZWV6ZS92MSJ9",
+        "signatures": [
+          {
+            "protected": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoidmFKUHRlZi12UG5HQUlXRTE5cWxNUERZV0dhRVIzemVlSk1fM3IxV083RSIsInR5cCI6ImF0cmliLXBlcnNvbi11bmZyZWV6ZStqc29uIn0",
+            "signature": "iB0D60Bri_iI3In5a5Px33A_T078q5to3kGntsBQ2bgiz3s35XWvMy6i_Anw5nPh1x0MPIm203gpEudKyyaNBA"
+          },
+          {
+            "protected": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiLTE3a3RXNXJjbWxvYXBlckFCQXludUYyOG5ZNzJ1TkFRVEdpWnhjY2xWSSIsInR5cCI6ImF0cmliLXBlcnNvbi11bmZyZWV6ZStqc29uIn0",
+            "signature": "y-vgrADomL7GMmYmvWj4XMNIpWpnyeF-xB2MW7VuexFBR0lyJTG-iWElHDUpv1ew6Cm-713SXGFbu_AzfRpBCQ"
+          }
+        ]
+      }
+    ],
+    "anchors": ["sha256:a3633b5a2e548f20ebb9827b19b7a10bbe185ec15a95118a0bcd1af484c94043"]
+  },
+  "expected": {
+    "chains": [
+      {
+        "person_anchor": "sha256:a3633b5a2e548f20ebb9827b19b7a10bbe185ec15a95118a0bcd1af484c94043",
+        "person_anchored": true,
+        "person_key": "0EqyMnQrtKs6E2i9RhXk5tAiSrcaAWuvhSCjMsl3hzc",
+        "person_head_hash": "sha256:ac26d21aaee9b2f88da548089af6a3e7de36508dce92e03f5820767328e6268f",
+        "person_forked": false,
+        "person_ambiguous": false,
+        "person_frozen": true,
+        "freezes": ["sha256:0f1c945a5f4e42d3275187daf7c233a5a997168d04683e7e39363d94a0d02892"],
+        "approval_keys": [],
+        "errors": []
+      }
+    ]
+  }
+}

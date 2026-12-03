@@ -1,0 +1,22 @@
+{
+  "name": "statement-freeze-person",
+  "spec_section": "1.13.9",
+  "family": "statement",
+  "description": "A freeze signed by the person key.",
+  "input": {
+    "statement": {
+      "payload": "eyJjb3VudGVyIjo1LCJwZXJzb25fa2V5Ijp7ImNydiI6IkVkMjU1MTkiLCJrdHkiOiJPS1AiLCJ4IjoiMEVxeU1uUXJ0S3M2RTJpOVJoWGs1dEFpU3JjYUFXdXZoU0NqTXNsM2h6YyJ9LCJzdGF0ZW1lbnRfdHlwZSI6ImF0cmliL3BlcnNvbi1mcmVlemUvdjEifQ",
+      "signatures": [
+        {
+          "protected": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoidmFKUHRlZi12UG5HQUlXRTE5cWxNUERZV0dhRVIzemVlSk1fM3IxV083RSIsInR5cCI6ImF0cmliLXBlcnNvbi1mcmVlemUranNvbiJ9",
+          "signature": "2hlbuGtXCW0hQ1JI_XVmFX_BeV2P86ANmCrdxW4uNOU2N_cuYQWP00P1PeWONR1-Cjr7vK_cBLmDRSSM3ZBWAQ"
+        }
+      ]
+    }
+  },
+  "expected": {
+    "payload_utf8": "{\"counter\":5,\"person_key\":{\"crv\":\"Ed25519\",\"kty\":\"OKP\",\"x\":\"0EqyMnQrtKs6E2i9RhXk5tAiSrcaAWuvhSCjMsl3hzc\"},\"statement_type\":\"atrib/person-freeze/v1\"}",
+    "statement_hash": "sha256:df0923a4d9a8cb038c662af545eaa7217cc15fa4b129cc3b20afedf489ecccf3",
+    "errors": []
+  }
+}

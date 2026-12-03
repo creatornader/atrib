@@ -1,0 +1,22 @@
+{
+  "name": "statement-machine-revocation-by-enclave",
+  "spec_section": "1.13.5",
+  "family": "statement",
+  "description": "An off-log machine revocation signed by an approval key through signer_key, as one ES256 entry.",
+  "input": {
+    "statement": {
+      "payload": "eyJjb3VudGVyIjo0LCJtYWNoaW5lX2tleSI6eyJjcnYiOiJFZDI1NTE5Iiwia3R5IjoiT0tQIiwieCI6IlpzMWdpNUtMaU9VT0R2NnFNX3J4eER6djRIS1VzTGgtbi1DcnBxUFBkak0ifSwibWFjaGluZV9zdGF0ZW1lbnRfaGFzaCI6InNoYTI1NjpkYTBmMTU1ODhiNTVhMzdjZTk0YzZlMmE1NzNkNGI5ZWZhY2VmZWEzM2JhNTZlN2U2Y2ViNGJmOGE3N2YyMjkwIiwicGVyc29uX2tleSI6eyJjcnYiOiJFZDI1NTE5Iiwia3R5IjoiT0tQIiwieCI6IjBFcXlNblFydEtzNkUyaTlSaFhrNXRBaVNyY2FBV3V2aFNDak1zbDNoemMifSwicmV2b2NhdGlvbl9yZWFzb24iOiJjb21wcm9taXNlIiwic2lnbmVyX2tleSI6eyJjcnYiOiJQLTI1NiIsImt0eSI6IkVDIiwieCI6IlJpMjZHdVQ4R3BhTFRhenlETjF0dmgtdU5LcVhGUlNtUFRRRnc5SFAwNE0iLCJ5IjoidFl1N0NNRXpnMEtNV0ZQSEhFeUZIaE5MQldnaDVHai1DcGQ2djBNVDNlRSJ9LCJzaWduZXJfc3RhdGVtZW50X2hhc2giOiJzaGEyNTY6NTZiNmQwZWIwMTA5MDllMjVmNjMzNzZjZDE4YzMzZWJmMzY2ZDQwMzVjOGE4YWIyZGZmZWZjNDMxYjI4YWY5MSIsInN0YXRlbWVudF90eXBlIjoiYXRyaWIvbWFjaGluZS1yZXZvY2F0aW9uL3YxIn0",
+      "signatures": [
+        {
+          "protected": "eyJhbGciOiJFUzI1NiIsImtpZCI6IlE2aXR5Snc1aFNFeHMxVHQxQnRUSFpWMVZsUko2YTdDdWVENVcxaEZMQ00iLCJ0eXAiOiJhdHJpYi1tYWNoaW5lLXJldm9jYXRpb24ranNvbiJ9",
+          "signature": "SNAeUW-hJetJfVcMv_7NsMKnr89l77CQL-QnCikZ0OWKGTZ4qSOFBz0SwPzaQdrKE00k8TgD4dmnWPqs_j9NTA"
+        }
+      ]
+    }
+  },
+  "expected": {
+    "payload_utf8": "{\"counter\":4,\"machine_key\":{\"crv\":\"Ed25519\",\"kty\":\"OKP\",\"x\":\"Zs1gi5KLiOUODv6qM_rxxDzv4HKUsLh-n-CrpqPPdjM\"},\"machine_statement_hash\":\"sha256:da0f15588b55a37ce94c6e2a573d4b9efacefea33ba56e7e6ceb4bf8a77f2290\",\"person_key\":{\"crv\":\"Ed25519\",\"kty\":\"OKP\",\"x\":\"0EqyMnQrtKs6E2i9RhXk5tAiSrcaAWuvhSCjMsl3hzc\"},\"revocation_reason\":\"compromise\",\"signer_key\":{\"crv\":\"P-256\",\"kty\":\"EC\",\"x\":\"Ri26GuT8GpaLTazyDN1tvh-uNKqXFRSmPTQFw9HP04M\",\"y\":\"tYu7CMEzg0KMWFPHHEyFHhNLBWgh5Gj-Cpd6v0MT3eE\"},\"signer_statement_hash\":\"sha256:56b6d0eb010909e25f63376cd18c33ebf366d4035c8a8ab2dffefc431b28af91\",\"statement_type\":\"atrib/machine-revocation/v1\"}",
+    "statement_hash": "sha256:ac40ee101438eed67c86b63a5620c5ae64a49d67326291bbba535e42103c9654",
+    "errors": []
+  }
+}

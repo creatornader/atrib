@@ -21,8 +21,6 @@
   "expected": {
     "payload_utf8": "{\"counter\":\"0\",\"person_key\":{\"crv\":\"Ed25519\",\"kty\":\"OKP\",\"x\":\"0EqyMnQrtKs6E2i9RhXk5tAiSrcaAWuvhSCjMsl3hzc\"},\"recovery_key\":{\"crv\":\"Ed25519\",\"kty\":\"OKP\",\"x\":\"IEBA42TBDyvsnB_lAKHNTCR8idZQoB7X6CyrqGeHfCE\"},\"statement_type\":\"atrib/person-statement/v1\"}",
     "statement_hash": "sha256:7978ab768b5e271430ba6c1acd98c11060cec233e474b3f4219935f3bfd7e141",
-    "errors": [
-      "counter_invalid"
-    ]
+    "errors": ["counter_invalid"]
   }
 }

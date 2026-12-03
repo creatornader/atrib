@@ -10454,6 +10454,153 @@ and `exp`.
 
 ---
 
+## D195: Approval keys and freeze statements
+
+**Date:** 2026-12-03
+
+**Status:** Accepted
+
+**Amends:** [D193](#d193-person-and-machine-statements-name-the-key-behind-a-delegation-principal)
+and [D194](#d194-identity-statements-are-jws-objects-with-jwk-keys).
+
+**Context.** A person key signs machine statements, so it sits on a machine a
+person uses every day. An agent on that machine can reach it, and an agent that
+can reach the key can say yes in the person's name. A yes counts only where the
+agent cannot reach the key that signs it. Devices already ship such keys: a
+Secure Enclave key that a signed app holds, and a WebAuthn passkey that a
+browser or phone holds. Both are P-256 keys that never leave the device. A
+person who loses the person-key machine also needs a way to stop the damage
+from another device, without waiting for the recovery key.
+
+**Decision.** [§1.13](atrib-spec.md#113-person-and-machine-statements) gains
+approval keys and four statement types.
+
+1. An approval key is a P-256 JWK. Keys are compared and reported by their
+   RFC 7638 thumbprint.
+2. A Secure Enclave key signs a JWS entry with `alg: "ES256"`, the 64-byte
+   `R || S` form of RFC 7518. A passkey cannot sign the JWS signing input, so it
+   signs a WebAuthn assertion carried in a new envelope member `assertions`.
+   Its challenge is `SHA-256("atrib-statement-assertion/v1" || 0x00 || payload
+bytes)`, so the bytes a passkey signs for a statement can never be the
+   challenge of another format. The verifier checks the relying party ID hash,
+   user presence and user verification, the client data type, challenge and
+   origin, that the client data names no member twice, and the signature. It
+   does not check the signature counter or backup flags, since a synced
+   passkey cannot be told apart. Origins and relying party IDs follow a strict
+   grammar, the form browsers serialize, so the exact origin comparison works.
+3. An approval-key statement is signed by the person key, the recovery key
+   it names in a `recovery_key` claim, and the approval key; an unfreeze
+   names its recovery key the same way. The claim binds the co-signer, since
+   the statement hash covers only the claims. The key is certified while
+   that claim is the chain's current recovery key. Adding an approval key
+   then needs the recovery key, not only the person key that an agent may
+   reach. Replacing
+   the recovery key leaves every approval key unable to approve until the new
+   recovery key certifies it again, so a lost or stolen recovery key leaves
+   nothing it certified able to approve. A forked chain has no current
+   recovery key and certifies nothing, so forking cannot bring a replaced
+   recovery key back.
+4. Approval-key revocations, freezes and machine revocations may be signed by
+   any approval key the person certified instead of the person key, through
+   an optional `signer_key` that comes with `signer_statement_hash`, the
+   approval-key statement that certified it. They only take away, and taking
+   away is one way: a statement counts when the statement it names was
+   co-signed by a recovery key held since the person key became current and
+   its entry matches that statement, whatever came after: a later or rival
+   statement for the key, its revocation, or a new recovery key. A forked
+   chain reads as frozen, so a fork never hides a freeze. An unfreeze needs
+   the person key and the current recovery key, and lifts one freeze.
+5. The approval walk is offline and deterministic. It certifies the highest
+   counter per approval key, treats a fork as no certificate, counts every
+   revocation and freeze whose signer is authorized, and reports a chain
+   frozen while a counted freeze is not lifted. It reports
+   `person_ambiguous` when another chain also holds the current person key.
+   The person walk reports `person_frozen`, and counts an off-log machine
+   revocation with `signer_key` only when the approval walk authorizes that
+   signer.
+6. Rotation retires approval-key statements as it retires machine statements.
+
+**Alternatives considered.**
+
+- _Ed25519 approval keys._ Rejected. Neither the Secure Enclave nor WebAuthn
+  authenticators generally offer Ed25519, and the point is a key the device
+  will not export.
+- _A custom passkey format, or a passkey signing a JWS._ Rejected. A browser
+  only signs WebAuthn assertions, so the standard assertion is carried as it
+  comes, bound to the statement through its challenge.
+- _The bare statement hash as the challenge._ Rejected. A challenge with no
+  tag could be replayed as the challenge of any other format that hashes the
+  same bytes.
+- _Approval keys certified by the person key alone._ Rejected. An agent that
+  reaches the person key could then enroll its own approval key.
+- _Certify approval keys under any recovery key since the person key became
+  current._ Rejected for approving: a replaced recovery key, perhaps the
+  stolen one, would keep its approval keys, and could enroll more. Kept for
+  authorizing statements that take away, since a certifying statement needs the
+  person key, whose holder can take away anyway, and since otherwise
+  replacing the recovery key would bring back every machine an approval key
+  had revoked.
+- _Authorize a signer through its key's current statement._ Rejected. A
+  holder of the person key, a replaced recovery key and the approval key
+  could add a later or rival statement and undo every take-away that key
+  made. Naming the statement fixes the authorization; the cost is that a
+  page at an origin the person dropped keeps the power to take away until
+  the person key rotates, which is the limit a stolen approval key already
+  has.
+- _Leave the co-signing recovery key out of the claims._ Rejected. The
+  statement hash covers only the claims, so a holder of a later recovery key
+  alone could re-sign a copy of an old statement and certify its key again,
+  or lift a freeze, without the person key or the device.
+- _Let a later approval-key statement or replacement of the recovery key end
+  a freeze._ Rejected. Only an unfreeze under the current recovery key lifts
+  one; a stolen approval key that keeps freezing is stopped by rotating the
+  person key.
+- _Let a freeze need the recovery key._ Rejected. Freezing must be quick from
+  any device the person still holds; it only takes away, and the unfreeze is
+  the step that needs the recovery key.
+- _Order revocations by counter or time, or let the person key's revocations
+  go first._ Rejected. Counters are chosen by the signer and statements carry
+  no log position
+  ([D173](#d173-revocation-order-is-log-order-never-signer-time)). Any order
+  that lets a later revocation of a signer cancel what it signed lets a thief
+  who also holds the person key undo a freeze or a machine revocation by
+  revoking the approval key that made it. One-way removal gives a thief
+  nothing to use: a stolen key can only take away more, and the person stops
+  it by rotating the person key.
+
+**Consequences.**
+
+- `@atrib/verify` exports `evaluateApprovalKeys` and verifies ES256 entries and
+  assertions with WebCrypto. It adds no runtime dependency.
+- The `person` block gains `person_frozen`. Older outputs lack the field; the
+  corpus at `spec/conformance/person-machine/` is regenerated with it and gains
+  approval-key, assertion, revocation and freeze cases.
+- Approval keys add no protection against a holder of the person key, who
+  can still take away and certify machines. `approval_kind` is not attested;
+  that a Secure Enclave key stays on its device rests on the enrollment
+  check. Other formats an approval key signs must be domain-separated from
+  statements. A revocation with the largest
+  counter leaves its key no counter to be certified again with, so the person
+  makes a new key, as a machine joins again with a new machine key.
+- Rotating a stolen person key does not stop a holder of the retired key and
+  the recovery key in force with it from forking the chain at a link before
+  the rotation ([D193](#d193-person-and-machine-statements-name-the-key-behind-a-delegation-principal)). With pinned anchors the walks fail closed: the approval
+  walk reads the chain as forked and frozen, and the person walk reports the
+  statement as ambiguous or reports none; without them the successor's statements read as unchained. The
+  person recovers with a new genesis.
+- The formats of the application decisions an approval key signs, the meaning
+  of `may_approve`, enrollment, and the local interface through which a tool
+  asks the person-key holder for a statement are left to later revisions.
+
+**Cross-references.**
+
+- [§1.13.8](atrib-spec.md#1138-approval-key-statement) to
+  [§1.13.10](atrib-spec.md#11310-approval-walk).
+- [D193](#d193-person-and-machine-statements-name-the-key-behind-a-delegation-principal),
+  [D194](#d194-identity-statements-are-jws-objects-with-jwk-keys).
+
+---
+
 # Pending decisions
 
 These will get full ADRs when we act on them. Recorded here so they remain findable and don't silently drop. Per the global Deferred Decision Logging convention, this section uses the forward-looking pattern (forward-looking decisions that will become numbered ADRs when codified).
