@@ -696,8 +696,25 @@ The statement helpers are:
 
 - `signStatement`, `statementHash`, `statementErrors` and `statementView`;
 - `ed25519Jwk` and `jwkThumbprint`;
-- the four `*_TYPE` constants, `STATEMENT_TYP` and `STATEMENT_ALG`;
+- the eight `*_TYPE` constants, `STATEMENT_TYP`, `STATEMENT_ALG` and `APPROVAL_ALG`;
+- `p256Thumbprint` and `statementChallenge`, for approval keys;
 - `scopeWithin`.
+
+### `evaluateApprovalKeys(statements, options): Promise<ApprovalChainOutcome[]>`
+
+The [§1.13.10 approval walk](https://github.com/creatornader/atrib/blob/main/atrib-spec.md#11310-approval-walk) ([D195](https://github.com/creatornader/atrib/blob/main/DECISIONS.md#d195-approval-keys-and-freeze-statements)). An approval key is a P-256 key that never leaves its device: a Secure Enclave key, which signs an `ES256` JWS entry, or a passkey, which signs a WebAuthn assertion carried in the statement's `assertions` member. The person certifies one with an approval-key statement that a recovery key co-signs, so the person key alone cannot add one. Any approval key in force can revoke another approval key or a machine, or freeze the person key; unfreezing needs the person key and a recovery key.
+
+```ts
+const [chain] = await evaluateApprovalKeys(statements, { anchors: [pinnedAnchorHash] })
+const inForce = chain.approval_keys.filter((k) => !k.revoked)
+if (chain.person_frozen) {
+  // refuse new machine and approval-key statements from chain.person_key
+}
+```
+
+For each chain it returns the current person key, its head, whether the chain is forked or frozen, the hashes of the freezes in force, every certified approval key (its JWK and RFC 7638 thumbprint, kind, name, `may_approve`, relying party and origins for a passkey, statement hash, and whether it is revoked), and `errors`. The person key's revocations apply first, then those by approval keys it has not revoked, so a stolen approval key cannot revoke the others once the person key revokes it. `evaluatePerson` reports `person_frozen` from the same walk, and counts a machine revocation with `signer_key` only while that signer is an approval key in force.
+
+ES256 entries and assertions are checked with WebCrypto (`globalThis.crypto.subtle`). A passkey signs `statementChallenge(statement)`, the base64url of the statement hash's 32 bytes, as its WebAuthn challenge. The verifier checks the RP ID hash, user presence and user verification, the client data type, challenge, origin and frame flags, and the DER signature; it does not check the signature counter or backup flags. `signStatement` signs Ed25519 roles only; an approval key's entry or assertion is made on its device.
 
 The join code ([§1.13.6](https://github.com/creatornader/atrib/blob/main/atrib-spec.md#1136-join-code)) uses `joinCommitment`, `joinCode`, `normalizeJoinCode` and `machineStatementMatchesJoin`. The `spec/conformance/person-machine/` corpus exercises `statementHash`, `statementErrors`, the walk (and through it `statementView` and `scopeWithin`) and the first three join helpers. `test/person-machine-jose.test.ts` checks every corpus statement `statementErrors` accepts, of all four types, and one `signStatement` output with the `jose` library, and checks that `statementErrors` accepts a statement `jose` signs. No test covers `machineStatementMatchesJoin`.
 

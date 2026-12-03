@@ -1,0 +1,32 @@
+{
+  "name": "statement-approval-key-not-on-curve",
+  "spec_section": "1.13.8",
+  "family": "statement",
+  "description": "An approval_key whose x and y name no point on P-256 is malformed.",
+  "input": {
+    "statement": {
+      "payload": "eyJhcHByb3ZhbF9rZXkiOnsiY3J2IjoiUC0yNTYiLCJrdHkiOiJFQyIsIngiOiJSaTI2R3VUOEdwYUxUYXp5RE4xdHZoLXVOS3FYRlJTbVBUUUZ3OUhQMDRNIiwieSI6IlVCaGVpVk55MzJJaDZqb1RkVmZrY18zYloxWHdXOVVIdzhVel9PbkpFb1UifSwiYXBwcm92YWxfa2luZCI6InNlY3VyZS1lbmNsYXZlIiwiYXBwcm92YWxfbmFtZSI6Im1hYyIsImNvdW50ZXIiOjEsInBlcnNvbl9rZXkiOnsiY3J2IjoiRWQyNTUxOSIsImt0eSI6Ik9LUCIsIngiOiIwRXF5TW5RcnRLczZFMmk5UmhYazV0QWlTcmNhQVd1dmhTQ2pNc2wzaHpjIn0sInN0YXRlbWVudF90eXBlIjoiYXRyaWIvYXBwcm92YWwta2V5LXN0YXRlbWVudC92MSJ9",
+      "signatures": [
+        {
+          "protected": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoidmFKUHRlZi12UG5HQUlXRTE5cWxNUERZV0dhRVIzemVlSk1fM3IxV083RSIsInR5cCI6ImF0cmliLWFwcHJvdmFsLWtleS1zdGF0ZW1lbnQranNvbiJ9",
+          "signature": "OsWIHAvs-Xm7uHv-71cpUQZO09cDLbq1bWpKXPqp1ZkQkX5QyTrDKnBnZYnXKgvEmbPi5u1uiTtOaAwFDGGJBw"
+        },
+        {
+          "protected": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiLTE3a3RXNXJjbWxvYXBlckFCQXludUYyOG5ZNzJ1TkFRVEdpWnhjY2xWSSIsInR5cCI6ImF0cmliLWFwcHJvdmFsLWtleS1zdGF0ZW1lbnQranNvbiJ9",
+          "signature": "VY8ChdxDRDTUojfusLq7mqf5BA2O0I76pubb2HVbPXg94o1VkZ63-EfGyAaC3zYG6vy3vuPn09st7zlLnFQpCQ"
+        },
+        {
+          "protected": "eyJhbGciOiJFUzI1NiIsImtpZCI6IlE2aXR5Snc1aFNFeHMxVHQxQnRUSFpWMVZsUko2YTdDdWVENVcxaEZMQ00iLCJ0eXAiOiJhdHJpYi1hcHByb3ZhbC1rZXktc3RhdGVtZW50K2pzb24ifQ",
+          "signature": "llOGPidDDzR6jXYkk17TL33aVi4AY3BGI4XVDGUsE73h54-pd1tDMEm9BbAtFr3oY8kOKNvbIUv8j5ZTN2XFew"
+        }
+      ]
+    }
+  },
+  "expected": {
+    "payload_utf8": "{\"approval_key\":{\"crv\":\"P-256\",\"kty\":\"EC\",\"x\":\"Ri26GuT8GpaLTazyDN1tvh-uNKqXFRSmPTQFw9HP04M\",\"y\":\"UBheiVNy32Ih6joTdVfkc_3bZ1XwW9UHw8Uz_OnJEoU\"},\"approval_kind\":\"secure-enclave\",\"approval_name\":\"mac\",\"counter\":1,\"person_key\":{\"crv\":\"Ed25519\",\"kty\":\"OKP\",\"x\":\"0EqyMnQrtKs6E2i9RhXk5tAiSrcaAWuvhSCjMsl3hzc\"},\"statement_type\":\"atrib/approval-key-statement/v1\"}",
+    "statement_hash": "sha256:2a8b7fd3a7534814f79d34a46a8023929dabb1b9e6fc14d6e437b32a51e084fd",
+    "errors": [
+      "statement_malformed"
+    ]
+  }
+}

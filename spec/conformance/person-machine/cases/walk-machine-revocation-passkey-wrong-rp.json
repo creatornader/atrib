@@ -1,0 +1,114 @@
+{
+  "name": "walk-machine-revocation-passkey-wrong-rp",
+  "spec_section": "1.13.7",
+  "family": "walk",
+  "description": "A machine revocation signed by the passkey with an assertion for another relying party: valid on its own, but the walk checks the rp_id and origins of the passkey statement and refuses it.",
+  "input": {
+    "genesis_record": null,
+    "certificates": [],
+    "anchors": [
+      "sha256:a3633b5a2e548f20ebb9827b19b7a10bbe185ec15a95118a0bcd1af484c94043"
+    ],
+    "revocations": [],
+    "record_log_index": null,
+    "trusted_time_ms": 1767225720000,
+    "record": {
+      "spec_version": "atrib/1.0",
+      "content_id": "sha256:c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1",
+      "creator_key": "Zs1gi5KLiOUODv6qM_rxxDzv4HKUsLh-n-CrpqPPdjM",
+      "chain_root": "sha256:36a47514d239c7488417d5b8e36182c5efb1cc89d6b07621158c6b6183d8a24d",
+      "event_type": "https://atrib.dev/v1/types/tool_call",
+      "context_id": "d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2",
+      "timestamp": 1767225660000,
+      "tool_name": "search",
+      "signature": "kRDNC9Od3_RahG2O77aPqTHuHnbDf0baFqlb9EgUfc7Eozww8FPtTo7gv6apbDGq0P9LCVxcZfHJAtgnVDuzDg"
+    },
+    "statements": [
+      {
+        "payload": "eyJjb3VudGVyIjowLCJwZXJzb25fa2V5Ijp7ImNydiI6IkVkMjU1MTkiLCJrdHkiOiJPS1AiLCJ4IjoiMEVxeU1uUXJ0S3M2RTJpOVJoWGs1dEFpU3JjYUFXdXZoU0NqTXNsM2h6YyJ9LCJyZWNvdmVyeV9rZXkiOnsiY3J2IjoiRWQyNTUxOSIsImt0eSI6Ik9LUCIsIngiOiJJRUJBNDJUQkR5dnNuQl9sQUtITlRDUjhpZFpRb0I3WDZDeXJxR2VIZkNFIn0sInN0YXRlbWVudF90eXBlIjoiYXRyaWIvcGVyc29uLXN0YXRlbWVudC92MSJ9",
+        "signatures": [
+          {
+            "protected": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoidmFKUHRlZi12UG5HQUlXRTE5cWxNUERZV0dhRVIzemVlSk1fM3IxV083RSIsInR5cCI6ImF0cmliLXBlcnNvbi1zdGF0ZW1lbnQranNvbiJ9",
+            "signature": "LCg_RI0Oq7oggKn49hnMcm7WPbYGlUgxFUwP4ixRzKyhUb7JW0xjJ4Z6IYcK3MZ1h1RfYAmtgPXXpx1x35P4Dw"
+          },
+          {
+            "protected": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiLTE3a3RXNXJjbWxvYXBlckFCQXludUYyOG5ZNzJ1TkFRVEdpWnhjY2xWSSIsInR5cCI6ImF0cmliLXBlcnNvbi1zdGF0ZW1lbnQranNvbiJ9",
+            "signature": "2XAH6QFfovVU8YyWT2Eduu8vZ9qJ2YAq5UkezlEF52s0ayszysX6ztFahZ3uZoTK4JoNQEbqY8GKoCOUWf32BQ"
+          }
+        ]
+      },
+      {
+        "payload": "eyJjb3VudGVyIjozLCJleHAiOjE3NzUwMDE2MDAsIm1hY2hpbmVfa2V5Ijp7ImNydiI6IkVkMjU1MTkiLCJrdHkiOiJPS1AiLCJ4IjoiWnMxZ2k1S0xpT1VPRHY2cU1fcnh4RHp2NEhLVXNMaC1uLUNycHFQUGRqTSJ9LCJtYWNoaW5lX25hbWUiOiJzdHVkaW8iLCJuYmYiOjE3NjcyMjU2MDAsInBlcnNvbl9rZXkiOnsiY3J2IjoiRWQyNTUxOSIsImt0eSI6Ik9LUCIsIngiOiIwRXF5TW5RcnRLczZFMmk5UmhYazV0QWlTcmNhQVd1dmhTQ2pNc2wzaHpjIn0sInNjb3BlIjp7ImV2ZW50X3R5cGVzIjpbImh0dHBzOi8vYXRyaWIuZGV2L3YxL3R5cGVzL3Rvb2xfY2FsbCIsImh0dHBzOi8vYXRyaWIuZGV2L3YxL3R5cGVzL29ic2VydmF0aW9uIl19LCJzdGF0ZW1lbnRfdHlwZSI6ImF0cmliL21hY2hpbmUtc3RhdGVtZW50L3YxIn0",
+        "signatures": [
+          {
+            "protected": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoidmFKUHRlZi12UG5HQUlXRTE5cWxNUERZV0dhRVIzemVlSk1fM3IxV083RSIsInR5cCI6ImF0cmliLW1hY2hpbmUtc3RhdGVtZW50K2pzb24ifQ",
+            "signature": "4Yg7RIC6Zee764L2QBcpU_6Z8AMXly_SglTzym5RF4jRpdwoV1IxZWR5BBOjm1DC8V-aiVxAsu2OEfvlFQGbAQ"
+          },
+          {
+            "protected": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiZ0hhaEJIUXRfNTJfWUxqMzloVzh3U05yQW9rTGIxYzZKZG9PbGdLWVJlayIsInR5cCI6ImF0cmliLW1hY2hpbmUtc3RhdGVtZW50K2pzb24ifQ",
+            "signature": "00_Vug1PEcyFHlCnlKz8VpJIVmPtUjDJe9yxifyJEXfzj452AeSlN3FR-YgCapeNIahmmj8oUqkTpsscKvIqBA"
+          }
+        ]
+      },
+      {
+        "assertions": [
+          {
+            "authenticator_data": "vZmyirb3IjT3FV0b-z5b_eK-7PKWP6U1IQryP1IpUjMFAAAAAA",
+            "client_data_json": "eyJ0eXBlIjoid2ViYXV0aG4uZ2V0IiwiY2hhbGxlbmdlIjoiOGRGVm1nWWtBd2dkRGNOVnBNUmZvZ1JLcWtqQ3hwTDlOeW81V25CR0c5USIsIm9yaWdpbiI6Imh0dHBzOi8vYXBwcm92ZS5leGFtcGxlIiwiY3Jvc3NPcmlnaW4iOmZhbHNlfQ",
+            "kid": "IYSTfWVkEEZyrkea6dxuW3QW2EKDRcVFfBIUXpYO0Rc",
+            "signature": "MEQCIDU5xRYAp5a0MEuukz_c0Kz8TpsmgnsITTCCPQPZTbu7AiAqtatYrHYo4_s0vxiAcIx-zgxDcMKvdkKS46ziCFBqxA"
+          }
+        ],
+        "payload": "eyJhcHByb3ZhbF9rZXkiOnsiY3J2IjoiUC0yNTYiLCJrdHkiOiJFQyIsIngiOiIxbHFUbDN5cVBSc0lHRkxfVjZlZVJsOFdZRmR6QkxycTFRWGRPa2hZblBNIiwieSI6IlVCaGVpVk55MzJJaDZqb1RkVmZrY18zYloxWHdXOVVIdzhVel9PbkpFb1UifSwiYXBwcm92YWxfa2luZCI6InBhc3NrZXkiLCJhcHByb3ZhbF9uYW1lIjoicGhvbmUiLCJjb3VudGVyIjoyLCJtYXlfYXBwcm92ZSI6WyJhbnN3ZXIiLCJ2ZXJkaWN0Il0sIm9yaWdpbnMiOlsiaHR0cHM6Ly9hcHByb3ZlLmV4YW1wbGUiXSwicGVyc29uX2tleSI6eyJjcnYiOiJFZDI1NTE5Iiwia3R5IjoiT0tQIiwieCI6IjBFcXlNblFydEtzNkUyaTlSaFhrNXRBaVNyY2FBV3V2aFNDak1zbDNoemMifSwicnBfaWQiOiJhcHByb3ZlLmV4YW1wbGUiLCJzdGF0ZW1lbnRfdHlwZSI6ImF0cmliL2FwcHJvdmFsLWtleS1zdGF0ZW1lbnQvdjEifQ",
+        "signatures": [
+          {
+            "protected": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoidmFKUHRlZi12UG5HQUlXRTE5cWxNUERZV0dhRVIzemVlSk1fM3IxV083RSIsInR5cCI6ImF0cmliLWFwcHJvdmFsLWtleS1zdGF0ZW1lbnQranNvbiJ9",
+            "signature": "ziMrM7Si22kd2pyrnODqH06rKGckEVdCXiMQlOQwbI6rUuMf7e6dzKbRrw-8TM8u4nyIMeRV32DgN8GBe5RKCw"
+          },
+          {
+            "protected": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiLTE3a3RXNXJjbWxvYXBlckFCQXludUYyOG5ZNzJ1TkFRVEdpWnhjY2xWSSIsInR5cCI6ImF0cmliLWFwcHJvdmFsLWtleS1zdGF0ZW1lbnQranNvbiJ9",
+            "signature": "uFq4l624spqXiXrKc7pL4DFQk0ErHLBfMUiYklmUrrq3m8_b-s-zL8yJFNAD-rm8f9n4dt7RLIjS-xf2-VF1Bw"
+          }
+        ]
+      },
+      {
+        "assertions": [
+          {
+            "authenticator_data": "6e-yH3QOSH9Sm0SbsRl8QPNuRD-r_Y8AFKDl7FGoxYwFAAAAAA",
+            "client_data_json": "eyJ0eXBlIjoid2ViYXV0aG4uZ2V0IiwiY2hhbGxlbmdlIjoia3FiRC1JcE9VQ1RpcFNOYzh1Y0RuZjBEM2EyN1VHRFpCZk9pSjUwdy03ayIsIm9yaWdpbiI6Imh0dHBzOi8vb3RoZXIuZXhhbXBsZSIsImNyb3NzT3JpZ2luIjpmYWxzZX0",
+            "kid": "IYSTfWVkEEZyrkea6dxuW3QW2EKDRcVFfBIUXpYO0Rc",
+            "signature": "MEYCIQCDnZRL2p-dyDFZXSqMbEW5z4OESzj7YLiyRPQyRzrozQIhAMyoFCWZ6loWOdYOUu5xAEnExmzrP12N-vkAikfq5VRQ"
+          }
+        ],
+        "payload": "eyJjb3VudGVyIjo0LCJtYWNoaW5lX2tleSI6eyJjcnYiOiJFZDI1NTE5Iiwia3R5IjoiT0tQIiwieCI6IlpzMWdpNUtMaU9VT0R2NnFNX3J4eER6djRIS1VzTGgtbi1DcnBxUFBkak0ifSwibWFjaGluZV9zdGF0ZW1lbnRfaGFzaCI6InNoYTI1NjpkYTBmMTU1ODhiNTVhMzdjZTk0YzZlMmE1NzNkNGI5ZWZhY2VmZWEzM2JhNTZlN2U2Y2ViNGJmOGE3N2YyMjkwIiwicGVyc29uX2tleSI6eyJjcnYiOiJFZDI1NTE5Iiwia3R5IjoiT0tQIiwieCI6IjBFcXlNblFydEtzNkUyaTlSaFhrNXRBaVNyY2FBV3V2aFNDak1zbDNoemMifSwicmV2b2NhdGlvbl9yZWFzb24iOiJjb21wcm9taXNlIiwic2lnbmVyX2tleSI6eyJjcnYiOiJQLTI1NiIsImt0eSI6IkVDIiwieCI6IjFscVRsM3lxUFJzSUdGTF9WNmVlUmw4V1lGZHpCTHJxMVFYZE9raFluUE0iLCJ5IjoiVUJoZWlWTnkzMkloNmpvVGRWZmtjXzNiWjFYd1c5VUh3OFV6X09uSkVvVSJ9LCJzdGF0ZW1lbnRfdHlwZSI6ImF0cmliL21hY2hpbmUtcmV2b2NhdGlvbi92MSJ9",
+        "signatures": []
+      }
+    ]
+  },
+  "expected": {
+    "person": {
+      "machine_key": "Zs1gi5KLiOUODv6qM_rxxDzv4HKUsLh-n-CrpqPPdjM",
+      "machine_name": "studio",
+      "machine_statement_hash": "sha256:da0f15588b55a37ce94c6e2a573d4b9efacefea33ba56e7e6ceb4bf8a77f2290",
+      "in_window": true,
+      "time_basis": "trusted_verifier_time",
+      "time_trusted": true,
+      "scope_attenuation_ok": null,
+      "machine_revoked": false,
+      "revocation_ordered": null,
+      "revocation_reason": null,
+      "person_key": "0EqyMnQrtKs6E2i9RhXk5tAiSrcaAWuvhSCjMsl3hzc",
+      "person_anchor": "sha256:a3633b5a2e548f20ebb9827b19b7a10bbe185ec15a95118a0bcd1af484c94043",
+      "person_anchored": true,
+      "person_head_hash": "sha256:a3633b5a2e548f20ebb9827b19b7a10bbe185ec15a95118a0bcd1af484c94043",
+      "recovery_key": "IEBA42TBDyvsnB_lAKHNTCR8idZQoB7X6CyrqGeHfCE",
+      "person_rotated": false,
+      "successor_key": null,
+      "person_frozen": false,
+      "person_ambiguous": false,
+      "errors": [
+        "signer_not_authorized"
+      ]
+    }
+  }
+}

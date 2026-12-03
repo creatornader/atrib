@@ -1,0 +1,22 @@
+{
+  "name": "statement-freeze-enclave",
+  "spec_section": "1.13.9",
+  "family": "statement",
+  "description": "A freeze signed by a Secure Enclave approval key through signer_key, as one ES256 entry.",
+  "input": {
+    "statement": {
+      "payload": "eyJjb3VudGVyIjo1LCJwZXJzb25fa2V5Ijp7ImNydiI6IkVkMjU1MTkiLCJrdHkiOiJPS1AiLCJ4IjoiMEVxeU1uUXJ0S3M2RTJpOVJoWGs1dEFpU3JjYUFXdXZoU0NqTXNsM2h6YyJ9LCJzaWduZXJfa2V5Ijp7ImNydiI6IlAtMjU2Iiwia3R5IjoiRUMiLCJ4IjoiUmkyNkd1VDhHcGFMVGF6eUROMXR2aC11TktxWEZSU21QVFFGdzlIUDA0TSIsInkiOiJ0WXU3Q01FemcwS01XRlBISEV5RkhoTkxCV2doNUdqLUNwZDZ2ME1UM2VFIn0sInN0YXRlbWVudF90eXBlIjoiYXRyaWIvcGVyc29uLWZyZWV6ZS92MSJ9",
+      "signatures": [
+        {
+          "protected": "eyJhbGciOiJFUzI1NiIsImtpZCI6IlE2aXR5Snc1aFNFeHMxVHQxQnRUSFpWMVZsUko2YTdDdWVENVcxaEZMQ00iLCJ0eXAiOiJhdHJpYi1wZXJzb24tZnJlZXplK2pzb24ifQ",
+          "signature": "Jofbb2ZkN6sERuXiPDmXqu1Dk5ycU6c01SabeTTsj89gs17hPakXDLc7D0-rjEbJNcek3NGDlimzQAB-27NUvQ"
+        }
+      ]
+    }
+  },
+  "expected": {
+    "payload_utf8": "{\"counter\":5,\"person_key\":{\"crv\":\"Ed25519\",\"kty\":\"OKP\",\"x\":\"0EqyMnQrtKs6E2i9RhXk5tAiSrcaAWuvhSCjMsl3hzc\"},\"signer_key\":{\"crv\":\"P-256\",\"kty\":\"EC\",\"x\":\"Ri26GuT8GpaLTazyDN1tvh-uNKqXFRSmPTQFw9HP04M\",\"y\":\"tYu7CMEzg0KMWFPHHEyFHhNLBWgh5Gj-Cpd6v0MT3eE\"},\"statement_type\":\"atrib/person-freeze/v1\"}",
+    "statement_hash": "sha256:707bbe10924cffbd676580ce9c289d6604ef12c8c28f83afb128c06d0f777016",
+    "errors": []
+  }
+}

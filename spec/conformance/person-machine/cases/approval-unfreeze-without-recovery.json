@@ -1,0 +1,101 @@
+{
+  "name": "approval-unfreeze-without-recovery",
+  "spec_section": "1.13.10",
+  "family": "approval",
+  "description": "An unfreeze co-signed by a key that is not a recovery key of the tenure does not lift the freeze (recovery_signature_invalid).",
+  "input": {
+    "statements": [
+      {
+        "payload": "eyJjb3VudGVyIjowLCJwZXJzb25fa2V5Ijp7ImNydiI6IkVkMjU1MTkiLCJrdHkiOiJPS1AiLCJ4IjoiMEVxeU1uUXJ0S3M2RTJpOVJoWGs1dEFpU3JjYUFXdXZoU0NqTXNsM2h6YyJ9LCJyZWNvdmVyeV9rZXkiOnsiY3J2IjoiRWQyNTUxOSIsImt0eSI6Ik9LUCIsIngiOiJJRUJBNDJUQkR5dnNuQl9sQUtITlRDUjhpZFpRb0I3WDZDeXJxR2VIZkNFIn0sInN0YXRlbWVudF90eXBlIjoiYXRyaWIvcGVyc29uLXN0YXRlbWVudC92MSJ9",
+        "signatures": [
+          {
+            "protected": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoidmFKUHRlZi12UG5HQUlXRTE5cWxNUERZV0dhRVIzemVlSk1fM3IxV083RSIsInR5cCI6ImF0cmliLXBlcnNvbi1zdGF0ZW1lbnQranNvbiJ9",
+            "signature": "LCg_RI0Oq7oggKn49hnMcm7WPbYGlUgxFUwP4ixRzKyhUb7JW0xjJ4Z6IYcK3MZ1h1RfYAmtgPXXpx1x35P4Dw"
+          },
+          {
+            "protected": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiLTE3a3RXNXJjbWxvYXBlckFCQXludUYyOG5ZNzJ1TkFRVEdpWnhjY2xWSSIsInR5cCI6ImF0cmliLXBlcnNvbi1zdGF0ZW1lbnQranNvbiJ9",
+            "signature": "2XAH6QFfovVU8YyWT2Eduu8vZ9qJ2YAq5UkezlEF52s0ayszysX6ztFahZ3uZoTK4JoNQEbqY8GKoCOUWf32BQ"
+          }
+        ]
+      },
+      {
+        "payload": "eyJhcHByb3ZhbF9rZXkiOnsiY3J2IjoiUC0yNTYiLCJrdHkiOiJFQyIsIngiOiJSaTI2R3VUOEdwYUxUYXp5RE4xdHZoLXVOS3FYRlJTbVBUUUZ3OUhQMDRNIiwieSI6InRZdTdDTUV6ZzBLTVdGUEhIRXlGSGhOTEJXZ2g1R2otQ3BkNnYwTVQzZUUifSwiYXBwcm92YWxfa2luZCI6InNlY3VyZS1lbmNsYXZlIiwiYXBwcm92YWxfbmFtZSI6Im1hYyIsImNvdW50ZXIiOjEsInBlcnNvbl9rZXkiOnsiY3J2IjoiRWQyNTUxOSIsImt0eSI6Ik9LUCIsIngiOiIwRXF5TW5RcnRLczZFMmk5UmhYazV0QWlTcmNhQVd1dmhTQ2pNc2wzaHpjIn0sInN0YXRlbWVudF90eXBlIjoiYXRyaWIvYXBwcm92YWwta2V5LXN0YXRlbWVudC92MSJ9",
+        "signatures": [
+          {
+            "protected": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoidmFKUHRlZi12UG5HQUlXRTE5cWxNUERZV0dhRVIzemVlSk1fM3IxV083RSIsInR5cCI6ImF0cmliLWFwcHJvdmFsLWtleS1zdGF0ZW1lbnQranNvbiJ9",
+            "signature": "fsQ0h0kYtPZTFZtWk7crnhkDLoSyZUshtSGfhcnHnQbLr_BzL8LQhaAMGI267WzP126_U0xSPbT85zeuZq5WAw"
+          },
+          {
+            "protected": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiLTE3a3RXNXJjbWxvYXBlckFCQXludUYyOG5ZNzJ1TkFRVEdpWnhjY2xWSSIsInR5cCI6ImF0cmliLWFwcHJvdmFsLWtleS1zdGF0ZW1lbnQranNvbiJ9",
+            "signature": "A20Gc81_bMObn0laqrlrWXoB0pcQ-uV9bJbbhXsa6a9Bw_l1UF3l7L88dHVYSyH3BOs-JLe1nI3Fw9E8V_1qDg"
+          },
+          {
+            "protected": "eyJhbGciOiJFUzI1NiIsImtpZCI6IlE2aXR5Snc1aFNFeHMxVHQxQnRUSFpWMVZsUko2YTdDdWVENVcxaEZMQ00iLCJ0eXAiOiJhdHJpYi1hcHByb3ZhbC1rZXktc3RhdGVtZW50K2pzb24ifQ",
+            "signature": "D3O6UYM7p8wg40sNYOtHTw134QUviz8JQmGbehFNoEhWc_dvPqRcBg3VvoaADrFvDuf3-QJp0MevV0KOJVrz-w"
+          }
+        ]
+      },
+      {
+        "payload": "eyJjb3VudGVyIjo2LCJwZXJzb25fa2V5Ijp7ImNydiI6IkVkMjU1MTkiLCJrdHkiOiJPS1AiLCJ4IjoiMEVxeU1uUXJ0S3M2RTJpOVJoWGs1dEFpU3JjYUFXdXZoU0NqTXNsM2h6YyJ9LCJzaWduZXJfa2V5Ijp7ImNydiI6IlAtMjU2Iiwia3R5IjoiRUMiLCJ4IjoiUmkyNkd1VDhHcGFMVGF6eUROMXR2aC11TktxWEZSU21QVFFGdzlIUDA0TSIsInkiOiJ0WXU3Q01FemcwS01XRlBISEV5RkhoTkxCV2doNUdqLUNwZDZ2ME1UM2VFIn0sInN0YXRlbWVudF90eXBlIjoiYXRyaWIvcGVyc29uLWZyZWV6ZS92MSJ9",
+        "signatures": [
+          {
+            "protected": "eyJhbGciOiJFUzI1NiIsImtpZCI6IlE2aXR5Snc1aFNFeHMxVHQxQnRUSFpWMVZsUko2YTdDdWVENVcxaEZMQ00iLCJ0eXAiOiJhdHJpYi1wZXJzb24tZnJlZXplK2pzb24ifQ",
+            "signature": "-RXb-TKzfyp7ywuT7lIWKusiSYMHgXZVGOepnjULv993KeFacCh6mhL3hunnylUZLXe34OMp93S3XzrKTxwuOQ"
+          }
+        ]
+      },
+      {
+        "payload": "eyJjb3VudGVyIjo3LCJmcmVlemVfaGFzaCI6InNoYTI1Njo2ZGYwODQ3Njc5M2MwYmUxM2FhMTRhOWYyZGQxNDBiMDg5MTE4ZDhjYWFkOTdhOWY2ZmEwODBjMDNmOWQ4MWEwIiwicGVyc29uX2tleSI6eyJjcnYiOiJFZDI1NTE5Iiwia3R5IjoiT0tQIiwieCI6IjBFcXlNblFydEtzNkUyaTlSaFhrNXRBaVNyY2FBV3V2aFNDak1zbDNoemMifSwic3RhdGVtZW50X3R5cGUiOiJhdHJpYi9wZXJzb24tdW5mcmVlemUvdjEifQ",
+        "signatures": [
+          {
+            "protected": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoidmFKUHRlZi12UG5HQUlXRTE5cWxNUERZV0dhRVIzemVlSk1fM3IxV083RSIsInR5cCI6ImF0cmliLXBlcnNvbi11bmZyZWV6ZStqc29uIn0",
+            "signature": "DDYHmaw2OP5akn575BoQYxdwzDsVWZkfQqomKIz_iliBXRr2R5ly6SXHxhzTRNvBYaXFzu20l1_O510i7M6JBw"
+          },
+          {
+            "protected": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiUHRzanViMjlndUEzVHBvMEFwSDBTclBHbjF6VHk0VUZ0QkRKTU80SFVJdyIsInR5cCI6ImF0cmliLXBlcnNvbi11bmZyZWV6ZStqc29uIn0",
+            "signature": "LBFLrWgdpR29T06B15SFWmiJ2gPmRBep-fE8AUAc7l8bxf6EEXspG16C6r42xhfV3_XcL0_kBW6C9nah24gGCw"
+          }
+        ]
+      }
+    ],
+    "anchors": [
+      "sha256:a3633b5a2e548f20ebb9827b19b7a10bbe185ec15a95118a0bcd1af484c94043"
+    ]
+  },
+  "expected": {
+    "chains": [
+      {
+        "person_anchor": "sha256:a3633b5a2e548f20ebb9827b19b7a10bbe185ec15a95118a0bcd1af484c94043",
+        "person_anchored": true,
+        "person_key": "0EqyMnQrtKs6E2i9RhXk5tAiSrcaAWuvhSCjMsl3hzc",
+        "person_head_hash": "sha256:a3633b5a2e548f20ebb9827b19b7a10bbe185ec15a95118a0bcd1af484c94043",
+        "person_forked": false,
+        "person_frozen": true,
+        "freezes": [
+          "sha256:6df08476793c0be13aa14a9f2dd140b089118d8caad97a9f6fa080c03f9d81a0"
+        ],
+        "approval_keys": [
+          {
+            "approval_key": {
+              "crv": "P-256",
+              "kty": "EC",
+              "x": "Ri26GuT8GpaLTazyDN1tvh-uNKqXFRSmPTQFw9HP04M",
+              "y": "tYu7CMEzg0KMWFPHHEyFHhNLBWgh5Gj-Cpd6v0MT3eE"
+            },
+            "approval_key_thumbprint": "Q6ityJw5hSExs1Tt1BtTHZV1VlRJ6a7CueD5W1hFLCM",
+            "approval_kind": "secure-enclave",
+            "approval_name": "mac",
+            "may_approve": null,
+            "origins": null,
+            "rp_id": null,
+            "statement_hash": "sha256:836ac9b9600aae823a802f9604303e9ade2a329b2798d9477a0bed0e3b8a6acb",
+            "revoked": false
+          }
+        ],
+        "errors": [
+          "recovery_signature_invalid"
+        ]
+      }
+    ]
+  }
+}

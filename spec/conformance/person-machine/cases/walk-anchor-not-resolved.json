@@ -58,6 +58,7 @@
       "recovery_key": null,
       "person_rotated": false,
       "successor_key": null,
+      "person_frozen": false,
       "person_ambiguous": false,
       "errors": [
         "anchor_not_resolved"

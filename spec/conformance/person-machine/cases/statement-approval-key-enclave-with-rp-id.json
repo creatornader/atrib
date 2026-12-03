@@ -1,0 +1,32 @@
+{
+  "name": "statement-approval-key-enclave-with-rp-id",
+  "spec_section": "1.13.8",
+  "family": "statement",
+  "description": "rp_id and origins are for a passkey only; a secure-enclave statement carrying them is malformed.",
+  "input": {
+    "statement": {
+      "payload": "eyJhcHByb3ZhbF9rZXkiOnsiY3J2IjoiUC0yNTYiLCJrdHkiOiJFQyIsIngiOiJSaTI2R3VUOEdwYUxUYXp5RE4xdHZoLXVOS3FYRlJTbVBUUUZ3OUhQMDRNIiwieSI6InRZdTdDTUV6ZzBLTVdGUEhIRXlGSGhOTEJXZ2g1R2otQ3BkNnYwTVQzZUUifSwiYXBwcm92YWxfa2luZCI6InNlY3VyZS1lbmNsYXZlIiwiYXBwcm92YWxfbmFtZSI6Im1hYyIsImNvdW50ZXIiOjEsIm9yaWdpbnMiOlsiaHR0cHM6Ly9hcHByb3ZlLmV4YW1wbGUiXSwicGVyc29uX2tleSI6eyJjcnYiOiJFZDI1NTE5Iiwia3R5IjoiT0tQIiwieCI6IjBFcXlNblFydEtzNkUyaTlSaFhrNXRBaVNyY2FBV3V2aFNDak1zbDNoemMifSwicnBfaWQiOiJhcHByb3ZlLmV4YW1wbGUiLCJzdGF0ZW1lbnRfdHlwZSI6ImF0cmliL2FwcHJvdmFsLWtleS1zdGF0ZW1lbnQvdjEifQ",
+      "signatures": [
+        {
+          "protected": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoidmFKUHRlZi12UG5HQUlXRTE5cWxNUERZV0dhRVIzemVlSk1fM3IxV083RSIsInR5cCI6ImF0cmliLWFwcHJvdmFsLWtleS1zdGF0ZW1lbnQranNvbiJ9",
+          "signature": "lo3YYL_YlA0J8I09RKt60_MGziQULtu800Nz4iBw2tDNDVL4TIFmPLfg8bTOjeRcZT6GAYKUyurOwN21tt3jCg"
+        },
+        {
+          "protected": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiLTE3a3RXNXJjbWxvYXBlckFCQXludUYyOG5ZNzJ1TkFRVEdpWnhjY2xWSSIsInR5cCI6ImF0cmliLWFwcHJvdmFsLWtleS1zdGF0ZW1lbnQranNvbiJ9",
+          "signature": "hyZCaDZzPZ8BluLlr16xws-LLWjpZTB6qgrKFOotuXykTxMCEymyTMQ5znFAv_AoDcZB6Vv3994dFoyzXFACCQ"
+        },
+        {
+          "protected": "eyJhbGciOiJFUzI1NiIsImtpZCI6IlE2aXR5Snc1aFNFeHMxVHQxQnRUSFpWMVZsUko2YTdDdWVENVcxaEZMQ00iLCJ0eXAiOiJhdHJpYi1hcHByb3ZhbC1rZXktc3RhdGVtZW50K2pzb24ifQ",
+          "signature": "EesMWfMqPOioHxu_ysSwPMyuPcAebAQWu7z2Bu3FpUk8EV64RayH_EuewLfhvUaVEM4dNqzBTpk4t1fT7x0WOg"
+        }
+      ]
+    }
+  },
+  "expected": {
+    "payload_utf8": "{\"approval_key\":{\"crv\":\"P-256\",\"kty\":\"EC\",\"x\":\"Ri26GuT8GpaLTazyDN1tvh-uNKqXFRSmPTQFw9HP04M\",\"y\":\"tYu7CMEzg0KMWFPHHEyFHhNLBWgh5Gj-Cpd6v0MT3eE\"},\"approval_kind\":\"secure-enclave\",\"approval_name\":\"mac\",\"counter\":1,\"origins\":[\"https://approve.example\"],\"person_key\":{\"crv\":\"Ed25519\",\"kty\":\"OKP\",\"x\":\"0EqyMnQrtKs6E2i9RhXk5tAiSrcaAWuvhSCjMsl3hzc\"},\"rp_id\":\"approve.example\",\"statement_type\":\"atrib/approval-key-statement/v1\"}",
+    "statement_hash": "sha256:972c981715efc01294ee9dface440aa3548968d2d390e89dd8c285f1dfee060e",
+    "errors": [
+      "statement_malformed"
+    ]
+  }
+}

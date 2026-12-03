@@ -92,6 +92,7 @@
       "recovery_key": "URw0oaLLUh3xa7JGuN6OeZfOI1x-drIqPXUDokgZ3Yo",
       "person_rotated": true,
       "successor_key": "1UIH2hlJd9z0atv-wrwudbUtWopCGE_t_cAAJPDj6No",
+      "person_frozen": false,
       "person_ambiguous": false,
       "errors": []
     }

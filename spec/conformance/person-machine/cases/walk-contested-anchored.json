@@ -85,6 +85,7 @@
       "recovery_key": null,
       "person_rotated": false,
       "successor_key": null,
+      "person_frozen": false,
       "person_ambiguous": true,
       "errors": [],
       "candidates": [

@@ -353,41 +353,59 @@ export type {
   DelegationRevocationUnresolved,
 } from './delegation.js'
 
-// Person and machine statements (§1.13 / D193): statement primitives, the
-// join code, and the person walk. Signals only; never affects record validity.
+// Person and machine statements (§1.13 / D193, D194, D195): statement
+// primitives, the join code, the person walk, and the approval walk over
+// P-256 approval keys. Signals only; never affects record validity.
 export {
+  APPROVAL_ALG,
+  APPROVAL_KEY_REVOCATION_TYPE,
+  APPROVAL_KEY_STATEMENT_TYPE,
   MACHINE_REVOCATION_TYPE,
   MACHINE_STATEMENT_TYPE,
+  PERSON_FREEZE_TYPE,
   PERSON_ROTATION_TYPE,
   PERSON_STATEMENT_TYPE,
+  PERSON_UNFREEZE_TYPE,
   STATEMENT_ALG,
   STATEMENT_TYP,
   ed25519Jwk,
+  evaluateApprovalKeys,
   evaluatePerson,
   joinCode,
   joinCommitment,
   jwkThumbprint,
   machineStatementMatchesJoin,
   normalizeJoinCode,
+  p256Thumbprint,
   scopeWithin,
   signStatement,
+  statementChallenge,
   statementErrors,
   statementHash,
   statementView,
 } from './person-machine.js'
 export type {
+  ApprovalChainOutcome,
+  ApprovalKeyReport,
+  ApprovalKeyRevocationClaims,
+  ApprovalKeyStatementClaims,
   Ed25519Jwk,
+  EvaluateApprovalKeysOptions,
   EvaluatePersonOptions,
   JoinRequest,
   MachineRevocationClaims,
   MachineStatementClaims,
+  P256Jwk,
   PersonCandidate,
+  PersonFreezeClaims,
   PersonOutcome,
   PersonRevocationEvidence,
   PersonRotationClaims,
   PersonStatementClaims,
+  PersonUnfreezeClaims,
   PersonWalkError,
   Statement,
+  StatementAssertion,
   StatementClaims,
   StatementSignature,
 } from './person-machine.js'

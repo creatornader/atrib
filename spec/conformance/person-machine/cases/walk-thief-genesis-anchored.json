@@ -105,6 +105,7 @@
       "recovery_key": "IEBA42TBDyvsnB_lAKHNTCR8idZQoB7X6CyrqGeHfCE",
       "person_rotated": false,
       "successor_key": null,
+      "person_frozen": false,
       "person_ambiguous": false,
       "errors": []
     }

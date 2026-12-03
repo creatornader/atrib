@@ -113,6 +113,7 @@
       "recovery_key": "URw0oaLLUh3xa7JGuN6OeZfOI1x-drIqPXUDokgZ3Yo",
       "person_rotated": false,
       "successor_key": null,
+      "person_frozen": false,
       "person_ambiguous": false,
       "errors": [
         "chain_key_reused"

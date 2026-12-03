@@ -1,0 +1,25 @@
+{
+  "name": "statement-freeze-passkey",
+  "spec_section": "1.13.9",
+  "family": "statement",
+  "description": "A freeze signed by a passkey through signer_key: signatures is empty and the one role is an assertion. Standalone validity cannot know the relying party, so it checks the rest of the assertion; the approval walk checks rp_id and origin against the signer key's statement.",
+  "input": {
+    "statement": {
+      "assertions": [
+        {
+          "authenticator_data": "6e-yH3QOSH9Sm0SbsRl8QPNuRD-r_Y8AFKDl7FGoxYwFAAAAAA",
+          "client_data_json": "eyJ0eXBlIjoid2ViYXV0aG4uZ2V0IiwiY2hhbGxlbmdlIjoibFhLX3Q2QnJ3Vm1rTTZNYjllN3FRTmcyLUN4VzRVQVE2bWN6YW1vUXF1YyIsIm9yaWdpbiI6Imh0dHBzOi8vb3RoZXIuZXhhbXBsZSIsImNyb3NzT3JpZ2luIjpmYWxzZX0",
+          "kid": "IYSTfWVkEEZyrkea6dxuW3QW2EKDRcVFfBIUXpYO0Rc",
+          "signature": "MEYCIQDx8G84HbKhYYdDwFg9rahB7VPfnUvqMOpCqZHX85Jd2AIhAKzuF_VZXdS8kClzpdtzWbCbzwVuqqOh6gIqDSZC-c6x"
+        }
+      ],
+      "payload": "eyJjb3VudGVyIjo1LCJwZXJzb25fa2V5Ijp7ImNydiI6IkVkMjU1MTkiLCJrdHkiOiJPS1AiLCJ4IjoiMEVxeU1uUXJ0S3M2RTJpOVJoWGs1dEFpU3JjYUFXdXZoU0NqTXNsM2h6YyJ9LCJzaWduZXJfa2V5Ijp7ImNydiI6IlAtMjU2Iiwia3R5IjoiRUMiLCJ4IjoiMWxxVGwzeXFQUnNJR0ZMX1Y2ZWVSbDhXWUZkekJMcnExUVhkT2toWW5QTSIsInkiOiJVQmhlaVZOeTMySWg2am9UZFZma2NfM2JaMVh3VzlVSHc4VXpfT25KRW9VIn0sInN0YXRlbWVudF90eXBlIjoiYXRyaWIvcGVyc29uLWZyZWV6ZS92MSJ9",
+      "signatures": []
+    }
+  },
+  "expected": {
+    "payload_utf8": "{\"counter\":5,\"person_key\":{\"crv\":\"Ed25519\",\"kty\":\"OKP\",\"x\":\"0EqyMnQrtKs6E2i9RhXk5tAiSrcaAWuvhSCjMsl3hzc\"},\"signer_key\":{\"crv\":\"P-256\",\"kty\":\"EC\",\"x\":\"1lqTl3yqPRsIGFL_V6eeRl8WYFdzBLrq1QXdOkhYnPM\",\"y\":\"UBheiVNy32Ih6joTdVfkc_3bZ1XwW9UHw8Uz_OnJEoU\"},\"statement_type\":\"atrib/person-freeze/v1\"}",
+    "statement_hash": "sha256:9572bfb7a06bc159a433a31bf5eeea40d836f82c56e14010ea67336a6a10aae7",
+    "errors": []
+  }
+}
