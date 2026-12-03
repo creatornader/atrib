@@ -644,7 +644,7 @@ The same evidence bundle can be passed to `verifyRecord(record, { ap2ViEvidence,
 The [§1.13.7 person walk](https://github.com/creatornader/atrib/blob/main/atrib-spec.md#1137-person-walk) ([D193](https://github.com/creatornader/atrib/blob/main/DECISIONS.md#d193-person-and-machine-statements-name-the-key-behind-a-delegation-principal)). It runs the [§1.11.4](https://github.com/creatornader/atrib/blob/main/atrib-spec.md#1114-verifier-walk) certificate walk first. It then resolves the principal, a machine key, to the person who certified it, through machine statements and the person chain those statements name. `statements` holds person statements, person rotations, machine statements and off-log machine revocations, in any order and with duplicates allowed.
 
 ```ts
-// Verify the key_revocation records first; rule 4 records resolve against the statements.
+// Resolve the key_revocation records first; rule 4 records resolve against the statements.
 const resolved = await resolveDelegationRevocations(revocationEvidence, certificates, {
   statements,
 })
@@ -665,7 +665,7 @@ const person = await evaluatePerson(record, genesis, certificates, statements, {
 })
 ```
 
-The result is `null` when the certificate walk is ambiguous or no statement names the principal. Otherwise it carries:
+The result is `null` when the certificate walk is ambiguous, when the record has no string `creator_key`, or when no object in `statements` names the principal as its `machine_key`. Otherwise it carries:
 
 - the machine's name and statement hash, window, scope and revocation state;
 - the person key, its anchor and whether that anchor is trusted;
@@ -674,7 +674,7 @@ The result is `null` when the certificate walk is ambiguous or no statement name
 - `person_ambiguous`, with `candidates` when rival statements disagree;
 - `errors` as typed codes.
 
-It is offline and deterministic, and never throws on malformed input. Like `delegation`, it is a signal and never changes record validity. A log record revokes a machine only when its revoker is authorized under [§1.9.2](https://github.com/creatornader/atrib/blob/main/atrib-spec.md#192-signing-rules) rule 4. That rule is enforced by `evaluateRevokerAuthorization` and by the `delegationRevocations` path of `verifyRecord()`.
+It is offline and deterministic, and never throws on malformed input. Call it directly: `verifyRecord()` does not produce a `person` block. It never changes record validity. `resolveDelegationRevocations` checks each `key_revocation` record and applies [§1.9.2](https://github.com/creatornader/atrib/blob/main/atrib-spec.md#192-signing-rules) rule 4 against the `statements` it is given, as does `evaluateRevokerAuthorization`. It does not handle rule 2 (emergency key) records, so a caller that accepts those adds them to `revocations` itself. `verifyRecord()`'s `delegationRevocations` path takes no statements, so it rejects every rule 4 record.
 
 The statement helpers are:
 
@@ -682,7 +682,7 @@ The statement helpers are:
 - the four `*_TYPE` constants;
 - `scopeWithin`.
 
-The join code ([§1.13.6](https://github.com/creatornader/atrib/blob/main/atrib-spec.md#1136-join-code)) uses `joinCommitment`, `joinCode`, `normalizeJoinCode` and `machineStatementMatchesJoin`. The `spec/conformance/person-machine/` corpus covers all of them.
+The join code ([§1.13.6](https://github.com/creatornader/atrib/blob/main/atrib-spec.md#1136-join-code)) uses `joinCommitment`, `joinCode`, `normalizeJoinCode` and `machineStatementMatchesJoin`. The `spec/conformance/person-machine/` corpus exercises the statement helpers, the walk and the first three join helpers, but not `machineStatementMatchesJoin`.
 
 ### `calculate(options): Promise<RecommendationDocument>`
 
