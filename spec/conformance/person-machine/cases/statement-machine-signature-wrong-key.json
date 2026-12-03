@@ -1,0 +1,28 @@
+{
+  "name": "statement-machine-signature-wrong-key",
+  "spec_section": "1.13.1",
+  "family": "statement",
+  "description": "A machine statement whose second entry names the machine key but is signed by another key: no proof the machine holds machine_key, so it is invalid.",
+  "input": {
+    "statement": {
+      "payload": "eyJjb3VudGVyIjozLCJleHAiOjE3NzUwMDE2MDAsIm1hY2hpbmVfa2V5Ijp7ImNydiI6IkVkMjU1MTkiLCJrdHkiOiJPS1AiLCJ4IjoiWnMxZ2k1S0xpT1VPRHY2cU1fcnh4RHp2NEhLVXNMaC1uLUNycHFQUGRqTSJ9LCJtYWNoaW5lX25hbWUiOiJzdHVkaW8iLCJuYmYiOjE3NjcyMjU2MDAsInBlcnNvbl9rZXkiOnsiY3J2IjoiRWQyNTUxOSIsImt0eSI6Ik9LUCIsIngiOiIwRXF5TW5RcnRLczZFMmk5UmhYazV0QWlTcmNhQVd1dmhTQ2pNc2wzaHpjIn0sInNjb3BlIjp7ImV2ZW50X3R5cGVzIjpbImh0dHBzOi8vYXRyaWIuZGV2L3YxL3R5cGVzL3Rvb2xfY2FsbCIsImh0dHBzOi8vYXRyaWIuZGV2L3YxL3R5cGVzL29ic2VydmF0aW9uIl19LCJzdGF0ZW1lbnRfdHlwZSI6ImF0cmliL21hY2hpbmUtc3RhdGVtZW50L3YxIn0",
+      "signatures": [
+        {
+          "protected": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoidmFKUHRlZi12UG5HQUlXRTE5cWxNUERZV0dhRVIzemVlSk1fM3IxV083RSIsInR5cCI6ImF0cmliLW1hY2hpbmUtc3RhdGVtZW50K2pzb24ifQ",
+          "signature": "4Yg7RIC6Zee764L2QBcpU_6Z8AMXly_SglTzym5RF4jRpdwoV1IxZWR5BBOjm1DC8V-aiVxAsu2OEfvlFQGbAQ"
+        },
+        {
+          "protected": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiZ0hhaEJIUXRfNTJfWUxqMzloVzh3U05yQW9rTGIxYzZKZG9PbGdLWVJlayIsInR5cCI6ImF0cmliLW1hY2hpbmUtc3RhdGVtZW50K2pzb24ifQ",
+          "signature": "_u9H1aVL65EpVGAMBkKdso_STWM6UHEdm3EFNZBRNYRERO9BVYXBntlyurRf1u9IEqStbPKyvfnFWyNLt-zcAA"
+        }
+      ]
+    }
+  },
+  "expected": {
+    "payload_utf8": "{\"counter\":3,\"exp\":1775001600,\"machine_key\":{\"crv\":\"Ed25519\",\"kty\":\"OKP\",\"x\":\"Zs1gi5KLiOUODv6qM_rxxDzv4HKUsLh-n-CrpqPPdjM\"},\"machine_name\":\"studio\",\"nbf\":1767225600,\"person_key\":{\"crv\":\"Ed25519\",\"kty\":\"OKP\",\"x\":\"0EqyMnQrtKs6E2i9RhXk5tAiSrcaAWuvhSCjMsl3hzc\"},\"scope\":{\"event_types\":[\"https://atrib.dev/v1/types/tool_call\",\"https://atrib.dev/v1/types/observation\"]},\"statement_type\":\"atrib/machine-statement/v1\"}",
+    "statement_hash": "sha256:da0f15588b55a37ce94c6e2a573d4b9efacefea33ba56e7e6ceb4bf8a77f2290",
+    "errors": [
+      "machine_signature_invalid"
+    ]
+  }
+}

@@ -17,6 +17,7 @@ import { Server, type CallToolResult, type Tool } from '@modelcontextprotocol/se
 import {
   callWithToolTimeout,
   createAtribdBackend,
+  errorMessage,
   readPackageVersion,
   DEFAULT_TOOL_TIMEOUT_MS,
 } from './backend.js'
@@ -61,18 +62,143 @@ export async function createAtribdRuntime(
   }
 }
 
+/** Default time the proxy keeps retrying its first upstream connection. */
+export const DEFAULT_CONNECT_RETRY_MS = 30_000
+
+const CONNECT_RETRY_INITIAL_DELAY_MS = 250
+const CONNECT_RETRY_MAX_DELAY_MS = 2_000
+
+/** Socket-level error codes that mean "the daemon is not reachable yet". */
+const CONNECTION_ERROR_CODES = new Set([
+  'ECONNREFUSED',
+  'ECONNRESET',
+  'ECONNABORTED',
+  'EPIPE',
+  'ETIMEDOUT',
+  'EHOSTUNREACH',
+  'ENETUNREACH',
+  'EAI_AGAIN',
+  'UND_ERR_SOCKET',
+  'UND_ERR_CLOSED',
+  'UND_ERR_CONNECT_TIMEOUT',
+])
+
 /**
- * stdio-to-HTTP proxy shim: a lightweight stdio child that forwards MCP
- * calls to a host-owned atribd HTTP endpoint. The v2 client negotiates the
- * modern stateless protocol and the daemon keeps legacy handling at its HTTP
- * compatibility boundary.
+ * Whether an upstream connect error is a connection-level failure worth
+ * retrying. The SDK wraps a refused or reset socket as
+ * `SdkError(ERA_NEGOTIATION_FAILED)` whose cause is undici's
+ * `TypeError('fetch failed')` with the socket error below it. An HTTP answer
+ * (any `status`, 4xx or 5xx) or a protocol mismatch means the daemon is up and
+ * said no, so it is never retried.
+ *
+ * undici reports every transport failure as `fetch failed`, so DNS and TLS
+ * failures are retried too. For the local endpoint this proxy targets that
+ * costs at most the retry budget, and a wrong host still ends in the same
+ * fatal error.
  */
-export async function createAtribdHttpProxyRuntime(
+export function isUpstreamConnectionError(error: unknown): boolean {
+  let retryable = false
+  let current: unknown = error
+  for (let depth = 0; depth < 8 && current instanceof Error; depth++) {
+    const link = current as Error & { code?: unknown; status?: unknown }
+    if (typeof link.status === 'number') return false
+    if (typeof link.code === 'string' && CONNECTION_ERROR_CODES.has(link.code)) retryable = true
+    if (link instanceof TypeError && link.message === 'fetch failed') retryable = true
+    if (link.message.startsWith('Connection closed during the version negotiation probe')) {
+      retryable = true
+    }
+    current = link.cause
+  }
+  return retryable
+}
+
+export interface AtribdHttpProxyOptions extends AtribdRuntimeOptions {
+  /**
+   * How long to keep retrying the first upstream connection when it fails at
+   * the connection level. 0 disables retry. Defaults to
+   * {@link DEFAULT_CONNECT_RETRY_MS}.
+   */
+  connectRetryMs?: number
+  /** Progress sink. Defaults to stderr; stdout is the MCP stdio channel. */
+  log?: (line: string) => void
+}
+
+/**
+ * A proxy whose stdio server exists before its upstream connection does.
+ * `server` can be served at once: it answers `initialize` locally and holds
+ * `tools/list` and `tools/call` until `ready` settles. `ready` rejects with
+ * the last connect error once the retry budget is spent.
+ */
+export interface AtribdHttpProxyStart {
+  server: Server
+  ready: Promise<AtribdRuntime>
+  close(): Promise<void>
+}
+
+interface UpstreamConnection {
+  upstream: Client
+  transport: StreamableHTTPClientTransport
+  tools: Tool[]
+}
+
+/**
+ * Shortest time one connect attempt gets, even when less of the retry budget
+ * is left. A daemon that is up but slow to answer still has room to finish.
+ */
+const MIN_CONNECT_ATTEMPT_MS = 5_000
+
+/** Largest delay Node's timers accept; longer budgets are clamped to it. */
+const MAX_TIMER_MS = 2_147_483_647
+
+/** Rejects once the signal aborts, so a hung step cannot outlast its bound. */
+function untilAborted<T>(work: Promise<T>, signal: AbortSignal): Promise<T> {
+  if (signal.aborted) return Promise.reject(signal.reason)
+  return new Promise<T>((resolveWork, rejectWork) => {
+    const onAbort = () => rejectWork(signal.reason)
+    signal.addEventListener('abort', onAbort, { once: true })
+    work.then(
+      (value) => {
+        signal.removeEventListener('abort', onAbort)
+        resolveWork(value)
+      },
+      (error: unknown) => {
+        signal.removeEventListener('abort', onAbort)
+        rejectWork(error)
+      },
+    )
+  })
+}
+
+function delay(ms: number, signal: AbortSignal): Promise<void> {
+  return untilAborted(
+    new Promise<void>((resolveDelay) => {
+      const onAbort = () => clearTimeout(timer)
+      const timer = setTimeout(() => {
+        signal.removeEventListener('abort', onAbort)
+        resolveDelay()
+      }, ms)
+      signal.addEventListener('abort', onAbort, { once: true })
+    }),
+    signal,
+  )
+}
+
+async function connectUpstreamOnce(
   endpoint: string,
-  options: AtribdRuntimeOptions = {},
-): Promise<AtribdRuntime> {
-  const toolTimeoutMs = options.toolTimeoutMs ?? DEFAULT_TOOL_TIMEOUT_MS
-  const upstreamTransport = new StreamableHTTPClientTransport(new URL(endpoint))
+  attemptSignal: AbortSignal,
+): Promise<UpstreamConnection> {
+  // The attempt signal bounds only the handshake. Once connected, later tool
+  // calls use the transport's own signals and the per-tool timeout.
+  let handshakeSignal: AbortSignal | undefined = attemptSignal
+  const transport = new StreamableHTTPClientTransport(new URL(endpoint), {
+    fetch: (url, init) => {
+      const signals = [init?.signal, handshakeSignal].filter(
+        (signal): signal is AbortSignal => signal instanceof AbortSignal,
+      )
+      const signal = signals.length > 1 ? AbortSignal.any(signals) : signals[0]
+      return fetch(url, signal ? { ...init, signal } : init)
+    },
+  })
   const upstream = new Client(
     {
       name: 'atribd-stdio-http-proxy',
@@ -80,8 +206,99 @@ export async function createAtribdHttpProxyRuntime(
     },
     { versionNegotiation: { mode: 'auto' } },
   )
-  await upstream.connect(upstreamTransport)
-  const listed = await upstream.listTools()
+  try {
+    await untilAborted(upstream.connect(transport), attemptSignal)
+    const listed = await untilAborted(upstream.listTools(), attemptSignal)
+    handshakeSignal = undefined
+    return { upstream, transport, tools: listed.tools as Tool[] }
+  } catch (error) {
+    await Promise.allSettled([upstream.close(), transport.close()])
+    throw error
+  }
+}
+
+async function connectUpstreamWithRetry(
+  endpoint: string,
+  budgetMs: number,
+  log: (line: string) => void,
+  closeSignal: AbortSignal,
+): Promise<UpstreamConnection> {
+  const startedAt = Date.now()
+  const deadline = startedAt + budgetMs
+  let wait = CONNECT_RETRY_INITIAL_DELAY_MS
+  let attempts = 0
+  for (;;) {
+    if (closeSignal.aborted) throw closeSignal.reason
+    attempts += 1
+    const attemptMs = Math.min(
+      Math.max(deadline - Date.now(), MIN_CONNECT_ATTEMPT_MS),
+      MAX_TIMER_MS,
+    )
+    const attemptTimeout = new AbortController()
+    const timer = setTimeout(
+      () =>
+        attemptTimeout.abort(new Error(`atribd: no answer from ${endpoint} within ${attemptMs}ms`)),
+      attemptMs,
+    )
+    const attemptSignal = AbortSignal.any([closeSignal, attemptTimeout.signal])
+    try {
+      const connection = await connectUpstreamOnce(endpoint, attemptSignal)
+      if (attempts > 1) {
+        log(
+          `atribd: connected to ${endpoint} after ${attempts} attempts (${Date.now() - startedAt}ms)`,
+        )
+      }
+      return connection
+    } catch (error) {
+      if (closeSignal.aborted) throw closeSignal.reason
+      const remaining = deadline - Date.now()
+      if (!isUpstreamConnectionError(error) || remaining <= 0) {
+        if (attempts > 1) {
+          log(
+            `atribd: gave up on ${endpoint} after ${attempts} attempts (${Date.now() - startedAt}ms)`,
+          )
+        }
+        throw error
+      }
+      if (attempts === 1) {
+        log(
+          `atribd: ${endpoint} is not reachable yet (${errorMessage(error)}); ` +
+            `retrying for up to ${budgetMs}ms`,
+        )
+      }
+      await delay(Math.min(wait, remaining), closeSignal)
+      wait = Math.min(wait * 2, CONNECT_RETRY_MAX_DELAY_MS)
+    } finally {
+      clearTimeout(timer)
+    }
+  }
+}
+
+/**
+ * Start the stdio-to-HTTP proxy shim without waiting for the daemon.
+ *
+ * At login a client can spawn the proxy before launchd has started the HTTP
+ * daemon. The first connection therefore retries connection-level failures
+ * with capped exponential backoff for `connectRetryMs`. Meanwhile the stdio
+ * server is already usable: the client's `initialize` gets an answer, and
+ * list and call requests wait for the upstream instead of failing.
+ */
+export function startAtribdHttpProxyRuntime(
+  endpoint: string,
+  options: AtribdHttpProxyOptions = {},
+): AtribdHttpProxyStart {
+  const toolTimeoutMs = options.toolTimeoutMs ?? DEFAULT_TOOL_TIMEOUT_MS
+  const connectRetryMs = Math.min(
+    options.connectRetryMs ?? DEFAULT_CONNECT_RETRY_MS,
+    MAX_TIMER_MS - MIN_CONNECT_ATTEMPT_MS,
+  )
+  const log = options.log ?? ((line: string) => void process.stderr.write(`${line}\n`))
+  const closing = new AbortController()
+  const connecting = connectUpstreamWithRetry(endpoint, connectRetryMs, log, closing.signal)
+  // The handlers and `ready` observe failures; this keeps an early rejection
+  // from surfacing as unhandled before either is awaited.
+  void connecting.catch(() => {})
+
   const server = new Server(
     {
       name: 'atribd-stdio-http-proxy',
@@ -94,23 +311,57 @@ export async function createAtribdHttpProxyRuntime(
     },
   )
 
-  server.setRequestHandler('tools/list', async () => ({ tools: listed.tools }))
-  server.setRequestHandler('tools/call', async (request) => {
+  // A request the client cancels while it waits for the upstream is dropped,
+  // so a cancelled write never reaches the daemon once it comes up.
+  server.setRequestHandler('tools/list', async (_request, context) => ({
+    tools: (await untilAborted(connecting, context.mcpReq.signal)).tools,
+  }))
+  server.setRequestHandler('tools/call', async (request, context) => {
+    const signal = context.mcpReq.signal
+    const { upstream } = await untilAborted(connecting, signal)
     const params = applyStdioProxyContext(request.params)
     return callWithToolTimeout(
       params.name,
       toolTimeoutMs,
-      () => upstream.callTool(params) as never,
+      () => upstream.callTool(params, { signal }) as never,
     ) as unknown as CallToolResult
   })
 
-  return {
-    server,
-    tools: listed.tools as Tool[],
-    toolNames: listed.tools.map((tool) => tool.name),
-    flush: async () => {},
-    close: async () => {
-      await Promise.allSettled([server.close(), upstream.close(), upstreamTransport.close()])
-    },
+  const close = async () => {
+    closing.abort(new Error('atribd: proxy closed before the upstream connected'))
+    const settled = await Promise.allSettled([connecting])
+    const tasks: Promise<unknown>[] = [server.close()]
+    const first = settled[0]
+    if (first?.status === 'fulfilled') {
+      tasks.push(first.value.upstream.close(), first.value.transport.close())
+    }
+    await Promise.allSettled(tasks)
   }
+
+  const ready = connecting.then(({ tools }): AtribdRuntime => ({
+    server,
+    tools,
+    toolNames: tools.map((tool) => tool.name),
+    flush: async () => {},
+    close,
+  }))
+  // A caller that only uses `server` and `close` must not see an unhandled
+  // rejection; anyone who awaits `ready` still gets the error.
+  void ready.catch(() => {})
+
+  return { server, ready, close }
+}
+
+/**
+ * stdio-to-HTTP proxy shim: a lightweight stdio child that forwards MCP
+ * calls to a host-owned atribd HTTP endpoint. The v2 client negotiates the
+ * modern stateless protocol (`versionNegotiation: { mode: 'auto' }`) and the
+ * daemon keeps legacy handling at its HTTP compatibility boundary. Resolves
+ * once the upstream is connected, retrying per `connectRetryMs`.
+ */
+export async function createAtribdHttpProxyRuntime(
+  endpoint: string,
+  options: AtribdHttpProxyOptions = {},
+): Promise<AtribdRuntime> {
+  return startAtribdHttpProxyRuntime(endpoint, options).ready
 }

@@ -1,0 +1,85 @@
+{
+  "name": "walk-revoked-log-unordered",
+  "spec_section": "1.13.7",
+  "family": "walk",
+  "description": "An accepted log revocation with the record's log index not supplied: revoked, not ordered.",
+  "input": {
+    "genesis_record": null,
+    "certificates": [],
+    "anchors": [
+      "sha256:a3633b5a2e548f20ebb9827b19b7a10bbe185ec15a95118a0bcd1af484c94043"
+    ],
+    "revocations": [
+      {
+        "log_index": 30,
+        "revoked_key": "Zs1gi5KLiOUODv6qM_rxxDzv4HKUsLh-n-CrpqPPdjM",
+        "revocation_reason": "compromise",
+        "status": "accepted"
+      }
+    ],
+    "record_log_index": null,
+    "trusted_time_ms": 1767225720000,
+    "record": {
+      "spec_version": "atrib/1.0",
+      "content_id": "sha256:c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1",
+      "creator_key": "Zs1gi5KLiOUODv6qM_rxxDzv4HKUsLh-n-CrpqPPdjM",
+      "chain_root": "sha256:36a47514d239c7488417d5b8e36182c5efb1cc89d6b07621158c6b6183d8a24d",
+      "event_type": "https://atrib.dev/v1/types/tool_call",
+      "context_id": "d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2",
+      "timestamp": 1767225660000,
+      "tool_name": "search",
+      "signature": "kRDNC9Od3_RahG2O77aPqTHuHnbDf0baFqlb9EgUfc7Eozww8FPtTo7gv6apbDGq0P9LCVxcZfHJAtgnVDuzDg"
+    },
+    "statements": [
+      {
+        "payload": "eyJjb3VudGVyIjowLCJwZXJzb25fa2V5Ijp7ImNydiI6IkVkMjU1MTkiLCJrdHkiOiJPS1AiLCJ4IjoiMEVxeU1uUXJ0S3M2RTJpOVJoWGs1dEFpU3JjYUFXdXZoU0NqTXNsM2h6YyJ9LCJyZWNvdmVyeV9rZXkiOnsiY3J2IjoiRWQyNTUxOSIsImt0eSI6Ik9LUCIsIngiOiJJRUJBNDJUQkR5dnNuQl9sQUtITlRDUjhpZFpRb0I3WDZDeXJxR2VIZkNFIn0sInN0YXRlbWVudF90eXBlIjoiYXRyaWIvcGVyc29uLXN0YXRlbWVudC92MSJ9",
+        "signatures": [
+          {
+            "protected": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoidmFKUHRlZi12UG5HQUlXRTE5cWxNUERZV0dhRVIzemVlSk1fM3IxV083RSIsInR5cCI6ImF0cmliLXBlcnNvbi1zdGF0ZW1lbnQranNvbiJ9",
+            "signature": "LCg_RI0Oq7oggKn49hnMcm7WPbYGlUgxFUwP4ixRzKyhUb7JW0xjJ4Z6IYcK3MZ1h1RfYAmtgPXXpx1x35P4Dw"
+          },
+          {
+            "protected": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiLTE3a3RXNXJjbWxvYXBlckFCQXludUYyOG5ZNzJ1TkFRVEdpWnhjY2xWSSIsInR5cCI6ImF0cmliLXBlcnNvbi1zdGF0ZW1lbnQranNvbiJ9",
+            "signature": "2XAH6QFfovVU8YyWT2Eduu8vZ9qJ2YAq5UkezlEF52s0ayszysX6ztFahZ3uZoTK4JoNQEbqY8GKoCOUWf32BQ"
+          }
+        ]
+      },
+      {
+        "payload": "eyJjb3VudGVyIjozLCJleHAiOjE3NzUwMDE2MDAsIm1hY2hpbmVfa2V5Ijp7ImNydiI6IkVkMjU1MTkiLCJrdHkiOiJPS1AiLCJ4IjoiWnMxZ2k1S0xpT1VPRHY2cU1fcnh4RHp2NEhLVXNMaC1uLUNycHFQUGRqTSJ9LCJtYWNoaW5lX25hbWUiOiJzdHVkaW8iLCJuYmYiOjE3NjcyMjU2MDAsInBlcnNvbl9rZXkiOnsiY3J2IjoiRWQyNTUxOSIsImt0eSI6Ik9LUCIsIngiOiIwRXF5TW5RcnRLczZFMmk5UmhYazV0QWlTcmNhQVd1dmhTQ2pNc2wzaHpjIn0sInNjb3BlIjp7ImV2ZW50X3R5cGVzIjpbImh0dHBzOi8vYXRyaWIuZGV2L3YxL3R5cGVzL3Rvb2xfY2FsbCIsImh0dHBzOi8vYXRyaWIuZGV2L3YxL3R5cGVzL29ic2VydmF0aW9uIl19LCJzdGF0ZW1lbnRfdHlwZSI6ImF0cmliL21hY2hpbmUtc3RhdGVtZW50L3YxIn0",
+        "signatures": [
+          {
+            "protected": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoidmFKUHRlZi12UG5HQUlXRTE5cWxNUERZV0dhRVIzemVlSk1fM3IxV083RSIsInR5cCI6ImF0cmliLW1hY2hpbmUtc3RhdGVtZW50K2pzb24ifQ",
+            "signature": "4Yg7RIC6Zee764L2QBcpU_6Z8AMXly_SglTzym5RF4jRpdwoV1IxZWR5BBOjm1DC8V-aiVxAsu2OEfvlFQGbAQ"
+          },
+          {
+            "protected": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiZ0hhaEJIUXRfNTJfWUxqMzloVzh3U05yQW9rTGIxYzZKZG9PbGdLWVJlayIsInR5cCI6ImF0cmliLW1hY2hpbmUtc3RhdGVtZW50K2pzb24ifQ",
+            "signature": "00_Vug1PEcyFHlCnlKz8VpJIVmPtUjDJe9yxifyJEXfzj452AeSlN3FR-YgCapeNIahmmj8oUqkTpsscKvIqBA"
+          }
+        ]
+      }
+    ]
+  },
+  "expected": {
+    "person": {
+      "machine_key": "Zs1gi5KLiOUODv6qM_rxxDzv4HKUsLh-n-CrpqPPdjM",
+      "machine_name": "studio",
+      "machine_statement_hash": "sha256:da0f15588b55a37ce94c6e2a573d4b9efacefea33ba56e7e6ceb4bf8a77f2290",
+      "in_window": true,
+      "time_basis": "trusted_verifier_time",
+      "time_trusted": true,
+      "scope_attenuation_ok": null,
+      "machine_revoked": true,
+      "revocation_ordered": false,
+      "revocation_reason": "compromise",
+      "person_key": "0EqyMnQrtKs6E2i9RhXk5tAiSrcaAWuvhSCjMsl3hzc",
+      "person_anchor": "sha256:a3633b5a2e548f20ebb9827b19b7a10bbe185ec15a95118a0bcd1af484c94043",
+      "person_anchored": true,
+      "person_head_hash": "sha256:a3633b5a2e548f20ebb9827b19b7a10bbe185ec15a95118a0bcd1af484c94043",
+      "recovery_key": "IEBA42TBDyvsnB_lAKHNTCR8idZQoB7X6CyrqGeHfCE",
+      "person_rotated": false,
+      "successor_key": null,
+      "person_ambiguous": false,
+      "errors": []
+    }
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "name": "statement-genesis-counter-nonzero",
+  "spec_section": "1.13.1",
+  "family": "statement",
+  "description": "A genesis (no prev) MUST have counter 0.",
+  "input": {
+    "statement": {
+      "payload": "eyJjb3VudGVyIjoyLCJwZXJzb25fa2V5Ijp7ImNydiI6IkVkMjU1MTkiLCJrdHkiOiJPS1AiLCJ4IjoiMEVxeU1uUXJ0S3M2RTJpOVJoWGs1dEFpU3JjYUFXdXZoU0NqTXNsM2h6YyJ9LCJyZWNvdmVyeV9rZXkiOnsiY3J2IjoiRWQyNTUxOSIsImt0eSI6Ik9LUCIsIngiOiJJRUJBNDJUQkR5dnNuQl9sQUtITlRDUjhpZFpRb0I3WDZDeXJxR2VIZkNFIn0sInN0YXRlbWVudF90eXBlIjoiYXRyaWIvcGVyc29uLXN0YXRlbWVudC92MSJ9",
+      "signatures": [
+        {
+          "protected": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoidmFKUHRlZi12UG5HQUlXRTE5cWxNUERZV0dhRVIzemVlSk1fM3IxV083RSIsInR5cCI6ImF0cmliLXBlcnNvbi1zdGF0ZW1lbnQranNvbiJ9",
+          "signature": "plei4afqcgm2PGrk8fa8TvWK848XF28L4hoVtBi8oEBaAmQUlVTP6CAdrU8E5bUmVUku7kDSa3JTRlYXiFNHDw"
+        },
+        {
+          "protected": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiLTE3a3RXNXJjbWxvYXBlckFCQXludUYyOG5ZNzJ1TkFRVEdpWnhjY2xWSSIsInR5cCI6ImF0cmliLXBlcnNvbi1zdGF0ZW1lbnQranNvbiJ9",
+          "signature": "MjH5KFZaCQnua_ACnyvsEjCsB-wm_kO8kwSwteoJj_EyHX8XYLOlxy8kHtuKl949EKpaA8eUzdCjfh7-E0sTDA"
+        }
+      ]
+    }
+  },
+  "expected": {
+    "payload_utf8": "{\"counter\":2,\"person_key\":{\"crv\":\"Ed25519\",\"kty\":\"OKP\",\"x\":\"0EqyMnQrtKs6E2i9RhXk5tAiSrcaAWuvhSCjMsl3hzc\"},\"recovery_key\":{\"crv\":\"Ed25519\",\"kty\":\"OKP\",\"x\":\"IEBA42TBDyvsnB_lAKHNTCR8idZQoB7X6CyrqGeHfCE\"},\"statement_type\":\"atrib/person-statement/v1\"}",
+    "statement_hash": "sha256:8e9f8511af3195f6779b858c053e160d669a7b89f71cdede3e1870b19f91c73f",
+    "errors": [
+      "counter_invalid"
+    ]
+  }
+}

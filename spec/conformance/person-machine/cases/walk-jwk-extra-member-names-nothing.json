@@ -1,0 +1,56 @@
+{
+  "name": "walk-jwk-extra-member-names-nothing",
+  "spec_section": "1.13.7",
+  "family": "walk",
+  "description": "The only object with the machine key as machine_key carries it as a JWK with a private d member. That is not a key of §1.13.1 form, so it names nothing and the person block is null.",
+  "input": {
+    "genesis_record": null,
+    "certificates": [],
+    "anchors": null,
+    "revocations": [],
+    "record_log_index": null,
+    "trusted_time_ms": 1767225720000,
+    "record": {
+      "spec_version": "atrib/1.0",
+      "content_id": "sha256:c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1",
+      "creator_key": "Zs1gi5KLiOUODv6qM_rxxDzv4HKUsLh-n-CrpqPPdjM",
+      "chain_root": "sha256:36a47514d239c7488417d5b8e36182c5efb1cc89d6b07621158c6b6183d8a24d",
+      "event_type": "https://atrib.dev/v1/types/tool_call",
+      "context_id": "d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2",
+      "timestamp": 1767225660000,
+      "tool_name": "search",
+      "signature": "kRDNC9Od3_RahG2O77aPqTHuHnbDf0baFqlb9EgUfc7Eozww8FPtTo7gv6apbDGq0P9LCVxcZfHJAtgnVDuzDg"
+    },
+    "statements": [
+      {
+        "payload": "eyJjb3VudGVyIjowLCJwZXJzb25fa2V5Ijp7ImNydiI6IkVkMjU1MTkiLCJrdHkiOiJPS1AiLCJ4IjoiMEVxeU1uUXJ0S3M2RTJpOVJoWGs1dEFpU3JjYUFXdXZoU0NqTXNsM2h6YyJ9LCJyZWNvdmVyeV9rZXkiOnsiY3J2IjoiRWQyNTUxOSIsImt0eSI6Ik9LUCIsIngiOiJJRUJBNDJUQkR5dnNuQl9sQUtITlRDUjhpZFpRb0I3WDZDeXJxR2VIZkNFIn0sInN0YXRlbWVudF90eXBlIjoiYXRyaWIvcGVyc29uLXN0YXRlbWVudC92MSJ9",
+        "signatures": [
+          {
+            "protected": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoidmFKUHRlZi12UG5HQUlXRTE5cWxNUERZV0dhRVIzemVlSk1fM3IxV083RSIsInR5cCI6ImF0cmliLXBlcnNvbi1zdGF0ZW1lbnQranNvbiJ9",
+            "signature": "LCg_RI0Oq7oggKn49hnMcm7WPbYGlUgxFUwP4ixRzKyhUb7JW0xjJ4Z6IYcK3MZ1h1RfYAmtgPXXpx1x35P4Dw"
+          },
+          {
+            "protected": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiLTE3a3RXNXJjbWxvYXBlckFCQXludUYyOG5ZNzJ1TkFRVEdpWnhjY2xWSSIsInR5cCI6ImF0cmliLXBlcnNvbi1zdGF0ZW1lbnQranNvbiJ9",
+            "signature": "2XAH6QFfovVU8YyWT2Eduu8vZ9qJ2YAq5UkezlEF52s0ayszysX6ztFahZ3uZoTK4JoNQEbqY8GKoCOUWf32BQ"
+          }
+        ]
+      },
+      {
+        "payload": "eyJjb3VudGVyIjozLCJleHAiOjE3NzUwMDE2MDAsIm1hY2hpbmVfa2V5Ijp7ImNydiI6IkVkMjU1MTkiLCJkIjoiQUFBQSIsImt0eSI6Ik9LUCIsIngiOiJaczFnaTVLTGlPVU9EdjZxTV9yeHhEenY0SEtVc0xoLW4tQ3JwcVBQZGpNIn0sIm1hY2hpbmVfbmFtZSI6InN0dWRpbyIsIm5iZiI6MTc2NzIyNTYwMCwicGVyc29uX2tleSI6eyJjcnYiOiJFZDI1NTE5Iiwia3R5IjoiT0tQIiwieCI6IjBFcXlNblFydEtzNkUyaTlSaFhrNXRBaVNyY2FBV3V2aFNDak1zbDNoemMifSwic2NvcGUiOnsiZXZlbnRfdHlwZXMiOlsiaHR0cHM6Ly9hdHJpYi5kZXYvdjEvdHlwZXMvdG9vbF9jYWxsIiwiaHR0cHM6Ly9hdHJpYi5kZXYvdjEvdHlwZXMvb2JzZXJ2YXRpb24iXX0sInN0YXRlbWVudF90eXBlIjoiYXRyaWIvbWFjaGluZS1zdGF0ZW1lbnQvdjEifQ",
+        "signatures": [
+          {
+            "protected": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoidmFKUHRlZi12UG5HQUlXRTE5cWxNUERZV0dhRVIzemVlSk1fM3IxV083RSIsInR5cCI6ImF0cmliLW1hY2hpbmUtc3RhdGVtZW50K2pzb24ifQ",
+            "signature": "VS4Z6NJY59XSXj8-jh-1z8tp-gRWa7CTQjz7xJya-p-FRvMP1zPZPPOcm_ehHUFfIhFn3Lx6Esd6NL3207IBBw"
+          },
+          {
+            "protected": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiZ0hhaEJIUXRfNTJfWUxqMzloVzh3U05yQW9rTGIxYzZKZG9PbGdLWVJlayIsInR5cCI6ImF0cmliLW1hY2hpbmUtc3RhdGVtZW50K2pzb24ifQ",
+            "signature": "jg_1xT_z835S3yxZ1Pav47EzsEYpKh0Gnr6S0Vz7yTDcMjetFMMDY-MrqhtjA-ZtZM5NNQvYhsYw6p-bAyG_CQ"
+          }
+        ]
+      }
+    ]
+  },
+  "expected": {
+    "person": null
+  }
+}

@@ -1,0 +1,104 @@
+{
+  "name": "walk-in-force-renewal",
+  "spec_section": "1.13.7",
+  "family": "walk",
+  "description": "A renewal at counter 5 starts on day 100. At trusted time day 10, counter 4 is in force (counter 5 has not begun), so counter 4 is reported.",
+  "input": {
+    "genesis_record": null,
+    "certificates": [],
+    "anchors": [
+      "sha256:a3633b5a2e548f20ebb9827b19b7a10bbe185ec15a95118a0bcd1af484c94043"
+    ],
+    "revocations": [],
+    "record_log_index": null,
+    "trusted_time_ms": 1768089600000,
+    "record": {
+      "spec_version": "atrib/1.0",
+      "content_id": "sha256:c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1",
+      "creator_key": "Zs1gi5KLiOUODv6qM_rxxDzv4HKUsLh-n-CrpqPPdjM",
+      "chain_root": "sha256:36a47514d239c7488417d5b8e36182c5efb1cc89d6b07621158c6b6183d8a24d",
+      "event_type": "https://atrib.dev/v1/types/tool_call",
+      "context_id": "d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2",
+      "timestamp": 1767225660000,
+      "tool_name": "search",
+      "signature": "kRDNC9Od3_RahG2O77aPqTHuHnbDf0baFqlb9EgUfc7Eozww8FPtTo7gv6apbDGq0P9LCVxcZfHJAtgnVDuzDg"
+    },
+    "statements": [
+      {
+        "payload": "eyJjb3VudGVyIjowLCJwZXJzb25fa2V5Ijp7ImNydiI6IkVkMjU1MTkiLCJrdHkiOiJPS1AiLCJ4IjoiMEVxeU1uUXJ0S3M2RTJpOVJoWGs1dEFpU3JjYUFXdXZoU0NqTXNsM2h6YyJ9LCJyZWNvdmVyeV9rZXkiOnsiY3J2IjoiRWQyNTUxOSIsImt0eSI6Ik9LUCIsIngiOiJJRUJBNDJUQkR5dnNuQl9sQUtITlRDUjhpZFpRb0I3WDZDeXJxR2VIZkNFIn0sInN0YXRlbWVudF90eXBlIjoiYXRyaWIvcGVyc29uLXN0YXRlbWVudC92MSJ9",
+        "signatures": [
+          {
+            "protected": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoidmFKUHRlZi12UG5HQUlXRTE5cWxNUERZV0dhRVIzemVlSk1fM3IxV083RSIsInR5cCI6ImF0cmliLXBlcnNvbi1zdGF0ZW1lbnQranNvbiJ9",
+            "signature": "LCg_RI0Oq7oggKn49hnMcm7WPbYGlUgxFUwP4ixRzKyhUb7JW0xjJ4Z6IYcK3MZ1h1RfYAmtgPXXpx1x35P4Dw"
+          },
+          {
+            "protected": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiLTE3a3RXNXJjbWxvYXBlckFCQXludUYyOG5ZNzJ1TkFRVEdpWnhjY2xWSSIsInR5cCI6ImF0cmliLXBlcnNvbi1zdGF0ZW1lbnQranNvbiJ9",
+            "signature": "2XAH6QFfovVU8YyWT2Eduu8vZ9qJ2YAq5UkezlEF52s0ayszysX6ztFahZ3uZoTK4JoNQEbqY8GKoCOUWf32BQ"
+          }
+        ]
+      },
+      {
+        "payload": "eyJjb3VudGVyIjozLCJleHAiOjE3Nzc1OTM2MDAsIm1hY2hpbmVfa2V5Ijp7ImNydiI6IkVkMjU1MTkiLCJrdHkiOiJPS1AiLCJ4IjoiWnMxZ2k1S0xpT1VPRHY2cU1fcnh4RHp2NEhLVXNMaC1uLUNycHFQUGRqTSJ9LCJtYWNoaW5lX25hbWUiOiJzdHVkaW8iLCJuYmYiOjE3NjcyMjU2MDAsInBlcnNvbl9rZXkiOnsiY3J2IjoiRWQyNTUxOSIsImt0eSI6Ik9LUCIsIngiOiIwRXF5TW5RcnRLczZFMmk5UmhYazV0QWlTcmNhQVd1dmhTQ2pNc2wzaHpjIn0sInN0YXRlbWVudF90eXBlIjoiYXRyaWIvbWFjaGluZS1zdGF0ZW1lbnQvdjEifQ",
+        "signatures": [
+          {
+            "protected": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoidmFKUHRlZi12UG5HQUlXRTE5cWxNUERZV0dhRVIzemVlSk1fM3IxV083RSIsInR5cCI6ImF0cmliLW1hY2hpbmUtc3RhdGVtZW50K2pzb24ifQ",
+            "signature": "RgaSn-S7qqbis-wJHXFDJ8ldtl1EVgMNoIQF7-H8Smp1gA2cXrQwH8WqN86HsjRvUfqWjDc7g1Rf78G9E_nADg"
+          },
+          {
+            "protected": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiZ0hhaEJIUXRfNTJfWUxqMzloVzh3U05yQW9rTGIxYzZKZG9PbGdLWVJlayIsInR5cCI6ImF0cmliLW1hY2hpbmUtc3RhdGVtZW50K2pzb24ifQ",
+            "signature": "61XfFP7n_vGPJ6ofHBBalAwzlFrDP8vYrew4oRSgxR-5h0X7nNXPd8ROQkPvZPaiTLMsG2TQFKl4meqkI-NCDw"
+          }
+        ]
+      },
+      {
+        "payload": "eyJjb3VudGVyIjo0LCJleHAiOjE3Njk4MTc2MDAsIm1hY2hpbmVfa2V5Ijp7ImNydiI6IkVkMjU1MTkiLCJrdHkiOiJPS1AiLCJ4IjoiWnMxZ2k1S0xpT1VPRHY2cU1fcnh4RHp2NEhLVXNMaC1uLUNycHFQUGRqTSJ9LCJtYWNoaW5lX25hbWUiOiJzdHVkaW8iLCJuYmYiOjE3NjcyMjU2MDAsInBlcnNvbl9rZXkiOnsiY3J2IjoiRWQyNTUxOSIsImt0eSI6Ik9LUCIsIngiOiIwRXF5TW5RcnRLczZFMmk5UmhYazV0QWlTcmNhQVd1dmhTQ2pNc2wzaHpjIn0sInN0YXRlbWVudF90eXBlIjoiYXRyaWIvbWFjaGluZS1zdGF0ZW1lbnQvdjEifQ",
+        "signatures": [
+          {
+            "protected": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoidmFKUHRlZi12UG5HQUlXRTE5cWxNUERZV0dhRVIzemVlSk1fM3IxV083RSIsInR5cCI6ImF0cmliLW1hY2hpbmUtc3RhdGVtZW50K2pzb24ifQ",
+            "signature": "tvL3oNqMDflqfvvG8XNE9z8pEq5vdo2ft98_ZpAqJhHuDQpQ4EesO2-Rdzb3C6F8ByXqBnR-9hTVMBQcY9QLDA"
+          },
+          {
+            "protected": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiZ0hhaEJIUXRfNTJfWUxqMzloVzh3U05yQW9rTGIxYzZKZG9PbGdLWVJlayIsInR5cCI6ImF0cmliLW1hY2hpbmUtc3RhdGVtZW50K2pzb24ifQ",
+            "signature": "nbQDyIfTfRW3n1YKJOI_2P3yvmeZxocKmWyNDWipOarV0KP_A-Jt5xwNy-DhrIBzkbECZuISS_tO92mS7gnUCQ"
+          }
+        ]
+      },
+      {
+        "payload": "eyJjb3VudGVyIjo1LCJleHAiOjE3ODM2NDE2MDAsIm1hY2hpbmVfa2V5Ijp7ImNydiI6IkVkMjU1MTkiLCJrdHkiOiJPS1AiLCJ4IjoiWnMxZ2k1S0xpT1VPRHY2cU1fcnh4RHp2NEhLVXNMaC1uLUNycHFQUGRqTSJ9LCJtYWNoaW5lX25hbWUiOiJzdHVkaW8iLCJuYmYiOjE3NzU4NjU2MDAsInBlcnNvbl9rZXkiOnsiY3J2IjoiRWQyNTUxOSIsImt0eSI6Ik9LUCIsIngiOiIwRXF5TW5RcnRLczZFMmk5UmhYazV0QWlTcmNhQVd1dmhTQ2pNc2wzaHpjIn0sInN0YXRlbWVudF90eXBlIjoiYXRyaWIvbWFjaGluZS1zdGF0ZW1lbnQvdjEifQ",
+        "signatures": [
+          {
+            "protected": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoidmFKUHRlZi12UG5HQUlXRTE5cWxNUERZV0dhRVIzemVlSk1fM3IxV083RSIsInR5cCI6ImF0cmliLW1hY2hpbmUtc3RhdGVtZW50K2pzb24ifQ",
+            "signature": "ZJFWyEs2HjRqmMwM8ymg9t0iN8hkk_XN5rX7OU0AKP5w2f6GIS94k5kiCQIaaagYTv5bpL5z2VqofDd8yjZ8BA"
+          },
+          {
+            "protected": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiZ0hhaEJIUXRfNTJfWUxqMzloVzh3U05yQW9rTGIxYzZKZG9PbGdLWVJlayIsInR5cCI6ImF0cmliLW1hY2hpbmUtc3RhdGVtZW50K2pzb24ifQ",
+            "signature": "_EcQYDJsmqcqTyuNKDSNxL8OCOWb6wCexGDuA5UaHcw1Cjd3dluE_ty0D4Y1OSPCTyvAZ2D-kRx0gVJCS-y0CA"
+          }
+        ]
+      }
+    ]
+  },
+  "expected": {
+    "person": {
+      "machine_key": "Zs1gi5KLiOUODv6qM_rxxDzv4HKUsLh-n-CrpqPPdjM",
+      "machine_name": "studio",
+      "machine_statement_hash": "sha256:81140b53fc55f4c6885a400046ea5adc9c7d5ce96b035d1f4ddd5dc1b0b4dcda",
+      "in_window": true,
+      "time_basis": "trusted_verifier_time",
+      "time_trusted": true,
+      "scope_attenuation_ok": null,
+      "machine_revoked": false,
+      "revocation_ordered": null,
+      "revocation_reason": null,
+      "person_key": "0EqyMnQrtKs6E2i9RhXk5tAiSrcaAWuvhSCjMsl3hzc",
+      "person_anchor": "sha256:a3633b5a2e548f20ebb9827b19b7a10bbe185ec15a95118a0bcd1af484c94043",
+      "person_anchored": true,
+      "person_head_hash": "sha256:a3633b5a2e548f20ebb9827b19b7a10bbe185ec15a95118a0bcd1af484c94043",
+      "recovery_key": "IEBA42TBDyvsnB_lAKHNTCR8idZQoB7X6CyrqGeHfCE",
+      "person_rotated": false,
+      "successor_key": null,
+      "person_ambiguous": false,
+      "errors": []
+    }
+  }
+}

@@ -1,0 +1,105 @@
+{
+  "name": "walk-machine-fork",
+  "spec_section": "1.13.7",
+  "family": "walk",
+  "description": "Two different machine statements at the chosen counter are a fork: ambiguous, both listed.",
+  "input": {
+    "genesis_record": null,
+    "certificates": [],
+    "anchors": [
+      "sha256:a3633b5a2e548f20ebb9827b19b7a10bbe185ec15a95118a0bcd1af484c94043"
+    ],
+    "revocations": [],
+    "record_log_index": null,
+    "trusted_time_ms": 1767225720000,
+    "record": {
+      "spec_version": "atrib/1.0",
+      "content_id": "sha256:c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1",
+      "creator_key": "Zs1gi5KLiOUODv6qM_rxxDzv4HKUsLh-n-CrpqPPdjM",
+      "chain_root": "sha256:36a47514d239c7488417d5b8e36182c5efb1cc89d6b07621158c6b6183d8a24d",
+      "event_type": "https://atrib.dev/v1/types/tool_call",
+      "context_id": "d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2",
+      "timestamp": 1767225660000,
+      "tool_name": "search",
+      "signature": "kRDNC9Od3_RahG2O77aPqTHuHnbDf0baFqlb9EgUfc7Eozww8FPtTo7gv6apbDGq0P9LCVxcZfHJAtgnVDuzDg"
+    },
+    "statements": [
+      {
+        "payload": "eyJjb3VudGVyIjowLCJwZXJzb25fa2V5Ijp7ImNydiI6IkVkMjU1MTkiLCJrdHkiOiJPS1AiLCJ4IjoiMEVxeU1uUXJ0S3M2RTJpOVJoWGs1dEFpU3JjYUFXdXZoU0NqTXNsM2h6YyJ9LCJyZWNvdmVyeV9rZXkiOnsiY3J2IjoiRWQyNTUxOSIsImt0eSI6Ik9LUCIsIngiOiJJRUJBNDJUQkR5dnNuQl9sQUtITlRDUjhpZFpRb0I3WDZDeXJxR2VIZkNFIn0sInN0YXRlbWVudF90eXBlIjoiYXRyaWIvcGVyc29uLXN0YXRlbWVudC92MSJ9",
+        "signatures": [
+          {
+            "protected": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoidmFKUHRlZi12UG5HQUlXRTE5cWxNUERZV0dhRVIzemVlSk1fM3IxV083RSIsInR5cCI6ImF0cmliLXBlcnNvbi1zdGF0ZW1lbnQranNvbiJ9",
+            "signature": "LCg_RI0Oq7oggKn49hnMcm7WPbYGlUgxFUwP4ixRzKyhUb7JW0xjJ4Z6IYcK3MZ1h1RfYAmtgPXXpx1x35P4Dw"
+          },
+          {
+            "protected": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiLTE3a3RXNXJjbWxvYXBlckFCQXludUYyOG5ZNzJ1TkFRVEdpWnhjY2xWSSIsInR5cCI6ImF0cmliLXBlcnNvbi1zdGF0ZW1lbnQranNvbiJ9",
+            "signature": "2XAH6QFfovVU8YyWT2Eduu8vZ9qJ2YAq5UkezlEF52s0ayszysX6ztFahZ3uZoTK4JoNQEbqY8GKoCOUWf32BQ"
+          }
+        ]
+      },
+      {
+        "payload": "eyJjb3VudGVyIjo0LCJleHAiOjE3NzUwMDE2MDAsIm1hY2hpbmVfa2V5Ijp7ImNydiI6IkVkMjU1MTkiLCJrdHkiOiJPS1AiLCJ4IjoiWnMxZ2k1S0xpT1VPRHY2cU1fcnh4RHp2NEhLVXNMaC1uLUNycHFQUGRqTSJ9LCJtYWNoaW5lX25hbWUiOiJzdHVkaW8iLCJuYmYiOjE3NjcyMjU2MDAsInBlcnNvbl9rZXkiOnsiY3J2IjoiRWQyNTUxOSIsImt0eSI6Ik9LUCIsIngiOiIwRXF5TW5RcnRLczZFMmk5UmhYazV0QWlTcmNhQVd1dmhTQ2pNc2wzaHpjIn0sInN0YXRlbWVudF90eXBlIjoiYXRyaWIvbWFjaGluZS1zdGF0ZW1lbnQvdjEifQ",
+        "signatures": [
+          {
+            "protected": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoidmFKUHRlZi12UG5HQUlXRTE5cWxNUERZV0dhRVIzemVlSk1fM3IxV083RSIsInR5cCI6ImF0cmliLW1hY2hpbmUtc3RhdGVtZW50K2pzb24ifQ",
+            "signature": "w5czIJBuSKS81ea12DqhkD6onzQ4nfzgoNOQdr3wNGIXgMgtp-vd4yRWylI_bOxbfGgZITrFKrJDoHOx-4EZBw"
+          },
+          {
+            "protected": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiZ0hhaEJIUXRfNTJfWUxqMzloVzh3U05yQW9rTGIxYzZKZG9PbGdLWVJlayIsInR5cCI6ImF0cmliLW1hY2hpbmUtc3RhdGVtZW50K2pzb24ifQ",
+            "signature": "UhpX70o8YZ39roYtwaxZ7feHuv6r79msfErzJ5YdJckXaAaMbpJtPvRu34OXDO8mEHK7xMTiivaiBjN5vrTvAg"
+          }
+        ]
+      },
+      {
+        "payload": "eyJjb3VudGVyIjo0LCJleHAiOjE3NzUwMDE2MDAsIm1hY2hpbmVfa2V5Ijp7ImNydiI6IkVkMjU1MTkiLCJrdHkiOiJPS1AiLCJ4IjoiWnMxZ2k1S0xpT1VPRHY2cU1fcnh4RHp2NEhLVXNMaC1uLUNycHFQUGRqTSJ9LCJtYWNoaW5lX25hbWUiOiJsYXB0b3AiLCJuYmYiOjE3NjcyMjU2MDAsInBlcnNvbl9rZXkiOnsiY3J2IjoiRWQyNTUxOSIsImt0eSI6Ik9LUCIsIngiOiIwRXF5TW5RcnRLczZFMmk5UmhYazV0QWlTcmNhQVd1dmhTQ2pNc2wzaHpjIn0sInN0YXRlbWVudF90eXBlIjoiYXRyaWIvbWFjaGluZS1zdGF0ZW1lbnQvdjEifQ",
+        "signatures": [
+          {
+            "protected": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoidmFKUHRlZi12UG5HQUlXRTE5cWxNUERZV0dhRVIzemVlSk1fM3IxV083RSIsInR5cCI6ImF0cmliLW1hY2hpbmUtc3RhdGVtZW50K2pzb24ifQ",
+            "signature": "i0MbrSL-_l0htBs-ixrmzlyzF1bzn16GQGo0pQOpLwRdTdC3mJv7l5EVvxN0eXFY9OSSAuMb7TVvNv0tfA7bDg"
+          },
+          {
+            "protected": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiZ0hhaEJIUXRfNTJfWUxqMzloVzh3U05yQW9rTGIxYzZKZG9PbGdLWVJlayIsInR5cCI6ImF0cmliLW1hY2hpbmUtc3RhdGVtZW50K2pzb24ifQ",
+            "signature": "KdHZMSc_AJl9rfYcktVDhKiGGtq1geab4R2gnThiu_XH_7iobcj7P5II0Qztk7o7HlZBjkJiDnKwil9-8Z29CQ"
+          }
+        ]
+      }
+    ]
+  },
+  "expected": {
+    "person": {
+      "machine_key": "Zs1gi5KLiOUODv6qM_rxxDzv4HKUsLh-n-CrpqPPdjM",
+      "machine_name": null,
+      "machine_statement_hash": null,
+      "in_window": null,
+      "time_basis": null,
+      "time_trusted": null,
+      "scope_attenuation_ok": null,
+      "machine_revoked": false,
+      "revocation_ordered": null,
+      "revocation_reason": null,
+      "person_key": null,
+      "person_anchor": null,
+      "person_anchored": false,
+      "person_head_hash": null,
+      "recovery_key": null,
+      "person_rotated": false,
+      "successor_key": null,
+      "person_ambiguous": true,
+      "errors": [
+        "machine_statement_fork"
+      ],
+      "candidates": [
+        {
+          "machine_statement_hash": "sha256:40608019da0c77c67c9347164dce2bddad71d17e2a2fb2addd4bdc925d81fbc4",
+          "person_key": "0EqyMnQrtKs6E2i9RhXk5tAiSrcaAWuvhSCjMsl3hzc",
+          "person_anchor": "sha256:a3633b5a2e548f20ebb9827b19b7a10bbe185ec15a95118a0bcd1af484c94043"
+        },
+        {
+          "machine_statement_hash": "sha256:94d8f5a466b1d0db5f03755fd3052c62194ca2645f52ae5593e01363321f5796",
+          "person_key": "0EqyMnQrtKs6E2i9RhXk5tAiSrcaAWuvhSCjMsl3hzc",
+          "person_anchor": "sha256:a3633b5a2e548f20ebb9827b19b7a10bbe185ec15a95118a0bcd1af484c94043"
+        }
+      ]
+    }
+  }
+}

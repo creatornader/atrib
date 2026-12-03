@@ -1,0 +1,28 @@
+{
+  "name": "statement-window-invalid",
+  "spec_section": "1.13.1",
+  "family": "statement",
+  "description": "nbf >= exp makes a machine statement invalid.",
+  "input": {
+    "statement": {
+      "payload": "eyJjb3VudGVyIjoxLCJleHAiOjE3NjczMTIwMDAsIm1hY2hpbmVfa2V5Ijp7ImNydiI6IkVkMjU1MTkiLCJrdHkiOiJPS1AiLCJ4IjoiWnMxZ2k1S0xpT1VPRHY2cU1fcnh4RHp2NEhLVXNMaC1uLUNycHFQUGRqTSJ9LCJtYWNoaW5lX25hbWUiOiJzdHVkaW8iLCJuYmYiOjE3NjczMTIwMDAsInBlcnNvbl9rZXkiOnsiY3J2IjoiRWQyNTUxOSIsImt0eSI6Ik9LUCIsIngiOiIwRXF5TW5RcnRLczZFMmk5UmhYazV0QWlTcmNhQVd1dmhTQ2pNc2wzaHpjIn0sInN0YXRlbWVudF90eXBlIjoiYXRyaWIvbWFjaGluZS1zdGF0ZW1lbnQvdjEifQ",
+      "signatures": [
+        {
+          "protected": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoidmFKUHRlZi12UG5HQUlXRTE5cWxNUERZV0dhRVIzemVlSk1fM3IxV083RSIsInR5cCI6ImF0cmliLW1hY2hpbmUtc3RhdGVtZW50K2pzb24ifQ",
+          "signature": "ro07yz61llB_sECXyUa3xJMOo6o0D4acT5EcIvn63syK7pEOHbBzdsmcx3qJYnGb2TfSSW2QPCYCpX2CD56nDA"
+        },
+        {
+          "protected": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiZ0hhaEJIUXRfNTJfWUxqMzloVzh3U05yQW9rTGIxYzZKZG9PbGdLWVJlayIsInR5cCI6ImF0cmliLW1hY2hpbmUtc3RhdGVtZW50K2pzb24ifQ",
+          "signature": "sgodpiRaOMbUWfAwD3FJj9iQW_08uS0UFM6O6NGRJp8Yl9uHSZQ_znIZBH5FOkFBlvuJV3pJKetaXgrfDyT-Bg"
+        }
+      ]
+    }
+  },
+  "expected": {
+    "payload_utf8": "{\"counter\":1,\"exp\":1767312000,\"machine_key\":{\"crv\":\"Ed25519\",\"kty\":\"OKP\",\"x\":\"Zs1gi5KLiOUODv6qM_rxxDzv4HKUsLh-n-CrpqPPdjM\"},\"machine_name\":\"studio\",\"nbf\":1767312000,\"person_key\":{\"crv\":\"Ed25519\",\"kty\":\"OKP\",\"x\":\"0EqyMnQrtKs6E2i9RhXk5tAiSrcaAWuvhSCjMsl3hzc\"},\"statement_type\":\"atrib/machine-statement/v1\"}",
+    "statement_hash": "sha256:89d6a1521369dff615e89aee32a36f633e8515224521cb732c78777b435207e7",
+    "errors": [
+      "window_invalid"
+    ]
+  }
+}

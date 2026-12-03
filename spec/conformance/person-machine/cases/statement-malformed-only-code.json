@@ -1,0 +1,28 @@
+{
+  "name": "statement-malformed-only-code",
+  "spec_section": "1.13.1",
+  "family": "statement",
+  "description": "A malformed statement reports statement_malformed and no other code, even when its counter type and name would also fail, since its signatures cannot be checked.",
+  "input": {
+    "statement": {
+      "payload": "eyJjb3VudGVyIjoiMyIsImV4cCI6MTc3NTAwMTYwMCwibWFjaGluZV9rZXkiOiJub3QtYS1rZXkiLCJtYWNoaW5lX25hbWUiOiJCQUQiLCJuYmYiOjE3NjcyMjU2MDAsInBlcnNvbl9rZXkiOnsiY3J2IjoiRWQyNTUxOSIsImt0eSI6Ik9LUCIsIngiOiIwRXF5TW5RcnRLczZFMmk5UmhYazV0QWlTcmNhQVd1dmhTQ2pNc2wzaHpjIn0sInNjb3BlIjp7ImV2ZW50X3R5cGVzIjpbImh0dHBzOi8vYXRyaWIuZGV2L3YxL3R5cGVzL3Rvb2xfY2FsbCIsImh0dHBzOi8vYXRyaWIuZGV2L3YxL3R5cGVzL29ic2VydmF0aW9uIl19LCJzdGF0ZW1lbnRfdHlwZSI6ImF0cmliL21hY2hpbmUtc3RhdGVtZW50L3YxIn0",
+      "signatures": [
+        {
+          "protected": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoidmFKUHRlZi12UG5HQUlXRTE5cWxNUERZV0dhRVIzemVlSk1fM3IxV083RSIsInR5cCI6ImF0cmliLW1hY2hpbmUtc3RhdGVtZW50K2pzb24ifQ",
+          "signature": "IS-V03ZILSkEAfDGyGPaIBV6t3RTmWrZp7vucpg9PTYELMNg-8J4ZnBeEx4Y4Siv7JqbCRW_MF8WHnb6gxxKBg"
+        },
+        {
+          "protected": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiZ0hhaEJIUXRfNTJfWUxqMzloVzh3U05yQW9rTGIxYzZKZG9PbGdLWVJlayIsInR5cCI6ImF0cmliLW1hY2hpbmUtc3RhdGVtZW50K2pzb24ifQ",
+          "signature": "6t-3j0Udg-GAp-QZVu-MyIVkOSirxD2rwJV2OU7f71tCkeX4zJGF5yPodm9U88MxRqEEnmngj523yyhr84MuBg"
+        }
+      ]
+    }
+  },
+  "expected": {
+    "payload_utf8": "{\"counter\":\"3\",\"exp\":1775001600,\"machine_key\":\"not-a-key\",\"machine_name\":\"BAD\",\"nbf\":1767225600,\"person_key\":{\"crv\":\"Ed25519\",\"kty\":\"OKP\",\"x\":\"0EqyMnQrtKs6E2i9RhXk5tAiSrcaAWuvhSCjMsl3hzc\"},\"scope\":{\"event_types\":[\"https://atrib.dev/v1/types/tool_call\",\"https://atrib.dev/v1/types/observation\"]},\"statement_type\":\"atrib/machine-statement/v1\"}",
+    "statement_hash": "sha256:50b0aa565a6f8bfccffb4138b504d66465de53249f54d787ed785d8d52f6458a",
+    "errors": [
+      "statement_malformed"
+    ]
+  }
+}

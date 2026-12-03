@@ -30,7 +30,11 @@ import {
   DEFAULT_HTTP_PORT,
   DEFAULT_TOOLS_LIST_TTL_MS,
 } from './http-host.js'
-import { createAtribdHttpProxyRuntime, createAtribdRuntime } from './stdio.js'
+import {
+  createAtribdRuntime,
+  startAtribdHttpProxyRuntime,
+  DEFAULT_CONNECT_RETRY_MS,
+} from './stdio.js'
 import { DEFAULT_TOOL_TIMEOUT_MS } from './backend.js'
 import {
   createWriteIdempotencyStore as openIdempotencyStore,
@@ -124,8 +128,13 @@ export {
 export {
   createAtribdRuntime,
   createAtribdHttpProxyRuntime,
+  startAtribdHttpProxyRuntime,
+  isUpstreamConnectionError,
+  DEFAULT_CONNECT_RETRY_MS,
   type AtribdRuntime,
   type AtribdRuntimeOptions,
+  type AtribdHttpProxyOptions,
+  type AtribdHttpProxyStart,
 } from './stdio.js'
 
 type TransportMode = 'stdio' | 'streamable-http' | 'stdio-http-proxy'
@@ -139,6 +148,7 @@ interface CliOptions {
   json: boolean
   toolTimeoutMs: number
   toolsListTtlMs: number
+  connectRetryMs: number
   ambientContext: boolean
   help: boolean
 }
@@ -190,6 +200,19 @@ function parseOptionalPositiveInt(raw: string | undefined, name: string): number
   return parsePositiveInt(raw, name)
 }
 
+function parseNonNegativeInt(raw: string, name: string): number {
+  const n = Number(raw)
+  if (raw.trim() === '' || !Number.isInteger(n) || n < 0) {
+    throw new Error(`${name} must be a non-negative integer`)
+  }
+  return n
+}
+
+function parseOptionalNonNegativeInt(raw: string | undefined, name: string): number | undefined {
+  if (raw === undefined || raw === '') return undefined
+  return parseNonNegativeInt(raw, name)
+}
+
 function normalizeHttpEndpoint(raw: string, flag: string): string {
   try {
     const url = new URL(raw)
@@ -228,6 +251,11 @@ export function parseCliOptions(argv: readonly string[]): CliOptions {
     toolsListTtlMs:
       parseOptionalPositiveInt(envString('ATRIBD_TOOLS_LIST_TTL_MS'), 'ATRIBD_TOOLS_LIST_TTL_MS') ??
       DEFAULT_TOOLS_LIST_TTL_MS,
+    connectRetryMs:
+      parseOptionalNonNegativeInt(
+        envString('ATRIBD_CONNECT_RETRY_MS'),
+        'ATRIBD_CONNECT_RETRY_MS',
+      ) ?? DEFAULT_CONNECT_RETRY_MS,
     ambientContext: envFlag('ATRIBD_AMBIENT_CONTEXT'),
     help: false,
   }
@@ -271,6 +299,11 @@ export function parseCliOptions(argv: readonly string[]): CliOptions {
         requireArg(argv, ++i, '--tools-list-ttl-ms'),
         '--tools-list-ttl-ms',
       )
+    } else if (arg === '--connect-retry-ms') {
+      options.connectRetryMs = parseNonNegativeInt(
+        requireArg(argv, ++i, '--connect-retry-ms'),
+        '--connect-retry-ms',
+      )
     } else if (arg === '--ambient-context') {
       options.ambientContext = true
     } else if (arg === '--session-idle-ms') {
@@ -297,6 +330,9 @@ Options:
   --http                         Alias for --transport streamable-http.
   --transport <mode>             stdio, streamable-http, or stdio-http-proxy. Defaults to stdio.
   --endpoint <url>               HTTP MCP endpoint for stdio-http-proxy mode.
+  --connect-retry-ms <ms>        stdio-http-proxy only: keep retrying the first connection to
+                                 the endpoint while it refuses or resets connections.
+                                 Defaults to 30000. 0 disables retry.
   --host <host>                  HTTP bind host. Defaults to 127.0.0.1.
   --port <port>                  HTTP bind port. Defaults to 8796. Use 0 for ephemeral.
   --path <path>                  HTTP MCP path. Defaults to /mcp.
@@ -392,21 +428,63 @@ async function main(): Promise<void> {
     return
   }
 
-  const runtime =
-    options.transport === 'stdio-http-proxy'
-      ? await createAtribdHttpProxyRuntime(options.endpoint, {
-          toolTimeoutMs: options.toolTimeoutMs,
-        })
-      : await createAtribdRuntime({
-          toolTimeoutMs: options.toolTimeoutMs,
-          toolsListTtlMs: options.toolsListTtlMs,
-        })
+  if (options.transport === 'stdio-http-proxy') {
+    // Serve stdio before the upstream connects. The proxy answers the
+    // client's initialize itself and holds tools/list and tools/call until
+    // the daemon is reachable, so a client spawned before the daemon neither
+    // times out on initialize nor loses a request. If the retry budget runs
+    // out, held requests get their error responses and the proxy exits 1.
+    const proxy = startAtribdHttpProxyRuntime(options.endpoint, {
+      toolTimeoutMs: options.toolTimeoutMs,
+      connectRetryMs: options.connectRetryMs,
+    })
+    const stdio = serveStdio(() => proxy.server)
+    let shuttingDown = false
+    const closeProxy = async () => {
+      shuttingDown = true
+      await proxy.close()
+    }
+    registerStdioShutdown(stdio, closeProxy)
+    // A client that goes away while the proxy is still retrying ends the
+    // retry instead of leaving the proxy running out its budget.
+    const onClientGone = () => {
+      void Promise.allSettled([stdio.close(), closeProxy()])
+    }
+    process.stdin.once('end', onClientGone)
+    process.stdin.once('close', onClientGone)
+    try {
+      await proxy.ready
+    } catch (error) {
+      if (shuttingDown) return
+      // The held tools/list and tools/call handlers reject with this same
+      // error. Give them a turn to write their JSON-RPC error responses, and
+      // let stdout drain by setting the exit code instead of calling exit.
+      await new Promise((resolveTurn) => setImmediate(resolveTurn))
+      writeFatal(error)
+      process.exitCode = 1
+      await Promise.allSettled([stdio.close(), proxy.close()])
+    }
+    return
+  }
+
+  const runtime = await createAtribdRuntime({
+    toolTimeoutMs: options.toolTimeoutMs,
+    toolsListTtlMs: options.toolsListTtlMs,
+  })
   const stdio = serveStdio(() => runtime.server)
+  registerStdioShutdown(stdio, runtime.close)
+}
+
+function registerStdioShutdown(
+  stdio: { close(): Promise<void> },
+  closeRuntime: () => Promise<void>,
+): void {
   const shutdown = async () => {
     try {
-      await Promise.allSettled([stdio.close(), runtime.close()])
+      await Promise.allSettled([stdio.close(), closeRuntime()])
     } finally {
-      process.exit(0)
+      // Keep a failure exit code already set by the proxy's give-up path.
+      process.exit(process.exitCode ?? 0)
     }
   }
   process.once('SIGINT', shutdown)
@@ -416,11 +494,13 @@ async function main(): Promise<void> {
   })
 }
 
+function writeFatal(e: unknown): void {
+  process.stderr.write(`atribd: fatal ${e instanceof Error ? (e.stack ?? e.message) : String(e)}\n`)
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   main().catch((e) => {
-    process.stderr.write(
-      `atribd: fatal ${e instanceof Error ? (e.stack ?? e.message) : String(e)}\n`,
-    )
+    writeFatal(e)
     process.exit(1)
   })
 }

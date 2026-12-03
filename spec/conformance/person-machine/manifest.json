@@ -1,0 +1,349 @@
+{
+  "spec_section": "1.13",
+  "spec_title": "Person and machine statements",
+  "decision_link": "D193, D194",
+  "generated_at": 1767225600000,
+  "generator": "packages/log-dev/scripts/generate-conformance-person-machine.ts",
+  "cases": [
+    {
+      "file": "cases/statement-genesis.json",
+      "name": "statement-genesis"
+    },
+    {
+      "file": "cases/statement-machine.json",
+      "name": "statement-machine"
+    },
+    {
+      "file": "cases/statement-machine-signature-wrong-key.json",
+      "name": "statement-machine-signature-wrong-key"
+    },
+    {
+      "file": "cases/statement-machine-kid-wrong.json",
+      "name": "statement-machine-kid-wrong"
+    },
+    {
+      "file": "cases/statement-unknown-field.json",
+      "name": "statement-unknown-field"
+    },
+    {
+      "file": "cases/statement-genesis-counter-nonzero.json",
+      "name": "statement-genesis-counter-nonzero"
+    },
+    {
+      "file": "cases/statement-machine-name-invalid.json",
+      "name": "statement-machine-name-invalid"
+    },
+    {
+      "file": "cases/statement-window-invalid.json",
+      "name": "statement-window-invalid"
+    },
+    {
+      "file": "cases/statement-type-unknown.json",
+      "name": "statement-type-unknown"
+    },
+    {
+      "file": "cases/statement-rotation-self.json",
+      "name": "statement-rotation-self"
+    },
+    {
+      "file": "cases/statement-malformed-key.json",
+      "name": "statement-malformed-key"
+    },
+    {
+      "file": "cases/statement-malformed-only-code.json",
+      "name": "statement-malformed-only-code"
+    },
+    {
+      "file": "cases/statement-type-prototype-name.json",
+      "name": "statement-type-prototype-name"
+    },
+    {
+      "file": "cases/statement-key-noncanonical.json",
+      "name": "statement-key-noncanonical"
+    },
+    {
+      "file": "cases/statement-counter-wrong-type.json",
+      "name": "statement-counter-wrong-type"
+    },
+    {
+      "file": "cases/statement-jwk-private-member.json",
+      "name": "statement-jwk-private-member"
+    },
+    {
+      "file": "cases/statement-envelope-extra-member.json",
+      "name": "statement-envelope-extra-member"
+    },
+    {
+      "file": "cases/statement-entry-unprotected-header.json",
+      "name": "statement-entry-unprotected-header"
+    },
+    {
+      "file": "cases/statement-alg-eddsa.json",
+      "name": "statement-alg-eddsa"
+    },
+    {
+      "file": "cases/statement-header-not-jcs.json",
+      "name": "statement-header-not-jcs"
+    },
+    {
+      "file": "cases/statement-header-duplicate-member.json",
+      "name": "statement-header-duplicate-member"
+    },
+    {
+      "file": "cases/statement-header-extra-parameter.json",
+      "name": "statement-header-extra-parameter"
+    },
+    {
+      "file": "cases/statement-typ-mismatch.json",
+      "name": "statement-typ-mismatch"
+    },
+    {
+      "file": "cases/statement-payload-not-jcs.json",
+      "name": "statement-payload-not-jcs"
+    },
+    {
+      "file": "cases/statement-signature-count.json",
+      "name": "statement-signature-count"
+    },
+    {
+      "file": "cases/statement-hash-ignores-signatures.json",
+      "name": "statement-hash-ignores-signatures"
+    },
+    {
+      "file": "cases/walk-valid-depth1.json",
+      "name": "walk-valid-depth1"
+    },
+    {
+      "file": "cases/walk-valid-depth0.json",
+      "name": "walk-valid-depth0"
+    },
+    {
+      "file": "cases/walk-scope-not-within.json",
+      "name": "walk-scope-not-within"
+    },
+    {
+      "file": "cases/walk-unanchored.json",
+      "name": "walk-unanchored"
+    },
+    {
+      "file": "cases/walk-no-statement.json",
+      "name": "walk-no-statement"
+    },
+    {
+      "file": "cases/walk-thief-genesis-anchored.json",
+      "name": "walk-thief-genesis-anchored"
+    },
+    {
+      "file": "cases/walk-thief-genesis-unanchored.json",
+      "name": "walk-thief-genesis-unanchored"
+    },
+    {
+      "file": "cases/walk-rotation-resigned.json",
+      "name": "walk-rotation-resigned"
+    },
+    {
+      "file": "cases/walk-rotation-not-resigned.json",
+      "name": "walk-rotation-not-resigned"
+    },
+    {
+      "file": "cases/walk-rotation-high-counter-thief.json",
+      "name": "walk-rotation-high-counter-thief"
+    },
+    {
+      "file": "cases/walk-recovery-replace-refused.json",
+      "name": "walk-recovery-replace-refused"
+    },
+    {
+      "file": "cases/walk-chain-key-reused.json",
+      "name": "walk-chain-key-reused"
+    },
+    {
+      "file": "cases/walk-chain-forked.json",
+      "name": "walk-chain-forked"
+    },
+    {
+      "file": "cases/walk-machine-fork.json",
+      "name": "walk-machine-fork"
+    },
+    {
+      "file": "cases/walk-unchained-ignored-when-anchored.json",
+      "name": "walk-unchained-ignored-when-anchored"
+    },
+    {
+      "file": "cases/walk-unchained-ambiguous-when-unanchored.json",
+      "name": "walk-unchained-ambiguous-when-unanchored"
+    },
+    {
+      "file": "cases/walk-anchor-not-resolved.json",
+      "name": "walk-anchor-not-resolved"
+    },
+    {
+      "file": "cases/walk-in-force-shortening.json",
+      "name": "walk-in-force-shortening"
+    },
+    {
+      "file": "cases/walk-in-force-renewal.json",
+      "name": "walk-in-force-renewal"
+    },
+    {
+      "file": "cases/walk-untrusted-time-highest-counter.json",
+      "name": "walk-untrusted-time-highest-counter"
+    },
+    {
+      "file": "cases/walk-revoked-offlog.json",
+      "name": "walk-revoked-offlog"
+    },
+    {
+      "file": "cases/walk-offlog-revocation-invalid.json",
+      "name": "walk-offlog-revocation-invalid"
+    },
+    {
+      "file": "cases/walk-revoked-log-before.json",
+      "name": "walk-revoked-log-before"
+    },
+    {
+      "file": "cases/walk-revoked-log-after.json",
+      "name": "walk-revoked-log-after"
+    },
+    {
+      "file": "cases/walk-revoked-log-unordered.json",
+      "name": "walk-revoked-log-unordered"
+    },
+    {
+      "file": "cases/walk-revocation-unresolved.json",
+      "name": "walk-revocation-unresolved"
+    },
+    {
+      "file": "cases/walk-duplicate-statements.json",
+      "name": "walk-duplicate-statements"
+    },
+    {
+      "file": "cases/walk-junk-prototype-type.json",
+      "name": "walk-junk-prototype-type"
+    },
+    {
+      "file": "cases/walk-invalid-copy-does-not-hide.json",
+      "name": "walk-invalid-copy-does-not-hide"
+    },
+    {
+      "file": "cases/walk-link-multiple-errors.json",
+      "name": "walk-link-multiple-errors"
+    },
+    {
+      "file": "cases/walk-rotation-broken-copy-does-not-hide.json",
+      "name": "walk-rotation-broken-copy-does-not-hide"
+    },
+    {
+      "file": "cases/walk-rotation-broken-copy-thief.json",
+      "name": "walk-rotation-broken-copy-thief"
+    },
+    {
+      "file": "cases/walk-person-link-broken-copy-does-not-hide.json",
+      "name": "walk-person-link-broken-copy-does-not-hide"
+    },
+    {
+      "file": "cases/walk-jwk-extra-member-names-nothing.json",
+      "name": "walk-jwk-extra-member-names-nothing"
+    },
+    {
+      "file": "cases/walk-bare-key-not-statement.json",
+      "name": "walk-bare-key-not-statement"
+    },
+    {
+      "file": "cases/walk-window-ends-at-exp.json",
+      "name": "walk-window-ends-at-exp"
+    },
+    {
+      "file": "cases/walk-all-copies-invalid.json",
+      "name": "walk-all-copies-invalid"
+    },
+    {
+      "file": "cases/walk-chain-link-invalid.json",
+      "name": "walk-chain-link-invalid"
+    },
+    {
+      "file": "cases/walk-contested-anchored.json",
+      "name": "walk-contested-anchored"
+    },
+    {
+      "file": "cases/walk-rotated-multigroup-ambiguous.json",
+      "name": "walk-rotated-multigroup-ambiguous"
+    },
+    {
+      "file": "cases/walk-unrelated-fork-out-of-scope.json",
+      "name": "walk-unrelated-fork-out-of-scope"
+    },
+    {
+      "file": "cases/walk-offlog-beats-log-after.json",
+      "name": "walk-offlog-beats-log-after"
+    },
+    {
+      "file": "cases/walk-offlog-revocation-retired-key.json",
+      "name": "walk-offlog-revocation-retired-key"
+    },
+    {
+      "file": "cases/walk-record-index-invalid.json",
+      "name": "walk-record-index-invalid"
+    },
+    {
+      "file": "cases/walk-revocation-unresolved-no-index.json",
+      "name": "walk-revocation-unresolved-no-index"
+    },
+    {
+      "file": "cases/walk-invalid-trusted-time.json",
+      "name": "walk-invalid-trusted-time"
+    },
+    {
+      "file": "cases/walk-delegation-ambiguous.json",
+      "name": "walk-delegation-ambiguous"
+    },
+    {
+      "file": "cases/walk-scope-certificate-unscoped.json",
+      "name": "walk-scope-certificate-unscoped"
+    },
+    {
+      "file": "cases/rule4-authorized.json",
+      "name": "rule4-authorized"
+    },
+    {
+      "file": "cases/rule4-stranger-unresolvable.json",
+      "name": "rule4-stranger-unresolvable"
+    },
+    {
+      "file": "cases/rule4-unresolved-with-standing.json",
+      "name": "rule4-unresolved-with-standing"
+    },
+    {
+      "file": "cases/rule4-rotation-reason-refused.json",
+      "name": "rule4-rotation-reason-refused"
+    },
+    {
+      "file": "cases/rule4-both-fields-malformed.json",
+      "name": "rule4-both-fields-malformed"
+    },
+    {
+      "file": "cases/rule4-both-fields-nonstring-malformed.json",
+      "name": "rule4-both-fields-nonstring-malformed"
+    },
+    {
+      "file": "cases/rule4-wrong-person.json",
+      "name": "rule4-wrong-person"
+    },
+    {
+      "file": "cases/join-code.json",
+      "name": "join-code"
+    }
+  ],
+  "keys": {
+    "person": "0EqyMnQrtKs6E2i9RhXk5tAiSrcaAWuvhSCjMsl3hzc",
+    "recovery": "IEBA42TBDyvsnB_lAKHNTCR8idZQoB7X6CyrqGeHfCE",
+    "machine": "Zs1gi5KLiOUODv6qM_rxxDzv4HKUsLh-n-CrpqPPdjM",
+    "run": "IIKL9cW9ystoSGMzbCAvtVmdpIvlWWYVdCFwcFvsqfc",
+    "person2": "1UIH2hlJd9z0atv-wrwudbUtWopCGE_t_cAAJPDj6No",
+    "recovery2": "URw0oaLLUh3xa7JGuN6OeZfOI1x-drIqPXUDokgZ3Yo",
+    "thief": "Md6-VdN8cidosTcTHKpghwgLLgtguUvXhdFFdc-kmLw",
+    "thief_recovery": "U0cJYlWKbgg5AirmXGsnI7MncuXAxfR3bLjmo-ELovM",
+    "stranger": "ZMMIFf8m1cSv-OESdKOO1t0FUwSdpMEDcqlXW3p3aQk"
+  },
+  "note": "Four families: statement payload, hash and validity, with each statement a General JWS JSON Serialization object (family \"statement\"); the §1.13.7 person walk (family \"walk\"); §1.9.2 rule 4 revoker authorization (family \"revoker\"); the §1.13.6 join code (family \"join\"). Walk inputs map to evaluatePerson(record, genesis_record, certificates, statements, { anchors, revocations, recordLogIndex, trustedTimeMs }); a null anchors, record_log_index or trusted_time_ms means the input is absent."
+}

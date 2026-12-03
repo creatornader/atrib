@@ -639,6 +639,68 @@ The local AP2 / VI evidence corpus lives under `packages/agent/test/fixtures/ap2
 
 The same evidence bundle can be passed to `verifyRecord(record, { ap2ViEvidence, ap2ViEvidenceOptions })` for transaction records or to `verifier.verify(doc, { ap2ViEvidence, ap2ViEvidenceOptions })` for settlement recommendation verification. Both APIs attach the result as `ap2_vi_evidence`; neither API fetches AP2 / VI material on its own.
 
+### `evaluatePerson(record, genesis, certificates, statements, options): Promise<PersonOutcome | null>`
+
+The [§1.13.7 person walk](https://github.com/creatornader/atrib/blob/main/atrib-spec.md#1137-person-walk) ([D193](https://github.com/creatornader/atrib/blob/main/DECISIONS.md#d193-person-and-machine-statements-name-the-key-behind-a-delegation-principal), [D194](https://github.com/creatornader/atrib/blob/main/DECISIONS.md#d194-identity-statements-are-jws-objects-with-jwk-keys)). It runs the [§1.11.4](https://github.com/creatornader/atrib/blob/main/atrib-spec.md#1114-verifier-walk) certificate walk first. It then resolves the principal, a machine key, to the person who certified it, through machine statements and the person chain those statements name. `statements` holds person statements, person rotations, machine statements and off-log machine revocations, in any order and with duplicates allowed.
+
+```ts
+// Resolve the key_revocation records first; rule 4 records resolve against the statements.
+const resolved = await resolveDelegationRevocations(revocationEvidence, certificates, {
+  statements,
+})
+const revocations = [
+  ...resolved.accepted.map(({ log_index, revoked_key, revocation_reason }) => ({
+    log_index,
+    revoked_key,
+    revocation_reason,
+    status: 'accepted' as const,
+  })),
+  ...resolved.unresolved.map((r) => ({ ...r, status: 'unresolved' as const })),
+]
+const person = await evaluatePerson(record, genesis, certificates, statements, {
+  anchors: [pinnedAnchorHash], // genesis person statement hashes the caller trusts
+  revocations,
+  recordLogIndex,
+  trustedTimeMs: Date.now(),
+})
+```
+
+The result is `null` when the certificate walk is ambiguous, when the record has no string `creator_key`, or when no object in `statements` has claims whose `machine_key` is a JWK with exactly `crv`, `kty` and `x`, and the principal as its `x`. Otherwise it carries:
+
+- the machine's name and statement hash, window, scope and revocation state;
+- the person key, its anchor and whether that anchor is trusted;
+- the person chain's head and current recovery key;
+- whether the key was rotated, and to which successor;
+- `person_ambiguous`, with `candidates` when rival statements disagree;
+- `errors` as typed codes.
+
+It is offline and deterministic, and never throws on malformed input. Call it directly: `verifyRecord()` does not produce a `person` block. It never changes record validity. `resolveDelegationRevocations` checks each `key_revocation` record and applies [§1.9.2](https://github.com/creatornader/atrib/blob/main/atrib-spec.md#192-signing-rules) rule 4 against the `statements` it is given, as does `evaluateRevokerAuthorization`. It does not handle rule 2 (emergency key) records, so a caller that accepts those adds them to `revocations` itself. `verifyRecord()`'s `delegationRevocations` path takes no statements, so it rejects every rule 4 record.
+
+Statements are JWS objects in the General JWS JSON Serialization, with Ed25519 JWK keys and one signature entry per signer ([§1.13.1](https://github.com/creatornader/atrib/blob/main/atrib-spec.md#1131-common-rules), [D194](https://github.com/creatornader/atrib/blob/main/DECISIONS.md#d194-identity-statements-are-jws-objects-with-jwk-keys)), so any JOSE library can check their signatures. A JOSE library can also sign one if each protected header comes out as the JCS form of `alg`, `kid` and `typ`: with `jose`, pass those members in that order. The walk reads and reports keys by the JWK's `x`, the same string records carry.
+
+```ts
+const statement = await signStatement(
+  {
+    counter: 1,
+    exp: 1_800_000_000, // NumericDate seconds
+    machine_key: ed25519Jwk(machineX),
+    machine_name: 'laptop',
+    person_key: ed25519Jwk(personX),
+    statement_type: MACHINE_STATEMENT_TYPE,
+  },
+  [personSeed, machineSeed], // signer seeds in role order
+)
+```
+
+The statement helpers are:
+
+- `signStatement`, `statementHash`, `statementErrors` and `statementView`;
+- `ed25519Jwk` and `jwkThumbprint`;
+- the four `*_TYPE` constants, `STATEMENT_TYP` and `STATEMENT_ALG`;
+- `scopeWithin`.
+
+The join code ([§1.13.6](https://github.com/creatornader/atrib/blob/main/atrib-spec.md#1136-join-code)) uses `joinCommitment`, `joinCode`, `normalizeJoinCode` and `machineStatementMatchesJoin`. The `spec/conformance/person-machine/` corpus exercises `statementHash`, `statementErrors`, the walk (and through it `statementView` and `scopeWithin`) and the first three join helpers. `test/person-machine-jose.test.ts` checks every corpus statement `statementErrors` accepts, of all four types, and one `signStatement` output with the `jose` library, and checks that `statementErrors` accepts a statement `jose` signs. No test covers `machineStatementMatchesJoin`.
+
 ### `calculate(options): Promise<RecommendationDocument>`
 
 Post-hoc calculation when no agent SDK was present. Always returns a fully-shaped document, unsigned with a warning if the merchant key is missing.

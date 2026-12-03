@@ -9738,8 +9738,7 @@ The current process boundary provides:
 4. independent failure and resource-pressure domains; and
 5. no caller-controlled profile selector to authenticate or misroute.
 
-**Evidence.** The three installed LaunchAgents differ on ports 8795, 8792, and
-8796. They set profile-specific `ATRIB_AGENT`, `ATRIB_MIRROR_FILE`,
+**Evidence.** The three installed LaunchAgents differ on ports 8795, 8792, and 8796. They set profile-specific `ATRIB_AGENT`, `ATRIB_MIRROR_FILE`,
 `ATRIB_AUTOCHAIN_SOURCE`, and `ATRIB_LOCAL_SUBSTRATE_ENDPOINT` values. atribd
 does not implement authenticated per-request selection for that complete
 resource set or a scheduler that prevents one profile from starving another.
@@ -10238,6 +10237,223 @@ returns every signed copy.
 
 ---
 
+## D193: Person and machine statements name the key behind a delegation principal
+
+**Date:** 2026-12-02
+
+**Status:** Accepted
+
+**Extends:** [D140](#d140-delegation-certificates-principal-keys-certify-ephemeral-run-keys), [D033](#d033-key-rotation-and-revocation).
+
+**Context.** A [§1.11](atrib-spec.md#111-delegation-certificates) delegation
+certificate lets one principal key certify short-lived run keys. A person who
+works across several machines needs a further step: one key that stands for the
+person, a key per machine that the person vouches for, and run keys under each
+machine. [§1.11](atrib-spec.md#111-delegation-certificates) allows depth 1 only.
+If the person certified each machine key with
+[§1.11](atrib-spec.md#111-delegation-certificates), the machine key could not
+certify run keys, and every session would need the person's key, which usually
+sits behind a human check such as Touch ID. Hosts also need a name for each
+machine that is signed by the person rather than chosen by whoever joins, a way
+to revoke one machine without touching the others, and a way to rotate the
+person key that someone holding only a stolen copy of it cannot forge.
+
+**Decision.** Add [§1.13](atrib-spec.md#113-person-and-machine-statements): four
+signed statement types with their own `statement_type` discriminators, a person
+walk, and a join code.
+
+1. A **machine statement** is signed by the person key and co-signed by the
+   machine key, and names the machine key, its name, an expiry, a counter and an
+   optional [§6.7.1](atrib-spec.md#671-identity-claim-extension) scope. It is
+   not a delegation certificate: it delegates no
+   [§1.11](atrib-spec.md#111-delegation-certificates) authority and does not
+   count toward the depth limit. The machine key remains a depth-0 principal for
+   the [§1.11](atrib-spec.md#111-delegation-certificates) walk, and the
+   [§1.13.7](atrib-spec.md#1137-person-walk) person walk resolves it to a person
+   after that walk.
+2. A **person statement** names the person's recovery key and links to the
+   statement before it by hash. A genesis statement starts the chain, and a
+   verifier trusts a person through the genesis hash, the **anchor**, which
+   fixes the first recovery key as well as the person key. Every later link
+   carries a co-signature from the recovery key in force before it. A **person
+   rotation** is such a link that also carries signatures from the successor key
+   and the successor's recovery key. A holder of the person key alone can
+   therefore neither replace the recovery key nor rotate to a key of their
+   choosing.
+3. A rotation retires every statement the old key signed, whatever its counter,
+   so the person re-signs the machines they keep.
+4. A **machine revocation** is an off-log statement, or a `key_revocation`
+   record under a new [§1.9.2](atrib-spec.md#192-signing-rules) signing rule 4
+   with a `machine_statement_hash` field. Only the log record orders against
+   records, per [D173](#d173-revocation-order-is-log-order-never-signer-time);
+   an off-log revocation leaves a past record's standing unverifiable rather
+   than revoked.
+5. Counters order statements for one person key and one machine key; two
+   different statements at one counter are a fork and resolve to neither.
+6. A **join code** (commit, then the holder's nonce, then reveal) binds a
+   joining machine's request, including the person key it expects, to a 40-bit
+   code the person types into the holder, so a relay gets one guess per join and
+   cannot steer the join to another person's holder.
+
+**Alternatives considered.**
+
+- _Raise the [§1.11](atrib-spec.md#111-delegation-certificates) depth limit to 2._ Rejected. Chains of delegation certificates would attenuate authority
+  through every link and need their own cascade and ambiguity rules for every
+  [§1.11](atrib-spec.md#111-delegation-certificates) consumer. A machine
+  statement binds a name and owner and only limits what the machine may certify,
+  which is a narrower claim.
+- _Have the person key sign every run key._ Rejected. Every session would need
+  the person's human check, and the person key would sign at session cadence.
+- _Have the machine key sign records directly._ Rejected. Two sessions on one
+  machine would share a signing key, which breaks receipts that require an
+  acknowledgement to come from a different key than the request.
+- _Let an approval key, or the person key alone, co-sign rotations._ Rejected.
+  Synced passkeys are usable on the machine that holds the person key, and a
+  stolen machine may hold the person key itself; only a secret kept apart from
+  that machine stops a rival rotation.
+- _Order the person's statements by counter alone, and trust the person key
+  alone._ Rejected. The signer picks counters, so a thief could sign a new
+  genesis with a recovery key of their own, or a machine statement at a counter
+  no rotation reaches. Hash links from a trusted anchor, and retiring by key at
+  rotation, close both.
+- _A machine statement signed by the person alone._ Rejected. Machine keys are
+  public in every certificate, so anyone could claim another person's machine,
+  make the walk ambiguous, or publish a revocation for it.
+- _A short code derived from the key alone._ Rejected. A party relaying the join
+  sees the request and can generate keys until one gives the same short code.
+
+**Consequences.**
+
+- No record field, log entry, graph edge or calculation input changes, except
+  the OPTIONAL `machine_statement_hash` on `key_revocation` records, which sorts
+  after `emergency_signed_by` in JCS order.
+- The person walk is a signal: it never changes record validity.
+- A rotation means re-signing every machine the person keeps, which the holder
+  does in the same flow.
+- A rotation needs the retiring person key. A person who loses it restores it
+  from a backup or starts a new genesis, and verifiers pin the new anchor; the
+  recovery key alone cannot rotate, so a stolen recovery code alone takes
+  nothing over.
+- Two links on one statement fork the chain for good, so holders extend one at a
+  time from the head they know; the only recovery is a new anchor.
+- Approval keys, revocation and freeze statements they sign, and the local
+  interface that asks a person-key holder for a statement are follow-up work in
+  a later revision of
+  [§1.13](atrib-spec.md#113-person-and-machine-statements).
+- A person-signed `key_revocation` publishes the link between the person key and
+  the machine key. Hosts that keep machines unlinkable in public use the off-log
+  carrier.
+- A thief holding a person key can revoke the machines it certified. Revocation
+  only takes away, and each such machine joins again with a new key.
+
+**Cross-references.**
+
+- [§1.9](atrib-spec.md#19-key-rotation-and-revocation), key rotation and
+  revocation.
+- [§1.11](atrib-spec.md#111-delegation-certificates), delegation certificates.
+- [§6.7](atrib-spec.md#67-capability-declarations), capability envelopes.
+- [D190](#d190-a-local-signer-socket-is-a-final-key-source), the local signer
+  socket a person-key holder will extend.
+
+---
+
+## D194: Identity statements are JWS objects with JWK keys
+
+**Date:** 2026-12-02
+
+**Status:** Accepted
+
+**Amends:** [D193](#d193-person-and-machine-statements-name-the-key-behind-a-delegation-principal).
+
+**Context.** [D193](#d193-person-and-machine-statements-name-the-key-behind-a-delegation-principal)
+defined the four [§1.13](atrib-spec.md#113-person-and-machine-statements)
+statements as JCS objects carrying their own signature fields, with keys as bare
+base64url strings and times in Unix milliseconds. Each piece of that has a
+published standard. A JWS ([RFC 7515](https://www.rfc-editor.org/rfc/rfc7515))
+in the General JWS JSON Serialization carries several signatures over one
+payload, which is what a co-signed statement is. Keys have JWK
+([RFC 7517](https://www.rfc-editor.org/rfc/rfc7517),
+[RFC 8037](https://www.rfc-editor.org/rfc/rfc8037)) and key IDs RFC 7638
+thumbprints. The JOSE `Ed25519` algorithm name is fully specified by
+[RFC 9864](https://www.rfc-editor.org/rfc/rfc9864.html). Approval keys, which
+follow in a later revision, are P-256 keys that JOSE already names. Nothing
+outside this repository has issued a statement yet, so the change costs one
+revision now and nothing later.
+
+**Decision.** Every [§1.13](atrib-spec.md#113-person-and-machine-statements)
+statement is a JWS in the General JWS JSON Serialization.
+
+1. The payload is the base64url of the JCS form of the claims. Payload bytes
+   that are not the JCS form of the object they decode to are malformed, so
+   one set of claims has one payload.
+2. Keys in the claims are Ed25519 JWKs with exactly `crv`, `kty` and `x`. A
+   key's `x` is its [§1.4.1](atrib-spec.md#141-key-format) form, which records
+   and certificates carry, and keys are compared and reported by `x`.
+3. Each signer has one entry, in a fixed role order per statement type. Its
+   protected header has exactly `alg: "Ed25519"`, `kid` (the signer's RFC 7638
+   thumbprint) and `typ` (one value per statement type). The header bytes are
+   the JCS form of those members, so a header that names a member twice is
+   malformed rather than left to the parser. No header parameter is unprotected.
+4. `statement_type` stays in the claims as well as in `typ`, so the type is
+   inside the hashed and signed payload.
+5. Windows use the registered JWT claim names `nbf` and `exp` in integer
+   NumericDate seconds, with `exp` exclusive as in RFC 7519. The statements are
+   not JWTs, which RFC 7519 limits to the compact serialization.
+6. The statement hash is SHA-256 over the payload bytes. Copies of one
+   statement with different signature entries share a hash, and are one
+   statement, valid iff one copy is valid. Verifiers check each copy before
+   merging and keep every copy valid on its own. The walk's recovery-entry
+   check passes if any kept copy passes it, so a broken copy never hides a
+   valid one. A statement with no valid copy reports the union of its copies'
+   codes, so the result does not depend on their order.
+7. The profile is stricter than RFC 7515 in two places: members RFC 7515 says
+   to ignore are malformed, and `typ` is an exact string rather than a
+   case-insensitive media type. Every verifier then reaches the same verdict on
+   the same bytes.
+
+The walk, the chain rules, the revocation table and the join code's steps keep
+their meaning. The join request carries its keys as JWKs and its window as `nbf`
+and `exp`.
+
+**Alternatives considered.**
+
+- _Keep the [D193](#d193-person-and-machine-statements-name-the-key-behind-a-delegation-principal) format._ Rejected. It made every implementer write a
+  signature envelope that JOSE libraries already ship, and it would have left
+  the P-256 approval keys of the next revision with a second ad hoc format.
+- _JWTs in the compact serialization._ Rejected. A compact JWS carries one
+  signature, and every statement but a revocation needs two or four.
+- _COSE_Sign
+  ([RFC 9052](https://www.rfc-editor.org/rfc/rfc9052))._ Rejected for now. It
+  fits the same model, but the protocol is JSON and JCS throughout, and
+  `@atrib/verify` already uses a JOSE library
+  ([D090](#d090-ap2-receipt-jwt-verification-uses-jose-in-atribverify)).
+- _Hash the whole signed object, as [D193](#d193-person-and-machine-statements-name-the-key-behind-a-delegation-principal) did._ Rejected. The protected
+  header bytes are chosen by the signer, and P-256 signatures are not
+  deterministic, so one statement would get many hashes and a resent copy could
+  look like a fork.
+- _W3C Verifiable Credentials for machine statements._ Rejected. The VC data
+  model adds a JSON-LD context and vocabulary the walk does not use. A machine
+  statement can still be wrapped as one later without changing its claims.
+
+**Consequences.**
+
+- `@atrib/verify` checks statements with its own strict parser. A test checks
+  every corpus statement that parser accepts, of all four types, with the `jose`
+  library, and accepts a statement that library signs.
+- The `key_revocation` record format is unchanged. Its `machine_statement_hash`
+  now names a statement's payload.
+- The corpus at `spec/conformance/person-machine/` is regenerated, with new
+  cases for the envelope, headers, JWK members (a private `d` is malformed),
+  the non-JCS payload and copies that differ only in their signatures.
+
+**Cross-references.**
+
+- [§1.13.1](atrib-spec.md#1131-common-rules), the statement format.
+- [D193](#d193-person-and-machine-statements-name-the-key-behind-a-delegation-principal),
+  the statements this decision re-encodes.
+
+---
+
 # Pending decisions
 
 These will get full ADRs when we act on them. Recorded here so they remain findable and don't silently drop. Per the global Deferred Decision Logging convention, this section uses the forward-looking pattern (forward-looking decisions that will become numbered ADRs when codified).
@@ -10329,6 +10545,8 @@ These will get full ADRs when we act on them. Recorded here so they remain finda
 **Reopening criteria.** First external verifier integrator hitting either of the two remaining gaps OR a new annotation surface that doesn't yet have an ADR. Open the per-feature ADR at that point and update this stub with a backlink.
 
 ## P008: referent-matched revision and annotation emission from the cognitive extractor
+
+**Status (2026-12-02):** the cognitive-extractor producer this proposal was written against has been retired, and no producer currently emits `extractor_classification` records. The proposal stays as a design note for any future post-hoc extraction producer. It is not scheduled, and the "How to apply" trigger below no longer has a producer to act on.
 
 **Source:** [D063](#d063-canonical-event_type-examples-and-selection-tree) added canonical examples and a selection tree distinguishing observation / annotation / revision by structural referent. A cognitive-extractor producer pattern (Mem0-style post-hoc transcript extraction) closes the runtime observation gap, but emits all detected events as `event_type=observation` even when the LLM's classification suggests revision or annotation. The reason: revision REQUIRES `revises: "sha256:<hex>"` per [§1.2.9](atrib-spec.md#129-revises) and annotation REQUIRES `annotates: "sha256:<hex>"` per [§1.2.7](atrib-spec.md#127-annotates), but the extractor doesn't know which prior signed record carries the position being revised or the target being annotated. Without referent matching, emitting with the structurally-correct event_type would either (a) violate the spec's REQUIRES constraints or (b) attach a fabricated/hallucinated hash, both unacceptable.
 
@@ -10785,6 +11003,8 @@ pre-allocate.
 
 **Likely outcome (not committed):** hold indefinitely; the manifest hash stays the interface between the substrate (anchors, verification) and memory tools (retrieval).
 
+**Note (2026-12-03):** a host may read back the tool calls on transcript windows it already signed, for a session or a piece of work the caller names, rebuilding each window's manifest hash before using a line. That builds no corpus and offers no search, so it stays within this hold: the manifest hash is the interface, and free-text search over transcripts stays with memory tools.
+
 **ADR number** will be assigned when the decision is acted on. Do not pre-allocate.
 
 ## P054: hide-superseded recall must cover supersession metadata (`prior_position` projection leak)
@@ -10908,12 +11128,12 @@ archive before binding the port, and Fly clamps an `http_service` health check's
 `grace_period` to 60 seconds. At the measured ~20.6k records/sec replay rate that
 covers about 1.24M records. Sizing hits that first:
 
-| machine | heap | capacity @85% | replay |
-| ------- | ---- | ------------- | ------ |
-| 1GB     | 768MB  | 214k        | ~10s   |
-| 2GB     | 1536MB | 427k        | ~21s   |
-| 4GB     | 3072MB | 854k        | ~41s   |
-| 8GB     | 6144MB | 1.7M        | ~83s, past the 60s cap |
+| machine | heap   | capacity @85% | replay                 |
+| ------- | ------ | ------------- | ---------------------- |
+| 1GB     | 768MB  | 214k          | ~10s                   |
+| 2GB     | 1536MB | 427k          | ~21s                   |
+| 4GB     | 3072MB | 854k          | ~41s                   |
+| 8GB     | 6144MB | 1.7M          | ~83s, past the 60s cap |
 
 So the scaling answer expires somewhere past the 4GB tier for startup reasons
 rather than heap reasons, and every doubling also doubles the 502-serving window

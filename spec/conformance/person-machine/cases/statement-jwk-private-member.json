@@ -1,0 +1,28 @@
+{
+  "name": "statement-jwk-private-member",
+  "spec_section": "1.13.1",
+  "family": "statement",
+  "description": "A key JWK that carries any member besides crv, kty and x is malformed. Here the machine_key JWK carries d, the private key.",
+  "input": {
+    "statement": {
+      "payload": "eyJjb3VudGVyIjozLCJleHAiOjE3NzUwMDE2MDAsIm1hY2hpbmVfa2V5Ijp7ImNydiI6IkVkMjU1MTkiLCJkIjoiRXhNVEV4TVRFeE1URXhNVEV4TVRFeE1URXhNVEV4TVRFeE1URXhNVEV4TSIsImt0eSI6Ik9LUCIsIngiOiJaczFnaTVLTGlPVU9EdjZxTV9yeHhEenY0SEtVc0xoLW4tQ3JwcVBQZGpNIn0sIm1hY2hpbmVfbmFtZSI6InN0dWRpbyIsIm5iZiI6MTc2NzIyNTYwMCwicGVyc29uX2tleSI6eyJjcnYiOiJFZDI1NTE5Iiwia3R5IjoiT0tQIiwieCI6IjBFcXlNblFydEtzNkUyaTlSaFhrNXRBaVNyY2FBV3V2aFNDak1zbDNoemMifSwic2NvcGUiOnsiZXZlbnRfdHlwZXMiOlsiaHR0cHM6Ly9hdHJpYi5kZXYvdjEvdHlwZXMvdG9vbF9jYWxsIiwiaHR0cHM6Ly9hdHJpYi5kZXYvdjEvdHlwZXMvb2JzZXJ2YXRpb24iXX0sInN0YXRlbWVudF90eXBlIjoiYXRyaWIvbWFjaGluZS1zdGF0ZW1lbnQvdjEifQ",
+      "signatures": [
+        {
+          "protected": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoidmFKUHRlZi12UG5HQUlXRTE5cWxNUERZV0dhRVIzemVlSk1fM3IxV083RSIsInR5cCI6ImF0cmliLW1hY2hpbmUtc3RhdGVtZW50K2pzb24ifQ",
+          "signature": "ATaG4ZakvsELQTLPbuE93EnheuCeHlCTv3Mwu1C9Zx4uk-oLZcb2qAn_Cqc9y-bUKRKcIXHIZUl1pioS-VCyCw"
+        },
+        {
+          "protected": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiZ0hhaEJIUXRfNTJfWUxqMzloVzh3U05yQW9rTGIxYzZKZG9PbGdLWVJlayIsInR5cCI6ImF0cmliLW1hY2hpbmUtc3RhdGVtZW50K2pzb24ifQ",
+          "signature": "PtHQMj4JkWdAMMisGGgPnBWaI91P795CZGoJ-8VC_QylkCo0a7FUW5-cmhhPjZLzCiFaf2L8LyGi6nX1VG1aBg"
+        }
+      ]
+    }
+  },
+  "expected": {
+    "payload_utf8": "{\"counter\":3,\"exp\":1775001600,\"machine_key\":{\"crv\":\"Ed25519\",\"d\":\"ExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExM\",\"kty\":\"OKP\",\"x\":\"Zs1gi5KLiOUODv6qM_rxxDzv4HKUsLh-n-CrpqPPdjM\"},\"machine_name\":\"studio\",\"nbf\":1767225600,\"person_key\":{\"crv\":\"Ed25519\",\"kty\":\"OKP\",\"x\":\"0EqyMnQrtKs6E2i9RhXk5tAiSrcaAWuvhSCjMsl3hzc\"},\"scope\":{\"event_types\":[\"https://atrib.dev/v1/types/tool_call\",\"https://atrib.dev/v1/types/observation\"]},\"statement_type\":\"atrib/machine-statement/v1\"}",
+    "statement_hash": "sha256:155c92bf6ab3603c9841b7e47a3448b7598cb0ae940d2dc5d982b8fe156f3878",
+    "errors": [
+      "statement_malformed"
+    ]
+  }
+}

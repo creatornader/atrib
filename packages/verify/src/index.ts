@@ -350,7 +350,47 @@ export type {
   EvaluateDelegationOptions,
   KeyRevocationRecordLike,
   RevokerAuthorization,
+  DelegationRevocationUnresolved,
 } from './delegation.js'
+
+// Person and machine statements (§1.13 / D193): statement primitives, the
+// join code, and the person walk. Signals only; never affects record validity.
+export {
+  MACHINE_REVOCATION_TYPE,
+  MACHINE_STATEMENT_TYPE,
+  PERSON_ROTATION_TYPE,
+  PERSON_STATEMENT_TYPE,
+  STATEMENT_ALG,
+  STATEMENT_TYP,
+  ed25519Jwk,
+  evaluatePerson,
+  joinCode,
+  joinCommitment,
+  jwkThumbprint,
+  machineStatementMatchesJoin,
+  normalizeJoinCode,
+  scopeWithin,
+  signStatement,
+  statementErrors,
+  statementHash,
+  statementView,
+} from './person-machine.js'
+export type {
+  Ed25519Jwk,
+  EvaluatePersonOptions,
+  JoinRequest,
+  MachineRevocationClaims,
+  MachineStatementClaims,
+  PersonCandidate,
+  PersonOutcome,
+  PersonRevocationEvidence,
+  PersonRotationClaims,
+  PersonStatementClaims,
+  PersonWalkError,
+  Statement,
+  StatementClaims,
+  StatementSignature,
+} from './person-machine.js'
 
 // Anchor plurality (D138, §2.11.7-§2.11.13): anchor_plurality annotation over
 // §2.11.3 log_proofs plus the unchanged §2.11.4 hard conditions.

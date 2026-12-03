@@ -1,0 +1,28 @@
+{
+  "name": "statement-unknown-field",
+  "spec_section": "1.13.1",
+  "family": "statement",
+  "description": "A claim the type does not define makes the statement invalid, even when both signatures cover it.",
+  "input": {
+    "statement": {
+      "payload": "eyJjb3VudGVyIjoxLCJleHAiOjE3NjczMTIwMDAsIm1hY2hpbmVfa2V5Ijp7ImNydiI6IkVkMjU1MTkiLCJrdHkiOiJPS1AiLCJ4IjoiWnMxZ2k1S0xpT1VPRHY2cU1fcnh4RHp2NEhLVXNMaC1uLUNycHFQUGRqTSJ9LCJtYWNoaW5lX25hbWUiOiJzdHVkaW8iLCJuaWNrbmFtZSI6IngiLCJwZXJzb25fa2V5Ijp7ImNydiI6IkVkMjU1MTkiLCJrdHkiOiJPS1AiLCJ4IjoiMEVxeU1uUXJ0S3M2RTJpOVJoWGs1dEFpU3JjYUFXdXZoU0NqTXNsM2h6YyJ9LCJzdGF0ZW1lbnRfdHlwZSI6ImF0cmliL21hY2hpbmUtc3RhdGVtZW50L3YxIn0",
+      "signatures": [
+        {
+          "protected": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoidmFKUHRlZi12UG5HQUlXRTE5cWxNUERZV0dhRVIzemVlSk1fM3IxV083RSIsInR5cCI6ImF0cmliLW1hY2hpbmUtc3RhdGVtZW50K2pzb24ifQ",
+          "signature": "PDqFFteYSYz8BmjDB6SR2YYsv4iNnX-OHavvloWZ7fpYyaonAaHKcC_c1NLs48pWZ0_N9U9OEmtbFywnfqFcDw"
+        },
+        {
+          "protected": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiZ0hhaEJIUXRfNTJfWUxqMzloVzh3U05yQW9rTGIxYzZKZG9PbGdLWVJlayIsInR5cCI6ImF0cmliLW1hY2hpbmUtc3RhdGVtZW50K2pzb24ifQ",
+          "signature": "rOYB4JQjAnldXvpWF5DBGHY9jqX8TtaqR0T7x97N_O5Vr-XIE69zD36l8T6a6Vioq6jH7UNDgCMVC5fv1lulBQ"
+        }
+      ]
+    }
+  },
+  "expected": {
+    "payload_utf8": "{\"counter\":1,\"exp\":1767312000,\"machine_key\":{\"crv\":\"Ed25519\",\"kty\":\"OKP\",\"x\":\"Zs1gi5KLiOUODv6qM_rxxDzv4HKUsLh-n-CrpqPPdjM\"},\"machine_name\":\"studio\",\"nickname\":\"x\",\"person_key\":{\"crv\":\"Ed25519\",\"kty\":\"OKP\",\"x\":\"0EqyMnQrtKs6E2i9RhXk5tAiSrcaAWuvhSCjMsl3hzc\"},\"statement_type\":\"atrib/machine-statement/v1\"}",
+    "statement_hash": "sha256:3a0bb8d3654986a9a4da18bef2d36a58e4a78befd9f5cd07cda425c1962b22cc",
+    "errors": [
+      "unknown_field"
+    ]
+  }
+}

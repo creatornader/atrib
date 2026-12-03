@@ -1,0 +1,36 @@
+{
+  "name": "statement-rotation-self",
+  "spec_section": "1.13.1",
+  "family": "statement",
+  "description": "A rotation whose successor_key equals person_key fails the pairwise-distinct rule.",
+  "input": {
+    "statement": {
+      "payload": "eyJjb3VudGVyIjoxLCJwZXJzb25fa2V5Ijp7ImNydiI6IkVkMjU1MTkiLCJrdHkiOiJPS1AiLCJ4IjoiMEVxeU1uUXJ0S3M2RTJpOVJoWGs1dEFpU3JjYUFXdXZoU0NqTXNsM2h6YyJ9LCJwcmV2Ijoic2hhMjU2OmEzNjMzYjVhMmU1NDhmMjBlYmI5ODI3YjE5YjdhMTBiYmUxODVlYzE1YTk1MTE4YTBiY2QxYWY0ODRjOTQwNDMiLCJzdGF0ZW1lbnRfdHlwZSI6ImF0cmliL3BlcnNvbi1yb3RhdGlvbi92MSIsInN1Y2Nlc3Nvcl9rZXkiOnsiY3J2IjoiRWQyNTUxOSIsImt0eSI6Ik9LUCIsIngiOiIwRXF5TW5RcnRLczZFMmk5UmhYazV0QWlTcmNhQVd1dmhTQ2pNc2wzaHpjIn0sInN1Y2Nlc3Nvcl9yZWNvdmVyeV9rZXkiOnsiY3J2IjoiRWQyNTUxOSIsImt0eSI6Ik9LUCIsIngiOiJVUncwb2FMTFVoM3hhN0pHdU42T2VaZk9JMXgtZHJJcVBYVURva2daM1lvIn19",
+      "signatures": [
+        {
+          "protected": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoidmFKUHRlZi12UG5HQUlXRTE5cWxNUERZV0dhRVIzemVlSk1fM3IxV083RSIsInR5cCI6ImF0cmliLXBlcnNvbi1yb3RhdGlvbitqc29uIn0",
+          "signature": "mNO8r1RW3Wrv0HaBkQPqHNs1qFwDhYG7A6cY-Xdfzf2rh3DcZ15ePUKpyBcQGE42bYWNa_zKQHA8-CgkJY0zBw"
+        },
+        {
+          "protected": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiLTE3a3RXNXJjbWxvYXBlckFCQXludUYyOG5ZNzJ1TkFRVEdpWnhjY2xWSSIsInR5cCI6ImF0cmliLXBlcnNvbi1yb3RhdGlvbitqc29uIn0",
+          "signature": "XB_vnz8U8FpD8pRCSUNGWySRl3abDBEtH4aLlBoQMeZkRf3M8ylsuVPBhSeQzxNHYiyg69zkB9VKHTjgFaSgCg"
+        },
+        {
+          "protected": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoidmFKUHRlZi12UG5HQUlXRTE5cWxNUERZV0dhRVIzemVlSk1fM3IxV083RSIsInR5cCI6ImF0cmliLXBlcnNvbi1yb3RhdGlvbitqc29uIn0",
+          "signature": "mNO8r1RW3Wrv0HaBkQPqHNs1qFwDhYG7A6cY-Xdfzf2rh3DcZ15ePUKpyBcQGE42bYWNa_zKQHA8-CgkJY0zBw"
+        },
+        {
+          "protected": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoidkdyNG1UN0MtR1cycWhzXzFrTjlWa3dxeGdFb0p1VEs0WHRJSmxDVy1pOCIsInR5cCI6ImF0cmliLXBlcnNvbi1yb3RhdGlvbitqc29uIn0",
+          "signature": "t8dLMG5Hw-Ug54RVotcnQ5M_k6MXwEU0Kw-YmA1bTdi8OXDhT-OYmp0r8iNNXSmRMCKB4uH3ucDrQgNxkBgGBg"
+        }
+      ]
+    }
+  },
+  "expected": {
+    "payload_utf8": "{\"counter\":1,\"person_key\":{\"crv\":\"Ed25519\",\"kty\":\"OKP\",\"x\":\"0EqyMnQrtKs6E2i9RhXk5tAiSrcaAWuvhSCjMsl3hzc\"},\"prev\":\"sha256:a3633b5a2e548f20ebb9827b19b7a10bbe185ec15a95118a0bcd1af484c94043\",\"statement_type\":\"atrib/person-rotation/v1\",\"successor_key\":{\"crv\":\"Ed25519\",\"kty\":\"OKP\",\"x\":\"0EqyMnQrtKs6E2i9RhXk5tAiSrcaAWuvhSCjMsl3hzc\"},\"successor_recovery_key\":{\"crv\":\"Ed25519\",\"kty\":\"OKP\",\"x\":\"URw0oaLLUh3xa7JGuN6OeZfOI1x-drIqPXUDokgZ3Yo\"}}",
+    "statement_hash": "sha256:df91a3c82c5fdf0cbd63f7e35ef156af18343412c6a6cc2afd651a01f4054f84",
+    "errors": [
+      "self_statement"
+    ]
+  }
+}

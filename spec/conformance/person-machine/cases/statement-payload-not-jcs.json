@@ -1,0 +1,28 @@
+{
+  "name": "statement-payload-not-jcs",
+  "spec_section": "1.13.1",
+  "family": "statement",
+  "description": "Payload bytes that are valid JSON but not the JCS form of the claims they decode to are malformed, so that one set of claims has one payload and one hash.",
+  "input": {
+    "statement": {
+      "payload": "ewogImNvdW50ZXIiOiAzLAogImV4cCI6IDE3NzUwMDE2MDAsCiAibWFjaGluZV9rZXkiOiB7CiAgImNydiI6ICJFZDI1NTE5IiwKICAia3R5IjogIk9LUCIsCiAgIngiOiAiWnMxZ2k1S0xpT1VPRHY2cU1fcnh4RHp2NEhLVXNMaC1uLUNycHFQUGRqTSIKIH0sCiAibWFjaGluZV9uYW1lIjogInN0dWRpbyIsCiAibmJmIjogMTc2NzIyNTYwMCwKICJwZXJzb25fa2V5IjogewogICJjcnYiOiAiRWQyNTUxOSIsCiAgImt0eSI6ICJPS1AiLAogICJ4IjogIjBFcXlNblFydEtzNkUyaTlSaFhrNXRBaVNyY2FBV3V2aFNDak1zbDNoemMiCiB9LAogInN0YXRlbWVudF90eXBlIjogImF0cmliL21hY2hpbmUtc3RhdGVtZW50L3YxIiwKICJzY29wZSI6IHsKICAiZXZlbnRfdHlwZXMiOiBbCiAgICJodHRwczovL2F0cmliLmRldi92MS90eXBlcy90b29sX2NhbGwiLAogICAiaHR0cHM6Ly9hdHJpYi5kZXYvdjEvdHlwZXMvb2JzZXJ2YXRpb24iCiAgXQogfQp9",
+      "signatures": [
+        {
+          "protected": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoidmFKUHRlZi12UG5HQUlXRTE5cWxNUERZV0dhRVIzemVlSk1fM3IxV083RSIsInR5cCI6ImF0cmliLW1hY2hpbmUtc3RhdGVtZW50K2pzb24ifQ",
+          "signature": "_8x3nBOYVLoxUSPy5A0Gl5nQilKfOkdx3T5TQnXaaDLj2EYOtWGaCwQG0xhkTpY9lWszMm4XY8xa6D9ZXYt6BA"
+        },
+        {
+          "protected": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiZ0hhaEJIUXRfNTJfWUxqMzloVzh3U05yQW9rTGIxYzZKZG9PbGdLWVJlayIsInR5cCI6ImF0cmliLW1hY2hpbmUtc3RhdGVtZW50K2pzb24ifQ",
+          "signature": "O3Cuh5LOdtPi8uPDQt3UO04u350eQC5WzPP_cP5p3Gi7E298ji-HlJEB-l6s-R8Os2FAU-37BE446A-1Qc5sCw"
+        }
+      ]
+    }
+  },
+  "expected": {
+    "payload_utf8": "{\n \"counter\": 3,\n \"exp\": 1775001600,\n \"machine_key\": {\n  \"crv\": \"Ed25519\",\n  \"kty\": \"OKP\",\n  \"x\": \"Zs1gi5KLiOUODv6qM_rxxDzv4HKUsLh-n-CrpqPPdjM\"\n },\n \"machine_name\": \"studio\",\n \"nbf\": 1767225600,\n \"person_key\": {\n  \"crv\": \"Ed25519\",\n  \"kty\": \"OKP\",\n  \"x\": \"0EqyMnQrtKs6E2i9RhXk5tAiSrcaAWuvhSCjMsl3hzc\"\n },\n \"statement_type\": \"atrib/machine-statement/v1\",\n \"scope\": {\n  \"event_types\": [\n   \"https://atrib.dev/v1/types/tool_call\",\n   \"https://atrib.dev/v1/types/observation\"\n  ]\n }\n}",
+    "statement_hash": "sha256:d254697f899bf35e024ade2301ea46cfd131c97ced85ccfd3c484e5841fe6874",
+    "errors": [
+      "statement_malformed"
+    ]
+  }
+}

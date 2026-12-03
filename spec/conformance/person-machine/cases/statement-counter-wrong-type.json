@@ -1,0 +1,28 @@
+{
+  "name": "statement-counter-wrong-type",
+  "spec_section": "1.13.1",
+  "family": "statement",
+  "description": "A counter that is present but a string is counter_invalid, not statement_malformed.",
+  "input": {
+    "statement": {
+      "payload": "eyJjb3VudGVyIjoiMCIsInBlcnNvbl9rZXkiOnsiY3J2IjoiRWQyNTUxOSIsImt0eSI6Ik9LUCIsIngiOiIwRXF5TW5RcnRLczZFMmk5UmhYazV0QWlTcmNhQVd1dmhTQ2pNc2wzaHpjIn0sInJlY292ZXJ5X2tleSI6eyJjcnYiOiJFZDI1NTE5Iiwia3R5IjoiT0tQIiwieCI6IklFQkE0MlRCRHl2c25CX2xBS0hOVENSOGlkWlFvQjdYNkN5cnFHZUhmQ0UifSwic3RhdGVtZW50X3R5cGUiOiJhdHJpYi9wZXJzb24tc3RhdGVtZW50L3YxIn0",
+      "signatures": [
+        {
+          "protected": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoidmFKUHRlZi12UG5HQUlXRTE5cWxNUERZV0dhRVIzemVlSk1fM3IxV083RSIsInR5cCI6ImF0cmliLXBlcnNvbi1zdGF0ZW1lbnQranNvbiJ9",
+          "signature": "-FnGz1mJ9mATrFd9NHC7VzxbUadxLN1AQZ4QqL_q7WPCuvyRyLlqLu3hzSVNw9taX81ClBxxEsR6XDmHPMneAg"
+        },
+        {
+          "protected": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiLTE3a3RXNXJjbWxvYXBlckFCQXludUYyOG5ZNzJ1TkFRVEdpWnhjY2xWSSIsInR5cCI6ImF0cmliLXBlcnNvbi1zdGF0ZW1lbnQranNvbiJ9",
+          "signature": "h2-FwM9IHnKzShKn-1WfOqsKIxl-NZdjhRw-OmDtwfuYOkpklqjAEqS1MaUQNSZhMLK2KsCs6k7wbtHk7SaFAQ"
+        }
+      ]
+    }
+  },
+  "expected": {
+    "payload_utf8": "{\"counter\":\"0\",\"person_key\":{\"crv\":\"Ed25519\",\"kty\":\"OKP\",\"x\":\"0EqyMnQrtKs6E2i9RhXk5tAiSrcaAWuvhSCjMsl3hzc\"},\"recovery_key\":{\"crv\":\"Ed25519\",\"kty\":\"OKP\",\"x\":\"IEBA42TBDyvsnB_lAKHNTCR8idZQoB7X6CyrqGeHfCE\"},\"statement_type\":\"atrib/person-statement/v1\"}",
+    "statement_hash": "sha256:7978ab768b5e271430ba6c1acd98c11060cec233e474b3f4219935f3bfd7e141",
+    "errors": [
+      "counter_invalid"
+    ]
+  }
+}
