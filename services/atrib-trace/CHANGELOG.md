@@ -1,5 +1,12 @@
 # @atrib/trace
 
+## 2.0.3
+
+### Patch Changes
+
+- Updated dependencies [f30631d]
+  - @atrib/recall@6.1.0
+
 ## 2.0.2
 
 ### Patch Changes

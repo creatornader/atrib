@@ -1,5 +1,13 @@
 # @atrib/runtime-log
 
+## 0.7.1
+
+### Patch Changes
+
+- Updated dependencies [38a9435]
+- Updated dependencies [2509ffc]
+  - @atrib/verify@0.16.0
+
 ## 0.7.0
 
 ### Minor Changes

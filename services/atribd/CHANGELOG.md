@@ -1,5 +1,20 @@
 # @atrib/daemon
 
+## 0.5.4
+
+### Patch Changes
+
+- 9649fb5: Let the stdio proxy start before its daemon. `--transport stdio-http-proxy` used to exit on its first failed connection, so a client that spawned it at login, a few seconds before launchd started atribd, reported the server as failed until restarted. The proxy now answers `initialize` at once and retries connection-level failures (refused, reset, `fetch failed`) with capped backoff for up to 30 seconds. `tools/list` and `tools/call` wait for the connection, and get a JSON-RPC error if it never comes. A call the client cancels while it waits is dropped, and cancellation now reaches the daemon for forwarded calls too. HTTP errors and protocol mismatches still fail immediately. Each attempt is bounded, so an endpoint that accepts and never answers no longer hangs the proxy. Closing stdin or sending SIGTERM during the retry stops it. Set the budget with `--connect-retry-ms` or `ATRIBD_CONNECT_RETRY_MS`; `0` keeps the old fail-fast behavior. `createAtribdHttpProxyRuntime` now retries with the same 30 second default. The library gains `startAtribdHttpProxyRuntime`, `isUpstreamConnectionError`, `DEFAULT_CONNECT_RETRY_MS`, and the `AtribdHttpProxyOptions` and `AtribdHttpProxyStart` types.
+- Updated dependencies [f30631d]
+- Updated dependencies [38a9435]
+- Updated dependencies [f30631d]
+- Updated dependencies [2509ffc]
+  - @atrib/recall@6.1.0
+  - @atrib/verify@0.16.0
+  - @atrib/mcp@0.28.0
+  - @atrib/attest@0.7.0
+  - @atrib/summarize@0.6.3
+
 ## 0.5.3
 
 ### Patch Changes
