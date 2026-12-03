@@ -132,10 +132,11 @@ export function createPersonSigner(options: PersonSignerOptions): PersonSigner {
   if (pinnedBytes.length !== 32 || base64urlEncode(pinnedBytes) !== pinned) {
     throw new Error('atrib: person signer key must be the canonical base64url of 32 bytes')
   }
-  const timeoutMs =
-    Number.isFinite(options.timeoutMs) && (options.timeoutMs ?? 0) > 0
-      ? Math.min(options.timeoutMs as number, MAX_TIMEOUT_MS)
-      : DEFAULT_TIMEOUT_MS
+  const requested = options.timeoutMs ?? DEFAULT_TIMEOUT_MS
+  if (!Number.isFinite(requested) || requested <= 0) {
+    throw new Error('atrib: person signer timeout must be a positive number')
+  }
+  const timeoutMs = Math.min(requested, MAX_TIMEOUT_MS)
   const socketPath = options.socketPath
 
   const ask = async (body: Record<string, unknown>): Promise<Record<string, unknown>> => {
@@ -317,19 +318,26 @@ const isEd25519Jwk = (v: unknown): boolean =>
 
 /**
  * The §1.13.4 claim shapes the person's entry alone can be checked for:
- * known fields, both keys in §1.13.1 JWK form, a safe counter, NumericDate
- * window bounds and a valid name. The machine's own entry and the scope's
- * shape are checked once the joining machine completes the statement.
+ * known fields, two different keys in §1.13.1 JWK form, a safe counter and
+ * a non-empty NumericDate window. The name is compared with the join
+ * request's; the machine's own entry and the scope's shape are checked once
+ * the joining machine completes the statement.
  */
 function machineClaimsWellFormed(claims: Record<string, unknown>): boolean {
   if (!Object.keys(claims).every((k) => MACHINE_FIELDS.has(k))) return false
   const counter = claims['counter']
   if (typeof counter !== 'number' || !Number.isSafeInteger(counter) || counter < 0) return false
-  if (!isNumericDate(claims['exp'])) return false
-  if (claims['nbf'] !== undefined && !isNumericDate(claims['nbf'])) return false
-  if (!isEd25519Jwk(claims['machine_key']) || !isEd25519Jwk(claims['person_key'])) return false
-  const name = claims['machine_name']
-  return typeof name === 'string' && /^[a-z0-9][a-z0-9-]{0,31}$/.test(name)
+  const exp = claims['exp']
+  const nbf = claims['nbf'] ?? 0
+  if (!isNumericDate(exp) || !isNumericDate(nbf) || (nbf as number) >= (exp as number)) {
+    return false
+  }
+  const machineKey = claims['machine_key']
+  const personKey = claims['person_key']
+  if (!isEd25519Jwk(machineKey) || !isEd25519Jwk(personKey)) return false
+  return (
+    (machineKey as Record<string, unknown>)['x'] !== (personKey as Record<string, unknown>)['x']
+  )
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -352,8 +360,9 @@ function canonicalBytes(value: unknown): Uint8Array | null {
  * socket the caller owns is accepted: the statements are not secret, and
  * the pinned key and the person's press are the checks. Another account
  * must not be able to plant it, so the socket must be the caller's or
- * root's, not a symbolic link, in a directory no group or other user can
- * write.
+ * root's, not a symbolic link, in a directory the caller or root owns and
+ * no group or other user can write. Only that directory is checked, not its
+ * ancestors.
  */
 function checkSocketOwnership(socketPath: string): void {
   let sock: ReturnType<typeof lstatSync>
@@ -370,6 +379,9 @@ function checkSocketOwnership(socketPath: string): void {
   const uid = typeof process.getuid === 'function' ? process.getuid() : null
   if (uid !== null && sock.uid !== uid && sock.uid !== 0) {
     throw new Error('atrib: person signer socket belongs to another account')
+  }
+  if (uid !== null && dir.uid !== uid && dir.uid !== 0) {
+    throw new Error('atrib: person signer socket directory belongs to another account')
   }
   if ((dir.mode & 0o022) !== 0) {
     throw new Error('atrib: person signer socket directory is writable by group or others')

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createServer, type Server, type Socket } from 'node:net'
-import { chmodSync, mkdtempSync, rmSync, symlinkSync } from 'node:fs'
+import { chmodSync, chownSync, mkdtempSync, rmSync, symlinkSync } from 'node:fs'
 import { generateKeyPairSync } from 'node:crypto'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -54,6 +54,8 @@ interface Holder {
   silent?: boolean
   /** Answers with these raw bytes instead, or closes without answering for ''. */
   raw?: string
+  /** Waits this long before handling a request. */
+  delayMs?: number
 }
 
 let holder: Holder
@@ -71,6 +73,12 @@ async function startHolder(): Promise<void> {
       text += chunk.toString('utf-8')
       const newline = text.indexOf('\n')
       if (newline === -1 || holder.silent) return
+      if (holder.delayMs !== undefined) {
+        const wait = holder.delayMs
+        delete holder.delayMs
+        setTimeout(() => socket.emit('data', Buffer.alloc(0)), wait)
+        return
+      }
       if (holder.raw !== undefined) {
         socket.end(holder.raw)
         return
@@ -202,6 +210,9 @@ describe('person signer join', () => {
   it('rejects a statement for another machine name or key', async () => {
     holder.claims = (c) => ({ ...c, machine_name: 'laptop' })
     await expect(join_()).rejects.toThrow(/does not match the join/)
+    const otherKey = ed25519Jwk(await x(otherSeed))
+    holder.claims = (c) => ({ ...c, machine_key: otherKey })
+    await expect(join_()).rejects.toThrow(/does not match the join/)
   })
 
   it('rejects a statement wider than the request', async () => {
@@ -255,8 +266,18 @@ describe('person signer join', () => {
       return rest as never
     }
     await expect(join_()).rejects.toThrow(/malformed machine statement/)
-    holder.claims = (c) => ({ ...c, counter: 1.5 })
-    await expect(join_()).rejects.toThrow(/malformed machine statement/)
+    const malformed: Array<(c: MachineStatementClaims) => StatementClaims> = [
+      (c) => ({ ...c, counter: 1.5 }),
+      (c) => ({ ...c, person_key: { ...c.person_key, use: 'sig' } as never }),
+      (c) => ({ ...c, extra: 1 }) as never,
+      (c) => ({ ...c, nbf: -1 }),
+      (c) => ({ ...c, nbf: c.exp }),
+      (c) => ({ ...c, machine_key: c.person_key }),
+    ]
+    for (const rewrite of malformed) {
+      holder.claims = rewrite
+      await expect(join_()).rejects.toThrow(/malformed machine statement/)
+    }
   })
 
   it('refuses a reveal that does not match the commitment before asking', async () => {
@@ -404,6 +425,32 @@ describe('person signer configuration', () => {
       /^atrib: person signer socket: /,
     )
   })
+
+  it('clamps a timeout above what setTimeout can hold', async () => {
+    holder.delayMs = 30
+    const signer = createPersonSigner({ socketPath, personKey: personX, timeoutMs: 2 ** 31 })
+    await expect(signer.joinCommit(`sha256:${'8'.repeat(64)}`)).resolves.toHaveLength(32)
+    expect(() => createPersonSigner({ socketPath, personKey: personX, timeoutMs: 0 })).toThrow(
+      /positive number/,
+    )
+  })
+
+  it.runIf(process.getuid?.() === 0)(
+    'refuses a socket or directory another account owns',
+    async () => {
+      const signer = createPersonSigner({ socketPath, personKey: personX })
+      chownSync(socketPath, 65534, 65534)
+      await expect(signer.joinCommit(`sha256:${'9'.repeat(64)}`)).rejects.toThrow(
+        /socket belongs to another account/,
+      )
+      chownSync(socketPath, 0, 0)
+      chownSync(dir, 65534, 65534)
+      await expect(signer.joinCommit(`sha256:${'9'.repeat(64)}`)).rejects.toThrow(
+        /directory belongs to another account/,
+      )
+      chownSync(dir, 0, 0)
+    },
+  )
 
   it('refuses a timeout setting that is not a positive number', () => {
     expect(() =>

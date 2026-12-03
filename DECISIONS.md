@@ -10641,7 +10641,8 @@ framing ([§1.13.11](atrib-spec.md#11311-person-key-signer-interface)).
    machine shows, which catches a planted socket that swaps the machine key or
    widens the request. A revocation must be the one the person opened, with a
    counter one above the highest the holder knows for the key, so a requester
-   cannot change its reason or spend the key's counters.
+   cannot change its reason or spend the key's counters; a refusal for another
+   counter names the one required.
 4. The client checks every answer against the pinned key: one entry, the
    exact JCS protected header for that key and type, a signature that
    verifies, a JCS payload, the requested type and `person_key`, and for a
@@ -10649,7 +10650,8 @@ framing ([§1.13.11](atrib-spec.md#11311-person-key-signer-interface)).
    [§1.13.6](atrib-spec.md#1136-join-code) step 5 match. Since the holder runs
    as the person, the client accepts a socket the calling user owns. It
    refuses a symbolic link, a socket another account owns, and one in a
-   directory a group or other users can write. The caller chooses the pinned
+   directory another account owns or a group or other users can write. The
+   caller chooses the pinned
    key from the chain at the anchor it pins; the client cannot check that.
 5. `@atrib/verify` ships the client as `createPersonSigner` and
    `personSignerFromEnv`, with no new dependency.
