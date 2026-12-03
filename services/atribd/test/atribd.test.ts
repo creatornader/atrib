@@ -3,6 +3,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { createServer as createHttpServer } from 'node:http'
 import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
@@ -18,7 +19,9 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import {
   bindAtribdHttpHost,
   createAtribdBackend,
+  DEFAULT_CONNECT_RETRY_MS,
   DEFAULT_TOOLS_LIST_TTL_MS,
+  isUpstreamConnectionError,
   parseCliOptions,
   routingHeaderMismatch,
   MISSING_CONTEXT_ERROR_TEXT,
@@ -1696,6 +1699,389 @@ describe('atribd real primitive mounts', () => {
   )
 })
 
+interface ProxyExit {
+  code: number | null
+  elapsedMs: number
+  stderr: string
+  stdout: string
+}
+
+/**
+ * Spawn the proxy with an open stdin (as an MCP client would) and resolve
+ * when it exits on its own. Fails the test if it outlives `limitMs`.
+ */
+function runProxyUntilExit(
+  endpoint: string,
+  extraArgs: string[],
+  limitMs: number,
+  drive?: (child: ChildProcessWithoutNullStreams) => void,
+) {
+  return new Promise<ProxyExit>((resolveExit, rejectExit) => {
+    const startedAt = Date.now()
+    const child = spawn(
+      'node',
+      [BINARY, '--transport', 'stdio-http-proxy', '--endpoint', endpoint, ...extraArgs],
+      { env: processEnvWith({}), stdio: ['pipe', 'pipe', 'pipe'] },
+    )
+    let stderr = ''
+    let stdout = ''
+    child.stderr.on('data', (chunk: Buffer) => {
+      stderr += chunk.toString('utf8')
+    })
+    child.stdout.on('data', (chunk: Buffer) => {
+      stdout += chunk.toString('utf8')
+    })
+    drive?.(child)
+    const timer = setTimeout(() => {
+      child.kill('SIGKILL')
+      rejectExit(new Error(`proxy did not exit within ${limitMs}ms. stderr=${stderr}`))
+    }, limitMs)
+    child.once('exit', (code) => {
+      clearTimeout(timer)
+      resolveExit({ code, elapsedMs: Date.now() - startedAt, stderr, stdout })
+    })
+  })
+}
+
+describe('atribd stdio proxy startup retry', () => {
+  it('classifies connection-level failures as retryable and HTTP answers as final', () => {
+    const refused = Object.assign(new Error('connect ECONNREFUSED 127.0.0.1:1'), {
+      code: 'ECONNREFUSED',
+    })
+    const fetchFailed = new TypeError('fetch failed', { cause: refused })
+    const sdkWrapped = Object.assign(
+      new Error('Version negotiation probe failed: fetch failed', { cause: fetchFailed }),
+      { code: 'ERA_NEGOTIATION_FAILED' },
+    )
+    expect(isUpstreamConnectionError(sdkWrapped)).toBe(true)
+    expect(isUpstreamConnectionError(fetchFailed)).toBe(true)
+    expect(
+      isUpstreamConnectionError(Object.assign(new Error('socket hang up'), { code: 'ECONNRESET' })),
+    ).toBe(true)
+    expect(
+      isUpstreamConnectionError(
+        new Error('Connection closed during the version negotiation probe'),
+      ),
+    ).toBe(true)
+
+    const forbidden = Object.assign(new Error('the server denied access (HTTP 403)'), {
+      code: 'CLIENT_HTTP_FORBIDDEN',
+      status: 403,
+    })
+    expect(isUpstreamConnectionError(forbidden)).toBe(false)
+    const serverError = Object.assign(new Error('probe answered with HTTP 503'), {
+      code: 'ERA_NEGOTIATION_FAILED',
+      status: 503,
+    })
+    expect(isUpstreamConnectionError(serverError)).toBe(false)
+    expect(
+      isUpstreamConnectionError(
+        Object.assign(new Error('Version negotiation probe failed: unusable reply'), {
+          code: 'ERA_NEGOTIATION_FAILED',
+        }),
+      ),
+    ).toBe(false)
+    expect(isUpstreamConnectionError('fetch failed')).toBe(false)
+  })
+
+  it(
+    'answers initialize while the daemon is down and serves tools once it starts',
+    { timeout: 60_000 },
+    async () => {
+      const port = await freeTcpPort()
+      const endpoint = `http://127.0.0.1:${port}/mcp`
+      const transport = new ModernStdioClientTransport({
+        command: 'node',
+        args: [BINARY, '--transport', 'stdio-http-proxy', '--endpoint', endpoint],
+        env: processEnvWith({ ATRIB_RECORD_FILE: recordFile }),
+        stderr: 'pipe',
+      })
+      let proxyStderr = ''
+      transport.stderr?.on('data', (chunk: Buffer) => {
+        proxyStderr += chunk.toString('utf8')
+      })
+      const client = new ModernClient(
+        { name: 'atribd-v2-proxy-retry-test', version: '0.0.0' },
+        { versionNegotiation: { mode: { pin: '2026-07-28' } } },
+      )
+      let host: HttpHostProcess | undefined
+      try {
+        // Nothing listens on the port yet, as at login before launchd starts
+        // the daemon. The proxy still completes the client handshake.
+        await client.connect(transport)
+        expect(client.getNegotiatedProtocolVersion()).toBe('2026-07-28')
+        const listing = client.listTools()
+        await delay(1_000)
+        host = await startHttpHostProcess(
+          { ATRIB_AGENT: 'test-agent', ATRIB_RECORD_FILE: recordFile },
+          ['--port', String(port)],
+        )
+        const listed = await listing
+        expect(listed.tools.map((tool) => tool.name).sort()).toEqual(EXPECTED_TOOL_NAMES)
+        const result = await client.callTool({
+          name: 'recall_my_attribution_history',
+          arguments: { compact: true },
+        })
+        const payload = JSON.parse(
+          (result as { content: { text: string }[] }).content[0]!.text,
+        ) as { total: number }
+        expect(payload.total).toBe(0)
+        expect(proxyStderr).toMatch(/is not reachable yet .*fetch failed.*retrying/)
+        expect(proxyStderr).toMatch(/connected to .* after \d+ attempts/)
+      } finally {
+        await client.close().catch(() => {})
+        await host?.close()
+      }
+    },
+  )
+
+  it(
+    'exits non-zero with the connect error once the retry budget is spent',
+    { timeout: 30_000 },
+    async () => {
+      const port = await freeTcpPort()
+      const exit = await runProxyUntilExit(
+        `http://127.0.0.1:${port}/mcp`,
+        ['--connect-retry-ms', '2000'],
+        15_000,
+      )
+      expect(exit.code).toBe(1)
+      expect(exit.elapsedMs).toBeGreaterThanOrEqual(2_000)
+      expect(exit.stderr).toContain('retrying for up to 2000ms')
+      expect(exit.stderr).toMatch(/gave up on .* after \d+ attempts/)
+      expect(exit.stderr).toContain(
+        'atribd: fatal SdkError: Version negotiation probe failed: fetch failed',
+      )
+    },
+  )
+
+  it('exits at once without retrying when the budget is 0', { timeout: 30_000 }, async () => {
+    const port = await freeTcpPort()
+    const exit = await runProxyUntilExit(
+      `http://127.0.0.1:${port}/mcp`,
+      ['--connect-retry-ms', '0'],
+      15_000,
+    )
+    expect(exit.code).toBe(1)
+    expect(exit.elapsedMs).toBeLessThan(10_000)
+    expect(exit.stderr).not.toContain('retrying')
+    expect(exit.stderr).toContain(
+      'atribd: fatal SdkError: Version negotiation probe failed: fetch failed',
+    )
+  })
+
+  it(
+    'does not retry when the endpoint answers with an HTTP error',
+    { timeout: 30_000 },
+    async () => {
+      let requests = 0
+      const server = createHttpServer((_req, res) => {
+        requests += 1
+        res.writeHead(403, { 'content-type': 'text/plain' })
+        res.end('forbidden')
+      })
+      await new Promise<void>((resolveListen) => server.listen(0, '127.0.0.1', resolveListen))
+      const address = server.address()
+      if (!address || typeof address === 'string') throw new Error('no test server port')
+      try {
+        // A large budget: a retry would keep the proxy alive far past the limit.
+        const exit = await runProxyUntilExit(
+          `http://127.0.0.1:${address.port}/mcp`,
+          ['--connect-retry-ms', '60000'],
+          10_000,
+        )
+        expect(exit.code).toBe(1)
+        expect(exit.stderr).not.toContain('retrying')
+        expect(exit.stderr).toContain('HTTP 403')
+        expect(requests).toBe(1)
+      } finally {
+        await new Promise<void>((resolveClose) => server.close(() => resolveClose()))
+      }
+    },
+  )
+})
+
+const PROXY_INITIALIZE = {
+  jsonrpc: '2.0',
+  id: 1,
+  method: 'initialize',
+  params: {
+    protocolVersion: '2025-06-18',
+    capabilities: {},
+    clientInfo: { name: 'atribd-proxy-retry-test', version: '0.0.0' },
+  },
+}
+
+function sendJsonRpc(child: ChildProcessWithoutNullStreams, messages: object[]): void {
+  for (const message of messages) child.stdin.write(`${JSON.stringify(message)}\n`)
+}
+
+function jsonRpcLines(stdout: string): { id?: unknown; result?: unknown; error?: unknown }[] {
+  return stdout
+    .split('\n')
+    .filter((line) => line.trim().length > 0)
+    .map((line) => JSON.parse(line) as { id?: unknown; result?: unknown; error?: unknown })
+}
+
+describe('atribd stdio proxy shutdown and give-up paths', () => {
+  it(
+    'answers held requests with an error before exiting when the budget is spent',
+    { timeout: 30_000 },
+    async () => {
+      const port = await freeTcpPort()
+      const exit = await runProxyUntilExit(
+        `http://127.0.0.1:${port}/mcp`,
+        ['--connect-retry-ms', '1500'],
+        15_000,
+        (child) => {
+          sendJsonRpc(child, [
+            PROXY_INITIALIZE,
+            { jsonrpc: '2.0', method: 'notifications/initialized' },
+            { jsonrpc: '2.0', id: 2, method: 'tools/list', params: {} },
+            {
+              jsonrpc: '2.0',
+              id: 3,
+              method: 'tools/call',
+              params: { name: 'recall', arguments: {} },
+            },
+          ])
+        },
+      )
+      expect(exit.code).toBe(1)
+      const lines = jsonRpcLines(exit.stdout)
+      expect(lines.find((line) => line.id === 1)?.result).toBeDefined()
+      expect(lines.find((line) => line.id === 2)?.error).toBeDefined()
+      expect(lines.find((line) => line.id === 3)?.error).toBeDefined()
+      expect(exit.stderr).toContain('atribd: fatal')
+    },
+  )
+
+  it('stops retrying and exits 0 when the client closes stdin', { timeout: 30_000 }, async () => {
+    const port = await freeTcpPort()
+    const exit = await runProxyUntilExit(
+      `http://127.0.0.1:${port}/mcp`,
+      ['--connect-retry-ms', '60000'],
+      15_000,
+      (child) => {
+        sendJsonRpc(child, [PROXY_INITIALIZE])
+        // Close once the first attempt has failed and the retry has begun.
+        child.stderr.once('data', () => child.stdin.end())
+      },
+    )
+    expect(exit.code).toBe(0)
+    expect(exit.elapsedMs).toBeLessThan(10_000)
+    expect(exit.stderr).toContain('retrying for up to 60000ms')
+    expect(exit.stderr).not.toContain('atribd: fatal')
+  })
+
+  it('stops retrying and exits 0 on SIGTERM', { timeout: 30_000 }, async () => {
+    const port = await freeTcpPort()
+    const exit = await runProxyUntilExit(
+      `http://127.0.0.1:${port}/mcp`,
+      ['--connect-retry-ms', '60000'],
+      15_000,
+      (child) => {
+        child.stderr.once('data', () => {
+          setTimeout(() => child.kill('SIGTERM'), 500)
+        })
+      },
+    )
+    expect(exit.code).toBe(0)
+    expect(exit.elapsedMs).toBeLessThan(10_000)
+    expect(exit.stderr).not.toContain('atribd: fatal')
+  })
+
+  it(
+    'drops a held tools/call the client cancels before the daemon is up',
+    { timeout: 60_000 },
+    async () => {
+      const port = await freeTcpPort()
+      let host: HttpHostProcess | undefined
+      let hostStarted: Promise<void> | undefined
+      const exit = await runProxyUntilExit(
+        `http://127.0.0.1:${port}/mcp`,
+        ['--connect-retry-ms', '30000'],
+        45_000,
+        (child) => {
+          const emit = (id: number, which: string) => ({
+            jsonrpc: '2.0',
+            id,
+            method: 'tools/call',
+            params: {
+              name: 'emit',
+              arguments: { event_type: 'observation', context_id: CONTEXT_A, content: { which } },
+            },
+          })
+          sendJsonRpc(child, [
+            PROXY_INITIALIZE,
+            { jsonrpc: '2.0', method: 'notifications/initialized' },
+            emit(3, 'cancelled-write'),
+            { jsonrpc: '2.0', method: 'notifications/cancelled', params: { requestId: 3 } },
+            emit(5, 'kept-write'),
+          ])
+          hostStarted = delay(1_000).then(async () => {
+            host = await startHttpHostProcess(
+              {
+                HOME: tmp,
+                ATRIB_AGENT: 'test-agent',
+                ATRIB_PRIVATE_KEY: TEST_PRIVATE_KEY,
+                ATRIB_SIGNER_SOCK: '',
+                ATRIB_SIGNER_PUBKEY: '',
+                ATRIB_RECORD_FILE: recordFile,
+                ATRIB_MIRROR_FILE: recordFile,
+              },
+              ['--port', String(port)],
+            )
+          })
+          let seen = ''
+          child.stdout.on('data', (chunk: Buffer) => {
+            seen += chunk.toString('utf8')
+            if (jsonRpcLines(seen).some((line) => line.id === 5)) child.stdin.end()
+          })
+        },
+      )
+      try {
+        await hostStarted
+        expect(exit.code).toBe(0)
+        const lines = jsonRpcLines(exit.stdout)
+        expect(lines.find((line) => line.id === 5)?.result).toBeDefined()
+        expect(lines.some((line) => line.id === 3)).toBe(false)
+        const records = readFileSync(recordFile, 'utf8')
+        expect(records).toContain('kept-write')
+        expect(records).not.toContain('cancelled-write')
+      } finally {
+        await host?.close()
+      }
+    },
+  )
+
+  it('gives up on an endpoint that accepts and never answers', { timeout: 30_000 }, async () => {
+    const sockets = new Set<import('node:net').Socket>()
+    const server = createServer((socket) => {
+      sockets.add(socket)
+      socket.on('error', () => {})
+    })
+    await new Promise<void>((resolveListen) => server.listen(0, '127.0.0.1', resolveListen))
+    const address = server.address()
+    if (!address || typeof address === 'string') throw new Error('no test server port')
+    try {
+      const exit = await runProxyUntilExit(
+        `http://127.0.0.1:${address.port}/mcp`,
+        ['--connect-retry-ms', '1000'],
+        20_000,
+      )
+      expect(exit.code).toBe(1)
+      // One attempt gets at least five seconds, then the proxy gives up.
+      expect(exit.elapsedMs).toBeGreaterThanOrEqual(4_500)
+      expect(exit.elapsedMs).toBeLessThan(15_000)
+      expect(exit.stderr).toMatch(/no answer from .* within 5000ms/)
+    } finally {
+      for (const socket of sockets) socket.destroy()
+      await new Promise<void>((resolveClose) => server.close(() => resolveClose()))
+    }
+  })
+})
+
 describe('atribd process replacement', () => {
   it(
     'recovers discovery, reads, writes, receipts, and retries without session repair',
@@ -2040,6 +2426,22 @@ describe('atribd CLI options', () => {
 
   it('rejects unknown arguments', () => {
     expect(() => parseCliOptions(['--sessions'])).toThrow(/unknown argument/)
+  })
+
+  it('parses the proxy connect retry budget from the flag and env', () => {
+    expect(parseCliOptions([]).connectRetryMs).toBe(DEFAULT_CONNECT_RETRY_MS)
+    expect(DEFAULT_CONNECT_RETRY_MS).toBe(30_000)
+    expect(parseCliOptions(['--connect-retry-ms', '0']).connectRetryMs).toBe(0)
+    expect(parseCliOptions(['--connect-retry-ms', '5000']).connectRetryMs).toBe(5000)
+    expect(() => parseCliOptions(['--connect-retry-ms', '-1'])).toThrow(/non-negative integer/)
+    expect(() => parseCliOptions(['--connect-retry-ms', 'soon'])).toThrow(/non-negative integer/)
+    vi.stubEnv('ATRIBD_CONNECT_RETRY_MS', '1500')
+    try {
+      expect(parseCliOptions([]).connectRetryMs).toBe(1500)
+      expect(parseCliOptions(['--connect-retry-ms', '0']).connectRetryMs).toBe(0)
+    } finally {
+      vi.unstubAllEnvs()
+    }
   })
 
   it('parses the ambient-context flag and ttl override', () => {
