@@ -701,10 +701,14 @@ export async function evaluateRevokerAuthorization(
   certs: readonly DelegationCertificate[],
   statements: readonly unknown[] = [],
 ): Promise<RevokerAuthorization> {
-  // §1.9.2: a record carrying both rule 3 and rule 4 fields is malformed.
+  // §1.9.2: a record carrying both rule 3 and rule 4 fields is malformed,
+  // as is either field present with a value that is not a string.
+  const certField = (revocation as { delegation_cert_hash?: unknown }).delegation_cert_hash
+  const machineField = (revocation as { machine_statement_hash?: unknown }).machine_statement_hash
   if (
-    typeof revocation.delegation_cert_hash === 'string' &&
-    typeof revocation.machine_statement_hash === 'string'
+    (certField !== undefined && machineField !== undefined) ||
+    (certField !== undefined && typeof certField !== 'string') ||
+    (machineField !== undefined && typeof machineField !== 'string')
   ) {
     return { authorized: false, reason: 'record_malformed' }
   }
@@ -868,8 +872,12 @@ export async function resolveDelegationRevocations(
         !/^[A-Za-z0-9_-]{43}$/.test(
           typeof item.record.successor_key === 'string' ? item.record.successor_key : '',
         )) ||
-      (typeof item.record.delegation_cert_hash === 'string' &&
-        typeof item.record.machine_statement_hash === 'string')
+      (item.record.delegation_cert_hash !== undefined &&
+        item.record.machine_statement_hash !== undefined) ||
+      (item.record.delegation_cert_hash !== undefined &&
+        typeof item.record.delegation_cert_hash !== 'string') ||
+      (item.record.machine_statement_hash !== undefined &&
+        typeof item.record.machine_statement_hash !== 'string')
     ) {
       rejected.push({
         log_index: item.log_index,

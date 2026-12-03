@@ -130,6 +130,42 @@ describe('§1.13.7 person walk', () => {
       expect(outcome, c.name).toEqual(c.expected['person'])
     }
   })
+
+  it('is deterministic under shuffles and repeated statements', async () => {
+    // Small fixed-seed LCG so the permutations are the same on every run.
+    let seed = 0x5eed
+    const next = () => {
+      seed = (seed * 1103515245 + 12345) % 2 ** 31
+      return seed / 2 ** 31
+    }
+    for (const c of byFamily('walk')) {
+      const input = c.input
+      const anchors = input['anchors'] as string[] | null
+      const recordLogIndex = input['record_log_index'] as number | null
+      const trustedTime = input['trusted_time_ms'] as number | null
+      for (let round = 0; round < 5; round++) {
+        const base = input['statements'] as unknown[]
+        const statements = [...base, ...base.map((st) => JSON.parse(JSON.stringify(st)) as unknown)]
+        for (let i = statements.length - 1; i > 0; i--) {
+          const j = Math.floor(next() * (i + 1))
+          ;[statements[i], statements[j]] = [statements[j], statements[i]]
+        }
+        const outcome = await evaluatePerson(
+          input['record'] as DelegatedRecord,
+          input['genesis_record'] as DelegatedRecord | null,
+          input['certificates'] as DelegationCertificate[],
+          statements,
+          {
+            ...(anchors !== null ? { anchors } : {}),
+            revocations: input['revocations'] as PersonRevocationEvidence[],
+            ...(recordLogIndex !== null ? { recordLogIndex } : {}),
+            ...(trustedTime !== null ? { trustedTimeMs: trustedTime } : {}),
+          },
+        )
+        expect(outcome, `${c.name} round ${round}`).toEqual(c.expected['person'])
+      }
+    }
+  })
 })
 
 describe('§1.9.2 rule 4 revoker authorization', () => {

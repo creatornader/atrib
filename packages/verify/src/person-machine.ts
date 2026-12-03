@@ -194,7 +194,10 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 function isKey(value: unknown): value is string {
   if (typeof value !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(value)) return false
   try {
-    return base64urlDecode(value).length === 32
+    // Canonical encoding only: the two unused trailing bits must be zero, so
+    // that one key has one string and key comparisons can be by string.
+    const bytes = base64urlDecode(value)
+    return bytes.length === 32 && base64urlEncode(bytes) === value
   } catch {
     return false
   }
@@ -274,7 +277,7 @@ function sortedUnique<T extends string>(codes: Iterable<T>): T[] {
 export async function statementErrors(statement: unknown): Promise<PersonWalkError[]> {
   if (!isRecord(statement)) return ['statement_malformed']
   const type = statement['statement_type']
-  const spec = typeof type === 'string' ? FIELDS[type] : undefined
+  const spec = typeof type === 'string' && Object.hasOwn(FIELDS, type) ? FIELDS[type] : undefined
   if (spec === undefined) return ['statement_type_unknown']
 
   const errors: PersonWalkError[] = []
@@ -401,7 +404,7 @@ export function scopeWithin(
   const c = child as Record<string, unknown>
   for (const field of Object.keys(p)) {
     const pv = p[field]
-    const cv = c[field]
+    const cv = Object.hasOwn(c, field) ? c[field] : undefined
     if (cv === undefined) return false
     switch (field) {
       case 'tool_names':
@@ -494,7 +497,11 @@ export function joinCode(
 
 /** The holder's comparison form of a typed code (§1.13.6 step 4). */
 export function normalizeJoinCode(typed: string): string {
-  return typed.replace(/[\s-]/g, '').toUpperCase().replace(/[IL]/g, '1').replace(/O/g, '0')
+  return typed
+    .replace(/[ -]/g, '')
+    .replace(/[a-z]/g, (ch) => ch.toUpperCase())
+    .replace(/[IL]/g, '1')
+    .replace(/O/g, '0')
 }
 
 /**
@@ -590,11 +597,12 @@ interface Chain {
   currentRecovery: string
   headHash: string
   forked: boolean
+  /** Hashes of the genesis and every link step 2 followed. */
+  links: Set<string>
 }
 
 interface ChainBuild {
   chains: Chain[]
-  reached: Set<string>
   linkErrors: Map<string, PersonWalkError[]>
 }
 
@@ -624,7 +632,6 @@ async function buildChains(
     .filter((e) => anchorSet === undefined || anchorSet.has(e.hash))
     .sort((a, b) => (a.hash < b.hash ? -1 : a.hash > b.hash ? 1 : 0))
 
-  const reached = new Set<string>()
   const chains: Chain[] = []
   for (const genesis of geneses) {
     const g = genesis.statement as unknown as PersonStatement
@@ -636,27 +643,23 @@ async function buildChains(
       currentRecovery: g.recovery_key,
       headHash: genesis.hash,
       forked: false,
+      links: new Set([genesis.hash]),
     }
     let headCounter = g.counter
-    reached.add(genesis.hash)
     for (;;) {
       const followers = validPerson.filter((e) => e.statement['prev'] === chain.headHash)
       const next: Entry[] = []
       for (const f of followers) {
         const st = f.statement as Record<string, unknown>
         const personKey = st['person_key'] as string
+        // Every reason this follower is not a next link is reported, not
+        // only the first, so the error list does not depend on check order.
+        const reasons: PersonWalkError[] = []
         if (!(await signatureVerifies(st['recovery_signature'], st, chain.currentRecovery))) {
-          addLinkError(f.hash, 'recovery_signature_invalid')
-          continue
+          reasons.push('recovery_signature_invalid')
         }
-        if ((st['counter'] as number) <= headCounter) {
-          addLinkError(f.hash, 'counter_invalid')
-          continue
-        }
-        if (personKey !== chain.currentKey) {
-          addLinkError(f.hash, 'chain_link_invalid')
-          continue
-        }
+        if ((st['counter'] as number) <= headCounter) reasons.push('counter_invalid')
+        if (personKey !== chain.currentKey) reasons.push('chain_link_invalid')
         const retiredRecovery = chain.recoveryKeys.filter((k) => k !== chain.currentRecovery)
         if (st['statement_type'] === PERSON_ROTATION_TYPE) {
           const successor = st['successor_key'] as string
@@ -667,15 +670,17 @@ async function buildChains(
             chain.keys.includes(successorRecovery) ||
             retiredRecovery.includes(successorRecovery)
           ) {
-            addLinkError(f.hash, 'chain_key_reused')
-            continue
+            reasons.push('chain_key_reused')
           }
         } else {
           const recovery = st['recovery_key'] as string
           if (chain.keys.includes(recovery) || retiredRecovery.includes(recovery)) {
-            addLinkError(f.hash, 'chain_key_reused')
-            continue
+            reasons.push('chain_key_reused')
           }
+        }
+        if (reasons.length > 0) {
+          for (const code of reasons) addLinkError(f.hash, code)
+          continue
         }
         next.push(f)
       }
@@ -687,7 +692,7 @@ async function buildChains(
       }
       const link = next[0]!
       const st = link.statement as Record<string, unknown>
-      reached.add(link.hash)
+      chain.links.add(link.hash)
       if (st['statement_type'] === PERSON_ROTATION_TYPE) {
         const successor = st['successor_key'] as string
         const successorRecovery = st['successor_recovery_key'] as string
@@ -706,7 +711,7 @@ async function buildChains(
     }
     chains.push(chain)
   }
-  return { chains, reached, linkErrors }
+  return { chains, linkErrors }
 }
 
 function hashCompare(a: string, b: string): number {
@@ -737,7 +742,8 @@ export async function evaluatePerson(
     ...(options.scopeFacts ? { scopeFacts: options.scopeFacts } : {}),
   })
   if (delegation.delegation_ambiguous === true) return null
-  const P = delegation.depth === 1 ? delegation.principal_key! : record.creator_key
+  const P = delegation.depth === 1 ? delegation.principal_key : record.creator_key
+  if (typeof P !== 'string') return null
   const objects = statements.filter(isRecord)
   if (!objects.some((o) => o['machine_key'] === P)) return null
 
@@ -753,15 +759,20 @@ export async function evaluatePerson(
         ? 'trusted_verifier_time'
         : 'invalid_trusted_time'
 
+  // One entry per statement: a statement that arrives twice (two sources
+  // merged) is the same statement, not a fork or a second chain.
   const entries: Entry[] = []
-  for (const statement of objects) {
-    entries.push({ statement, hash: safeHash(statement), errors: await statementErrors(statement) })
-  }
   const byHash = new Map<string, Entry>()
-  for (const e of entries) if (!byHash.has(e.hash)) byHash.set(e.hash, e)
+  for (const statement of objects) {
+    const hash = safeHash(statement)
+    if (hash !== '' && byHash.has(hash)) continue
+    const entry = { statement, hash, errors: await statementErrors(statement) }
+    entries.push(entry)
+    if (hash !== '') byHash.set(hash, entry)
+  }
 
   // Step 2: chains.
-  const { chains, reached, linkErrors } = await buildChains(entries, options.anchors)
+  const { chains, linkErrors } = await buildChains(entries, options.anchors)
   const chainsOf = (key: string) => chains.filter((c) => c.keys.includes(key))
 
   // Off-log revocation validity (§1.13.5 1): reference resolves, is a valid
@@ -915,12 +926,24 @@ export async function evaluatePerson(
   }
 
   // Step 6: revocation.
-  const logRevocations = (options.revocations ?? []).filter((r) => r.revoked_key === P)
+  // A log index that is not a non-negative safe integer counts as not
+  // supplied, so bad input can only make an answer unordered, never "after".
+  const isIndex = (v: unknown): v is number =>
+    typeof v === 'number' && Number.isSafeInteger(v) && v >= 0
+  const rIndex = isIndex(options.recordLogIndex) ? options.recordLogIndex : undefined
+  const logRevocations = (options.revocations ?? []).filter(
+    (r) => isRecord(r) && r.revoked_key === P,
+  )
   const accepted = logRevocations
     .filter((r) => r.status === 'accepted')
-    .sort((a, b) => a.log_index - b.log_index)
+    .sort(
+      (a, b) =>
+        (isIndex(a.log_index) ? a.log_index : Infinity) -
+          (isIndex(b.log_index) ? b.log_index : Infinity) ||
+        hashCompare(String(a.revocation_reason), String(b.revocation_reason)),
+    )
   const unresolved = logRevocations.filter((r) => r.status === 'unresolved')
-  const rIndex = options.recordLogIndex
+  const ordered = (r: PersonRevocationEvidence) => rIndex !== undefined && isIndex(r.log_index)
   const offLog: Entry[] = []
   if (reported !== null) {
     const ms = reported.statement as unknown as MachineStatement
@@ -928,6 +951,8 @@ export async function evaluatePerson(
       if (e.statement['statement_type'] !== MACHINE_REVOCATION_TYPE) continue
       if (!revocationValid(e)) continue
       const rev = e.statement as unknown as MachineRevocation
+      // §1.13.3: a rotation retires the off-log revocations its key signed.
+      if (chainsOf(rev.person_key).some((c) => c.currentKey !== rev.person_key)) continue
       if (
         rev.person_key === ms.person_key &&
         rev.machine_key === ms.machine_key &&
@@ -940,15 +965,16 @@ export async function evaluatePerson(
   let machineRevoked: boolean | null = false
   let revocationOrdered: boolean | null = null
   let revocationReason: string | null = null
-  const acceptedBefore = rIndex === undefined ? [] : accepted.filter((r) => r.log_index < rIndex)
+  const acceptedBefore = accepted.filter((r) => ordered(r) && r.log_index < rIndex!)
+  const acceptedUnordered = accepted.filter((r) => !ordered(r))
   if (acceptedBefore.length > 0) {
     machineRevoked = true
     revocationOrdered = true
     revocationReason = acceptedBefore[0]!.revocation_reason
-  } else if (accepted.length > 0 && rIndex === undefined) {
+  } else if (acceptedUnordered.length > 0) {
     machineRevoked = true
     revocationOrdered = false
-    revocationReason = accepted[0]!.revocation_reason
+    revocationReason = acceptedUnordered[0]!.revocation_reason
   } else if (offLog.length > 0) {
     machineRevoked = true
     revocationOrdered = false
@@ -958,7 +984,7 @@ export async function evaluatePerson(
         hashCompare(a.hash, b.hash),
     )[0]!
     revocationReason = top.statement['revocation_reason'] as string
-  } else if (unresolved.some((r) => rIndex === undefined || r.log_index < rIndex)) {
+  } else if (unresolved.some((r) => !ordered(r) || r.log_index < rIndex!)) {
     machineRevoked = null
     revocationOrdered = false
   } else if (accepted.length > 0) {
@@ -988,7 +1014,8 @@ export async function evaluatePerson(
     const prev = e.statement['prev']
     const inScope =
       relatedPersonKeys.has(e.statement['person_key'] as string) ||
-      (typeof prev === 'string' && reached.has(prev))
+      (typeof prev === 'string' &&
+        chains.some((c) => c.links.has(prev) && c.keys.some((k) => relatedPersonKeys.has(k))))
     if (!inScope) continue
     for (const code of e.errors) errors.add(code)
     for (const code of linkErrors.get(e.hash) ?? []) errors.add(code)

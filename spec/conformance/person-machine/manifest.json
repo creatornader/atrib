@@ -46,6 +46,18 @@
       "name": "statement-malformed-key"
     },
     {
+      "file": "cases/statement-type-prototype-name.json",
+      "name": "statement-type-prototype-name"
+    },
+    {
+      "file": "cases/statement-key-noncanonical.json",
+      "name": "statement-key-noncanonical"
+    },
+    {
+      "file": "cases/statement-counter-wrong-type.json",
+      "name": "statement-counter-wrong-type"
+    },
+    {
       "file": "cases/walk-valid-depth1.json",
       "name": "walk-valid-depth1"
     },
@@ -150,6 +162,62 @@
       "name": "walk-revocation-unresolved"
     },
     {
+      "file": "cases/walk-duplicate-statements.json",
+      "name": "walk-duplicate-statements"
+    },
+    {
+      "file": "cases/walk-junk-prototype-type.json",
+      "name": "walk-junk-prototype-type"
+    },
+    {
+      "file": "cases/walk-link-multiple-errors.json",
+      "name": "walk-link-multiple-errors"
+    },
+    {
+      "file": "cases/walk-chain-link-invalid.json",
+      "name": "walk-chain-link-invalid"
+    },
+    {
+      "file": "cases/walk-contested-anchored.json",
+      "name": "walk-contested-anchored"
+    },
+    {
+      "file": "cases/walk-rotated-multigroup-ambiguous.json",
+      "name": "walk-rotated-multigroup-ambiguous"
+    },
+    {
+      "file": "cases/walk-unrelated-fork-out-of-scope.json",
+      "name": "walk-unrelated-fork-out-of-scope"
+    },
+    {
+      "file": "cases/walk-offlog-beats-log-after.json",
+      "name": "walk-offlog-beats-log-after"
+    },
+    {
+      "file": "cases/walk-offlog-revocation-retired-key.json",
+      "name": "walk-offlog-revocation-retired-key"
+    },
+    {
+      "file": "cases/walk-record-index-invalid.json",
+      "name": "walk-record-index-invalid"
+    },
+    {
+      "file": "cases/walk-revocation-unresolved-no-index.json",
+      "name": "walk-revocation-unresolved-no-index"
+    },
+    {
+      "file": "cases/walk-invalid-trusted-time.json",
+      "name": "walk-invalid-trusted-time"
+    },
+    {
+      "file": "cases/walk-delegation-ambiguous.json",
+      "name": "walk-delegation-ambiguous"
+    },
+    {
+      "file": "cases/walk-scope-certificate-unscoped.json",
+      "name": "walk-scope-certificate-unscoped"
+    },
+    {
       "file": "cases/rule4-authorized.json",
       "name": "rule4-authorized"
     },
@@ -168,6 +236,10 @@
     {
       "file": "cases/rule4-both-fields-malformed.json",
       "name": "rule4-both-fields-malformed"
+    },
+    {
+      "file": "cases/rule4-both-fields-nonstring-malformed.json",
+      "name": "rule4-both-fields-nonstring-malformed"
     },
     {
       "file": "cases/rule4-wrong-person.json",

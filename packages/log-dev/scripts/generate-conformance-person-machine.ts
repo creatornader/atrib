@@ -385,6 +385,32 @@ async function main(): Promise<void> {
     ['statement_malformed'],
   )
 
+  statementCase(
+    'statement-type-prototype-name',
+    'A statement_type that is an Object.prototype property name is an unknown type like any other; it must not reach a lookup that finds an inherited value.',
+    { counter: 0, person_key: K.person, statement_type: 'constructor' },
+    ['statement_type_unknown'],
+  )
+  {
+    // The last of 43 base64url characters carries 2 unused low bits; setting
+    // one gives a second string for the same 32 bytes.
+    const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_'
+    const last = alphabet.indexOf(K.machine[42]!)
+    const alias = K.machine.slice(0, 42) + alphabet[last | 1]!
+    statementCase(
+      'statement-key-noncanonical',
+      'A machine_key in a non-canonical base64url form (a nonzero unused trailing bit) decodes to the same 32 bytes but is malformed, so that each key has one string.',
+      { ...M, machine_key: alias },
+      ['statement_malformed'],
+    )
+  }
+  statementCase(
+    'statement-counter-wrong-type',
+    'A counter that is present but a string is counter_invalid, not statement_malformed.',
+    await genesis(SEEDS.person, K.person, SEEDS.recovery, K.recovery, { counter: '0' }),
+    ['counter_invalid'],
+  )
+
   // ══ Family B: person walk ══════════════════════════════════════════
   const ctx = 'd1'.repeat(16)
   const cert = await certificate(SEEDS.machine, K.machine, K.run, { event_types: [TOOL_CALL_URI] })
@@ -803,6 +829,201 @@ async function main(): Promise<void> {
     happy(M, chainG, { machine_revoked: null, revocation_ordered: false }),
   )
 
+  // Review additions: duplicates, junk, link errors, contested, rotation
+  // ambiguity, row order, time basis, delegation ambiguity, scope, retired
+  // revocations, and error scope.
+  const copy = (st: Json): Json => JSON.parse(JSON.stringify(st)) as Json
+  walkCase(
+    'walk-duplicate-statements',
+    'Every statement appears twice, as when two sources are merged. Two objects with the same statement hash are one statement: no second chain, no fork.',
+    {
+      record: machineRecord,
+      statements: [G, R1, M2, copy(G), copy(R1), copy(M2)],
+      anchors: [hashOf(G)],
+    },
+    happy(M2, chainR1),
+  )
+  walkCase(
+    'walk-junk-prototype-type',
+    'An object naming the machine key with statement_type "constructor" is an unknown type. It is reported and takes no part; the walk does not fail.',
+    {
+      record: machineRecord,
+      statements: [G, M, { machine_key: K.machine, statement_type: 'constructor' }],
+      anchors: [hashOf(G)],
+    },
+    happy(M, chainG, { errors: ['statement_type_unknown'] }),
+  )
+  {
+    const bad = await personLink(G, 0, SEEDS.person, K.person, K.recovery2, SEEDS.thiefRecovery)
+    walkCase(
+      'walk-link-multiple-errors',
+      'A link on the genesis whose counter is not greater than its prev and whose recovery_signature is not by the recovery key in force reports both codes.',
+      { record: machineRecord, statements: [G, M, bad], anchors: [hashOf(G)] },
+      happy(M, chainG, { errors: ['counter_invalid', 'recovery_signature_invalid'] }),
+    )
+  }
+  {
+    const wrongKey = await personLink(G, 1, SEEDS.person2, K.person2, K.recovery2, SEEDS.recovery)
+    walkCase(
+      'walk-chain-link-invalid',
+      "A link on the genesis signed by a key that is not the chain's current key, with a correct recovery co-signature and counter, is not a next link for a reason no other code names.",
+      { record: machineRecord, statements: [G, M, wrongKey], anchors: [hashOf(G)] },
+      happy(M, chainG, { errors: ['chain_link_invalid'] }),
+    )
+  }
+  walkCase(
+    'walk-contested-anchored',
+    "Both the real genesis and a thief's rival genesis for the same person key are pinned. The person key is in two chains, so its machine statement is contested and the walk is ambiguous.",
+    {
+      record: machineRecord,
+      statements: [G, M, thiefGenesis],
+      anchors: [hashOf(G), hashOf(thiefGenesis)],
+    },
+    empty({
+      person_ambiguous: true,
+      candidates: [
+        { machine_statement_hash: hashOf(M), person_key: K.person, person_anchor: null },
+      ],
+    }),
+  )
+  {
+    const strangerGenesis = await genesis(
+      SEEDS.stranger,
+      K.stranger,
+      SEEDS.thiefRecovery,
+      K.thiefRecovery,
+    )
+    const strangerRotation = await rotation(
+      strangerGenesis,
+      1,
+      SEEDS.stranger,
+      K.stranger,
+      SEEDS.thiefRecovery,
+      SEEDS.thief,
+      K.thief,
+      SEEDS.thiefRecovery,
+      K.thiefRecovery,
+    )
+    const strangerMachine = await machineStatement(2, SEEDS.stranger, K.stranger, {
+      name: 'other',
+    })
+    walkCase(
+      'walk-rotated-multigroup-ambiguous',
+      "Two chains, each rotated, each holding only a superseded statement for the machine. Neither group chose a statement and both have a superseded one, so the walk is ambiguous and lists each group's pick.",
+      {
+        record: machineRecord,
+        statements: [G, R1, M, strangerGenesis, strangerRotation, strangerMachine],
+      },
+      empty({
+        person_ambiguous: true,
+        candidates: [
+          { machine_statement_hash: hashOf(M), person_key: K.person, person_anchor: hashOf(G) },
+          {
+            machine_statement_hash: hashOf(strangerMachine),
+            person_key: K.stranger,
+            person_anchor: hashOf(strangerGenesis),
+          },
+        ].sort((a, b) => (a.machine_statement_hash < b.machine_statement_hash ? -1 : 1)),
+      }),
+    )
+    const f1 = await personLink(
+      strangerGenesis,
+      1,
+      SEEDS.stranger,
+      K.stranger,
+      K.recovery2,
+      SEEDS.thiefRecovery,
+    )
+    const f2 = await personLink(
+      strangerGenesis,
+      2,
+      SEEDS.stranger,
+      K.stranger,
+      K.recovery,
+      SEEDS.thiefRecovery,
+    )
+    walkCase(
+      'walk-unrelated-fork-out-of-scope',
+      "Without anchors, another person's chain in S is forked. No object naming the machine uses that chain's keys, so its chain_forked is not this machine's error.",
+      { record: machineRecord, statements: [G, M, strangerGenesis, f1, f2] },
+      happy(M, chainG, { person_anchored: false }),
+    )
+  }
+  {
+    const rev = await offLogRevocation(M, 4, SEEDS.person)
+    walkCase(
+      'walk-offlog-beats-log-after',
+      'An off-log revocation and an accepted log revocation only after the record: the off-log row comes first, so the machine is revoked, unordered, with the off-log reason.',
+      {
+        record: machineRecord,
+        statements: [G, M, rev],
+        anchors: [hashOf(G)],
+        revocations: [logRev(30, 'accepted')],
+        record_log_index: 20,
+      },
+      happy(M, chainG, {
+        machine_revoked: true,
+        revocation_ordered: false,
+        revocation_reason: 'retirement',
+      }),
+    )
+    walkCase(
+      'walk-offlog-revocation-retired-key',
+      'After a rotation with no re-signed statement, an off-log revocation the retired key signed is retired with it and takes no part.',
+      { record: machineRecord, statements: [G, R1, M, rev], anchors: [hashOf(G)] },
+      happy(M, chainR1, { person_rotated: true, successor_key: K.person2 }),
+    )
+  }
+  walkCase(
+    'walk-record-index-invalid',
+    'A record log index that is not a non-negative safe integer counts as not supplied, so an accepted revocation is revoked and unordered rather than read as after the record.',
+    {
+      record: machineRecord,
+      statements: [G, M],
+      anchors: [hashOf(G)],
+      revocations: [logRev(10, 'accepted')],
+      record_log_index: -1,
+    },
+    happy(M, chainG, {
+      machine_revoked: true,
+      revocation_ordered: false,
+      revocation_reason: 'compromise',
+    }),
+  )
+  walkCase(
+    'walk-revocation-unresolved-no-index',
+    "An unresolved rule 4 revocation with the record's log index not supplied: machine_revoked is null.",
+    {
+      record: machineRecord,
+      statements: [G, M],
+      anchors: [hashOf(G)],
+      revocations: [logRev(10, 'unresolved')],
+    },
+    happy(M, chainG, { machine_revoked: null, revocation_ordered: false }),
+  )
+  walkCase(
+    'walk-invalid-trusted-time',
+    'A trusted time that is not a valid time is ignored: t is the record timestamp, labeled invalid_trusted_time and untrusted.',
+    { record: machineRecord, statements: [G, M], anchors: [hashOf(G)], trusted_time_ms: -5 },
+    happy(M, chainG, { time_basis: 'invalid_trusted_time', time_trusted: false }),
+  )
+  {
+    const rival = await certificate(SEEDS.stranger, K.stranger, K.run)
+    walkCase(
+      'walk-delegation-ambiguous',
+      'Two valid certificates from different principals cover the run key: the delegation walk is ambiguous, so the person block is null.',
+      { record: runRecord, certificates: [cert, rival], statements: [G, M], anchors: [hashOf(G)] },
+      null,
+    )
+    const unscoped = await certificate(SEEDS.machine, K.machine, K.run)
+    walkCase(
+      'walk-scope-certificate-unscoped',
+      'The machine statement has a scope and the certificate has none, so the certificate is not within it.',
+      { record: runRecord, certificates: [unscoped], statements: [G, M], anchors: [hashOf(G)] },
+      happy(M, chainG, { scope_attenuation_ok: false }),
+    )
+  }
+
   // ══ Family C: rule 4 revoker authorization ═════════════════════════
   async function revocationRecord(
     creatorSeed: Uint8Array,
@@ -879,6 +1100,18 @@ async function main(): Promise<void> {
     {
       revocation_record: await revocationRecord(SEEDS.person, K.person, {
         machine_statement_hash: hashOf(M),
+        delegation_cert_hash: 'sha256:' + 'cd'.repeat(32),
+      }),
+      statements: [M],
+    },
+    { authorized: false, reason: 'record_malformed' },
+  )
+  revokerCase(
+    'rule4-both-fields-nonstring-malformed',
+    'Presence decides, not type: a record with a string delegation_cert_hash and a numeric machine_statement_hash carries both and is malformed, so it cannot fall through to rule 3.',
+    {
+      revocation_record: await revocationRecord(SEEDS.person, K.person, {
+        machine_statement_hash: 123,
         delegation_cert_hash: 'sha256:' + 'cd'.repeat(32),
       }),
       statements: [M],
