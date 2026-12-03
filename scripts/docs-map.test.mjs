@@ -740,7 +740,10 @@ test('PR mode: a thin edit warns, never fails, and takes the same ack', () => {
     )
     const cli = spawnSync('node', [SCRIPT, '--base', 'main'], { cwd: r.root, encoding: 'utf8' })
     assert.equal(cli.status, 0)
-    assert.match(cli.stdout, /thin edit: README\.md § Commands \(2 lines edited for 260 changed/)
+    assert.match(
+      cli.stdout,
+      /thin edit: README\.md § Commands \(2 lines edited, 260 changed in its code/,
+    )
     assert.match(cli.stdout, /docs-map: ok \(no flags; 1 thin edit: 0 acknowledged\)/)
 
     // Enough of the section edited: no warning.

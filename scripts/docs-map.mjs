@@ -62,13 +62,11 @@
 //     docs-map: README.md#packages: <why no edit is needed>
 //   in a commit message on the branch, or in DOCS_MAP_PR_BODY, acknowledges a
 //   flag (doc path, then # and the heading's slug; no # for a whole file).
-// - With --base, an edited section can still be a thin edit: the files it
-//   covers changed by at least thin.lines lines, more than thin.ratio times
-//   the section's own changed lines. Both sides count lines added plus
-//   deleted, as git diff --numstat does, and a renamed file counts only what
-//   changed in it. One small edit clears a whole-file binding however much
-//   of its code changed, so a thin edit is reported as a warning. It never
-//   fails the check, and the same ack line clears it.
+// - With --base, a section that was edited while its code changed far more
+//   gets a thin-edit warning: the code changed at least thin.lines lines and
+//   more than thin.ratio times the lines edited in the section. Lines count
+//   as git diff --numstat counts them, added plus deleted; a rename counts
+//   only its edits. The warning never fails the check; the ack line clears it.
 // - A doc is any text file an entry names; docs globs only set which files
 //   must be in the map. Sections need markdown headings; a whole-file entry
 //   can bind a page's source, such as a .tsx or .html file.
@@ -1116,13 +1114,13 @@ function report(result, opts) {
   }
   for (const t of thin) {
     const where = t.section ? `${t.doc} § ${t.section}` : t.doc
-    const counts = `${t.docLines} line${t.docLines === 1 ? '' : 's'} edited for ${t.codeLines} changed in the code it covers`
+    const counts = `${t.docLines} line${t.docLines === 1 ? '' : 's'} edited, ${t.codeLines} changed in its code`
     out.push(
-      `thin edit: ${where} (${counts}; ${t.ack !== null ? `acknowledged: ${t.ack}` : 'warning'})\n  changed: ${t.changed.slice(0, 5).join(', ')}${t.changed.length > 5 ? ', ...' : ''}${t.ack === null ? `\n  check that the edit covers the change, or ack: docs-map: ${t.key}: <why>` : ''}`,
+      `thin edit: ${where} (${counts}; ${t.ack !== null ? `acknowledged: ${t.ack}` : 'warning'})\n  changed: ${t.changed.slice(0, 5).join(', ')}${t.changed.length > 5 ? ', ...' : ''}${t.ack === null ? `\n  update the section, or ack: docs-map: ${t.key}: <why>` : ''}`,
     )
     if (gha && t.ack === null)
       print(
-        `::warning file=${t.doc},line=${t.line}::${ghaEscape(`Thin edit: ${counts}. Check that the section still describes the code, or add "docs-map: ${t.key}: <reason>".`)}`,
+        `::warning file=${t.doc},line=${t.line}::${ghaEscape(`Thin edit: ${counts}. Update the section, or add "docs-map: ${t.key}: <reason>".`)}`,
       )
   }
   if (!errors.length && !failing.length)
@@ -1146,7 +1144,7 @@ function report(result, opts) {
       )
     for (const t of thin)
       md.push(
-        `- ${t.ack !== null ? '✅' : '⚠️'} \`${t.key}\` thin edit, ${t.docLines} doc line${t.docLines === 1 ? '' : 's'} for ${t.codeLines} code lines (changed: ${t.changed
+        `- ${t.ack !== null ? '✅' : '⚠️'} \`${t.key}\` thin edit: ${t.docLines} line${t.docLines === 1 ? '' : 's'} edited, ${t.codeLines} changed in its code (${t.changed
           .slice(0, 3)
           .map((c) => `\`${c}\``)
           .join(', ')})${t.ack !== null ? `: ${t.ack}` : ''}`,
