@@ -462,7 +462,7 @@ export async function statementErrors(statement: unknown): Promise<PersonWalkErr
   const d = decode(statement)
   if (!d.envelopeOk) return ['statement_malformed']
   // Headers: exactly alg, kid, typ; alg is Ed25519; one typ for every entry.
-  const typs = new Set<unknown>()
+  const headerTypes = new Set<unknown>()
   for (const entry of d.entries) {
     const h = entry.header
     if (h === null) return ['statement_malformed']
@@ -477,9 +477,9 @@ export async function statementErrors(statement: unknown): Promise<PersonWalkErr
     ) {
       return ['statement_malformed']
     }
-    typs.add(h['typ'])
+    headerTypes.add(h['typ'])
   }
-  if (typs.size !== 1) return ['statement_malformed']
+  if (headerTypes.size !== 1) return ['statement_malformed']
   const claims = d.claims
   if (claims === null || d.payloadBytes === null) return ['statement_malformed']
   // The payload bytes must be the JCS form of the claims they decode to.
@@ -496,7 +496,7 @@ export async function statementErrors(statement: unknown): Promise<PersonWalkErr
   const type = claims['statement_type']
   const spec = typeof type === 'string' && Object.hasOwn(FIELDS, type) ? FIELDS[type] : undefined
   if (spec === undefined) return ['statement_type_unknown']
-  if (!typs.has(STATEMENT_TYP[type as string])) return ['statement_malformed']
+  if (!headerTypes.has(STATEMENT_TYP[type as string])) return ['statement_malformed']
   const roles = ROLES[type as string]!
   if (d.entries.length !== roles.length) return ['statement_malformed']
 
