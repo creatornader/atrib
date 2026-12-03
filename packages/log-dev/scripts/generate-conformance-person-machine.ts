@@ -970,10 +970,10 @@ async function main(): Promise<void> {
     note: 'Four families: statement signing input, hash and validity (family "statement"); the §1.13.7 person walk (family "walk"); §1.9.2 rule 4 revoker authorization (family "revoker"); the §1.13.6 join code (family "join"). Walk inputs map to evaluatePerson(record, genesis_record, certificates, statements, { anchors, revocations, recordLogIndex, trustedTimeMs }); a null anchors, record_log_index or trusted_time_ms means the input is absent.',
   }
   writeFileSync(join(CORPUS_ROOT, 'manifest.json'), JSON.stringify(manifest, null, 2) + '\n')
-  console.log(`generated ${cases.length} cases at ${CORPUS_ROOT}`)
+  process.stdout.write(`generated ${cases.length} cases at ${CORPUS_ROOT}\n`)
 }
 
 main().catch((e) => {
-  console.error(e)
+  process.stderr.write(`${e instanceof Error ? (e.stack ?? e.message) : String(e)}\n`)
   process.exit(1)
 })
