@@ -1584,6 +1584,8 @@ interface ApprovalState {
   revoked: Set<string>
   /** Hashes of counted freezes not lifted, sorted. */
   freezes: string[]
+  /** Whether the chain is frozen: a counted freeze is not lifted, or the chain is forked. */
+  frozen: boolean
   errors: Set<PersonWalkError>
   /**
    * The authorized signer of a statement with this chain's current key as
@@ -1725,14 +1727,19 @@ async function approvalState(
   for (const e of mine(PERSON_UNFREEZE_TYPE)) {
     if (forked) continue
     if (e.statement['recovery_key'] !== Q) {
-      errors.add('recovery_signature_invalid')
+      // One naming a replaced recovery key of the tenure lifts nothing now
+      // but was sound when made, so it reports no code (§1.13.10 step 1).
+      if (!chain.tenureRecovery.includes(e.statement['recovery_key'] as string)) {
+        errors.add('recovery_signature_invalid')
+      }
       continue
     }
     lifted.add(e.statement['freeze_hash'] as string)
   }
   const freezes = sortedUnique(counted.filter((hash) => !lifted.has(hash)))
 
-  return { certified, revoked, freezes, errors, authorize }
+  // A forked chain reads as frozen, so a fork never hides a freeze.
+  return { certified, revoked, freezes, frozen: forked || freezes.length > 0, errors, authorize }
 }
 
 /** One certified approval key in the approval walk's output (§1.13.10). */
@@ -1829,7 +1836,7 @@ export async function evaluateApprovalKeys(
       person_head_hash: chain.headHash,
       person_forked: chain.forked,
       person_ambiguous: chains.filter((c) => c.keys.includes(chain.currentKey)).length > 1,
-      person_frozen: state.freezes.length > 0,
+      person_frozen: state.frozen,
       freezes: state.freezes,
       approval_keys: approvalKeys,
       errors: sortedUnique(errors),
@@ -2221,7 +2228,7 @@ export async function evaluatePerson(
       outcome.person_anchored = anchored
       outcome.person_head_hash = reportedChain.headHash
       outcome.recovery_key = reportedChain.currentRecovery
-      outcome.person_frozen = (await stateOf(reportedChain)).freezes.length > 0
+      outcome.person_frozen = (await stateOf(reportedChain)).frozen
     }
     if (rotated && reportedChain !== null) {
       outcome.person_rotated = true

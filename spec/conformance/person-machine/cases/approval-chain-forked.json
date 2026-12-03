@@ -2,7 +2,7 @@
   "name": "approval-chain-forked",
   "spec_section": "1.13.10",
   "family": "approval",
-  "description": "Two links on the genesis fork the chain, as a holder of the person key and a replaced recovery key could do to bring that recovery key back. A forked chain has no current recovery key, so no approval key is certified and only the person key is authorized; person_forked says why.",
+  "description": "Two links on the genesis fork the chain, as a holder of the person key and a replaced recovery key could do to bring that recovery key back. A forked chain has no current recovery key, so no approval key is certified and only the person key is authorized, and it reads as frozen, so a fork never hides a freeze; person_forked says why.",
   "input": {
     "statements": [
       {
@@ -73,7 +73,7 @@
         "person_head_hash": "sha256:a3633b5a2e548f20ebb9827b19b7a10bbe185ec15a95118a0bcd1af484c94043",
         "person_forked": true,
         "person_ambiguous": false,
-        "person_frozen": false,
+        "person_frozen": true,
         "freezes": [],
         "approval_keys": [],
         "errors": ["chain_forked"]

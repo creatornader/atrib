@@ -2,7 +2,7 @@
   "name": "approval-unfreeze-old-recovery",
   "spec_section": "1.13.10",
   "family": "approval",
-  "description": "An unfreeze co-signed with a recovery key the person has since replaced does not lift the freeze (recovery_signature_invalid).",
+  "description": "An unfreeze naming a recovery key the person has since replaced no longer lifts the freeze. It was sound when made, so it reports no code; the person lifts the freeze again under the new recovery key.",
   "input": {
     "statements": [
       {
@@ -68,7 +68,7 @@
         "person_frozen": true,
         "freezes": ["sha256:0f1c945a5f4e42d3275187daf7c233a5a997168d04683e7e39363d94a0d02892"],
         "approval_keys": [],
-        "errors": ["recovery_signature_invalid"]
+        "errors": []
       }
     ]
   }

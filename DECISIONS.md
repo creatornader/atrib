@@ -10507,8 +10507,9 @@ bytes)`, so the bytes a passkey signs for a statement can never be the
    away is one way: a statement counts when the statement it names was
    co-signed by a recovery key held since the person key became current and
    its entry matches that statement, whatever came after: a later or rival
-   statement for the key, its revocation, or a new recovery key. An unfreeze
-   needs the person key and the current recovery key, and lifts one freeze.
+   statement for the key, its revocation, or a new recovery key. A forked
+   chain reads as frozen, so a fork never hides a freeze. An unfreeze needs
+   the person key and the current recovery key, and lifts one freeze.
 5. The approval walk is offline and deterministic. It certifies the highest
    counter per approval key, treats a fork as no certificate, counts every
    revocation and freeze whose signer is authorized, and reports a chain

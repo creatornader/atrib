@@ -2415,13 +2415,12 @@ async function main(): Promise<void> {
     const F = await freezeBy(6, 'person')
     approvalCase(
       'approval-unfreeze-old-recovery',
-      'An unfreeze co-signed with a recovery key the person has since replaced does not lift the freeze (recovery_signature_invalid).',
+      'An unfreeze naming a recovery key the person has since replaced no longer lifts the freeze. It was sound when made, so it reports no code; the person lifts the freeze again under the new recovery key.',
       [G, L1, F, await unfreeze(F, 7, SEEDS.recovery)],
       [
         approvalChain(L1, K.person, [], {
           person_frozen: true,
           freezes: [hashOf(F)],
-          errors: ['recovery_signature_invalid'],
         }),
       ],
     )
@@ -2758,10 +2757,11 @@ async function main(): Promise<void> {
     const r2 = await personLink(G, 2, SEEDS.person, K.person, K.thiefRecovery, SEEDS.recovery)
     approvalCase(
       'approval-chain-forked',
-      'Two links on the genesis fork the chain, as a holder of the person key and a replaced recovery key could do to bring that recovery key back. A forked chain has no current recovery key, so no approval key is certified and only the person key is authorized; person_forked says why.',
+      'Two links on the genesis fork the chain, as a holder of the person key and a replaced recovery key could do to bring that recovery key back. A forked chain has no current recovery key, so no approval key is certified and only the person key is authorized, and it reads as frozen, so a fork never hides a freeze; person_forked says why.',
       [G, r1, r2, AE],
       [
         approvalChain(G, K.person, [], {
+          person_frozen: true,
           person_forked: true,
           errors: ['chain_forked'],
         }),
