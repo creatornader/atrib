@@ -682,7 +682,7 @@ The statement helpers are:
 - the four `*_TYPE` constants;
 - `scopeWithin`.
 
-The join code ([§1.13.6](https://github.com/creatornader/atrib/blob/main/atrib-spec.md#1136-join-code)) uses `joinCommitment`, `joinCode`, `normalizeJoinCode` and `machineStatementMatchesJoin`. The `spec/conformance/person-machine/` corpus exercises the statement helpers, the walk and the first three join helpers, but not `machineStatementMatchesJoin`.
+The join code ([§1.13.6](https://github.com/creatornader/atrib/blob/main/atrib-spec.md#1136-join-code)) uses `joinCommitment`, `joinCode`, `normalizeJoinCode` and `machineStatementMatchesJoin`. The `spec/conformance/person-machine/` corpus exercises `statementSigningInput`, `statementHash`, `statementErrors`, the walk (and through it `scopeWithin`) and the first three join helpers, but not `signStatementInput` or `machineStatementMatchesJoin`.
 
 ### `calculate(options): Promise<RecommendationDocument>`
 
