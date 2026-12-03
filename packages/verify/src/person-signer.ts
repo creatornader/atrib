@@ -145,7 +145,10 @@ export function createPersonSigner(options: PersonSignerOptions): PersonSigner {
     if (response['ok'] !== true) {
       const reason =
         typeof response['error'] === 'string' ? response['error'] : 'malformed response'
-      throw new Error(`atrib: person signer refused: ${reason}`)
+      const counter = response['counter']
+      const required =
+        typeof counter === 'number' && Number.isSafeInteger(counter) ? ` (counter ${counter})` : ''
+      throw new Error(`atrib: person signer refused: ${reason}${required}`)
     }
     return response
   }
@@ -318,9 +321,8 @@ const isEd25519Jwk = (v: unknown): boolean =>
 
 /**
  * The §1.13.4 claim shapes the person's entry alone can be checked for:
- * known fields, two different keys in §1.13.1 JWK form, a safe counter and
- * a non-empty NumericDate window. The name is compared with the join
- * request's; the machine's own entry and the scope's shape are checked once
+ * known fields, two different keys in §1.13.1 JWK form, a safe counter, a
+ * non-empty NumericDate window and a valid name; the machine's own entry and the scope's shape are checked once
  * the joining machine completes the statement.
  */
 function machineClaimsWellFormed(claims: Record<string, unknown>): boolean {
@@ -328,13 +330,15 @@ function machineClaimsWellFormed(claims: Record<string, unknown>): boolean {
   const counter = claims['counter']
   if (typeof counter !== 'number' || !Number.isSafeInteger(counter) || counter < 0) return false
   const exp = claims['exp']
-  const nbf = claims['nbf'] ?? 0
+  const nbf = claims['nbf'] === undefined ? 0 : claims['nbf']
   if (!isNumericDate(exp) || !isNumericDate(nbf) || (nbf as number) >= (exp as number)) {
     return false
   }
   const machineKey = claims['machine_key']
   const personKey = claims['person_key']
   if (!isEd25519Jwk(machineKey) || !isEd25519Jwk(personKey)) return false
+  const name = claims['machine_name']
+  if (typeof name !== 'string' || !/^[a-z0-9][a-z0-9-]{0,31}$/.test(name)) return false
   return (
     (machineKey as Record<string, unknown>)['x'] !== (personKey as Record<string, unknown>)['x']
   )

@@ -272,6 +272,8 @@ describe('person signer join', () => {
       (c) => ({ ...c, extra: 1 }) as never,
       (c) => ({ ...c, nbf: -1 }),
       (c) => ({ ...c, nbf: c.exp }),
+      (c) => ({ ...c, nbf: null }) as never,
+      (c) => ({ ...c, machine_name: 'Studio' }),
       (c) => ({ ...c, machine_key: c.person_key }),
     ]
     for (const rewrite of malformed) {
@@ -330,6 +332,13 @@ describe('person signer revocations', () => {
     const other = await signStatement({ ...claims, counter: 3 }, [personSeed])
     holder.answer = () => other
     await expect(signer.signStatement(claims)).rejects.toThrow(/over other claims/)
+  })
+
+  it('names the counter a holder requires when it refuses one', async () => {
+    const signer = createPersonSigner({ socketPath, personKey: personX })
+    const claims = await revocation()
+    holder.raw = `${JSON.stringify({ v: 1, ok: false, error: 'counter', counter: 3 })}\n`
+    await expect(signer.signStatement(claims)).rejects.toThrow(/refused: counter \(counter 3\)/)
   })
 
   it('rejects an answer by another key', async () => {
