@@ -2,7 +2,7 @@
   "name": "approval-chain-forked",
   "spec_section": "1.13.10",
   "family": "approval",
-  "description": "A forked chain stops at the fork; the walk still reports the approval keys of its current key, with person_forked true.",
+  "description": "Two links on the genesis fork the chain, as a holder of the person key and a replaced recovery key could do to bring that recovery key back. A forked chain has no current recovery key, so no approval key is certified and only the person key is authorized; person_forked says why.",
   "input": {
     "statements": [
       {
@@ -75,24 +75,7 @@
         "person_ambiguous": false,
         "person_frozen": false,
         "freezes": [],
-        "approval_keys": [
-          {
-            "approval_key": {
-              "crv": "P-256",
-              "kty": "EC",
-              "x": "Ri26GuT8GpaLTazyDN1tvh-uNKqXFRSmPTQFw9HP04M",
-              "y": "tYu7CMEzg0KMWFPHHEyFHhNLBWgh5Gj-Cpd6v0MT3eE"
-            },
-            "approval_key_thumbprint": "Q6ityJw5hSExs1Tt1BtTHZV1VlRJ6a7CueD5W1hFLCM",
-            "approval_kind": "secure-enclave",
-            "approval_name": "mac",
-            "may_approve": null,
-            "origins": null,
-            "rp_id": null,
-            "statement_hash": "sha256:836ac9b9600aae823a802f9604303e9ade2a329b2798d9477a0bed0e3b8a6acb",
-            "revoked": false
-          }
-        ],
+        "approval_keys": [],
         "errors": ["chain_forked"]
       }
     ]

@@ -20,8 +20,9 @@
  * Approval keys (D195) are P-256 keys that never leave their device: a
  * Secure Enclave key signs an `ES256` JWS entry, and a WebAuthn passkey
  * signs an assertion, carried in the envelope's `assertions` member, whose
- * challenge is the statement hash's 32 bytes. ES256 and assertion
- * signatures are checked with WebCrypto.
+ * challenge is the tagged statement challenge (`statementChallenge`). ES256
+ * and assertion signatures are checked with WebCrypto, and the checks throw
+ * when WebCrypto is unavailable rather than report a signature failure.
  *
  * This module holds the statement primitives (decoding, signing, hash,
  * standalone validity, the scope "within" check), the commit-then-reveal
@@ -96,7 +97,7 @@ export interface P256Jwk {
 
 /**
  * A WebAuthn assertion (WebAuthn Level 3) by a passkey approval key, whose
- * challenge is the statement hash's 32 bytes. The three byte fields are the
+ * challenge is the statement challenge (`statementChallenge`). The three byte fields are the
  * base64url of the bytes the authenticator returned.
  */
 export interface StatementAssertion {
@@ -603,11 +604,15 @@ export function statementView(statement: unknown): Record<string, unknown> {
   const claims = decode(statement).claims
   if (claims === null) return {}
   const view: Record<string, unknown> = { ...claims }
+  // A key not in §1.13.1 form names no key: it becomes null, so a bare
+  // string can never match a key the walks compare against.
   for (const field of KEY_FIELDS) {
-    if (isJwk(view[field])) view[field] = (view[field] as Ed25519Jwk).x
+    if (view[field] === undefined) continue
+    view[field] = isJwk(view[field]) ? (view[field] as Ed25519Jwk).x : null
   }
   for (const field of P256_KEY_FIELDS) {
-    if (isP256Jwk(view[field])) view[field] = p256Thumbprint(view[field] as P256Jwk)
+    if (view[field] === undefined) continue
+    view[field] = isP256Jwk(view[field]) ? p256Thumbprint(view[field] as P256Jwk) : null
   }
   delete view['nbf']
   delete view['exp']
@@ -723,9 +728,9 @@ async function es256Verify(
   signature: Uint8Array,
   data: Uint8Array,
 ): Promise<boolean> {
+  const subtle = globalThis.crypto?.subtle
+  if (subtle === undefined) throw new Error('atrib: WebCrypto is unavailable for ES256')
   try {
-    const subtle = globalThis.crypto?.subtle
-    if (subtle === undefined) return false
     const publicKey = await subtle.importKey(
       'jwk',
       { crv: 'P-256', ext: true, kty: 'EC', x: key.x, y: key.y },
@@ -1358,6 +1363,8 @@ interface Chain {
   recoveryKeys: string[]
   currentKey: string
   currentRecovery: string
+  /** The recovery keys in force at any link since the current key became current (§1.13.10 step 1). */
+  tenureRecovery: string[]
   headHash: string
   forked: boolean
   /** Hashes of the genesis and every link step 2 followed. */
@@ -1408,6 +1415,7 @@ async function buildChains(
       recoveryKeys: [g.recovery_key],
       currentKey: g.person_key,
       currentRecovery: g.recovery_key,
+      tenureRecovery: [g.recovery_key],
       headHash: genesis.hash,
       forked: false,
       links: new Set([genesis.hash]),
@@ -1475,10 +1483,12 @@ async function buildChains(
         if (!chain.recoveryKeys.includes(successorRecovery))
           chain.recoveryKeys.push(successorRecovery)
         chain.currentRecovery = successorRecovery
+        chain.tenureRecovery = [successorRecovery]
       } else {
         const recovery = st['recovery_key'] as string
         if (!chain.recoveryKeys.includes(recovery)) chain.recoveryKeys.push(recovery)
         chain.currentRecovery = recovery
+        if (!chain.tenureRecovery.includes(recovery)) chain.tenureRecovery.push(recovery)
       }
       chain.headHash = link.hash
       headCounter = st['counter'] as number
@@ -1567,61 +1577,80 @@ async function approvalState(
         e.statement['person_key'] === K,
     )
   const counterOf = (e: Entry) => e.statement['counter'] as number
-  // Step 1: the second entry, in any copy valid on its own, is by the
-  // chain's current recovery key.
-  const recoveryOk = async (e: Entry): Promise<boolean> => {
+  // Whether the second entry, in any copy valid on its own, is by one of
+  // `keys`.
+  const coSigned = async (e: Entry, keys: readonly string[]): Promise<boolean> => {
     for (const raw of e.raws) {
-      if (await entryVerifies(decode(raw), 1, chain.currentRecovery)) return true
+      const d = decode(raw)
+      for (const key of keys) if (await entryVerifies(d, 1, key)) return true
     }
     return false
   }
+  // A forked chain has no current recovery key: nothing is certified, no
+  // unfreeze counts, and only K is authorized (§1.13.10). person_forked
+  // already says the chain cannot be relied on, so steps 1 to 5 add no
+  // recovery or signer codes there.
+  const forked = chain.forked
 
-  // Step 2: certifying statements, and the certified keys.
+  // Steps 1 and 2: certifying statements are co-signed by a recovery key of
+  // the current key's tenure; the current statement per approval key is the
+  // highest counter among them, and its key is certified only when the
+  // current recovery key co-signed it.
   const certifying = new Map<string, Entry[]>()
-  for (const e of mine(APPROVAL_KEY_STATEMENT_TYPE)) {
-    if (!(await recoveryOk(e))) {
-      errors.add('recovery_signature_invalid')
-      continue
+  if (!forked) {
+    for (const e of mine(APPROVAL_KEY_STATEMENT_TYPE)) {
+      if (!(await coSigned(e, chain.tenureRecovery))) {
+        errors.add('recovery_signature_invalid')
+        continue
+      }
+      const thumb = e.statement['approval_key'] as string
+      certifying.set(thumb, [...(certifying.get(thumb) ?? []), e])
     }
-    const thumb = e.statement['approval_key'] as string
-    certifying.set(thumb, [...(certifying.get(thumb) ?? []), e])
   }
+  const current = new Map<string, Entry>()
   const certified = new Map<string, Entry>()
   for (const [thumb, group] of certifying) {
     const top = Math.max(...group.map(counterOf))
     const atTop = group.filter((e) => counterOf(e) === top)
-    if (atTop.length > 1) errors.add('approval_statement_fork')
-    else certified.set(thumb, atTop[0]!)
+    if (atTop.length > 1) {
+      errors.add('approval_statement_fork')
+      continue
+    }
+    current.set(thumb, atTop[0]!)
+    if (await coSigned(atTop[0]!, [chain.currentRecovery])) certified.set(thumb, atTop[0]!)
   }
 
-  // Step 3: a signer is authorized when its entry matches a certifying
-  // statement for it, whether or not that key is revoked or superseded now.
+  // Step 3: a signer is authorized when its entry matches the current
+  // statement for its key, whether or not that key is revoked or still
+  // certified under the current recovery key.
   const authorize = async (e: Entry): Promise<string | null | undefined> => {
     const signer = e.statement['signer_key']
     if (signer === undefined) return null
-    const statements = typeof signer === 'string' ? (certifying.get(signer) ?? []) : []
-    for (const st of statements) {
-      const passkey = st.statement['approval_kind'] === 'passkey'
-      const rp: RelyingParty = {
-        rpId: st.statement['rp_id'] as string,
-        origins: st.statement['origins'] as string[],
-      }
-      for (const raw of e.raws) {
-        const d = decode(raw)
-        if (passkey) {
-          if (
-            d.assertions.length === 1 &&
-            (await assertionVerifies(d, 0, d.claims?.['signer_key'], rp))
-          ) {
-            return signer as string
-          }
-        } else if (d.entries.length === 1) {
-          // A copy valid on its own has an ES256 entry by signer_key.
+    const st = typeof signer === 'string' ? current.get(signer) : undefined
+    if (st === undefined) return undefined
+    const passkey = st.statement['approval_kind'] === 'passkey'
+    const rp: RelyingParty = {
+      rpId: st.statement['rp_id'] as string,
+      origins: st.statement['origins'] as string[],
+    }
+    for (const raw of e.raws) {
+      const d = decode(raw)
+      if (passkey) {
+        if (
+          d.assertions.length === 1 &&
+          (await assertionVerifies(d, 0, d.claims?.['signer_key'], rp))
+        ) {
           return signer as string
         }
+      } else if (d.entries.length === 1) {
+        // A copy valid on its own has an ES256 entry by signer_key.
+        return signer as string
       }
     }
     return undefined
+  }
+  const notAuthorized = () => {
+    if (!forked) errors.add('signer_not_authorized')
   }
 
   // Step 4: revoked keys. A revocation covers a key's current statement
@@ -1643,7 +1672,7 @@ async function approvalState(
       continue
     }
     if ((await authorize(e)) === undefined) {
-      errors.add('signer_not_authorized')
+      notAuthorized()
       continue
     }
     revocations.push(e)
@@ -1662,12 +1691,13 @@ async function approvalState(
   // Step 5: freeze.
   const counted: string[] = []
   for (const e of mine(PERSON_FREEZE_TYPE)) {
-    if ((await authorize(e)) === undefined) errors.add('signer_not_authorized')
+    if ((await authorize(e)) === undefined) notAuthorized()
     else counted.push(e.hash)
   }
   const lifted = new Set<string>()
   for (const e of mine(PERSON_UNFREEZE_TYPE)) {
-    if (!(await recoveryOk(e))) {
+    if (forked) continue
+    if (!(await coSigned(e, [chain.currentRecovery]))) {
       errors.add('recovery_signature_invalid')
       continue
     }
@@ -1841,16 +1871,21 @@ export async function evaluatePerson(
     }
     return state
   }
-  // §1.13.5: an off-log revocation with signer_key counts only while that
-  // key is an approval key in force, authorized for the chain whose current
-  // key is the revocation's person_key (§1.13.10 step 3).
-  const signerAuthorized = async (e: Entry): Promise<boolean> => {
-    if (e.statement['signer_key'] === undefined) return true
+  // §1.13.5: an off-log revocation with signer_key counts when the
+  // approval walk authorizes its signer for the one chain whose current key
+  // is its person_key (§1.13.10 step 3), and keeps counting after that key
+  // is revoked. On a forked chain only the person key is authorized, and no
+  // signer code is reported there.
+  const signerVerdict = async (e: Entry): Promise<'authorized' | 'refused' | 'forked'> => {
+    if (e.statement['signer_key'] === undefined) return 'authorized'
     const owning = chains.filter((c) => c.keys.includes(e.statement['person_key'] as string))
-    if (owning.length !== 1 || owning[0]!.currentKey !== e.statement['person_key']) return false
+    if (owning.length !== 1 || owning[0]!.currentKey !== e.statement['person_key']) return 'refused'
+    if (owning[0]!.forked) return 'forked'
     const state = await stateOf(owning[0]!)
-    return (await state.authorize(e)) !== undefined
+    return (await state.authorize(e)) !== undefined ? 'authorized' : 'refused'
   }
+  const signerAuthorized = async (e: Entry): Promise<boolean> =>
+    (await signerVerdict(e)) === 'authorized'
   const retired = (key: string) => chainsOf(key).some((c) => c.currentKey !== key)
 
   // Off-log revocation validity (§1.13.5 1): reference resolves, is a valid
@@ -2081,7 +2116,10 @@ export async function evaluatePerson(
     for (const code of e.errors) errors.add(code)
     if (e.errors.length === 0 && e.statement['statement_type'] === MACHINE_REVOCATION_TYPE) {
       if (!revocationValid(e)) errors.add('revocation_invalid')
-      else if (!retired(e.statement['person_key'] as string) && !(await signerAuthorized(e))) {
+      else if (
+        !retired(e.statement['person_key'] as string) &&
+        (await signerVerdict(e)) === 'refused'
+      ) {
         errors.add('signer_not_authorized')
       }
     }

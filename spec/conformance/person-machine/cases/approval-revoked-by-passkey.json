@@ -2,7 +2,7 @@
   "name": "approval-revoked-by-passkey",
   "spec_section": "1.13.10",
   "family": "approval",
-  "description": "Any approval key in force may take away: the passkey revokes the enclave key.",
+  "description": "Any certified approval key may take away: the passkey revokes the enclave key.",
   "input": {
     "statements": [
       {

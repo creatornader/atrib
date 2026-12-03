@@ -2,7 +2,7 @@
   "name": "statement-approval-key-passkey",
   "spec_section": "1.13.8",
   "family": "statement",
-  "description": "An approval-key statement for a passkey: two JWS entries and one WebAuthn assertion whose challenge is the statement hash bytes, for the rp_id and an origin the statement lists, with UP and UV set.",
+  "description": "An approval-key statement for a passkey: two JWS entries and one WebAuthn assertion whose challenge is the tagged statement challenge, for the rp_id and an origin the statement lists, with UP and UV set.",
   "input": {
     "statement": {
       "assertions": [

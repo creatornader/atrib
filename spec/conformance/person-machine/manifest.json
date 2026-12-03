@@ -190,6 +190,18 @@
       "name": "statement-assertion-der-not-minimal"
     },
     {
+      "file": "cases/statement-approval-key-es256-high-s.json",
+      "name": "statement-approval-key-es256-high-s"
+    },
+    {
+      "file": "cases/statement-assertion-high-s.json",
+      "name": "statement-assertion-high-s"
+    },
+    {
+      "file": "cases/statement-approval-key-name-not-string.json",
+      "name": "statement-approval-key-name-not-string"
+    },
+    {
       "file": "cases/statement-assertion-extra-member.json",
       "name": "statement-assertion-extra-member"
     },
@@ -394,6 +406,10 @@
       "name": "walk-person-link-broken-copy-does-not-hide"
     },
     {
+      "file": "cases/walk-bare-key-statement-out-of-scope.json",
+      "name": "walk-bare-key-statement-out-of-scope"
+    },
+    {
       "file": "cases/walk-jwk-extra-member-names-nothing.json",
       "name": "walk-jwk-extra-member-names-nothing"
     },
@@ -474,6 +490,10 @@
       "name": "walk-machine-revocation-survives-signer-revocation"
     },
     {
+      "file": "cases/walk-machine-revocation-survives-recovery-replacement.json",
+      "name": "walk-machine-revocation-survives-recovery-replacement"
+    },
+    {
       "file": "cases/walk-machine-revocation-passkey-wrong-rp.json",
       "name": "walk-machine-revocation-passkey-wrong-rp"
     },
@@ -528,6 +548,14 @@
     {
       "file": "cases/approval-recovery-replaced.json",
       "name": "approval-recovery-replaced"
+    },
+    {
+      "file": "cases/approval-freeze-survives-recovery-replacement.json",
+      "name": "approval-freeze-survives-recovery-replacement"
+    },
+    {
+      "file": "cases/approval-revocation-survives-recovery-replacement.json",
+      "name": "approval-revocation-survives-recovery-replacement"
     },
     {
       "file": "cases/approval-unfreeze-old-recovery.json",
@@ -624,6 +652,10 @@
     {
       "file": "cases/approval-one-unfreeze-per-freeze.json",
       "name": "approval-one-unfreeze-per-freeze"
+    },
+    {
+      "file": "cases/approval-bare-key-freeze-out-of-scope.json",
+      "name": "approval-bare-key-freeze-out-of-scope"
     },
     {
       "file": "cases/approval-freeze-retired-key.json",

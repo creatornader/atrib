@@ -2,7 +2,7 @@
   "name": "approval-freeze-by-revoked-key",
   "spec_section": "1.13.10",
   "family": "approval",
-  "description": "A freeze by an approval key that the person key revoked still counts: offline, a freeze cannot be ordered against the revocation. A host that keeps state may refuse a freeze from a key it already knows is revoked; to stop repeated freezes by a stolen key, the person rotates.",
+  "description": "A freeze by an approval key that the person key revoked still counts: offline, a freeze cannot be ordered against the revocation. A host that keeps state may refuse a freeze from a key it already knows is revoked; to stop repeated freezes by a stolen key, the person rotates the person key.",
   "input": {
     "statements": [
       {

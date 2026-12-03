@@ -2,7 +2,7 @@
   "name": "approval-freeze-by-superseded-statement",
   "spec_section": "1.13.10",
   "family": "approval",
-  "description": "A freeze by the passkey for its first relying party still counts after the person certifies the passkey again for another relying party: a signer is authorized by any statement that certified it.",
+  "description": "The person certifies the passkey again for another relying party, dropping the first. A signer is authorized only by its current statement, so a freeze made for the dropped relying party does not count (signer_not_authorized): a page at a dropped origin cannot take away.",
   "input": {
     "statements": [
       {
@@ -84,8 +84,8 @@
         "person_head_hash": "sha256:a3633b5a2e548f20ebb9827b19b7a10bbe185ec15a95118a0bcd1af484c94043",
         "person_forked": false,
         "person_ambiguous": false,
-        "person_frozen": true,
-        "freezes": ["sha256:ce44a981d89e9a4f24dc5d0bc5772b13a61a9ca31981679365ceab87b658f27c"],
+        "person_frozen": false,
+        "freezes": [],
         "approval_keys": [
           {
             "approval_key": {
@@ -104,7 +104,7 @@
             "revoked": false
           }
         ],
-        "errors": []
+        "errors": ["signer_not_authorized"]
       }
     ]
   }

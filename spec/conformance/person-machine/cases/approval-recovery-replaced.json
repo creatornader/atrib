@@ -2,7 +2,7 @@
   "name": "approval-recovery-replaced",
   "spec_section": "1.13.10",
   "family": "approval",
-  "description": "A person statement replaces the recovery key. Only the recovery key in force at the head certifies: a statement co-signed by the replaced key, which may have leaked, is refused (recovery_signature_invalid), so the person certifies each kept key again with the new recovery key.",
+  "description": "A person statement replaces the recovery key. Only the recovery key in force at the head certifies: the enclave key, co-signed by the replaced key, which may have leaked, is no longer certified until the new recovery key certifies it again. Its statement still authorizes what it takes away, so it reports no error.",
   "input": {
     "statements": [
       {
@@ -101,7 +101,7 @@
             "revoked": false
           }
         ],
-        "errors": ["recovery_signature_invalid"]
+        "errors": []
       }
     ]
   }

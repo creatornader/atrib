@@ -111,7 +111,7 @@ describe('§1.13 statements interoperate with the jose library', () => {
       }
       // The second entry of a later person statement or a rotation is by
       // the recovery key in force, and that of an approval-key statement or
-      // an unfreeze by a recovery key of the tenure, which only the walks
+      // an unfreeze by the current recovery key, which only the walks
       // know; a corpus copy may break it on purpose. There, jose must agree
       // with a direct Ed25519 check rather than accept.
       const walkChecked =

@@ -10491,15 +10491,20 @@ bytes)`, so the bytes a passkey signs for a statement can never be the
 3. An approval-key statement is signed by the person key, the chain's current
    recovery key, and the approval key. Adding an approval key then needs the
    recovery key, not only the person key that an agent may reach. Replacing
-   the recovery key leaves every approval key uncertified until the new
+   the recovery key leaves every approval key unable to approve until the new
    recovery key certifies it again, so a lost or stolen recovery key leaves
-   nothing it certified behind.
+   nothing it certified able to approve. A forked chain has no current
+   recovery key and certifies nothing, so forking cannot bring a replaced
+   recovery key back.
 4. Approval-key revocations, freezes and machine revocations may be signed by
    any approval key the person certified instead of the person key, through
    an optional `signer_key`. They only take away, and taking away is one way:
-   a statement counts when its signer matches a statement that certifies it,
-   and keeps counting after that signer is revoked. An unfreeze needs the
-   person key and the current recovery key, and lifts one freeze.
+   a statement counts when its signer matches the key's current statement,
+   co-signed by any recovery key held since the person key became current,
+   and keeps counting after that signer is revoked or the recovery key is
+   replaced. Certifying a key again with other origins drops what the old
+   origins signed. An unfreeze needs the person key and the current recovery
+   key, and lifts one freeze.
 5. The approval walk is offline and deterministic. It certifies the highest
    counter per approval key, treats a fork as no certificate, counts every
    revocation and freeze whose signer is authorized, and reports a chain
@@ -10523,9 +10528,20 @@ bytes)`, so the bytes a passkey signs for a statement can never be the
   same bytes.
 - _Approval keys certified by the person key alone._ Rejected. An agent that
   reaches the person key could then enroll its own approval key.
-- _Keep approval keys certified by any recovery key since the person key
-  became current._ Rejected. A replaced recovery key, perhaps the stolen one,
-  would keep its approval keys, and could enroll more.
+- _Certify approval keys under any recovery key since the person key became
+  current._ Rejected for approving: a replaced recovery key, perhaps the
+  stolen one, would keep its approval keys, and could enroll more. Kept for
+  authorizing statements that take away, since a certifying statement needs the
+  person key, whose holder can take away anyway, and since otherwise
+  replacing the recovery key would bring back every machine an approval key
+  had revoked.
+- _Authorize a signer through any statement that ever certified it._
+  Rejected. A page at an origin the person dropped could still freeze and
+  revoke.
+- _Let a later approval-key statement or replacement of the recovery key end
+  a freeze._ Rejected. Only an unfreeze under the current recovery key lifts
+  one; a stolen approval key that keeps freezing is stopped by rotating the
+  person key.
 - _Let a freeze need the recovery key._ Rejected. Freezing must be quick from
   any device the person still holds; it only takes away, and the unfreeze is
   the step that needs the recovery key.
@@ -10537,7 +10553,7 @@ bytes)`, so the bytes a passkey signs for a statement can never be the
   who also holds the person key undo a freeze or a machine revocation by
   revoking the approval key that made it. One-way removal gives a thief
   nothing to use: a stolen key can only take away more, and the person stops
-  it by replacing the recovery key.
+  it by rotating the person key.
 
 **Consequences.**
 
@@ -10547,7 +10563,10 @@ bytes)`, so the bytes a passkey signs for a statement can never be the
   corpus at `spec/conformance/person-machine/` is regenerated with it and gains
   approval-key, assertion, revocation and freeze cases.
 - Approval keys add no protection against a holder of the person key, who
-  can still take away and certify machines. A revocation with the largest
+  can still take away and certify machines. `approval_kind` is not attested;
+  that a Secure Enclave key stays on its device rests on the enrollment
+  check. Other formats an approval key signs must be domain-separated from
+  statements. A revocation with the largest
   counter leaves its key no counter to be certified again with, so the person
   makes a new key, as a machine joins again with a new machine key.
 - The formats of the application decisions an approval key signs, the meaning
