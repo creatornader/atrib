@@ -21,9 +21,7 @@
         "signature": "wUcGyGumrIdlTdgpAcljZLaCD-twOjz-T_1VAoaFsJk-hjPOIvsf690lNfu3TdkQEE7rg0NYa2ZQGKkbC0HwCA"
       }
     ],
-    "anchors": [
-      "sha256:a3633b5a2e548f20ebb9827b19b7a10bbe185ec15a95118a0bcd1af484c94043"
-    ],
+    "anchors": ["sha256:a3633b5a2e548f20ebb9827b19b7a10bbe185ec15a95118a0bcd1af484c94043"],
     "revocations": [],
     "record_log_index": null,
     "trusted_time_ms": 1767225720000,

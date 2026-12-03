@@ -1,14 +1,12 @@
 {
-  "name": "walk-machine-revocation-signer-revoked",
+  "name": "walk-machine-revocation-survives-signer-revocation",
   "spec_section": "1.13.7",
   "family": "walk",
-  "description": "The enclave key that signed the revocation was revoked by the person key: it is no longer in force, so its revocation does not count. A revoked signer reports no code.",
+  "description": "The person key later revokes the enclave key that signed the machine revocation. Taking away is one way: statements carry no log position, so the revocation of its signer cannot be ordered after it, and the machine stays revoked. A holder of the person key alone cannot undo it.",
   "input": {
     "genesis_record": null,
     "certificates": [],
-    "anchors": [
-      "sha256:a3633b5a2e548f20ebb9827b19b7a10bbe185ec15a95118a0bcd1af484c94043"
-    ],
+    "anchors": ["sha256:a3633b5a2e548f20ebb9827b19b7a10bbe185ec15a95118a0bcd1af484c94043"],
     "revocations": [],
     "record_log_index": null,
     "trusted_time_ms": 1767225720000,
@@ -96,9 +94,9 @@
       "time_basis": "trusted_verifier_time",
       "time_trusted": true,
       "scope_attenuation_ok": null,
-      "machine_revoked": false,
-      "revocation_ordered": null,
-      "revocation_reason": null,
+      "machine_revoked": true,
+      "revocation_ordered": false,
+      "revocation_reason": "compromise",
       "person_key": "0EqyMnQrtKs6E2i9RhXk5tAiSrcaAWuvhSCjMsl3hzc",
       "person_anchor": "sha256:a3633b5a2e548f20ebb9827b19b7a10bbe185ec15a95118a0bcd1af484c94043",
       "person_anchored": true,

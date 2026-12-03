@@ -1,0 +1,26 @@
+{
+  "name": "statement-type-unknown-mixed-typ",
+  "spec_section": "1.13.1",
+  "family": "statement",
+  "description": "An undefined statement_type reports statement_type_unknown alone, even when its entries carry different typ values, since the typ rules exist only for a defined type.",
+  "input": {
+    "statement": {
+      "payload": "eyJjb3VudGVyIjoxLCJzdGF0ZW1lbnRfdHlwZSI6ImF0cmliL3Vua25vd24tc3RhdGVtZW50L3YxIn0",
+      "signatures": [
+        {
+          "protected": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoidmFKUHRlZi12UG5HQUlXRTE5cWxNUERZV0dhRVIzemVlSk1fM3IxV083RSIsInR5cCI6ImF0cmliLXVua25vd24tc3RhdGVtZW50K2pzb24ifQ",
+          "signature": "TDfFhz04JXhMkilhkEqqL4ouNdqr7PZQ4nkTH1NCbRy0lSREJL8QOjRK6-7FfCB101SgJ-K-6rmLw7FFoRTmAA"
+        },
+        {
+          "protected": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiZ0hhaEJIUXRfNTJfWUxqMzloVzh3U05yQW9rTGIxYzZKZG9PbGdLWVJlayIsInR5cCI6ImF0cmliLW90aGVyK2pzb24ifQ",
+          "signature": "e_RWDnJ_rwL8Gid-u5t9qh7COuUQ_sWcwdx2lwKJtyllhYKKBiBDcmlDORiixE0hCla2jzFjrcw7TG0c7SKGDw"
+        }
+      ]
+    }
+  },
+  "expected": {
+    "payload_utf8": "{\"counter\":1,\"statement_type\":\"atrib/unknown-statement/v1\"}",
+    "statement_hash": "sha256:76fbd4e85ff41e12949320a43a78ea1236f5e41a405c5c6c8f7c872ea3819d5a",
+    "errors": ["statement_type_unknown"]
+  }
+}

@@ -8,9 +8,9 @@
       "assertions": [
         {
           "authenticator_data": "vZmyirb3IjT3FV0b-z5b_eK-7PKWP6U1IQryP1IpUjMFAAAAAA",
-          "client_data_json": "eyJ0eXBlIjoid2ViYXV0aG4uZ2V0IiwiY2hhbGxlbmdlIjoicDFLRVBZUFQ2NjlMQ21XeHZfaURoVm1EWkluWHE1cm8yZ252SHdBMFYyTSIsIm9yaWdpbiI6Imh0dHBzOi8vYXBwcm92ZS5leGFtcGxlIiwiY3Jvc3NPcmlnaW4iOmZhbHNlfQ",
+          "client_data_json": "eyJ0eXBlIjoid2ViYXV0aG4uZ2V0IiwiY2hhbGxlbmdlIjoidW96ZVlTSDVFSE41ZE82cF9ZTmE5SU5vMDZEVmxNX2F6VXJKRHlybm00WSIsIm9yaWdpbiI6Imh0dHBzOi8vYXBwcm92ZS5leGFtcGxlIiwiY3Jvc3NPcmlnaW4iOmZhbHNlfQ",
           "kid": "IYSTfWVkEEZyrkea6dxuW3QW2EKDRcVFfBIUXpYO0Rc",
-          "signature": "MEUCIQD5qtQOKiefxfKBEK5RTIWQ0ye_gqVEX4pB1zO5gnVumgIgZ8mNwrQFx-0Bi3R78DgFJHLiYR6cQeW7OypBLIPsFX0"
+          "signature": "MEQCIGlU6vzxIxB32zw3IIK0dOt95bYNZzjJE8ysj5tR7U2sAiB6_zY8sGaxSrjyNPBqyxr_7uI3GK9oJJWRz5jXNnd57Q"
         }
       ],
       "payload": "eyJhcHByb3ZhbF9rZXkiOnsiY3J2IjoiUC0yNTYiLCJrdHkiOiJFQyIsIngiOiIxbHFUbDN5cVBSc0lHRkxfVjZlZVJsOFdZRmR6QkxycTFRWGRPa2hZblBNIiwieSI6IlVCaGVpVk55MzJJaDZqb1RkVmZrY18zYloxWHdXOVVIdzhVel9PbkpFb1UifSwiYXBwcm92YWxfa2luZCI6InBhc3NrZXkiLCJhcHByb3ZhbF9uYW1lIjoicGhvbmUiLCJjb3VudGVyIjoyLCJtYXlfYXBwcm92ZSI6WyJ2ZXJkaWN0IiwidmVyZGljdCJdLCJvcmlnaW5zIjpbImh0dHBzOi8vYXBwcm92ZS5leGFtcGxlIl0sInBlcnNvbl9rZXkiOnsiY3J2IjoiRWQyNTUxOSIsImt0eSI6Ik9LUCIsIngiOiIwRXF5TW5RcnRLczZFMmk5UmhYazV0QWlTcmNhQVd1dmhTQ2pNc2wzaHpjIn0sInJwX2lkIjoiYXBwcm92ZS5leGFtcGxlIiwic3RhdGVtZW50X3R5cGUiOiJhdHJpYi9hcHByb3ZhbC1rZXktc3RhdGVtZW50L3YxIn0",
@@ -29,8 +29,6 @@
   "expected": {
     "payload_utf8": "{\"approval_key\":{\"crv\":\"P-256\",\"kty\":\"EC\",\"x\":\"1lqTl3yqPRsIGFL_V6eeRl8WYFdzBLrq1QXdOkhYnPM\",\"y\":\"UBheiVNy32Ih6joTdVfkc_3bZ1XwW9UHw8Uz_OnJEoU\"},\"approval_kind\":\"passkey\",\"approval_name\":\"phone\",\"counter\":2,\"may_approve\":[\"verdict\",\"verdict\"],\"origins\":[\"https://approve.example\"],\"person_key\":{\"crv\":\"Ed25519\",\"kty\":\"OKP\",\"x\":\"0EqyMnQrtKs6E2i9RhXk5tAiSrcaAWuvhSCjMsl3hzc\"},\"rp_id\":\"approve.example\",\"statement_type\":\"atrib/approval-key-statement/v1\"}",
     "statement_hash": "sha256:a752843d83d3ebaf4b0a65b1bff8838559836489d7ab9ae8da09ef1f00345763",
-    "errors": [
-      "statement_malformed"
-    ]
+    "errors": ["statement_malformed"]
   }
 }

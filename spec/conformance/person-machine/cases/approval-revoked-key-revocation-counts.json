@@ -1,8 +1,8 @@
 {
-  "name": "approval-tenure-recovery-replaced",
+  "name": "approval-revoked-key-revocation-counts",
   "spec_section": "1.13.10",
   "family": "approval",
-  "description": "A person statement replaces the recovery key. An approval key certified with the old recovery key stays certified, and one certified with the new recovery key is certified too: both are recovery keys of the current key's tenure.",
+  "description": "A thief holds the enclave key and uses it to revoke the passkey, while the person key revokes the enclave key. Neither revocation carries a log position, so neither can be ordered before the other: both count, both keys are revoked, and the person certifies the passkey again with the recovery key.",
   "input": {
     "statements": [
       {
@@ -15,19 +15,6 @@
           {
             "protected": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiLTE3a3RXNXJjbWxvYXBlckFCQXludUYyOG5ZNzJ1TkFRVEdpWnhjY2xWSSIsInR5cCI6ImF0cmliLXBlcnNvbi1zdGF0ZW1lbnQranNvbiJ9",
             "signature": "2XAH6QFfovVU8YyWT2Eduu8vZ9qJ2YAq5UkezlEF52s0ayszysX6ztFahZ3uZoTK4JoNQEbqY8GKoCOUWf32BQ"
-          }
-        ]
-      },
-      {
-        "payload": "eyJjb3VudGVyIjoxLCJwZXJzb25fa2V5Ijp7ImNydiI6IkVkMjU1MTkiLCJrdHkiOiJPS1AiLCJ4IjoiMEVxeU1uUXJ0S3M2RTJpOVJoWGs1dEFpU3JjYUFXdXZoU0NqTXNsM2h6YyJ9LCJwcmV2Ijoic2hhMjU2OmEzNjMzYjVhMmU1NDhmMjBlYmI5ODI3YjE5YjdhMTBiYmUxODVlYzE1YTk1MTE4YTBiY2QxYWY0ODRjOTQwNDMiLCJyZWNvdmVyeV9rZXkiOnsiY3J2IjoiRWQyNTUxOSIsImt0eSI6Ik9LUCIsIngiOiJVUncwb2FMTFVoM3hhN0pHdU42T2VaZk9JMXgtZHJJcVBYVURva2daM1lvIn0sInN0YXRlbWVudF90eXBlIjoiYXRyaWIvcGVyc29uLXN0YXRlbWVudC92MSJ9",
-        "signatures": [
-          {
-            "protected": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoidmFKUHRlZi12UG5HQUlXRTE5cWxNUERZV0dhRVIzemVlSk1fM3IxV083RSIsInR5cCI6ImF0cmliLXBlcnNvbi1zdGF0ZW1lbnQranNvbiJ9",
-            "signature": "rqmMzHx-hk8nuY_ZSnPv0oYFud83_17THelsrVH9BG8a9TzJuadZ9WZc_zq_5Lqw-UimCZhkI3OtrdGtE4CjDQ"
-          },
-          {
-            "protected": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiLTE3a3RXNXJjbWxvYXBlckFCQXludUYyOG5ZNzJ1TkFRVEdpWnhjY2xWSSIsInR5cCI6ImF0cmliLXBlcnNvbi1zdGF0ZW1lbnQranNvbiJ9",
-            "signature": "q-4MgDZy5mJc5OqPpKL0pdeJef6qHmJbW4pC_m6hQ4ZEtpMK46U1ga7uks1-nuOTDywkF-dHVP3qK2Joz_bMDw"
           }
         ]
       },
@@ -52,9 +39,9 @@
         "assertions": [
           {
             "authenticator_data": "vZmyirb3IjT3FV0b-z5b_eK-7PKWP6U1IQryP1IpUjMFAAAAAA",
-            "client_data_json": "eyJ0eXBlIjoid2ViYXV0aG4uZ2V0IiwiY2hhbGxlbmdlIjoiOGRGVm1nWWtBd2dkRGNOVnBNUmZvZ1JLcWtqQ3hwTDlOeW81V25CR0c5USIsIm9yaWdpbiI6Imh0dHBzOi8vYXBwcm92ZS5leGFtcGxlIiwiY3Jvc3NPcmlnaW4iOmZhbHNlfQ",
+            "client_data_json": "eyJ0eXBlIjoid2ViYXV0aG4uZ2V0IiwiY2hhbGxlbmdlIjoiSGtXQlA5Z1NLc1dwdmw1bFBoZmZ6bEotb1dSUmEtVENZZFVxUnA5andMVSIsIm9yaWdpbiI6Imh0dHBzOi8vYXBwcm92ZS5leGFtcGxlIiwiY3Jvc3NPcmlnaW4iOmZhbHNlfQ",
             "kid": "IYSTfWVkEEZyrkea6dxuW3QW2EKDRcVFfBIUXpYO0Rc",
-            "signature": "MEQCIDU5xRYAp5a0MEuukz_c0Kz8TpsmgnsITTCCPQPZTbu7AiAqtatYrHYo4_s0vxiAcIx-zgxDcMKvdkKS46ziCFBqxA"
+            "signature": "MEUCIHOq_wIGADOzh8dWTzbYXb8J3SMmah_1E91H-eMJlnFGAiEAjZaFWeOMxFlvONRSTtTtG5o0xHvk_Yk4eQ3cegdBvm0"
           }
         ],
         "payload": "eyJhcHByb3ZhbF9rZXkiOnsiY3J2IjoiUC0yNTYiLCJrdHkiOiJFQyIsIngiOiIxbHFUbDN5cVBSc0lHRkxfVjZlZVJsOFdZRmR6QkxycTFRWGRPa2hZblBNIiwieSI6IlVCaGVpVk55MzJJaDZqb1RkVmZrY18zYloxWHdXOVVIdzhVel9PbkpFb1UifSwiYXBwcm92YWxfa2luZCI6InBhc3NrZXkiLCJhcHByb3ZhbF9uYW1lIjoicGhvbmUiLCJjb3VudGVyIjoyLCJtYXlfYXBwcm92ZSI6WyJhbnN3ZXIiLCJ2ZXJkaWN0Il0sIm9yaWdpbnMiOlsiaHR0cHM6Ly9hcHByb3ZlLmV4YW1wbGUiXSwicGVyc29uX2tleSI6eyJjcnYiOiJFZDI1NTE5Iiwia3R5IjoiT0tQIiwieCI6IjBFcXlNblFydEtzNkUyaTlSaFhrNXRBaVNyY2FBV3V2aFNDak1zbDNoemMifSwicnBfaWQiOiJhcHByb3ZlLmV4YW1wbGUiLCJzdGF0ZW1lbnRfdHlwZSI6ImF0cmliL2FwcHJvdmFsLWtleS1zdGF0ZW1lbnQvdjEifQ",
@@ -64,15 +51,31 @@
             "signature": "ziMrM7Si22kd2pyrnODqH06rKGckEVdCXiMQlOQwbI6rUuMf7e6dzKbRrw-8TM8u4nyIMeRV32DgN8GBe5RKCw"
           },
           {
-            "protected": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoidkdyNG1UN0MtR1cycWhzXzFrTjlWa3dxeGdFb0p1VEs0WHRJSmxDVy1pOCIsInR5cCI6ImF0cmliLWFwcHJvdmFsLWtleS1zdGF0ZW1lbnQranNvbiJ9",
-            "signature": "KgsibjP-GoTimieGNOMn90i1SoLBcZrsE1PswhaOYGQTF83c9bjjzygWisVSK4wc2RofhWfmNs8EYtiq9eD8DQ"
+            "protected": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiLTE3a3RXNXJjbWxvYXBlckFCQXludUYyOG5ZNzJ1TkFRVEdpWnhjY2xWSSIsInR5cCI6ImF0cmliLWFwcHJvdmFsLWtleS1zdGF0ZW1lbnQranNvbiJ9",
+            "signature": "uFq4l624spqXiXrKc7pL4DFQk0ErHLBfMUiYklmUrrq3m8_b-s-zL8yJFNAD-rm8f9n4dt7RLIjS-xf2-VF1Bw"
+          }
+        ]
+      },
+      {
+        "payload": "eyJhcHByb3ZhbF9rZXkiOnsiY3J2IjoiUC0yNTYiLCJrdHkiOiJFQyIsIngiOiJSaTI2R3VUOEdwYUxUYXp5RE4xdHZoLXVOS3FYRlJTbVBUUUZ3OUhQMDRNIiwieSI6InRZdTdDTUV6ZzBLTVdGUEhIRXlGSGhOTEJXZ2g1R2otQ3BkNnYwTVQzZUUifSwiYXBwcm92YWxfa2V5X3N0YXRlbWVudF9oYXNoIjoic2hhMjU2OjgzNmFjOWI5NjAwYWFlODIzYTgwMmY5NjA0MzAzZTlhZGUyYTMyOWIyNzk4ZDk0NzdhMGJlZDBlM2I4YTZhY2IiLCJjb3VudGVyIjozLCJwZXJzb25fa2V5Ijp7ImNydiI6IkVkMjU1MTkiLCJrdHkiOiJPS1AiLCJ4IjoiMEVxeU1uUXJ0S3M2RTJpOVJoWGs1dEFpU3JjYUFXdXZoU0NqTXNsM2h6YyJ9LCJyZXZvY2F0aW9uX3JlYXNvbiI6ImNvbXByb21pc2UiLCJzdGF0ZW1lbnRfdHlwZSI6ImF0cmliL2FwcHJvdmFsLWtleS1yZXZvY2F0aW9uL3YxIn0",
+        "signatures": [
+          {
+            "protected": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoidmFKUHRlZi12UG5HQUlXRTE5cWxNUERZV0dhRVIzemVlSk1fM3IxV083RSIsInR5cCI6ImF0cmliLWFwcHJvdmFsLWtleS1yZXZvY2F0aW9uK2pzb24ifQ",
+            "signature": "BiKGGTy8oCVre33ABPULMesu_7v8V_NL9CpYixoGBlWjzVouj-Xfgetfef5TDzHRrpOkpXlR0GSKTe2bGoToDg"
+          }
+        ]
+      },
+      {
+        "payload": "eyJhcHByb3ZhbF9rZXkiOnsiY3J2IjoiUC0yNTYiLCJrdHkiOiJFQyIsIngiOiIxbHFUbDN5cVBSc0lHRkxfVjZlZVJsOFdZRmR6QkxycTFRWGRPa2hZblBNIiwieSI6IlVCaGVpVk55MzJJaDZqb1RkVmZrY18zYloxWHdXOVVIdzhVel9PbkpFb1UifSwiYXBwcm92YWxfa2V5X3N0YXRlbWVudF9oYXNoIjoic2hhMjU2OmYxZDE1NTlhMDYyNDAzMDgxZDBkYzM1NWE0YzQ1ZmEyMDQ0YWFhNDhjMmM2OTJmZDM3MmEzOTVhNzA0NjFiZDQiLCJjb3VudGVyIjo0LCJwZXJzb25fa2V5Ijp7ImNydiI6IkVkMjU1MTkiLCJrdHkiOiJPS1AiLCJ4IjoiMEVxeU1uUXJ0S3M2RTJpOVJoWGs1dEFpU3JjYUFXdXZoU0NqTXNsM2h6YyJ9LCJyZXZvY2F0aW9uX3JlYXNvbiI6ImNvbXByb21pc2UiLCJzaWduZXJfa2V5Ijp7ImNydiI6IlAtMjU2Iiwia3R5IjoiRUMiLCJ4IjoiUmkyNkd1VDhHcGFMVGF6eUROMXR2aC11TktxWEZSU21QVFFGdzlIUDA0TSIsInkiOiJ0WXU3Q01FemcwS01XRlBISEV5RkhoTkxCV2doNUdqLUNwZDZ2ME1UM2VFIn0sInN0YXRlbWVudF90eXBlIjoiYXRyaWIvYXBwcm92YWwta2V5LXJldm9jYXRpb24vdjEifQ",
+        "signatures": [
+          {
+            "protected": "eyJhbGciOiJFUzI1NiIsImtpZCI6IlE2aXR5Snc1aFNFeHMxVHQxQnRUSFpWMVZsUko2YTdDdWVENVcxaEZMQ00iLCJ0eXAiOiJhdHJpYi1hcHByb3ZhbC1rZXktcmV2b2NhdGlvbitqc29uIn0",
+            "signature": "wofZRVX04x3Ce2-5ZNWXuE1IoYSlU1EhUnyDgoemLMdUhIQJoW-_dWKFeakwMRd7Wg1SOougm3aFmRQ6iGY0gg"
           }
         ]
       }
     ],
-    "anchors": [
-      "sha256:a3633b5a2e548f20ebb9827b19b7a10bbe185ec15a95118a0bcd1af484c94043"
-    ]
+    "anchors": ["sha256:a3633b5a2e548f20ebb9827b19b7a10bbe185ec15a95118a0bcd1af484c94043"]
   },
   "expected": {
     "chains": [
@@ -80,8 +83,9 @@
         "person_anchor": "sha256:a3633b5a2e548f20ebb9827b19b7a10bbe185ec15a95118a0bcd1af484c94043",
         "person_anchored": true,
         "person_key": "0EqyMnQrtKs6E2i9RhXk5tAiSrcaAWuvhSCjMsl3hzc",
-        "person_head_hash": "sha256:ac26d21aaee9b2f88da548089af6a3e7de36508dce92e03f5820767328e6268f",
+        "person_head_hash": "sha256:a3633b5a2e548f20ebb9827b19b7a10bbe185ec15a95118a0bcd1af484c94043",
         "person_forked": false,
+        "person_ambiguous": false,
         "person_frozen": false,
         "freezes": [],
         "approval_keys": [
@@ -95,16 +99,11 @@
             "approval_key_thumbprint": "IYSTfWVkEEZyrkea6dxuW3QW2EKDRcVFfBIUXpYO0Rc",
             "approval_kind": "passkey",
             "approval_name": "phone",
-            "may_approve": [
-              "answer",
-              "verdict"
-            ],
-            "origins": [
-              "https://approve.example"
-            ],
+            "may_approve": ["answer", "verdict"],
+            "origins": ["https://approve.example"],
             "rp_id": "approve.example",
             "statement_hash": "sha256:f1d1559a062403081d0dc355a4c45fa2044aaa48c2c692fd372a395a70461bd4",
-            "revoked": false
+            "revoked": true
           },
           {
             "approval_key": {
@@ -120,7 +119,7 @@
             "origins": null,
             "rp_id": null,
             "statement_hash": "sha256:836ac9b9600aae823a802f9604303e9ade2a329b2798d9477a0bed0e3b8a6acb",
-            "revoked": false
+            "revoked": true
           }
         ],
         "errors": []

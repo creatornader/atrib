@@ -194,6 +194,38 @@
       "name": "statement-assertion-extra-member"
     },
     {
+      "file": "cases/statement-payload-bom.json",
+      "name": "statement-payload-bom"
+    },
+    {
+      "file": "cases/statement-type-unknown-mixed-typ.json",
+      "name": "statement-type-unknown-mixed-typ"
+    },
+    {
+      "file": "cases/statement-malformed-with-unknown-field.json",
+      "name": "statement-malformed-with-unknown-field"
+    },
+    {
+      "file": "cases/statement-approval-key-origin-default-port.json",
+      "name": "statement-approval-key-origin-default-port"
+    },
+    {
+      "file": "cases/statement-approval-key-origin-trailing-slash.json",
+      "name": "statement-approval-key-origin-trailing-slash"
+    },
+    {
+      "file": "cases/statement-approval-key-rp-id-ip.json",
+      "name": "statement-approval-key-rp-id-ip"
+    },
+    {
+      "file": "cases/statement-assertion-duplicate-member.json",
+      "name": "statement-assertion-duplicate-member"
+    },
+    {
+      "file": "cases/statement-assertion-padded.json",
+      "name": "statement-assertion-padded"
+    },
+    {
       "file": "cases/statement-assertions-empty.json",
       "name": "statement-assertions-empty"
     },
@@ -438,8 +470,8 @@
       "name": "walk-machine-revocation-signer-not-certified"
     },
     {
-      "file": "cases/walk-machine-revocation-signer-revoked.json",
-      "name": "walk-machine-revocation-signer-revoked"
+      "file": "cases/walk-machine-revocation-survives-signer-revocation.json",
+      "name": "walk-machine-revocation-survives-signer-revocation"
     },
     {
       "file": "cases/walk-machine-revocation-passkey-wrong-rp.json",
@@ -494,20 +526,24 @@
       "name": "approval-no-recovery"
     },
     {
-      "file": "cases/approval-tenure-recovery-replaced.json",
-      "name": "approval-tenure-recovery-replaced"
+      "file": "cases/approval-recovery-replaced.json",
+      "name": "approval-recovery-replaced"
     },
     {
       "file": "cases/approval-unfreeze-old-recovery.json",
       "name": "approval-unfreeze-old-recovery"
     },
     {
+      "file": "cases/approval-unfreeze-current-recovery.json",
+      "name": "approval-unfreeze-current-recovery"
+    },
+    {
       "file": "cases/approval-retired-by-rotation.json",
       "name": "approval-retired-by-rotation"
     },
     {
-      "file": "cases/approval-rotation-tenure-resets.json",
-      "name": "approval-rotation-tenure-resets"
+      "file": "cases/approval-rotation-recovery-resets.json",
+      "name": "approval-rotation-recovery-resets"
     },
     {
       "file": "cases/approval-highest-counter.json",
@@ -526,8 +562,20 @@
       "name": "approval-revoked-by-passkey"
     },
     {
-      "file": "cases/approval-stolen-key-revoked-first.json",
-      "name": "approval-stolen-key-revoked-first"
+      "file": "cases/approval-revoked-key-revocation-counts.json",
+      "name": "approval-revoked-key-revocation-counts"
+    },
+    {
+      "file": "cases/approval-freeze-survives-signer-revocation.json",
+      "name": "approval-freeze-survives-signer-revocation"
+    },
+    {
+      "file": "cases/approval-thief-cannot-undo-freeze.json",
+      "name": "approval-thief-cannot-undo-freeze"
+    },
+    {
+      "file": "cases/approval-freeze-by-superseded-statement.json",
+      "name": "approval-freeze-by-superseded-statement"
     },
     {
       "file": "cases/approval-mutual-revocation.json",
@@ -584,6 +632,10 @@
     {
       "file": "cases/approval-chain-forked.json",
       "name": "approval-chain-forked"
+    },
+    {
+      "file": "cases/approval-contested-unanchored.json",
+      "name": "approval-contested-unanchored"
     }
   ],
   "keys": {

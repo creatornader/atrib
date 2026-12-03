@@ -2,7 +2,7 @@
   "name": "approval-no-recovery",
   "spec_section": "1.13.10",
   "family": "approval",
-  "description": "A holder of the person key alone enrolls an approval key, co-signing with a recovery key of their own: the statement is valid on its own, but its second entry is by no recovery key of the tenure, so the key is not certified.",
+  "description": "A holder of the person key alone enrolls an approval key, co-signing with a recovery key of their own: the statement is valid on its own, but its second entry is not by the current recovery key of the chain, so the key is not certified.",
   "input": {
     "statements": [
       {
@@ -36,9 +36,7 @@
         ]
       }
     ],
-    "anchors": [
-      "sha256:a3633b5a2e548f20ebb9827b19b7a10bbe185ec15a95118a0bcd1af484c94043"
-    ]
+    "anchors": ["sha256:a3633b5a2e548f20ebb9827b19b7a10bbe185ec15a95118a0bcd1af484c94043"]
   },
   "expected": {
     "chains": [
@@ -48,12 +46,11 @@
         "person_key": "0EqyMnQrtKs6E2i9RhXk5tAiSrcaAWuvhSCjMsl3hzc",
         "person_head_hash": "sha256:a3633b5a2e548f20ebb9827b19b7a10bbe185ec15a95118a0bcd1af484c94043",
         "person_forked": false,
+        "person_ambiguous": false,
         "person_frozen": false,
         "freezes": [],
         "approval_keys": [],
-        "errors": [
-          "recovery_signature_invalid"
-        ]
+        "errors": ["recovery_signature_invalid"]
       }
     ]
   }

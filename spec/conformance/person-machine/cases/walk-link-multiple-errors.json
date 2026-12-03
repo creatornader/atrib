@@ -6,9 +6,7 @@
   "input": {
     "genesis_record": null,
     "certificates": [],
-    "anchors": [
-      "sha256:a3633b5a2e548f20ebb9827b19b7a10bbe185ec15a95118a0bcd1af484c94043"
-    ],
+    "anchors": ["sha256:a3633b5a2e548f20ebb9827b19b7a10bbe185ec15a95118a0bcd1af484c94043"],
     "revocations": [],
     "record_log_index": null,
     "trusted_time_ms": 1767225720000,
@@ -86,10 +84,7 @@
       "successor_key": null,
       "person_frozen": false,
       "person_ambiguous": false,
-      "errors": [
-        "counter_invalid",
-        "recovery_signature_invalid"
-      ]
+      "errors": ["counter_invalid", "recovery_signature_invalid"]
     }
   }
 }

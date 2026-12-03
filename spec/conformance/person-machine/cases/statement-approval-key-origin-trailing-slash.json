@@ -1,0 +1,34 @@
+{
+  "name": "statement-approval-key-origin-trailing-slash",
+  "spec_section": "1.13.8",
+  "family": "statement",
+  "description": "An origin has no path, not even a trailing slash.",
+  "input": {
+    "statement": {
+      "assertions": [
+        {
+          "authenticator_data": "vZmyirb3IjT3FV0b-z5b_eK-7PKWP6U1IQryP1IpUjMFAAAAAA",
+          "client_data_json": "eyJ0eXBlIjoid2ViYXV0aG4uZ2V0IiwiY2hhbGxlbmdlIjoiSGxLaGZ3Q1ktT0tyMW16WUVjSHRoQUFoN0hqN1lTYXhnZ0pUR3lMeDVDTSIsIm9yaWdpbiI6Imh0dHBzOi8vYXBwcm92ZS5leGFtcGxlLyIsImNyb3NzT3JpZ2luIjpmYWxzZX0",
+          "kid": "IYSTfWVkEEZyrkea6dxuW3QW2EKDRcVFfBIUXpYO0Rc",
+          "signature": "MEYCIQDHzKAmqhuELxOQfJhc4iE-BqulbaLf6OEyBTsJYi1e1AIhAM0e_FjibPdfc5noU0U68EcxfXB93S74bxmtrznWRHri"
+        }
+      ],
+      "payload": "eyJhcHByb3ZhbF9rZXkiOnsiY3J2IjoiUC0yNTYiLCJrdHkiOiJFQyIsIngiOiIxbHFUbDN5cVBSc0lHRkxfVjZlZVJsOFdZRmR6QkxycTFRWGRPa2hZblBNIiwieSI6IlVCaGVpVk55MzJJaDZqb1RkVmZrY18zYloxWHdXOVVIdzhVel9PbkpFb1UifSwiYXBwcm92YWxfa2luZCI6InBhc3NrZXkiLCJhcHByb3ZhbF9uYW1lIjoicGhvbmUiLCJjb3VudGVyIjoyLCJtYXlfYXBwcm92ZSI6WyJhbnN3ZXIiLCJ2ZXJkaWN0Il0sIm9yaWdpbnMiOlsiaHR0cHM6Ly9hcHByb3ZlLmV4YW1wbGUvIl0sInBlcnNvbl9rZXkiOnsiY3J2IjoiRWQyNTUxOSIsImt0eSI6Ik9LUCIsIngiOiIwRXF5TW5RcnRLczZFMmk5UmhYazV0QWlTcmNhQVd1dmhTQ2pNc2wzaHpjIn0sInJwX2lkIjoiYXBwcm92ZS5leGFtcGxlIiwic3RhdGVtZW50X3R5cGUiOiJhdHJpYi9hcHByb3ZhbC1rZXktc3RhdGVtZW50L3YxIn0",
+      "signatures": [
+        {
+          "protected": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoidmFKUHRlZi12UG5HQUlXRTE5cWxNUERZV0dhRVIzemVlSk1fM3IxV083RSIsInR5cCI6ImF0cmliLWFwcHJvdmFsLWtleS1zdGF0ZW1lbnQranNvbiJ9",
+          "signature": "I0FYD0ShdntMF66nRz_rhLv51eD55G3hhg7G0AFmH2_y6Q7FFIUYnx8OMapoR91prmp_xdTh2UBjlYy1NxaZDQ"
+        },
+        {
+          "protected": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiLTE3a3RXNXJjbWxvYXBlckFCQXludUYyOG5ZNzJ1TkFRVEdpWnhjY2xWSSIsInR5cCI6ImF0cmliLWFwcHJvdmFsLWtleS1zdGF0ZW1lbnQranNvbiJ9",
+          "signature": "H6pMjg0wo9bRA3iZZqOq2JjFbT-oBQBV7tic1r6-kZX2ofMJf_4nzAqykLl0sFH41YAi75xDkqjX2iySg5v4Ag"
+        }
+      ]
+    }
+  },
+  "expected": {
+    "payload_utf8": "{\"approval_key\":{\"crv\":\"P-256\",\"kty\":\"EC\",\"x\":\"1lqTl3yqPRsIGFL_V6eeRl8WYFdzBLrq1QXdOkhYnPM\",\"y\":\"UBheiVNy32Ih6joTdVfkc_3bZ1XwW9UHw8Uz_OnJEoU\"},\"approval_kind\":\"passkey\",\"approval_name\":\"phone\",\"counter\":2,\"may_approve\":[\"answer\",\"verdict\"],\"origins\":[\"https://approve.example/\"],\"person_key\":{\"crv\":\"Ed25519\",\"kty\":\"OKP\",\"x\":\"0EqyMnQrtKs6E2i9RhXk5tAiSrcaAWuvhSCjMsl3hzc\"},\"rp_id\":\"approve.example\",\"statement_type\":\"atrib/approval-key-statement/v1\"}",
+    "statement_hash": "sha256:0e261c82662eb1fc8251fe2c8d61ff49c79a4b6f3b5865d45814feddf4040440",
+    "errors": ["statement_malformed"]
+  }
+}

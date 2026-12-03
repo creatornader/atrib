@@ -25,8 +25,6 @@
   "expected": {
     "payload_utf8": "{\"approval_key\":{\"crv\":\"P-256\",\"kty\":\"EC\",\"x\":\"Ri26GuT8GpaLTazyDN1tvh-uNKqXFRSmPTQFw9HP04M\",\"y\":\"tYu7CMEzg0KMWFPHHEyFHhNLBWgh5Gj-Cpd6v0MT3eE\"},\"approval_kind\":\"secure-enclave\",\"approval_name\":\"mac\",\"counter\":1,\"origins\":[\"https://approve.example\"],\"person_key\":{\"crv\":\"Ed25519\",\"kty\":\"OKP\",\"x\":\"0EqyMnQrtKs6E2i9RhXk5tAiSrcaAWuvhSCjMsl3hzc\"},\"rp_id\":\"approve.example\",\"statement_type\":\"atrib/approval-key-statement/v1\"}",
     "statement_hash": "sha256:972c981715efc01294ee9dface440aa3548968d2d390e89dd8c285f1dfee060e",
-    "errors": [
-      "statement_malformed"
-    ]
+    "errors": ["statement_malformed"]
   }
 }

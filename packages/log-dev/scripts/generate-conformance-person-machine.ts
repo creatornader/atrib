@@ -23,8 +23,9 @@
  *   C. §1.9.2 rule 4 revoker authorization, including the unresolved
  *      state of §1.9.3.
  *   D. Join code (§1.13.6): commitment, code, typed-code normalization.
- *   E. Approval walk (§1.13.10): certified approval keys, tenure recovery
- *      keys, revocation order, signer authorization, freeze and unfreeze.
+ *   E. Approval walk (§1.13.10): certified approval keys, the current
+ *      recovery key, one-way revocations, signer authorization, freeze and
+ *      unfreeze, and contested chains.
  *
  * Expected walk outputs are written by hand from the spec text; only
  * byte-level values (payloads, hashes, the join code) are computed here,
@@ -170,7 +171,21 @@ interface AssertionSpec {
   kid?: string
   /** Rewrites the DER signature, for encoding cases. */
   der?: (der: Uint8Array) => Uint8Array
+  /** Exact client data JSON text, for encoding cases; challenge and the rest are ignored. */
+  rawClientData?: (challenge: string) => string
+  /** Appends '=' padding to authenticator_data, for encoding cases. */
+  padAuthenticatorData?: boolean
   extra?: Json
+}
+
+/** The §1.13.1 challenge: b64u(SHA-256(UTF-8(tag) || 0x00 || payload bytes)). */
+function challengeFor(payload: string): string {
+  const tag = encoder.encode('atrib-statement-assertion/v1')
+  const bytes = base64urlDecode(payload)
+  const input = new Uint8Array(tag.length + 1 + bytes.length)
+  input.set(tag)
+  input.set(bytes, tag.length + 1)
+  return base64urlEncode(sha256(input))
 }
 
 function assertion(payload: string, spec: AssertionSpec): Json {
@@ -179,19 +194,21 @@ function assertion(payload: string, spec: AssertionSpec): Json {
   authData[32] = spec.flags ?? 0x05
   const client: Json = {
     type: spec.type ?? 'webauthn.get',
-    challenge: spec.challenge ?? base64urlEncode(sha256(base64urlDecode(payload))),
+    challenge: spec.challenge ?? challengeFor(payload),
     origin: spec.origin,
     crossOrigin: spec.crossOrigin ?? false,
     ...(spec.topOrigin !== undefined ? { topOrigin: spec.topOrigin } : {}),
   }
-  const clientData = encoder.encode(JSON.stringify(client))
+  const clientData = encoder.encode(
+    spec.rawClientData ? spec.rawClientData(client['challenge'] as string) : JSON.stringify(client),
+  )
   const signed = new Uint8Array(authData.length + 32)
   signed.set(authData)
   signed.set(sha256(clientData), authData.length)
   let der = p256.sign(sha256(signed), spec.priv).toDERRawBytes()
   if (spec.der) der = spec.der(der)
   return {
-    authenticator_data: base64urlEncode(authData),
+    authenticator_data: base64urlEncode(authData) + (spec.padAuthenticatorData ? '=' : ''),
     client_data_json: base64urlEncode(clientData),
     kid: spec.kid ?? p256Thumb(p256Jwk(spec.priv)),
     signature: base64urlEncode(der),
@@ -929,6 +946,80 @@ async function main(): Promise<void> {
     'An assertion entry with a member besides authenticator_data, client_data_json, kid and signature is malformed.',
     await passkeyStatement(passkeyClaims(2), passkeyAssertion({ extra: { user_handle: 'x' } })),
     ['statement_malformed'],
+    '1.13.1',
+  )
+  statementCase(
+    'statement-payload-bom',
+    'Payload bytes that start with a UTF-8 byte order mark are not the JCS form of the claims, so the statement is malformed: one set of claims has one payload and one hash.',
+    await jws(MC, [SEEDS.person, SEEDS.machine], { rawPayload: '\uFEFF' + jcs(MC) }),
+    ['statement_malformed'],
+  )
+  statementCase(
+    'statement-type-unknown-mixed-typ',
+    'An undefined statement_type reports statement_type_unknown alone, even when its entries carry different typ values, since the typ rules exist only for a defined type.',
+    await jws({ counter: 1, statement_type: 'atrib/unknown-statement/v1' }, [
+      SEEDS.person,
+      {
+        seed: SEEDS.machine,
+        header: { alg: 'Ed25519', kid: thumb(K.machine), typ: 'atrib-other+json' },
+      },
+    ]),
+    ['statement_type_unknown'],
+  )
+  statementCase(
+    'statement-malformed-with-unknown-field',
+    'A statement with the wrong entry count and a claim its type does not define reports statement_malformed with unknown_field.',
+    await jws({ ...MC, nickname: 'x' }, [SEEDS.person]),
+    ['statement_malformed', 'unknown_field'],
+  )
+  statementCase(
+    'statement-approval-key-origin-default-port',
+    'An origin never carries the default port 443, which browsers leave out; one that does is malformed.',
+    await passkeyStatement(
+      passkeyClaims(2, { origins: [`${ORIGIN}:443`] }),
+      passkeyAssertion({ origin: `${ORIGIN}:443` }),
+    ),
+    ['statement_malformed'],
+    '1.13.8',
+  )
+  statementCase(
+    'statement-approval-key-origin-trailing-slash',
+    'An origin has no path, not even a trailing slash.',
+    await passkeyStatement(
+      passkeyClaims(2, { origins: [`${ORIGIN}/`] }),
+      passkeyAssertion({ origin: `${ORIGIN}/` }),
+    ),
+    ['statement_malformed'],
+    '1.13.8',
+  )
+  statementCase(
+    'statement-approval-key-rp-id-ip',
+    'An rp_id is a host name whose last label is not all digits, so an IPv4 address is malformed.',
+    await passkeyStatement(
+      passkeyClaims(2, { origins: ['https://192.0.2.1'], rp_id: '192.0.2.1' }),
+      passkeyAssertion({ rpId: '192.0.2.1', origin: 'https://192.0.2.1' }),
+    ),
+    ['statement_malformed'],
+    '1.13.8',
+  )
+  statementCase(
+    'statement-assertion-duplicate-member',
+    'Client data JSON that names a member twice (here challenge, the second one valid) is not by the approval key.',
+    await passkeyStatement(
+      passkeyClaims(2),
+      passkeyAssertion({
+        rawClientData: (challenge) =>
+          `{"type":"webauthn.get","challenge":"AAAA","challenge":"${challenge}","origin":"${ORIGIN}","crossOrigin":false}`,
+      }),
+    ),
+    ['approval_signature_invalid'],
+    '1.13.1',
+  )
+  statementCase(
+    'statement-assertion-padded',
+    'Assertion fields are canonical base64url like every other value; a padded authenticator_data is not by the approval key.',
+    await passkeyStatement(passkeyClaims(2), passkeyAssertion({ padAuthenticatorData: true })),
+    ['approval_signature_invalid'],
     '1.13.1',
   )
   statementCase(
@@ -1876,14 +1967,18 @@ async function main(): Promise<void> {
       happy(M, chainG, { errors: ['signer_not_authorized'] }),
     )
     walkCase(
-      'walk-machine-revocation-signer-revoked',
-      'The enclave key that signed the revocation was revoked by the person key: it is no longer in force, so its revocation does not count. A revoked signer reports no code.',
+      'walk-machine-revocation-survives-signer-revocation',
+      'The person key later revokes the enclave key that signed the machine revocation. Taking away is one way: statements carry no log position, so the revocation of its signer cannot be ordered after it, and the machine stays revoked. A holder of the person key alone cannot undo it.',
       {
         record: machineRecord,
         statements: [G, M, AE, revByEnclave, await approvalRevocationBy(AE, 3, 'person')],
         anchors: [hashOf(G)],
       },
-      happy(M, chainG),
+      happy(M, chainG, {
+        machine_revoked: true,
+        revocation_ordered: false,
+        revocation_reason: 'compromise',
+      }),
     )
     walkCase(
       'walk-machine-revocation-passkey-wrong-rp',
@@ -2107,6 +2202,7 @@ async function main(): Promise<void> {
     person_key: personKey,
     person_head_hash: hashOf(head),
     person_forked: false,
+    person_ambiguous: false,
     person_frozen: false,
     freezes: [],
     approval_keys: [...keys].sort((a, b) =>
@@ -2145,7 +2241,7 @@ async function main(): Promise<void> {
   )
   approvalCase(
     'approval-no-recovery',
-    'A holder of the person key alone enrolls an approval key, co-signing with a recovery key of their own: the statement is valid on its own, but its second entry is by no recovery key of the tenure, so the key is not certified.',
+    'A holder of the person key alone enrolls an approval key, co-signing with a recovery key of their own: the statement is valid on its own, but its second entry is not by the current recovery key of the chain, so the key is not certified.',
     [G, await enclaveStatement(enclaveClaims(1), SEEDS.thiefRecovery)],
     [approvalChain(G, K.person, [], { errors: ['recovery_signature_invalid'] })],
   )
@@ -2153,16 +2249,28 @@ async function main(): Promise<void> {
     const L1 = await personLink(G, 1, SEEDS.person, K.person, K.recovery2, SEEDS.recovery)
     const AP2 = await passkeyStatement(passkeyClaims(2), passkeyAssertion(), SEEDS.recovery2)
     approvalCase(
-      'approval-tenure-recovery-replaced',
-      "A person statement replaces the recovery key. An approval key certified with the old recovery key stays certified, and one certified with the new recovery key is certified too: both are recovery keys of the current key's tenure.",
+      'approval-recovery-replaced',
+      'A person statement replaces the recovery key. Only the recovery key in force at the head certifies: a statement co-signed by the replaced key, which may have leaked, is refused (recovery_signature_invalid), so the person certifies each kept key again with the new recovery key.',
       [G, L1, AE, AP2],
-      [approvalChain(L1, K.person, [keyReport(AE), keyReport(AP2)])],
+      [approvalChain(L1, K.person, [keyReport(AP2)], { errors: ['recovery_signature_invalid'] })],
     )
     const F = await freezeBy(6, 'person')
     approvalCase(
       'approval-unfreeze-old-recovery',
-      'An unfreeze co-signed with a recovery key the person has since replaced is still by a recovery key of the tenure, so it lifts the freeze.',
+      'An unfreeze co-signed with a recovery key the person has since replaced does not lift the freeze (recovery_signature_invalid).',
       [G, L1, F, await unfreeze(F, 7, SEEDS.recovery)],
+      [
+        approvalChain(L1, K.person, [], {
+          person_frozen: true,
+          freezes: [hashOf(F)],
+          errors: ['recovery_signature_invalid'],
+        }),
+      ],
+    )
+    approvalCase(
+      'approval-unfreeze-current-recovery',
+      'The same freeze, lifted by an unfreeze co-signed with the recovery key in force at the head.',
+      [G, L1, F, await unfreeze(F, 7, SEEDS.recovery2)],
       [approvalChain(L1, K.person, [])],
     )
   }
@@ -2189,8 +2297,8 @@ async function main(): Promise<void> {
       { p256: P256.laptop },
     )
     approvalCase(
-      'approval-rotation-tenure-resets',
-      'After a rotation the tenure starts again at the successor recovery key: the successor certifying a key with the retired recovery key is refused, and with the successor recovery key it is certified.',
+      'approval-rotation-recovery-resets',
+      'After a rotation the current recovery key is the successor recovery key: the successor certifying a key with the retired recovery key is refused, and with the successor recovery key it is certified.',
       [G, R1, oldRecovery, laptop],
       [
         approvalChain(R1, K.person2, [keyReport(laptop)], {
@@ -2225,8 +2333,8 @@ async function main(): Promise<void> {
     [approvalChain(G, K.person, [keyReport(AE, true), keyReport(AP)])],
   )
   approvalCase(
-    'approval-stolen-key-revoked-first',
-    "A thief holds the enclave key and uses it to revoke the passkey, while the person key revokes the enclave key. The person key's revocations apply first, so the stolen key's revocation is ignored and the passkey stays in force.",
+    'approval-revoked-key-revocation-counts',
+    'A thief holds the enclave key and uses it to revoke the passkey, while the person key revokes the enclave key. Neither revocation carries a log position, so neither can be ordered before the other: both count, both keys are revoked, and the person certifies the passkey again with the recovery key.',
     [
       G,
       AE,
@@ -2234,8 +2342,60 @@ async function main(): Promise<void> {
       await approvalRevocationBy(AE, 3, 'person'),
       await approvalRevocationBy(AP, 4, { p256: P256.enclave }),
     ],
-    [approvalChain(G, K.person, [keyReport(AE, true), keyReport(AP)])],
+    [approvalChain(G, K.person, [keyReport(AE, true), keyReport(AP, true)])],
   )
+  {
+    // Attack: an agent holding only the person key tries to undo a freeze
+    // the person made with an approval key, by revoking that key.
+    const F = await freezeBy(6, { p256: P256.enclave })
+    approvalCase(
+      'approval-freeze-survives-signer-revocation',
+      'The person freezes the chain with the enclave key; a holder of the person key alone then revokes the enclave key. Taking away is one way, so the freeze still counts: only an unfreeze, which needs the recovery key, lifts it.',
+      [G, AE, F, await approvalRevocationBy(AE, 3, 'person')],
+      [
+        approvalChain(G, K.person, [keyReport(AE, true)], {
+          person_frozen: true,
+          freezes: [hashOf(F)],
+        }),
+      ],
+    )
+    // Attack: a thief holding the passkey revokes the enclave key that
+    // froze the chain and revoked the passkey.
+    approvalCase(
+      'approval-thief-cannot-undo-freeze',
+      'The person uses the enclave key to freeze the chain and revoke a stolen passkey; the thief uses the passkey to revoke the enclave key. Both keys are revoked and the chain stays frozen.',
+      [
+        G,
+        AE,
+        AP,
+        F,
+        await approvalRevocationBy(AP, 4, { p256: P256.enclave }),
+        await approvalRevocationBy(AE, 5, passkeyAssertion()),
+      ],
+      [
+        approvalChain(G, K.person, [keyReport(AE, true), keyReport(AP, true)], {
+          person_frozen: true,
+          freezes: [hashOf(F)],
+        }),
+      ],
+    )
+    const APnew = await passkeyStatement(
+      passkeyClaims(9, { origins: ['https://new.example'], rp_id: 'new.example' }),
+      passkeyAssertion({ rpId: 'new.example', origin: 'https://new.example' }),
+    )
+    const FP = await freezeBy(6, passkeyAssertion())
+    approvalCase(
+      'approval-freeze-by-superseded-statement',
+      'A freeze by the passkey for its first relying party still counts after the person certifies the passkey again for another relying party: a signer is authorized by any statement that certified it.',
+      [G, AP, FP, APnew],
+      [
+        approvalChain(G, K.person, [keyReport(APnew)], {
+          person_frozen: true,
+          freezes: [hashOf(FP)],
+        }),
+      ],
+    )
+  }
   approvalCase(
     'approval-mutual-revocation',
     'Each approval key revokes the other and the person key revokes neither: both revocations apply, so both keys are revoked.',
@@ -2318,12 +2478,20 @@ async function main(): Promise<void> {
     ],
     [approvalChain(G, K.person, [keyReport(AP)], { errors: ['signer_not_authorized'] })],
   )
-  approvalCase(
-    'approval-freeze-by-revoked-key',
-    'A freeze by an approval key the person key revoked does not count; a revoked signer reports no code.',
-    [G, AE, await approvalRevocationBy(AE, 3, 'person'), await freezeBy(6, { p256: P256.enclave })],
-    [approvalChain(G, K.person, [keyReport(AE, true)])],
-  )
+  {
+    const F = await freezeBy(6, { p256: P256.enclave })
+    approvalCase(
+      'approval-freeze-by-revoked-key',
+      'A freeze by an approval key that the person key revoked still counts: offline, a freeze cannot be ordered against the revocation. A host that keeps state may refuse a freeze from a key it already knows is revoked; to stop repeated freezes by a stolen key, the person rotates.',
+      [G, AE, await approvalRevocationBy(AE, 3, 'person'), F],
+      [
+        approvalChain(G, K.person, [keyReport(AE, true)], {
+          person_frozen: true,
+          freezes: [hashOf(F)],
+        }),
+      ],
+    )
+  }
   {
     const F = await freezeBy(6, { p256: P256.enclave })
     approvalCase(
@@ -2334,7 +2502,7 @@ async function main(): Promise<void> {
     )
     approvalCase(
       'approval-unfreeze-without-recovery',
-      'An unfreeze co-signed by a key that is not a recovery key of the tenure does not lift the freeze (recovery_signature_invalid).',
+      'An unfreeze co-signed by a key that is not the current recovery key of the chain does not lift the freeze (recovery_signature_invalid).',
       [G, AE, F, await unfreeze(F, 7, SEEDS.thiefRecovery)],
       [
         approvalChain(G, K.person, [keyReport(AE)], {
@@ -2371,6 +2539,35 @@ async function main(): Promise<void> {
           errors: ['chain_forked'],
         }),
       ],
+    )
+  }
+
+  {
+    const agentKey = await enclaveStatement(
+      enclaveClaims(1, { approval_key: J.thief, approval_name: 'agent' }),
+      SEEDS.thiefRecovery,
+      SEEDS.person,
+      { p256: P256.thief },
+    )
+    const chains = [
+      approvalChain(G, K.person, [keyReport(AE)], {
+        person_anchored: false,
+        person_ambiguous: true,
+        errors: ['recovery_signature_invalid'],
+      }),
+      approvalChain(thiefGenesis, K.person, [keyReport(agentKey)], {
+        person_anchor: hashOf(thiefGenesis),
+        person_anchored: false,
+        person_ambiguous: true,
+        errors: ['recovery_signature_invalid'],
+      }),
+    ].sort((a, b) => ((a['person_anchor'] as string) < (b['person_anchor'] as string) ? -1 : 1))
+    approvalCase(
+      'approval-contested-unanchored',
+      'A holder of the person key signs a rival genesis with its own recovery key and certifies its own approval key there. With no anchors both chains start and share the current key, so each is person_ambiguous; a consumer acts only on a pinned anchor.',
+      [G, thiefGenesis, AE, agentKey],
+      chains,
+      null,
     )
   }
 

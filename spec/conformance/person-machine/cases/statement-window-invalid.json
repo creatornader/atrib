@@ -21,8 +21,6 @@
   "expected": {
     "payload_utf8": "{\"counter\":1,\"exp\":1767312000,\"machine_key\":{\"crv\":\"Ed25519\",\"kty\":\"OKP\",\"x\":\"Zs1gi5KLiOUODv6qM_rxxDzv4HKUsLh-n-CrpqPPdjM\"},\"machine_name\":\"studio\",\"nbf\":1767312000,\"person_key\":{\"crv\":\"Ed25519\",\"kty\":\"OKP\",\"x\":\"0EqyMnQrtKs6E2i9RhXk5tAiSrcaAWuvhSCjMsl3hzc\"},\"statement_type\":\"atrib/machine-statement/v1\"}",
     "statement_hash": "sha256:89d6a1521369dff615e89aee32a36f633e8515224521cb732c78777b435207e7",
-    "errors": [
-      "window_invalid"
-    ]
+    "errors": ["window_invalid"]
   }
 }

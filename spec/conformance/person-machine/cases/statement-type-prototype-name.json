@@ -17,8 +17,6 @@
   "expected": {
     "payload_utf8": "{\"counter\":0,\"person_key\":{\"crv\":\"Ed25519\",\"kty\":\"OKP\",\"x\":\"0EqyMnQrtKs6E2i9RhXk5tAiSrcaAWuvhSCjMsl3hzc\"},\"statement_type\":\"constructor\"}",
     "statement_hash": "sha256:97afb1f6868f4de3dfac9ede51531e15176166b123ae958d904265b4dfea9b3a",
-    "errors": [
-      "statement_type_unknown"
-    ]
+    "errors": ["statement_type_unknown"]
   }
 }

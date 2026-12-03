@@ -29,8 +29,6 @@
   "expected": {
     "payload_utf8": "{\"approval_key\":{\"crv\":\"P-256\",\"kty\":\"EC\",\"x\":\"1lqTl3yqPRsIGFL_V6eeRl8WYFdzBLrq1QXdOkhYnPM\",\"y\":\"UBheiVNy32Ih6joTdVfkc_3bZ1XwW9UHw8Uz_OnJEoU\"},\"approval_kind\":\"passkey\",\"approval_name\":\"phone\",\"counter\":2,\"may_approve\":[\"answer\",\"verdict\"],\"origins\":[\"https://approve.example\"],\"person_key\":{\"crv\":\"Ed25519\",\"kty\":\"OKP\",\"x\":\"0EqyMnQrtKs6E2i9RhXk5tAiSrcaAWuvhSCjMsl3hzc\"},\"rp_id\":\"approve.example\",\"statement_type\":\"atrib/approval-key-statement/v1\"}",
     "statement_hash": "sha256:f1d1559a062403081d0dc355a4c45fa2044aaa48c2c692fd372a395a70461bd4",
-    "errors": [
-      "approval_signature_invalid"
-    ]
+    "errors": ["approval_signature_invalid"]
   }
 }

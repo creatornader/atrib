@@ -13,16 +13,12 @@
         "principal_key": "Zs1gi5KLiOUODv6qM_rxxDzv4HKUsLh-n-CrpqPPdjM",
         "run_pubkey": "IIKL9cW9ystoSGMzbCAvtVmdpIvlWWYVdCFwcFvsqfc",
         "scope": {
-          "event_types": [
-            "https://atrib.dev/v1/types/tool_call"
-          ]
+          "event_types": ["https://atrib.dev/v1/types/tool_call"]
         },
         "signature": "_6H2RbtEhvfvPQy-grdS3dXsdGY-DEXnK6uwhXmmb_AEfCZwRlfh7fW6T0vI9zPX-XfntK2pALNFcCul1WpRAQ"
       }
     ],
-    "anchors": [
-      "sha256:a3633b5a2e548f20ebb9827b19b7a10bbe185ec15a95118a0bcd1af484c94043"
-    ],
+    "anchors": ["sha256:a3633b5a2e548f20ebb9827b19b7a10bbe185ec15a95118a0bcd1af484c94043"],
     "revocations": [],
     "record_log_index": null,
     "trusted_time_ms": 1767225720000,

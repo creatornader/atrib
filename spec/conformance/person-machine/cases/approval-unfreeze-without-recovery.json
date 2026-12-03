@@ -2,7 +2,7 @@
   "name": "approval-unfreeze-without-recovery",
   "spec_section": "1.13.10",
   "family": "approval",
-  "description": "An unfreeze co-signed by a key that is not a recovery key of the tenure does not lift the freeze (recovery_signature_invalid).",
+  "description": "An unfreeze co-signed by a key that is not the current recovery key of the chain does not lift the freeze (recovery_signature_invalid).",
   "input": {
     "statements": [
       {
@@ -58,9 +58,7 @@
         ]
       }
     ],
-    "anchors": [
-      "sha256:a3633b5a2e548f20ebb9827b19b7a10bbe185ec15a95118a0bcd1af484c94043"
-    ]
+    "anchors": ["sha256:a3633b5a2e548f20ebb9827b19b7a10bbe185ec15a95118a0bcd1af484c94043"]
   },
   "expected": {
     "chains": [
@@ -70,10 +68,9 @@
         "person_key": "0EqyMnQrtKs6E2i9RhXk5tAiSrcaAWuvhSCjMsl3hzc",
         "person_head_hash": "sha256:a3633b5a2e548f20ebb9827b19b7a10bbe185ec15a95118a0bcd1af484c94043",
         "person_forked": false,
+        "person_ambiguous": false,
         "person_frozen": true,
-        "freezes": [
-          "sha256:6df08476793c0be13aa14a9f2dd140b089118d8caad97a9f6fa080c03f9d81a0"
-        ],
+        "freezes": ["sha256:6df08476793c0be13aa14a9f2dd140b089118d8caad97a9f6fa080c03f9d81a0"],
         "approval_keys": [
           {
             "approval_key": {
@@ -92,9 +89,7 @@
             "revoked": false
           }
         ],
-        "errors": [
-          "recovery_signature_invalid"
-        ]
+        "errors": ["recovery_signature_invalid"]
       }
     ]
   }

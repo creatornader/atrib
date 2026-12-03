@@ -17,8 +17,6 @@
   "expected": {
     "payload_utf8": "{\"counter\":5,\"person_key\":{\"crv\":\"Ed25519\",\"kty\":\"OKP\",\"x\":\"0EqyMnQrtKs6E2i9RhXk5tAiSrcaAWuvhSCjMsl3hzc\"},\"signer_key\":{\"crv\":\"P-256\",\"kty\":\"EC\",\"x\":\"Ri26GuT8GpaLTazyDN1tvh-uNKqXFRSmPTQFw9HP04M\",\"y\":\"tYu7CMEzg0KMWFPHHEyFHhNLBWgh5Gj-Cpd6v0MT3eE\"},\"statement_type\":\"atrib/person-freeze/v1\"}",
     "statement_hash": "sha256:707bbe10924cffbd676580ce9c289d6604ef12c8c28f83afb128c06d0f777016",
-    "errors": [
-      "signature_invalid"
-    ]
+    "errors": ["signature_invalid"]
   }
 }

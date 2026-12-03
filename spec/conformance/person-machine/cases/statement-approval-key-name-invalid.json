@@ -25,8 +25,6 @@
   "expected": {
     "payload_utf8": "{\"approval_key\":{\"crv\":\"P-256\",\"kty\":\"EC\",\"x\":\"Ri26GuT8GpaLTazyDN1tvh-uNKqXFRSmPTQFw9HP04M\",\"y\":\"tYu7CMEzg0KMWFPHHEyFHhNLBWgh5Gj-Cpd6v0MT3eE\"},\"approval_kind\":\"secure-enclave\",\"approval_name\":\"My Mac\",\"counter\":1,\"person_key\":{\"crv\":\"Ed25519\",\"kty\":\"OKP\",\"x\":\"0EqyMnQrtKs6E2i9RhXk5tAiSrcaAWuvhSCjMsl3hzc\"},\"statement_type\":\"atrib/approval-key-statement/v1\"}",
     "statement_hash": "sha256:132c52c9199f0cf625bc6ddeb5f5253d4aee0e2ead63e2f2c7aba68e556933e7",
-    "errors": [
-      "machine_name_invalid"
-    ]
+    "errors": ["machine_name_invalid"]
   }
 }

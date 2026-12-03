@@ -21,8 +21,6 @@
   "expected": {
     "payload_utf8": "{\"counter\":\"3\",\"exp\":1775001600,\"machine_key\":\"not-a-key\",\"machine_name\":\"BAD\",\"nbf\":1767225600,\"person_key\":{\"crv\":\"Ed25519\",\"kty\":\"OKP\",\"x\":\"0EqyMnQrtKs6E2i9RhXk5tAiSrcaAWuvhSCjMsl3hzc\"},\"scope\":{\"event_types\":[\"https://atrib.dev/v1/types/tool_call\",\"https://atrib.dev/v1/types/observation\"]},\"statement_type\":\"atrib/machine-statement/v1\"}",
     "statement_hash": "sha256:50b0aa565a6f8bfccffb4138b504d66465de53249f54d787ed785d8d52f6458a",
-    "errors": [
-      "statement_malformed"
-    ]
+    "errors": ["statement_malformed"]
   }
 }

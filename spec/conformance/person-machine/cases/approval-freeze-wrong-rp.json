@@ -22,9 +22,9 @@
         "assertions": [
           {
             "authenticator_data": "vZmyirb3IjT3FV0b-z5b_eK-7PKWP6U1IQryP1IpUjMFAAAAAA",
-            "client_data_json": "eyJ0eXBlIjoid2ViYXV0aG4uZ2V0IiwiY2hhbGxlbmdlIjoiOGRGVm1nWWtBd2dkRGNOVnBNUmZvZ1JLcWtqQ3hwTDlOeW81V25CR0c5USIsIm9yaWdpbiI6Imh0dHBzOi8vYXBwcm92ZS5leGFtcGxlIiwiY3Jvc3NPcmlnaW4iOmZhbHNlfQ",
+            "client_data_json": "eyJ0eXBlIjoid2ViYXV0aG4uZ2V0IiwiY2hhbGxlbmdlIjoiSGtXQlA5Z1NLc1dwdmw1bFBoZmZ6bEotb1dSUmEtVENZZFVxUnA5andMVSIsIm9yaWdpbiI6Imh0dHBzOi8vYXBwcm92ZS5leGFtcGxlIiwiY3Jvc3NPcmlnaW4iOmZhbHNlfQ",
             "kid": "IYSTfWVkEEZyrkea6dxuW3QW2EKDRcVFfBIUXpYO0Rc",
-            "signature": "MEQCIDU5xRYAp5a0MEuukz_c0Kz8TpsmgnsITTCCPQPZTbu7AiAqtatYrHYo4_s0vxiAcIx-zgxDcMKvdkKS46ziCFBqxA"
+            "signature": "MEUCIHOq_wIGADOzh8dWTzbYXb8J3SMmah_1E91H-eMJlnFGAiEAjZaFWeOMxFlvONRSTtTtG5o0xHvk_Yk4eQ3cegdBvm0"
           }
         ],
         "payload": "eyJhcHByb3ZhbF9rZXkiOnsiY3J2IjoiUC0yNTYiLCJrdHkiOiJFQyIsIngiOiIxbHFUbDN5cVBSc0lHRkxfVjZlZVJsOFdZRmR6QkxycTFRWGRPa2hZblBNIiwieSI6IlVCaGVpVk55MzJJaDZqb1RkVmZrY18zYloxWHdXOVVIdzhVel9PbkpFb1UifSwiYXBwcm92YWxfa2luZCI6InBhc3NrZXkiLCJhcHByb3ZhbF9uYW1lIjoicGhvbmUiLCJjb3VudGVyIjoyLCJtYXlfYXBwcm92ZSI6WyJhbnN3ZXIiLCJ2ZXJkaWN0Il0sIm9yaWdpbnMiOlsiaHR0cHM6Ly9hcHByb3ZlLmV4YW1wbGUiXSwicGVyc29uX2tleSI6eyJjcnYiOiJFZDI1NTE5Iiwia3R5IjoiT0tQIiwieCI6IjBFcXlNblFydEtzNkUyaTlSaFhrNXRBaVNyY2FBV3V2aFNDak1zbDNoemMifSwicnBfaWQiOiJhcHByb3ZlLmV4YW1wbGUiLCJzdGF0ZW1lbnRfdHlwZSI6ImF0cmliL2FwcHJvdmFsLWtleS1zdGF0ZW1lbnQvdjEifQ",
@@ -43,18 +43,16 @@
         "assertions": [
           {
             "authenticator_data": "6e-yH3QOSH9Sm0SbsRl8QPNuRD-r_Y8AFKDl7FGoxYwFAAAAAA",
-            "client_data_json": "eyJ0eXBlIjoid2ViYXV0aG4uZ2V0IiwiY2hhbGxlbmdlIjoiemtTcGdkaWVtazhrM0YwTHhYY3JFNllhbktNWmdXZVRaYzZyaDdaWThudyIsIm9yaWdpbiI6Imh0dHBzOi8vb3RoZXIuZXhhbXBsZSIsImNyb3NzT3JpZ2luIjpmYWxzZX0",
+            "client_data_json": "eyJ0eXBlIjoid2ViYXV0aG4uZ2V0IiwiY2hhbGxlbmdlIjoiZ25jNTMwOHlyeU1kdzdtWGNpTDJmckJ3MlFZcUlLMlpsbDR1ZU9RWTJscyIsIm9yaWdpbiI6Imh0dHBzOi8vb3RoZXIuZXhhbXBsZSIsImNyb3NzT3JpZ2luIjpmYWxzZX0",
             "kid": "IYSTfWVkEEZyrkea6dxuW3QW2EKDRcVFfBIUXpYO0Rc",
-            "signature": "MEUCIQC2isBkGzJ5YmOF-Vw87mcBu6Xr-AG8oF7UdIxVDxnCJAIgCaslfz4RNSth5lxxR_4BAThETDtAb4HQ2ecsSf3JaQY"
+            "signature": "MEUCIQDQefpnWnFp4ln-MNzkiaa7EzqNl8GVuC7b-Uu8sFGq0gIgLwROEVOw5YKZRMJM3gCT0rtCNKxQX-HM_yMyDzI6kFs"
           }
         ],
         "payload": "eyJjb3VudGVyIjo2LCJwZXJzb25fa2V5Ijp7ImNydiI6IkVkMjU1MTkiLCJrdHkiOiJPS1AiLCJ4IjoiMEVxeU1uUXJ0S3M2RTJpOVJoWGs1dEFpU3JjYUFXdXZoU0NqTXNsM2h6YyJ9LCJzaWduZXJfa2V5Ijp7ImNydiI6IlAtMjU2Iiwia3R5IjoiRUMiLCJ4IjoiMWxxVGwzeXFQUnNJR0ZMX1Y2ZWVSbDhXWUZkekJMcnExUVhkT2toWW5QTSIsInkiOiJVQmhlaVZOeTMySWg2am9UZFZma2NfM2JaMVh3VzlVSHc4VXpfT25KRW9VIn0sInN0YXRlbWVudF90eXBlIjoiYXRyaWIvcGVyc29uLWZyZWV6ZS92MSJ9",
         "signatures": []
       }
     ],
-    "anchors": [
-      "sha256:a3633b5a2e548f20ebb9827b19b7a10bbe185ec15a95118a0bcd1af484c94043"
-    ]
+    "anchors": ["sha256:a3633b5a2e548f20ebb9827b19b7a10bbe185ec15a95118a0bcd1af484c94043"]
   },
   "expected": {
     "chains": [
@@ -64,6 +62,7 @@
         "person_key": "0EqyMnQrtKs6E2i9RhXk5tAiSrcaAWuvhSCjMsl3hzc",
         "person_head_hash": "sha256:a3633b5a2e548f20ebb9827b19b7a10bbe185ec15a95118a0bcd1af484c94043",
         "person_forked": false,
+        "person_ambiguous": false,
         "person_frozen": false,
         "freezes": [],
         "approval_keys": [
@@ -77,21 +76,14 @@
             "approval_key_thumbprint": "IYSTfWVkEEZyrkea6dxuW3QW2EKDRcVFfBIUXpYO0Rc",
             "approval_kind": "passkey",
             "approval_name": "phone",
-            "may_approve": [
-              "answer",
-              "verdict"
-            ],
-            "origins": [
-              "https://approve.example"
-            ],
+            "may_approve": ["answer", "verdict"],
+            "origins": ["https://approve.example"],
             "rp_id": "approve.example",
             "statement_hash": "sha256:f1d1559a062403081d0dc355a4c45fa2044aaa48c2c692fd372a395a70461bd4",
             "revoked": false
           }
         ],
-        "errors": [
-          "signer_not_authorized"
-        ]
+        "errors": ["signer_not_authorized"]
       }
     ]
   }

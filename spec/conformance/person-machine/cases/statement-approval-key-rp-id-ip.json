@@ -1,0 +1,34 @@
+{
+  "name": "statement-approval-key-rp-id-ip",
+  "spec_section": "1.13.8",
+  "family": "statement",
+  "description": "An rp_id is a host name whose last label is not all digits, so an IPv4 address is malformed.",
+  "input": {
+    "statement": {
+      "assertions": [
+        {
+          "authenticator_data": "N_z_JL9iA1srCAIK_Ai0_s1Pz_zlerI1GONWH_D-drkFAAAAAA",
+          "client_data_json": "eyJ0eXBlIjoid2ViYXV0aG4uZ2V0IiwiY2hhbGxlbmdlIjoiQ0g3X2RRWURVVnNNS2dHTnUtY1UyN1lOMUxxeFZIMFMyR3RtaVhFYXdCSSIsIm9yaWdpbiI6Imh0dHBzOi8vMTkyLjAuMi4xIiwiY3Jvc3NPcmlnaW4iOmZhbHNlfQ",
+          "kid": "IYSTfWVkEEZyrkea6dxuW3QW2EKDRcVFfBIUXpYO0Rc",
+          "signature": "MEQCIG57__7l0xHrlKJVJiHQ96NpwZZsF2CG48UVb8_yZxMdAiA43GymnqgnC4lvub3R_hyWh5TIwUtuLoyAgOGGzqzZmA"
+        }
+      ],
+      "payload": "eyJhcHByb3ZhbF9rZXkiOnsiY3J2IjoiUC0yNTYiLCJrdHkiOiJFQyIsIngiOiIxbHFUbDN5cVBSc0lHRkxfVjZlZVJsOFdZRmR6QkxycTFRWGRPa2hZblBNIiwieSI6IlVCaGVpVk55MzJJaDZqb1RkVmZrY18zYloxWHdXOVVIdzhVel9PbkpFb1UifSwiYXBwcm92YWxfa2luZCI6InBhc3NrZXkiLCJhcHByb3ZhbF9uYW1lIjoicGhvbmUiLCJjb3VudGVyIjoyLCJtYXlfYXBwcm92ZSI6WyJhbnN3ZXIiLCJ2ZXJkaWN0Il0sIm9yaWdpbnMiOlsiaHR0cHM6Ly8xOTIuMC4yLjEiXSwicGVyc29uX2tleSI6eyJjcnYiOiJFZDI1NTE5Iiwia3R5IjoiT0tQIiwieCI6IjBFcXlNblFydEtzNkUyaTlSaFhrNXRBaVNyY2FBV3V2aFNDak1zbDNoemMifSwicnBfaWQiOiIxOTIuMC4yLjEiLCJzdGF0ZW1lbnRfdHlwZSI6ImF0cmliL2FwcHJvdmFsLWtleS1zdGF0ZW1lbnQvdjEifQ",
+      "signatures": [
+        {
+          "protected": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoidmFKUHRlZi12UG5HQUlXRTE5cWxNUERZV0dhRVIzemVlSk1fM3IxV083RSIsInR5cCI6ImF0cmliLWFwcHJvdmFsLWtleS1zdGF0ZW1lbnQranNvbiJ9",
+          "signature": "eFZwLQMydqVc0Z-TY4hiNbTGP5XMCqwtzkGHSM24v8GpTDPql4-0srmMKe8QSsTWUui-H9RHEntvkvlctSlkDQ"
+        },
+        {
+          "protected": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiLTE3a3RXNXJjbWxvYXBlckFCQXludUYyOG5ZNzJ1TkFRVEdpWnhjY2xWSSIsInR5cCI6ImF0cmliLWFwcHJvdmFsLWtleS1zdGF0ZW1lbnQranNvbiJ9",
+          "signature": "Yf7K_kKXGc-CmhM5l4-ozVYVvm-FmQqsCVCze6WT45tIrVilEWi8WVc3WPSUaJohuhxmahM08deyBZeIsUndBA"
+        }
+      ]
+    }
+  },
+  "expected": {
+    "payload_utf8": "{\"approval_key\":{\"crv\":\"P-256\",\"kty\":\"EC\",\"x\":\"1lqTl3yqPRsIGFL_V6eeRl8WYFdzBLrq1QXdOkhYnPM\",\"y\":\"UBheiVNy32Ih6joTdVfkc_3bZ1XwW9UHw8Uz_OnJEoU\"},\"approval_kind\":\"passkey\",\"approval_name\":\"phone\",\"counter\":2,\"may_approve\":[\"answer\",\"verdict\"],\"origins\":[\"https://192.0.2.1\"],\"person_key\":{\"crv\":\"Ed25519\",\"kty\":\"OKP\",\"x\":\"0EqyMnQrtKs6E2i9RhXk5tAiSrcaAWuvhSCjMsl3hzc\"},\"rp_id\":\"192.0.2.1\",\"statement_type\":\"atrib/approval-key-statement/v1\"}",
+    "statement_hash": "sha256:91d66d2989b1627d45eb93e89f3b3ce59928954b134a4b5274861814e22bbb43",
+    "errors": ["statement_malformed"]
+  }
+}

@@ -21,8 +21,6 @@
   "expected": {
     "payload_utf8": "{\"counter\":3,\"exp\":1775001600,\"machine_key\":{\"crv\":\"Ed25519\",\"d\":\"ExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExM\",\"kty\":\"OKP\",\"x\":\"Zs1gi5KLiOUODv6qM_rxxDzv4HKUsLh-n-CrpqPPdjM\"},\"machine_name\":\"studio\",\"nbf\":1767225600,\"person_key\":{\"crv\":\"Ed25519\",\"kty\":\"OKP\",\"x\":\"0EqyMnQrtKs6E2i9RhXk5tAiSrcaAWuvhSCjMsl3hzc\"},\"scope\":{\"event_types\":[\"https://atrib.dev/v1/types/tool_call\",\"https://atrib.dev/v1/types/observation\"]},\"statement_type\":\"atrib/machine-statement/v1\"}",
     "statement_hash": "sha256:155c92bf6ab3603c9841b7e47a3448b7598cb0ae940d2dc5d982b8fe156f3878",
-    "errors": [
-      "statement_malformed"
-    ]
+    "errors": ["statement_malformed"]
   }
 }

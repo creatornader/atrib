@@ -48,7 +48,9 @@ ed.hashes.sha512 = sha512
 ed.hashes.sha512Async = (m) => Promise.resolve(sha512(m))
 
 const encoder = new TextEncoder()
-const decoder = new TextDecoder('utf-8', { fatal: true })
+// ignoreBOM keeps a leading byte order mark in the decoded text, so bytes
+// that start with one never equal a JCS form and never parse as JSON.
+const decoder = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true })
 
 export const PERSON_STATEMENT_TYPE = 'atrib/person-statement/v1'
 export const PERSON_ROTATION_TYPE = 'atrib/person-rotation/v1'
@@ -230,7 +232,7 @@ export type PersonWalkError =
  * Signer roles in the fixed order of their arrays (§1.13.1).
  * `recovery` is the recovery key the statement names on a genesis, and
  * the recovery key in force at `prev` otherwise, which only the walk knows.
- * `tenure_recovery` is any recovery key of the current person key's tenure
+ * `current_recovery` is the recovery key in force at the chain's head
  * (§1.13.10 step 1), which only the walk knows. `signer` is `signer_key`
  * when present and `person_key` otherwise.
  */
@@ -240,7 +242,7 @@ type Role =
   | 'recovery'
   | 'successor_key'
   | 'successor_recovery_key'
-  | 'tenure_recovery'
+  | 'current_recovery'
   | 'approval_key'
   | 'signer'
 
@@ -249,10 +251,10 @@ const ROLES: Record<string, readonly Role[]> = {
   [PERSON_ROTATION_TYPE]: ['person_key', 'recovery', 'successor_key', 'successor_recovery_key'],
   [MACHINE_STATEMENT_TYPE]: ['person_key', 'machine_key'],
   [MACHINE_REVOCATION_TYPE]: ['signer'],
-  [APPROVAL_KEY_STATEMENT_TYPE]: ['person_key', 'tenure_recovery', 'approval_key'],
+  [APPROVAL_KEY_STATEMENT_TYPE]: ['person_key', 'current_recovery', 'approval_key'],
   [APPROVAL_KEY_REVOCATION_TYPE]: ['signer'],
   [PERSON_FREEZE_TYPE]: ['signer'],
-  [PERSON_UNFREEZE_TYPE]: ['person_key', 'tenure_recovery'],
+  [PERSON_UNFREEZE_TYPE]: ['person_key', 'current_recovery'],
 }
 
 const ROLE_ERROR: Record<Role, PersonWalkError> = {
@@ -261,7 +263,7 @@ const ROLE_ERROR: Record<Role, PersonWalkError> = {
   recovery: 'recovery_signature_invalid',
   successor_key: 'successor_signature_invalid',
   successor_recovery_key: 'successor_signature_invalid',
-  tenure_recovery: 'recovery_signature_invalid',
+  current_recovery: 'recovery_signature_invalid',
   approval_key: 'approval_signature_invalid',
   signer: 'signature_invalid',
 }
@@ -338,12 +340,32 @@ const KEY_FIELDS = [
 const P256_KEY_FIELDS = ['approval_key', 'signer_key']
 const HASH_FIELDS = ['prev', 'machine_statement_hash', 'approval_key_statement_hash', 'freeze_hash']
 const MACHINE_NAME_RE = /^[a-z0-9][a-z0-9-]{0,31}$/
-/** A lowercase DNS name: dot-separated labels of letters, digits and inner hyphens. */
-const RP_ID_RE =
-  /^(?=.{1,253}$)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*$/
-/** An `https` origin as browsers serialize it: lowercase host, optional port, no path. */
-const ORIGIN_RE =
-  /^https:\/\/[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*(?::[1-9][0-9]{0,4})?$/
+/** One DNS label: lowercase letters, digits and inner hyphens, at most 63 characters. */
+const LABEL_RE = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/
+
+/**
+ * A host name as §1.13.8 defines it: at most 253 characters of dot-separated
+ * labels, the last of which is not all digits, so no IPv4 address is one.
+ */
+function isHostName(value: unknown): value is string {
+  if (typeof value !== 'string' || value.length === 0 || value.length > 253) return false
+  const labels = value.split('.')
+  return labels.every((l) => LABEL_RE.test(l)) && !/^[0-9]+$/.test(labels[labels.length - 1]!)
+}
+
+/**
+ * An origin as §1.13.8 defines it, the form browsers serialize: `https://`,
+ * a host name, and an optional port from 1 to 65535 in decimal with no
+ * leading zero, never the default 443; no path, not even `/`.
+ */
+function isOrigin(value: unknown): value is string {
+  if (typeof value !== 'string' || !value.startsWith('https://')) return false
+  const m = /^([^:]*)(?::([1-9][0-9]{0,4}))?$/.exec(value.slice('https://'.length))
+  if (m === null || !isHostName(m[1])) return false
+  if (m[2] === undefined) return true
+  const port = Number(m[2])
+  return port <= 65535 && port !== 443
+}
 const APPROVAL_KINDS = ['secure-enclave', 'passkey']
 const REVOCATION_REASONS = ['retirement', 'compromise']
 const HASH_RE = /^sha256:[0-9a-f]{64}$/
@@ -611,16 +633,29 @@ export function statementHash(statement: object): string {
   return `sha256:${hexEncode(sha256(d.payloadBytes))}`
 }
 
+/** The domain tag that starts every statement challenge (§1.13.1 Assertions). */
+export const STATEMENT_CHALLENGE_TAG = 'atrib-statement-assertion/v1'
+
+function challengeOf(payloadBytes: Uint8Array): string {
+  const tag = encoder.encode(STATEMENT_CHALLENGE_TAG)
+  const input = new Uint8Array(tag.length + 1 + payloadBytes.length)
+  input.set(tag)
+  input.set(payloadBytes, tag.length + 1) // a zero byte separates tag and payload
+  return base64urlEncode(sha256(input))
+}
+
 /**
  * The WebAuthn challenge a passkey signs for a statement (§1.13.1
- * Assertions): `b64u(SHA-256(payload bytes))`, the statement hash's 32
- * bytes. Throws when the payload is not canonical base64url.
+ * Assertions): `b64u(SHA-256(UTF-8(tag) || 0x00 || payload bytes))` with
+ * `STATEMENT_CHALLENGE_TAG`, so the bytes a passkey signs for a statement
+ * can never be the challenge of another format. Throws when the payload is
+ * not canonical base64url.
  */
 export function statementChallenge(statement: object): string {
   const d = decode(statement)
   if (d.payloadBytes === null)
     throw new Error('atrib: statement payload is not canonical base64url')
-  return base64urlEncode(sha256(d.payloadBytes))
+  return challengeOf(d.payloadBytes)
 }
 
 function safeHash(statement: unknown): string {
@@ -637,8 +672,8 @@ function safeHash(statement: unknown): string {
  * then recovery key for a person statement; person key, recovery key in
  * force, successor key, successor recovery key for a rotation; person key
  * then machine key for a machine statement; person key for a revocation or
- * freeze without `signer_key`; person key then a recovery key of the tenure
- * for an unfreeze. An approval key's `ES256` entry or assertion is made on
+ * freeze without `signer_key`; person key then the current recovery key for
+ * an approval-key statement's first two roles or an unfreeze. An approval key's `ES256` entry or assertion is made on
  * its device and added by the caller.
  */
 export async function signStatement(
@@ -789,7 +824,8 @@ async function assertionVerifies(
   }
   if (!isRecord(client)) return false
   if (client['type'] !== 'webauthn.get') return false
-  if (client['challenge'] !== base64urlEncode(sha256(d.payloadBytes))) return false
+  if (hasDuplicateMembers(decoder.decode(clientData))) return false
+  if (client['challenge'] !== challengeOf(d.payloadBytes)) return false
   if (typeof client['origin'] !== 'string') return false
   if (rp !== undefined && !rp.origins.includes(client['origin'])) return false
   if (client['crossOrigin'] !== undefined && client['crossOrigin'] !== false) return false
@@ -800,6 +836,43 @@ async function assertionVerifies(
   signed.set(authData)
   signed.set(sha256(clientData), authData.length)
   return es256Verify(key, raw, signed)
+}
+
+/**
+ * Whether JSON text that parses names one member twice in an object,
+ * comparing names after escapes are decoded. Only for text JSON.parse
+ * accepted, so the scan can rely on its structure.
+ */
+function hasDuplicateMembers(text: string): boolean {
+  const stack: Array<Set<string> | null> = [] // a Set per object, null per array
+  let expectName = false
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i]
+    if (c === '"') {
+      let j = i + 1
+      while (text[j] !== '"') j += text[j] === '\\' ? 2 : 1
+      const top = stack[stack.length - 1]
+      if (expectName && top) {
+        const name = JSON.parse(text.slice(i, j + 1)) as string
+        if (top.has(name)) return true
+        top.add(name)
+        expectName = false
+      }
+      i = j
+    } else if (c === '{') {
+      stack.push(new Set())
+      expectName = true
+    } else if (c === '[') {
+      stack.push(null)
+      expectName = false
+    } else if (c === '}' || c === ']') {
+      stack.pop()
+      expectName = false
+    } else if (c === ',') {
+      expectName = stack[stack.length - 1] instanceof Set
+    }
+  }
+  return false
 }
 
 /** Where a role's entry lives: a JWS `signatures` entry or an `assertions` entry. */
@@ -849,7 +922,7 @@ function sortedUnique<T extends string>(codes: Iterable<T>): T[] {
  * JWS envelope and headers, the claims' type, field set and shapes, the
  * key-distinctness rules, counters, names, windows, and every signature
  * whose key the statement itself names. A later person statement's or
- * rotation's recovery signature, the tenure recovery signature of an
+ * rotation's recovery signature, the current recovery signature of an
  * approval-key statement or unfreeze, an off-log revocation's reference,
  * and the relying party of a `signer_key` assertion depend on other
  * statements and are checked by the walks. Never throws.
@@ -876,7 +949,6 @@ export async function statementErrors(statement: unknown): Promise<PersonWalkErr
     }
     headerTypes.add(h['typ'])
   }
-  if (headerTypes.size > 1) return ['statement_malformed']
   const claims = d.claims
   if (claims === null || d.payloadBytes === null) return ['statement_malformed']
   // The payload bytes must be the JCS form of the claims they decode to.
@@ -893,15 +965,19 @@ export async function statementErrors(statement: unknown): Promise<PersonWalkErr
   const type = claims['statement_type']
   const spec = typeof type === 'string' && Object.hasOwn(FIELDS, type) ? FIELDS[type] : undefined
   if (spec === undefined) return ['statement_type_unknown']
-  if (headerTypes.size === 1 && !headerTypes.has(STATEMENT_TYP[type as string])) {
-    return ['statement_malformed']
-  }
-  const roles = ROLES[type as string]!
-  if (d.entries.length + d.assertions.length !== roles.length) return ['statement_malformed']
-
   const errors: PersonWalkError[] = []
   const allowed = new Set([...spec.required, ...spec.optional])
   if (Object.keys(claims).some((field) => !allowed.has(field))) errors.push('unknown_field')
+  // typ is one value in every entry, the one statement_type maps to; a
+  // statement of assertions only has no protected header to check.
+  const roles = ROLES[type as string]!
+  if (
+    headerTypes.size > 1 ||
+    (headerTypes.size === 1 && !headerTypes.has(STATEMENT_TYP[type as string])) ||
+    d.entries.length + d.assertions.length !== roles.length
+  ) {
+    return sortedUnique([...errors, 'statement_malformed'])
+  }
 
   let malformed = spec.required.some((field) => claims[field] === undefined)
   for (const field of KEY_FIELDS) {
@@ -957,11 +1033,11 @@ export async function statementErrors(statement: unknown): Promise<PersonWalkErr
     const rpId = claims['rp_id']
     const origins = claims['origins']
     if (passkey) {
-      if (!(typeof rpId === 'string' && RP_ID_RE.test(rpId))) malformed = true
+      if (!isHostName(rpId)) malformed = true
       if (!(
         Array.isArray(origins) &&
         origins.length > 0 &&
-        origins.every((o) => typeof o === 'string' && ORIGIN_RE.test(o)) &&
+        origins.every(isOrigin) &&
         new Set(origins).size === origins.length
       )) {
         malformed = true
@@ -994,7 +1070,7 @@ export async function statementErrors(statement: unknown): Promise<PersonWalkErr
   for (const slot of slots) {
     const role = slot.role
     let ok: boolean
-    if (role === 'tenure_recovery') continue // checked by the approval walk
+    if (role === 'current_recovery') continue // checked by the approval walk
     if (role === 'recovery') {
       if (!(type === PERSON_STATEMENT_TYPE && claims['prev'] === undefined)) continue // the walk
       ok = await entryVerifies(d, slot.index, v['recovery_key'])
@@ -1282,11 +1358,6 @@ interface Chain {
   recoveryKeys: string[]
   currentKey: string
   currentRecovery: string
-  /**
-   * The recovery keys in force at any link since the current key became
-   * current (§1.13.10 step 1).
-   */
-  tenureRecovery: string[]
   headHash: string
   forked: boolean
   /** Hashes of the genesis and every link step 2 followed. */
@@ -1337,7 +1408,6 @@ async function buildChains(
       recoveryKeys: [g.recovery_key],
       currentKey: g.person_key,
       currentRecovery: g.recovery_key,
-      tenureRecovery: [g.recovery_key],
       headHash: genesis.hash,
       forked: false,
       links: new Set([genesis.hash]),
@@ -1405,12 +1475,10 @@ async function buildChains(
         if (!chain.recoveryKeys.includes(successorRecovery))
           chain.recoveryKeys.push(successorRecovery)
         chain.currentRecovery = successorRecovery
-        chain.tenureRecovery = [successorRecovery]
       } else {
         const recovery = st['recovery_key'] as string
         if (!chain.recoveryKeys.includes(recovery)) chain.recoveryKeys.push(recovery)
         chain.currentRecovery = recovery
-        if (!chain.tenureRecovery.includes(recovery)) chain.tenureRecovery.push(recovery)
       }
       chain.headHash = link.hash
       headCounter = st['counter'] as number
@@ -1472,7 +1540,6 @@ interface ApprovalState {
   /** Approval key thumbprint → its current statement. */
   certified: Map<string, Entry>
   revoked: Set<string>
-  inForce: Set<string>
   /** Hashes of counted freezes not lifted, sorted. */
   freezes: string[]
   errors: Set<PersonWalkError>
@@ -1500,64 +1567,68 @@ async function approvalState(
         e.statement['person_key'] === K,
     )
   const counterOf = (e: Entry) => e.statement['counter'] as number
-  // Step 1: the second entry, in any copy valid on its own, is by a
-  // recovery key of the current key's tenure.
-  const tenureOk = async (e: Entry): Promise<boolean> => {
+  // Step 1: the second entry, in any copy valid on its own, is by the
+  // chain's current recovery key.
+  const recoveryOk = async (e: Entry): Promise<boolean> => {
     for (const raw of e.raws) {
-      const d = decode(raw)
-      for (const k of chain.tenureRecovery) if (await entryVerifies(d, 1, k)) return true
+      if (await entryVerifies(decode(raw), 1, chain.currentRecovery)) return true
     }
     return false
   }
 
-  // Step 2: certified keys.
-  const groups = new Map<string, Entry[]>()
+  // Step 2: certifying statements, and the certified keys.
+  const certifying = new Map<string, Entry[]>()
   for (const e of mine(APPROVAL_KEY_STATEMENT_TYPE)) {
-    if (!(await tenureOk(e))) {
+    if (!(await recoveryOk(e))) {
       errors.add('recovery_signature_invalid')
       continue
     }
     const thumb = e.statement['approval_key'] as string
-    groups.set(thumb, [...(groups.get(thumb) ?? []), e])
+    certifying.set(thumb, [...(certifying.get(thumb) ?? []), e])
   }
   const certified = new Map<string, Entry>()
-  for (const [thumb, group] of groups) {
+  for (const [thumb, group] of certifying) {
     const top = Math.max(...group.map(counterOf))
     const atTop = group.filter((e) => counterOf(e) === top)
     if (atTop.length > 1) errors.add('approval_statement_fork')
     else certified.set(thumb, atTop[0]!)
   }
 
+  // Step 3: a signer is authorized when its entry matches a certifying
+  // statement for it, whether or not that key is revoked or superseded now.
   const authorize = async (e: Entry): Promise<string | null | undefined> => {
     const signer = e.statement['signer_key']
     if (signer === undefined) return null
-    const current = typeof signer === 'string' ? certified.get(signer) : undefined
-    if (current === undefined) return undefined
-    const passkey = current.statement['approval_kind'] === 'passkey'
-    const rp: RelyingParty = {
-      rpId: current.statement['rp_id'] as string,
-      origins: current.statement['origins'] as string[],
-    }
-    for (const raw of e.raws) {
-      const d = decode(raw)
-      if (passkey) {
-        if (
-          d.assertions.length === 1 &&
-          (await assertionVerifies(d, 0, d.claims?.['signer_key'], rp))
-        ) {
+    const statements = typeof signer === 'string' ? (certifying.get(signer) ?? []) : []
+    for (const st of statements) {
+      const passkey = st.statement['approval_kind'] === 'passkey'
+      const rp: RelyingParty = {
+        rpId: st.statement['rp_id'] as string,
+        origins: st.statement['origins'] as string[],
+      }
+      for (const raw of e.raws) {
+        const d = decode(raw)
+        if (passkey) {
+          if (
+            d.assertions.length === 1 &&
+            (await assertionVerifies(d, 0, d.claims?.['signer_key'], rp))
+          ) {
+            return signer as string
+          }
+        } else if (d.entries.length === 1) {
+          // A copy valid on its own has an ES256 entry by signer_key.
           return signer as string
         }
-      } else if (d.entries.length === 1) {
-        // A copy valid on its own has an ES256 entry by signer_key.
-        return signer as string
       }
     }
     return undefined
   }
 
-  // Step 3: revoked keys. A revocation covers a key's current statement
-  // when it names the same approval key with a higher counter.
-  const revocations: { e: Entry; signer: string | null }[] = []
+  // Step 4: revoked keys. A revocation covers a key's current statement
+  // when it names the same approval key with a higher counter. Every
+  // revocation by an authorized signer counts: none carries a log position,
+  // so a later revocation of its signer cannot be ordered after it.
+  const revocations: Entry[] = []
   for (const e of mine(APPROVAL_KEY_REVOCATION_TYPE)) {
     const target = byHash.get(e.statement['approval_key_statement_hash'] as string)
     if (
@@ -1571,42 +1642,32 @@ async function approvalState(
       errors.add('revocation_invalid')
       continue
     }
-    const signer = await authorize(e)
-    if (signer === undefined) {
+    if ((await authorize(e)) === undefined) {
       errors.add('signer_not_authorized')
       continue
     }
-    revocations.push({ e, signer })
+    revocations.push(e)
   }
-  const covered = (pool: typeof revocations) => {
-    const out = new Set<string>()
-    for (const [thumb, current] of certified) {
-      if (
-        pool.some(
-          (r) => r.e.statement['approval_key'] === thumb && counterOf(r.e) > counterOf(current),
-        )
-      ) {
-        out.add(thumb)
-      }
+  const revoked = new Set<string>()
+  for (const [thumb, current] of certified) {
+    if (
+      revocations.some(
+        (r) => r.statement['approval_key'] === thumb && counterOf(r) > counterOf(current),
+      )
+    ) {
+      revoked.add(thumb)
     }
-    return out
   }
-  // The person key's revocations first; then those by approval keys it has
-  // not revoked, so a stolen key, once revoked, cannot revoke the others.
-  const byPerson = covered(revocations.filter((r) => r.signer === null))
-  const revoked = covered(revocations.filter((r) => r.signer === null || !byPerson.has(r.signer)))
-  const inForce = new Set([...certified.keys()].filter((thumb) => !revoked.has(thumb)))
 
-  // Step 4: freeze.
+  // Step 5: freeze.
   const counted: string[] = []
   for (const e of mine(PERSON_FREEZE_TYPE)) {
-    const signer = await authorize(e)
-    if (signer === undefined) errors.add('signer_not_authorized')
-    else if (signer === null || inForce.has(signer)) counted.push(e.hash)
+    if ((await authorize(e)) === undefined) errors.add('signer_not_authorized')
+    else counted.push(e.hash)
   }
   const lifted = new Set<string>()
   for (const e of mine(PERSON_UNFREEZE_TYPE)) {
-    if (!(await tenureOk(e))) {
+    if (!(await recoveryOk(e))) {
       errors.add('recovery_signature_invalid')
       continue
     }
@@ -1614,7 +1675,7 @@ async function approvalState(
   }
   const freezes = sortedUnique(counted.filter((hash) => !lifted.has(hash)))
 
-  return { certified, revoked, inForce, freezes, errors, authorize }
+  return { certified, revoked, freezes, errors, authorize }
 }
 
 /** One certified approval key in the approval walk's output (§1.13.10). */
@@ -1637,6 +1698,8 @@ export interface ApprovalChainOutcome {
   person_key: string
   person_head_hash: string
   person_forked: boolean
+  /** Another chain also holds this chain's current key; consumers act on neither. */
+  person_ambiguous: boolean
   person_frozen: boolean
   freezes: string[]
   approval_keys: ApprovalKeyReport[]
@@ -1708,6 +1771,7 @@ export async function evaluateApprovalKeys(
       person_key: chain.currentKey,
       person_head_hash: chain.headHash,
       person_forked: chain.forked,
+      person_ambiguous: chains.filter((c) => c.keys.includes(chain.currentKey)).length > 1,
       person_frozen: state.freezes.length > 0,
       freezes: state.freezes,
       approval_keys: approvalKeys,
@@ -1780,14 +1844,12 @@ export async function evaluatePerson(
   // §1.13.5: an off-log revocation with signer_key counts only while that
   // key is an approval key in force, authorized for the chain whose current
   // key is the revocation's person_key (§1.13.10 step 3).
-  const signerStatus = async (e: Entry): Promise<'counts' | 'revoked' | 'unauthorized'> => {
-    if (e.statement['signer_key'] === undefined) return 'counts'
-    const owning = chains.filter((c) => c.currentKey === e.statement['person_key'])
-    if (owning.length !== 1) return 'unauthorized'
+  const signerAuthorized = async (e: Entry): Promise<boolean> => {
+    if (e.statement['signer_key'] === undefined) return true
+    const owning = chains.filter((c) => c.keys.includes(e.statement['person_key'] as string))
+    if (owning.length !== 1 || owning[0]!.currentKey !== e.statement['person_key']) return false
     const state = await stateOf(owning[0]!)
-    const signer = await state.authorize(e)
-    if (typeof signer !== 'string') return 'unauthorized'
-    return state.inForce.has(signer) ? 'counts' : 'revoked'
+    return (await state.authorize(e)) !== undefined
   }
   const retired = (key: string) => chainsOf(key).some((c) => c.currentKey !== key)
 
@@ -1969,7 +2031,7 @@ export async function evaluatePerson(
       const rev = e.statement as unknown as RevocationView
       // §1.13.3: a rotation retires the off-log revocations its key signed.
       if (retired(rev.person_key)) continue
-      if ((await signerStatus(e)) !== 'counts') continue
+      if (!(await signerAuthorized(e))) continue
       if (
         rev.person_key === ms.person_key &&
         rev.machine_key === ms.machine_key &&
@@ -2019,10 +2081,7 @@ export async function evaluatePerson(
     for (const code of e.errors) errors.add(code)
     if (e.errors.length === 0 && e.statement['statement_type'] === MACHINE_REVOCATION_TYPE) {
       if (!revocationValid(e)) errors.add('revocation_invalid')
-      else if (
-        !retired(e.statement['person_key'] as string) &&
-        (await signerStatus(e)) === 'unauthorized'
-      ) {
+      else if (!retired(e.statement['person_key'] as string) && !(await signerAuthorized(e))) {
         errors.add('signer_not_authorized')
       }
     }

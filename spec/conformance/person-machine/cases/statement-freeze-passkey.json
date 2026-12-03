@@ -8,9 +8,9 @@
       "assertions": [
         {
           "authenticator_data": "6e-yH3QOSH9Sm0SbsRl8QPNuRD-r_Y8AFKDl7FGoxYwFAAAAAA",
-          "client_data_json": "eyJ0eXBlIjoid2ViYXV0aG4uZ2V0IiwiY2hhbGxlbmdlIjoibFhLX3Q2QnJ3Vm1rTTZNYjllN3FRTmcyLUN4VzRVQVE2bWN6YW1vUXF1YyIsIm9yaWdpbiI6Imh0dHBzOi8vb3RoZXIuZXhhbXBsZSIsImNyb3NzT3JpZ2luIjpmYWxzZX0",
+          "client_data_json": "eyJ0eXBlIjoid2ViYXV0aG4uZ2V0IiwiY2hhbGxlbmdlIjoiWTJxOVZnaHRtMUNYMDhwYVo3N1pyLVFMb0wwTjdOQVpta2RUa1BVQ2ZPYyIsIm9yaWdpbiI6Imh0dHBzOi8vb3RoZXIuZXhhbXBsZSIsImNyb3NzT3JpZ2luIjpmYWxzZX0",
           "kid": "IYSTfWVkEEZyrkea6dxuW3QW2EKDRcVFfBIUXpYO0Rc",
-          "signature": "MEYCIQDx8G84HbKhYYdDwFg9rahB7VPfnUvqMOpCqZHX85Jd2AIhAKzuF_VZXdS8kClzpdtzWbCbzwVuqqOh6gIqDSZC-c6x"
+          "signature": "MEQCIDlhMeUHwpcOeZ_XBwvG0W_5paeDyYqJmP2nGmXIMqpGAiAZjXpVZVZNgJ_viZZkQxz0Ze4ML_aEQy-E-XYY0yAi5w"
         }
       ],
       "payload": "eyJjb3VudGVyIjo1LCJwZXJzb25fa2V5Ijp7ImNydiI6IkVkMjU1MTkiLCJrdHkiOiJPS1AiLCJ4IjoiMEVxeU1uUXJ0S3M2RTJpOVJoWGs1dEFpU3JjYUFXdXZoU0NqTXNsM2h6YyJ9LCJzaWduZXJfa2V5Ijp7ImNydiI6IlAtMjU2Iiwia3R5IjoiRUMiLCJ4IjoiMWxxVGwzeXFQUnNJR0ZMX1Y2ZWVSbDhXWUZkekJMcnExUVhkT2toWW5QTSIsInkiOiJVQmhlaVZOeTMySWg2am9UZFZma2NfM2JaMVh3VzlVSHc4VXpfT25KRW9VIn0sInN0YXRlbWVudF90eXBlIjoiYXRyaWIvcGVyc29uLWZyZWV6ZS92MSJ9",

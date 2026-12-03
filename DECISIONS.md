@@ -10479,26 +10479,35 @@ approval keys and four statement types.
    RFC 7638 thumbprint.
 2. A Secure Enclave key signs a JWS entry with `alg: "ES256"`, the 64-byte
    `R || S` form of RFC 7518. A passkey cannot sign the JWS signing input, so it
-   signs a WebAuthn assertion whose challenge is the statement hash's 32 bytes,
-   carried in a new envelope member `assertions`. The verifier checks the
-   relying party ID hash, user presence and user verification, the client data
-   type, challenge and origin, and the signature. It does not check the
-   signature counter or backup flags, since a synced passkey cannot be told
-   apart.
-3. An approval-key statement is signed by the person key, a recovery key of
-   the current key's tenure, and the approval key. Adding an approval key then
-   needs the recovery key, not only the person key that an agent may reach.
+   signs a WebAuthn assertion carried in a new envelope member `assertions`.
+   Its challenge is `SHA-256("atrib-statement-assertion/v1" || 0x00 || payload
+bytes)`, so the bytes a passkey signs for a statement can never be the
+   challenge of another format. The verifier checks the relying party ID hash,
+   user presence and user verification, the client data type, challenge and
+   origin, that the client data names no member twice, and the signature. It
+   does not check the signature counter or backup flags, since a synced
+   passkey cannot be told apart. Origins and relying party IDs follow a strict
+   grammar, the form browsers serialize, so the exact origin comparison works.
+3. An approval-key statement is signed by the person key, the chain's current
+   recovery key, and the approval key. Adding an approval key then needs the
+   recovery key, not only the person key that an agent may reach. Replacing
+   the recovery key leaves every approval key uncertified until the new
+   recovery key certifies it again, so a lost or stolen recovery key leaves
+   nothing it certified behind.
 4. Approval-key revocations, freezes and machine revocations may be signed by
-   any approval key in force instead of the person key, through an optional
-   `signer_key`. They only take away. An unfreeze needs the person key and a
-   recovery key, and lifts one freeze.
+   any approval key the person certified instead of the person key, through
+   an optional `signer_key`. They only take away, and taking away is one way:
+   a statement counts when its signer matches a statement that certifies it,
+   and keeps counting after that signer is revoked. An unfreeze needs the
+   person key and the current recovery key, and lifts one freeze.
 5. The approval walk is offline and deterministic. It certifies the highest
-   counter per approval key, treats a fork as no certificate, applies the
-   person key's revocations first and then those by approval keys the person
-   key has not revoked, and reports a chain frozen while a counted freeze is
-   not lifted. The person walk reports `person_frozen`, and counts an off-log
-   machine revocation with `signer_key` only when the approval walk authorizes
-   that signer.
+   counter per approval key, treats a fork as no certificate, counts every
+   revocation and freeze whose signer is authorized, and reports a chain
+   frozen while a counted freeze is not lifted. It reports
+   `person_ambiguous` when another chain also holds the current person key.
+   The person walk reports `person_frozen`, and counts an off-log machine
+   revocation with `signer_key` only when the approval walk authorizes that
+   signer.
 6. Rotation retires approval-key statements as it retires machine statements.
 
 **Alternatives considered.**
@@ -10509,16 +10518,26 @@ approval keys and four statement types.
 - _A custom passkey format, or a passkey signing a JWS._ Rejected. A browser
   only signs WebAuthn assertions, so the standard assertion is carried as it
   comes, bound to the statement through its challenge.
+- _The bare statement hash as the challenge._ Rejected. A challenge with no
+  tag could be replayed as the challenge of any other format that hashes the
+  same bytes.
 - _Approval keys certified by the person key alone._ Rejected. An agent that
   reaches the person key could then enroll its own approval key.
+- _Keep approval keys certified by any recovery key since the person key
+  became current._ Rejected. A replaced recovery key, perhaps the stolen one,
+  would keep its approval keys, and could enroll more.
 - _Let a freeze need the recovery key._ Rejected. Freezing must be quick from
   any device the person still holds; it only takes away, and the unfreeze is
   the step that needs the recovery key.
-- _Order revocations by counter or time._ Rejected. Counters are chosen by the
-  signer and statements carry no log position
-  ([D173](#d173-revocation-order-is-log-order-never-signer-time)). Giving the
-  person key's revocations precedence stops a stolen approval key, once
-  revoked, from revoking the others.
+- _Order revocations by counter or time, or let the person key's revocations
+  go first._ Rejected. Counters are chosen by the signer and statements carry
+  no log position
+  ([D173](#d173-revocation-order-is-log-order-never-signer-time)). Any order
+  that lets a later revocation of a signer cancel what it signed lets a thief
+  who also holds the person key undo a freeze or a machine revocation by
+  revoking the approval key that made it. One-way removal gives a thief
+  nothing to use: a stolen key can only take away more, and the person stops
+  it by replacing the recovery key.
 
 **Consequences.**
 
@@ -10527,6 +10546,10 @@ approval keys and four statement types.
 - The `person` block gains `person_frozen`. Older outputs lack the field; the
   corpus at `spec/conformance/person-machine/` is regenerated with it and gains
   approval-key, assertion, revocation and freeze cases.
+- Approval keys add no protection against a holder of the person key, who
+  can still take away and certify machines. A revocation with the largest
+  counter leaves its key no counter to be certified again with, so the person
+  makes a new key, as a machine joins again with a new machine key.
 - The formats of the application decisions an approval key signs, the meaning
   of `may_approve`, enrollment, and the local interface through which a tool
   asks the person-key holder for a statement are left to later revisions.

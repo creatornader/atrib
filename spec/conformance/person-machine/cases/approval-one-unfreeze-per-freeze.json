@@ -67,9 +67,7 @@
         ]
       }
     ],
-    "anchors": [
-      "sha256:a3633b5a2e548f20ebb9827b19b7a10bbe185ec15a95118a0bcd1af484c94043"
-    ]
+    "anchors": ["sha256:a3633b5a2e548f20ebb9827b19b7a10bbe185ec15a95118a0bcd1af484c94043"]
   },
   "expected": {
     "chains": [
@@ -79,10 +77,9 @@
         "person_key": "0EqyMnQrtKs6E2i9RhXk5tAiSrcaAWuvhSCjMsl3hzc",
         "person_head_hash": "sha256:a3633b5a2e548f20ebb9827b19b7a10bbe185ec15a95118a0bcd1af484c94043",
         "person_forked": false,
+        "person_ambiguous": false,
         "person_frozen": true,
-        "freezes": [
-          "sha256:9e18173a48cd919fcfc3807dcb02382954c4d39c65de17a797f53f20f2ba3a93"
-        ],
+        "freezes": ["sha256:9e18173a48cd919fcfc3807dcb02382954c4d39c65de17a797f53f20f2ba3a93"],
         "approval_keys": [
           {
             "approval_key": {

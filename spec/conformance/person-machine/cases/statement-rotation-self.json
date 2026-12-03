@@ -29,8 +29,6 @@
   "expected": {
     "payload_utf8": "{\"counter\":1,\"person_key\":{\"crv\":\"Ed25519\",\"kty\":\"OKP\",\"x\":\"0EqyMnQrtKs6E2i9RhXk5tAiSrcaAWuvhSCjMsl3hzc\"},\"prev\":\"sha256:a3633b5a2e548f20ebb9827b19b7a10bbe185ec15a95118a0bcd1af484c94043\",\"statement_type\":\"atrib/person-rotation/v1\",\"successor_key\":{\"crv\":\"Ed25519\",\"kty\":\"OKP\",\"x\":\"0EqyMnQrtKs6E2i9RhXk5tAiSrcaAWuvhSCjMsl3hzc\"},\"successor_recovery_key\":{\"crv\":\"Ed25519\",\"kty\":\"OKP\",\"x\":\"URw0oaLLUh3xa7JGuN6OeZfOI1x-drIqPXUDokgZ3Yo\"}}",
     "statement_hash": "sha256:df91a3c82c5fdf0cbd63f7e35ef156af18343412c6a6cc2afd651a01f4054f84",
-    "errors": [
-      "self_statement"
-    ]
+    "errors": ["self_statement"]
   }
 }

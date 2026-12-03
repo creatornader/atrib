@@ -1,8 +1,8 @@
 {
-  "name": "approval-stolen-key-revoked-first",
+  "name": "approval-thief-cannot-undo-freeze",
   "spec_section": "1.13.10",
   "family": "approval",
-  "description": "A thief holds the enclave key and uses it to revoke the passkey, while the person key revokes the enclave key. The person key's revocations apply first, so the stolen key's revocation is ignored and the passkey stays in force.",
+  "description": "The person uses the enclave key to freeze the chain and revoke a stolen passkey; the thief uses the passkey to revoke the enclave key. Both keys are revoked and the chain stays frozen.",
   "input": {
     "statements": [
       {
@@ -39,9 +39,9 @@
         "assertions": [
           {
             "authenticator_data": "vZmyirb3IjT3FV0b-z5b_eK-7PKWP6U1IQryP1IpUjMFAAAAAA",
-            "client_data_json": "eyJ0eXBlIjoid2ViYXV0aG4uZ2V0IiwiY2hhbGxlbmdlIjoiOGRGVm1nWWtBd2dkRGNOVnBNUmZvZ1JLcWtqQ3hwTDlOeW81V25CR0c5USIsIm9yaWdpbiI6Imh0dHBzOi8vYXBwcm92ZS5leGFtcGxlIiwiY3Jvc3NPcmlnaW4iOmZhbHNlfQ",
+            "client_data_json": "eyJ0eXBlIjoid2ViYXV0aG4uZ2V0IiwiY2hhbGxlbmdlIjoiSGtXQlA5Z1NLc1dwdmw1bFBoZmZ6bEotb1dSUmEtVENZZFVxUnA5andMVSIsIm9yaWdpbiI6Imh0dHBzOi8vYXBwcm92ZS5leGFtcGxlIiwiY3Jvc3NPcmlnaW4iOmZhbHNlfQ",
             "kid": "IYSTfWVkEEZyrkea6dxuW3QW2EKDRcVFfBIUXpYO0Rc",
-            "signature": "MEQCIDU5xRYAp5a0MEuukz_c0Kz8TpsmgnsITTCCPQPZTbu7AiAqtatYrHYo4_s0vxiAcIx-zgxDcMKvdkKS46ziCFBqxA"
+            "signature": "MEUCIHOq_wIGADOzh8dWTzbYXb8J3SMmah_1E91H-eMJlnFGAiEAjZaFWeOMxFlvONRSTtTtG5o0xHvk_Yk4eQ3cegdBvm0"
           }
         ],
         "payload": "eyJhcHByb3ZhbF9rZXkiOnsiY3J2IjoiUC0yNTYiLCJrdHkiOiJFQyIsIngiOiIxbHFUbDN5cVBSc0lHRkxfVjZlZVJsOFdZRmR6QkxycTFRWGRPa2hZblBNIiwieSI6IlVCaGVpVk55MzJJaDZqb1RkVmZrY18zYloxWHdXOVVIdzhVel9PbkpFb1UifSwiYXBwcm92YWxfa2luZCI6InBhc3NrZXkiLCJhcHByb3ZhbF9uYW1lIjoicGhvbmUiLCJjb3VudGVyIjoyLCJtYXlfYXBwcm92ZSI6WyJhbnN3ZXIiLCJ2ZXJkaWN0Il0sIm9yaWdpbnMiOlsiaHR0cHM6Ly9hcHByb3ZlLmV4YW1wbGUiXSwicGVyc29uX2tleSI6eyJjcnYiOiJFZDI1NTE5Iiwia3R5IjoiT0tQIiwieCI6IjBFcXlNblFydEtzNkUyaTlSaFhrNXRBaVNyY2FBV3V2aFNDak1zbDNoemMifSwicnBfaWQiOiJhcHByb3ZlLmV4YW1wbGUiLCJzdGF0ZW1lbnRfdHlwZSI6ImF0cmliL2FwcHJvdmFsLWtleS1zdGF0ZW1lbnQvdjEifQ",
@@ -57,11 +57,11 @@
         ]
       },
       {
-        "payload": "eyJhcHByb3ZhbF9rZXkiOnsiY3J2IjoiUC0yNTYiLCJrdHkiOiJFQyIsIngiOiJSaTI2R3VUOEdwYUxUYXp5RE4xdHZoLXVOS3FYRlJTbVBUUUZ3OUhQMDRNIiwieSI6InRZdTdDTUV6ZzBLTVdGUEhIRXlGSGhOTEJXZ2g1R2otQ3BkNnYwTVQzZUUifSwiYXBwcm92YWxfa2V5X3N0YXRlbWVudF9oYXNoIjoic2hhMjU2OjgzNmFjOWI5NjAwYWFlODIzYTgwMmY5NjA0MzAzZTlhZGUyYTMyOWIyNzk4ZDk0NzdhMGJlZDBlM2I4YTZhY2IiLCJjb3VudGVyIjozLCJwZXJzb25fa2V5Ijp7ImNydiI6IkVkMjU1MTkiLCJrdHkiOiJPS1AiLCJ4IjoiMEVxeU1uUXJ0S3M2RTJpOVJoWGs1dEFpU3JjYUFXdXZoU0NqTXNsM2h6YyJ9LCJyZXZvY2F0aW9uX3JlYXNvbiI6ImNvbXByb21pc2UiLCJzdGF0ZW1lbnRfdHlwZSI6ImF0cmliL2FwcHJvdmFsLWtleS1yZXZvY2F0aW9uL3YxIn0",
+        "payload": "eyJjb3VudGVyIjo2LCJwZXJzb25fa2V5Ijp7ImNydiI6IkVkMjU1MTkiLCJrdHkiOiJPS1AiLCJ4IjoiMEVxeU1uUXJ0S3M2RTJpOVJoWGs1dEFpU3JjYUFXdXZoU0NqTXNsM2h6YyJ9LCJzaWduZXJfa2V5Ijp7ImNydiI6IlAtMjU2Iiwia3R5IjoiRUMiLCJ4IjoiUmkyNkd1VDhHcGFMVGF6eUROMXR2aC11TktxWEZSU21QVFFGdzlIUDA0TSIsInkiOiJ0WXU3Q01FemcwS01XRlBISEV5RkhoTkxCV2doNUdqLUNwZDZ2ME1UM2VFIn0sInN0YXRlbWVudF90eXBlIjoiYXRyaWIvcGVyc29uLWZyZWV6ZS92MSJ9",
         "signatures": [
           {
-            "protected": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoidmFKUHRlZi12UG5HQUlXRTE5cWxNUERZV0dhRVIzemVlSk1fM3IxV083RSIsInR5cCI6ImF0cmliLWFwcHJvdmFsLWtleS1yZXZvY2F0aW9uK2pzb24ifQ",
-            "signature": "BiKGGTy8oCVre33ABPULMesu_7v8V_NL9CpYixoGBlWjzVouj-Xfgetfef5TDzHRrpOkpXlR0GSKTe2bGoToDg"
+            "protected": "eyJhbGciOiJFUzI1NiIsImtpZCI6IlE2aXR5Snc1aFNFeHMxVHQxQnRUSFpWMVZsUko2YTdDdWVENVcxaEZMQ00iLCJ0eXAiOiJhdHJpYi1wZXJzb24tZnJlZXplK2pzb24ifQ",
+            "signature": "-RXb-TKzfyp7ywuT7lIWKusiSYMHgXZVGOepnjULv993KeFacCh6mhL3hunnylUZLXe34OMp93S3XzrKTxwuOQ"
           }
         ]
       },
@@ -73,11 +73,21 @@
             "signature": "wofZRVX04x3Ce2-5ZNWXuE1IoYSlU1EhUnyDgoemLMdUhIQJoW-_dWKFeakwMRd7Wg1SOougm3aFmRQ6iGY0gg"
           }
         ]
+      },
+      {
+        "assertions": [
+          {
+            "authenticator_data": "vZmyirb3IjT3FV0b-z5b_eK-7PKWP6U1IQryP1IpUjMFAAAAAA",
+            "client_data_json": "eyJ0eXBlIjoid2ViYXV0aG4uZ2V0IiwiY2hhbGxlbmdlIjoiWWtwTjFTaFlBUVFSaFBIQ0ZvNGNSYVVucnhuYU9OSlExZnEwUmtGUmQ4YyIsIm9yaWdpbiI6Imh0dHBzOi8vYXBwcm92ZS5leGFtcGxlIiwiY3Jvc3NPcmlnaW4iOmZhbHNlfQ",
+            "kid": "IYSTfWVkEEZyrkea6dxuW3QW2EKDRcVFfBIUXpYO0Rc",
+            "signature": "MEUCIQDeInnoUDpEIvFPMf6E4lTnddAq54LP_LlRJXfkdnFpyAIgPLjT-d6PBQ8vNJohhNaDJNrhZv3xgN8brBw1TLIn9ss"
+          }
+        ],
+        "payload": "eyJhcHByb3ZhbF9rZXkiOnsiY3J2IjoiUC0yNTYiLCJrdHkiOiJFQyIsIngiOiJSaTI2R3VUOEdwYUxUYXp5RE4xdHZoLXVOS3FYRlJTbVBUUUZ3OUhQMDRNIiwieSI6InRZdTdDTUV6ZzBLTVdGUEhIRXlGSGhOTEJXZ2g1R2otQ3BkNnYwTVQzZUUifSwiYXBwcm92YWxfa2V5X3N0YXRlbWVudF9oYXNoIjoic2hhMjU2OjgzNmFjOWI5NjAwYWFlODIzYTgwMmY5NjA0MzAzZTlhZGUyYTMyOWIyNzk4ZDk0NzdhMGJlZDBlM2I4YTZhY2IiLCJjb3VudGVyIjo1LCJwZXJzb25fa2V5Ijp7ImNydiI6IkVkMjU1MTkiLCJrdHkiOiJPS1AiLCJ4IjoiMEVxeU1uUXJ0S3M2RTJpOVJoWGs1dEFpU3JjYUFXdXZoU0NqTXNsM2h6YyJ9LCJyZXZvY2F0aW9uX3JlYXNvbiI6ImNvbXByb21pc2UiLCJzaWduZXJfa2V5Ijp7ImNydiI6IlAtMjU2Iiwia3R5IjoiRUMiLCJ4IjoiMWxxVGwzeXFQUnNJR0ZMX1Y2ZWVSbDhXWUZkekJMcnExUVhkT2toWW5QTSIsInkiOiJVQmhlaVZOeTMySWg2am9UZFZma2NfM2JaMVh3VzlVSHc4VXpfT25KRW9VIn0sInN0YXRlbWVudF90eXBlIjoiYXRyaWIvYXBwcm92YWwta2V5LXJldm9jYXRpb24vdjEifQ",
+        "signatures": []
       }
     ],
-    "anchors": [
-      "sha256:a3633b5a2e548f20ebb9827b19b7a10bbe185ec15a95118a0bcd1af484c94043"
-    ]
+    "anchors": ["sha256:a3633b5a2e548f20ebb9827b19b7a10bbe185ec15a95118a0bcd1af484c94043"]
   },
   "expected": {
     "chains": [
@@ -87,8 +97,9 @@
         "person_key": "0EqyMnQrtKs6E2i9RhXk5tAiSrcaAWuvhSCjMsl3hzc",
         "person_head_hash": "sha256:a3633b5a2e548f20ebb9827b19b7a10bbe185ec15a95118a0bcd1af484c94043",
         "person_forked": false,
-        "person_frozen": false,
-        "freezes": [],
+        "person_ambiguous": false,
+        "person_frozen": true,
+        "freezes": ["sha256:6df08476793c0be13aa14a9f2dd140b089118d8caad97a9f6fa080c03f9d81a0"],
         "approval_keys": [
           {
             "approval_key": {
@@ -100,16 +111,11 @@
             "approval_key_thumbprint": "IYSTfWVkEEZyrkea6dxuW3QW2EKDRcVFfBIUXpYO0Rc",
             "approval_kind": "passkey",
             "approval_name": "phone",
-            "may_approve": [
-              "answer",
-              "verdict"
-            ],
-            "origins": [
-              "https://approve.example"
-            ],
+            "may_approve": ["answer", "verdict"],
+            "origins": ["https://approve.example"],
             "rp_id": "approve.example",
             "statement_hash": "sha256:f1d1559a062403081d0dc355a4c45fa2044aaa48c2c692fd372a395a70461bd4",
-            "revoked": false
+            "revoked": true
           },
           {
             "approval_key": {
