@@ -1381,6 +1381,28 @@ async function main(): Promise<void> {
     happy(M, chainR1, { person_rotated: true, successor_key: K.person2 }),
   )
   {
+    const fork1 = await personLink(
+      R1,
+      6,
+      SEEDS.person2,
+      K.person2,
+      K.thiefRecovery,
+      SEEDS.recovery2,
+    )
+    const fork2 = await personLink(R1, 7, SEEDS.person2, K.person2, K.stranger, SEEDS.recovery2)
+    walkCase(
+      'walk-rotated-chain-forked-frozen',
+      "After a rotation, two links by the successor fork the chain. The machine has only the retired key's statement, which is reported with person_rotated true; a forked chain reads as frozen.",
+      { record: machineRecord, statements: [G, R1, M, fork1, fork2], anchors: [hashOf(G)] },
+      happy(M, chainR1, {
+        person_rotated: true,
+        successor_key: K.person2,
+        person_frozen: true,
+        errors: ['chain_forked'],
+      }),
+    )
+  }
+  {
     const thiefMachine = await machineStatement(99, SEEDS.person, K.person, { name: 'thief-box' })
     walkCase(
       'walk-rotation-high-counter-thief',

@@ -322,6 +322,10 @@
       "name": "walk-rotation-not-resigned"
     },
     {
+      "file": "cases/walk-rotated-chain-forked-frozen.json",
+      "name": "walk-rotated-chain-forked-frozen"
+    },
+    {
       "file": "cases/walk-rotation-high-counter-thief.json",
       "name": "walk-rotation-high-counter-thief"
     },
