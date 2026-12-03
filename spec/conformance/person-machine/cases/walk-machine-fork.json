@@ -1,0 +1,96 @@
+{
+  "name": "walk-machine-fork",
+  "spec_section": "1.13.7",
+  "family": "walk",
+  "description": "Two different machine statements at the chosen counter are a fork: ambiguous, both listed.",
+  "input": {
+    "genesis_record": null,
+    "certificates": [],
+    "anchors": [
+      "sha256:114d21fd94ea1d5f0b970b7362291bf602f6c6fa3bfa1c5177e879ef35223820"
+    ],
+    "revocations": [],
+    "record_log_index": null,
+    "trusted_time_ms": 1767225720000,
+    "record": {
+      "spec_version": "atrib/1.0",
+      "content_id": "sha256:c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1",
+      "creator_key": "Zs1gi5KLiOUODv6qM_rxxDzv4HKUsLh-n-CrpqPPdjM",
+      "chain_root": "sha256:36a47514d239c7488417d5b8e36182c5efb1cc89d6b07621158c6b6183d8a24d",
+      "event_type": "https://atrib.dev/v1/types/tool_call",
+      "context_id": "d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2",
+      "timestamp": 1767225660000,
+      "tool_name": "search",
+      "signature": "kRDNC9Od3_RahG2O77aPqTHuHnbDf0baFqlb9EgUfc7Eozww8FPtTo7gv6apbDGq0P9LCVxcZfHJAtgnVDuzDg"
+    },
+    "statements": [
+      {
+        "counter": 0,
+        "person_key": "0EqyMnQrtKs6E2i9RhXk5tAiSrcaAWuvhSCjMsl3hzc",
+        "recovery_key": "IEBA42TBDyvsnB_lAKHNTCR8idZQoB7X6CyrqGeHfCE",
+        "statement_type": "atrib/person-statement/v1",
+        "recovery_signature": "I1ukg86Io-PaqITBrW9R_GXTIzmJpPJ79t6ky-yR1eJY6swXuEVdRLW0ts2Pjyia1i8vQMhJwxHqHuaBrS7CDA",
+        "signature": "5STkBr32VophgReMkNbzrHsQdjLhHSAD_d4voWVutJN6byR0fEjpRQkGov8Jhd-hBy729Iexj3-Zh_PyFHACAg"
+      },
+      {
+        "counter": 4,
+        "machine_key": "Zs1gi5KLiOUODv6qM_rxxDzv4HKUsLh-n-CrpqPPdjM",
+        "machine_name": "studio",
+        "not_after": 1775001600000,
+        "not_before": 1767225600000,
+        "person_key": "0EqyMnQrtKs6E2i9RhXk5tAiSrcaAWuvhSCjMsl3hzc",
+        "statement_type": "atrib/machine-statement/v1",
+        "machine_signature": "bkIHDYUQKllvuAUM2e0qgYhsfgknv9WYupn5s-vQL7aEDaa9qaoKTq_h3HQ-eT_uEgmk5b1YCaDwCmJoHxwMAQ",
+        "signature": "Te95PNnNgnSNYzSeP4HGSagTJ3bqSwApfPsxE7-ADlx8zczWLw4boQTzMomJ7u1ipiLpQa2hzdxzxMa1zFGmCw"
+      },
+      {
+        "counter": 4,
+        "machine_key": "Zs1gi5KLiOUODv6qM_rxxDzv4HKUsLh-n-CrpqPPdjM",
+        "machine_name": "laptop",
+        "not_after": 1775001600000,
+        "not_before": 1767225600000,
+        "person_key": "0EqyMnQrtKs6E2i9RhXk5tAiSrcaAWuvhSCjMsl3hzc",
+        "statement_type": "atrib/machine-statement/v1",
+        "machine_signature": "mD0Uln7o11GSjwGHVJ2WvJ8aeSYxxjaUu89xoGmPREBla_mtnVZjnoJ8CnVbfu1_nPInWaEjtujvCz51EzxpAw",
+        "signature": "Glztd2806bzLPC62fyZwZSpWfwxKqz0269-7cIiiQIqGRSsaE7M52yAB1nKc3Ii5mug3cwA71hoSKePkIqLrBA"
+      }
+    ]
+  },
+  "expected": {
+    "person": {
+      "machine_key": "Zs1gi5KLiOUODv6qM_rxxDzv4HKUsLh-n-CrpqPPdjM",
+      "machine_name": null,
+      "machine_statement_hash": null,
+      "in_window": null,
+      "time_basis": null,
+      "time_trusted": null,
+      "scope_attenuation_ok": null,
+      "machine_revoked": false,
+      "revocation_ordered": null,
+      "revocation_reason": null,
+      "person_key": null,
+      "person_anchor": null,
+      "person_anchored": false,
+      "person_head_hash": null,
+      "recovery_key": null,
+      "person_rotated": false,
+      "successor_key": null,
+      "person_ambiguous": true,
+      "errors": [
+        "machine_statement_fork"
+      ],
+      "candidates": [
+        {
+          "machine_statement_hash": "sha256:08c0622996d006ea06e04b5dd372038c39217910dd4f019fa8fde884384ae405",
+          "person_key": "0EqyMnQrtKs6E2i9RhXk5tAiSrcaAWuvhSCjMsl3hzc",
+          "person_anchor": "sha256:114d21fd94ea1d5f0b970b7362291bf602f6c6fa3bfa1c5177e879ef35223820"
+        },
+        {
+          "machine_statement_hash": "sha256:3b14b9b6d98e0d1c6b86935cd25513c5eccb7f3a969069b6289f708a296b5b95",
+          "person_key": "0EqyMnQrtKs6E2i9RhXk5tAiSrcaAWuvhSCjMsl3hzc",
+          "person_anchor": "sha256:114d21fd94ea1d5f0b970b7362291bf602f6c6fa3bfa1c5177e879ef35223820"
+        }
+      ]
+    }
+  }
+}

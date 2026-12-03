@@ -10238,6 +10238,127 @@ returns every signed copy.
 
 ---
 
+## D193: Person and machine statements name the key behind a delegation principal
+
+**Date:** 2026-12-02
+
+**Status:** Accepted
+
+**Extends:** [D140](#d140-delegation-certificates-principal-keys-certify-ephemeral-run-keys), [D033](#d033-key-rotation-and-revocation).
+
+**Context.** A [§1.11](atrib-spec.md#111-delegation-certificates) delegation
+certificate lets one principal key certify short-lived run keys. A person who
+works across several machines needs a further step: one key that stands for the
+person, a key per machine that the person vouches for, and run keys under each
+machine. [§1.11](atrib-spec.md#111-delegation-certificates) allows depth 1 only.
+If the person certified each machine key with
+[§1.11](atrib-spec.md#111-delegation-certificates), the machine key could not
+certify run keys, and every session would need the person's key, which usually
+sits behind a human check such as Touch ID. Hosts also need a name for each
+machine that is signed by the person rather than chosen by whoever joins, a way
+to revoke one machine without touching the others, and a way to rotate the
+person key that someone holding only a stolen copy of it cannot forge.
+
+**Decision.** Add [§1.13](atrib-spec.md#113-person-and-machine-statements): four
+signed statement types with their own `statement_type` discriminators, a person
+walk, and a join code.
+
+1. A **machine statement** is signed by the person key and co-signed by the
+   machine key, and names the machine key, its name, an expiry, a counter and an
+   optional [§6.7.1](atrib-spec.md#671-identity-claim-extension) scope. It is
+   not a delegation certificate: it delegates no
+   [§1.11](atrib-spec.md#111-delegation-certificates) authority and does not
+   count toward the depth limit. The machine key remains a depth-0 principal for
+   the [§1.11](atrib-spec.md#111-delegation-certificates) walk, and the
+   [§1.13.7](atrib-spec.md#1137-person-walk) person walk resolves it to a person
+   after that walk.
+2. A **person statement** names the person's recovery key and links to the
+   statement before it by hash. A genesis statement starts the chain, and a
+   verifier trusts a person through the genesis hash, the **anchor**, which
+   fixes the first recovery key as well as the person key. Every later link
+   carries a co-signature from the recovery key in force before it. A **person
+   rotation** is such a link that also carries signatures from the successor key
+   and the successor's recovery key. A holder of the person key alone can
+   therefore neither replace the recovery key nor rotate to a key of their
+   choosing.
+3. A rotation retires every statement the old key signed, whatever its counter,
+   so the person re-signs the machines they keep.
+4. A **machine revocation** is an off-log statement, or a `key_revocation`
+   record under a new [§1.9.2](atrib-spec.md#192-signing-rules) signing rule 4
+   with a `machine_statement_hash` field. Only the log record orders against
+   records, per [D173](#d173-revocation-order-is-log-order-never-signer-time);
+   an off-log revocation leaves a past record's standing unverifiable rather
+   than revoked.
+5. Counters order statements for one person key and one machine key; two
+   different statements at one counter are a fork and resolve to neither.
+6. A **join code** (commit, then the holder's nonce, then reveal) binds a
+   joining machine's request, including the person key it expects, to a 40-bit
+   code the person types into the holder, so a relay gets one guess per join and
+   cannot steer the join to another person's holder.
+
+**Alternatives considered.**
+
+- _Raise the [§1.11](atrib-spec.md#111-delegation-certificates) depth limit to
+  2._ Rejected. Chains of delegation certificates would attenuate authority
+  through every link and need their own cascade and ambiguity rules for every
+  [§1.11](atrib-spec.md#111-delegation-certificates) consumer. A machine
+  statement binds a name and owner and only limits what the machine may certify,
+  which is a narrower claim.
+- _Have the person key sign every run key._ Rejected. Every session would need
+  the person's human check, and the person key would sign at session cadence.
+- _Have the machine key sign records directly._ Rejected. Two sessions on one
+  machine would share a signing key, which breaks receipts that require an
+  acknowledgement to come from a different key than the request.
+- _Let an approval key, or the person key alone, co-sign rotations._ Rejected.
+  Synced passkeys are usable on the machine that holds the person key, and a
+  stolen machine may hold the person key itself; only a secret kept apart from
+  that machine stops a rival rotation.
+- _Order the person's statements by counter alone, and trust the person key
+  alone._ Rejected. The signer picks counters, so a thief could sign a new
+  genesis with a recovery key of their own, or a machine statement at a counter
+  no rotation reaches. Hash links from a trusted anchor, and retiring by key at
+  rotation, close both.
+- _A machine statement signed by the person alone._ Rejected. Machine keys are
+  public in every certificate, so anyone could claim another person's machine,
+  make the walk ambiguous, or publish a revocation for it.
+- _A short code derived from the key alone._ Rejected. A party relaying the join
+  sees the request and can generate keys until one gives the same short code.
+
+**Consequences.**
+
+- No record field, log entry, graph edge or calculation input changes, except
+  the OPTIONAL `machine_statement_hash` on `key_revocation` records, which sorts
+  after `emergency_signed_by` in JCS order.
+- The person walk is a signal: it never changes record validity.
+- A rotation means re-signing every machine the person keeps, which the holder
+  does in the same flow.
+- A rotation needs the retiring person key. A person who loses it restores it
+  from a backup or starts a new genesis, and verifiers pin the new anchor; the
+  recovery key alone cannot rotate, so a stolen recovery code alone takes
+  nothing over.
+- Two links on one statement fork the chain for good, so holders extend one at a
+  time from the head they know; the only recovery is a new anchor.
+- Approval keys, revocation and freeze statements they sign, and the local
+  interface that asks a person-key holder for a statement are follow-up work in
+  a later revision of
+  [§1.13](atrib-spec.md#113-person-and-machine-statements).
+- A person-signed `key_revocation` publishes the link between the person key and
+  the machine key. Hosts that keep machines unlinkable in public use the off-log
+  carrier.
+- A thief holding a person key can revoke the machines it certified. Revocation
+  only takes away, and each such machine joins again with a new key.
+
+**Cross-references.**
+
+- [§1.9](atrib-spec.md#19-key-rotation-and-revocation), key rotation and
+  revocation.
+- [§1.11](atrib-spec.md#111-delegation-certificates), delegation certificates.
+- [§6.7](atrib-spec.md#67-capability-declarations), capability envelopes.
+- [D190](#d190-a-local-signer-socket-is-a-final-key-source), the local signer
+  socket a person-key holder will extend.
+
+---
+
 # Pending decisions
 
 These will get full ADRs when we act on them. Recorded here so they remain findable and don't silently drop. Per the global Deferred Decision Logging convention, this section uses the forward-looking pattern (forward-looking decisions that will become numbered ADRs when codified).

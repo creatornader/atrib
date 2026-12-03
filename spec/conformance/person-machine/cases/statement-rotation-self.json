@@ -1,0 +1,27 @@
+{
+  "name": "statement-rotation-self",
+  "spec_section": "1.13.1",
+  "family": "statement",
+  "description": "A rotation whose successor_key equals person_key fails the pairwise-distinct rule.",
+  "input": {
+    "statement": {
+      "counter": 1,
+      "person_key": "0EqyMnQrtKs6E2i9RhXk5tAiSrcaAWuvhSCjMsl3hzc",
+      "prev": "sha256:114d21fd94ea1d5f0b970b7362291bf602f6c6fa3bfa1c5177e879ef35223820",
+      "statement_type": "atrib/person-rotation/v1",
+      "successor_key": "0EqyMnQrtKs6E2i9RhXk5tAiSrcaAWuvhSCjMsl3hzc",
+      "successor_recovery_key": "URw0oaLLUh3xa7JGuN6OeZfOI1x-drIqPXUDokgZ3Yo",
+      "recovery_signature": "D7aPAbFiROfUjTppSHKVugLY56RIMvaJwiVjRgJI3m2GRqc-nrWRqzLZPBwfGNaVgqBjjz-pb_ECTY-DPMc5BA",
+      "signature": "vlV8JZM-7qGHbWHnOuPb2Fi862QLK49VAp6llHR_Yt1wAbY-rjZqTzD2OEr7BgHvXqkigAEn-ggejgK2rxXBAQ",
+      "successor_recovery_signature": "LGLIKOYYTBdbV-ma2HO1UoeAoM0n31MT9CtIOsSXyDThd12Rw8JNzYuHtUJ-IlkPLVTH-6mh2h4y9qgtySTFDA",
+      "successor_signature": "vlV8JZM-7qGHbWHnOuPb2Fi862QLK49VAp6llHR_Yt1wAbY-rjZqTzD2OEr7BgHvXqkigAEn-ggejgK2rxXBAQ"
+    }
+  },
+  "expected": {
+    "signing_input_utf8": "{\"counter\":1,\"person_key\":\"0EqyMnQrtKs6E2i9RhXk5tAiSrcaAWuvhSCjMsl3hzc\",\"prev\":\"sha256:114d21fd94ea1d5f0b970b7362291bf602f6c6fa3bfa1c5177e879ef35223820\",\"statement_type\":\"atrib/person-rotation/v1\",\"successor_key\":\"0EqyMnQrtKs6E2i9RhXk5tAiSrcaAWuvhSCjMsl3hzc\",\"successor_recovery_key\":\"URw0oaLLUh3xa7JGuN6OeZfOI1x-drIqPXUDokgZ3Yo\"}",
+    "statement_hash": "sha256:3a5b5773d82252b08dcefd78883cf36098aa2dda86476af7cf09cccf2a2cb7cb",
+    "errors": [
+      "self_statement"
+    ]
+  }
+}

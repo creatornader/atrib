@@ -1,0 +1,26 @@
+{
+  "name": "statement-window-invalid",
+  "spec_section": "1.13.1",
+  "family": "statement",
+  "description": "not_before >= not_after makes a machine statement invalid.",
+  "input": {
+    "statement": {
+      "counter": 1,
+      "machine_key": "Zs1gi5KLiOUODv6qM_rxxDzv4HKUsLh-n-CrpqPPdjM",
+      "machine_name": "studio",
+      "not_after": 1767312000000,
+      "not_before": 1767312000000,
+      "person_key": "0EqyMnQrtKs6E2i9RhXk5tAiSrcaAWuvhSCjMsl3hzc",
+      "statement_type": "atrib/machine-statement/v1",
+      "machine_signature": "eq7W-T33-htciGJ6LrZ2t1Qyw4xIs699NkF8FwfTBTHrIFew_4oNmc637icgXSOWj7ixqKx8BfFDVmqwKGPdBA",
+      "signature": "WoMzJvTq3RsiGK6OumX_hIv_Qyd522frXi4PNVvcyfPNBbChcsYO8fOb-e-6aydQGjtgUjaycD700qdekxAHCQ"
+    }
+  },
+  "expected": {
+    "signing_input_utf8": "{\"counter\":1,\"machine_key\":\"Zs1gi5KLiOUODv6qM_rxxDzv4HKUsLh-n-CrpqPPdjM\",\"machine_name\":\"studio\",\"not_after\":1767312000000,\"not_before\":1767312000000,\"person_key\":\"0EqyMnQrtKs6E2i9RhXk5tAiSrcaAWuvhSCjMsl3hzc\",\"statement_type\":\"atrib/machine-statement/v1\"}",
+    "statement_hash": "sha256:913c1b4f544e17aebf8f3f5359b1c2e8b5fcf6bcf9624e92f87b5397d464d9a6",
+    "errors": [
+      "window_invalid"
+    ]
+  }
+}

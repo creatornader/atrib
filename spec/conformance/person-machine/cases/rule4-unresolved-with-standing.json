@@ -1,0 +1,45 @@
+{
+  "name": "rule4-unresolved-with-standing",
+  "spec_section": "1.9.2",
+  "family": "revoker",
+  "description": "The person names a statement the verifier does not hold, but the verifier holds another valid statement from the person for the machine: unresolved per §1.9.3.",
+  "input": {
+    "revocation_record": {
+      "spec_version": "atrib/1.0",
+      "content_id": "sha256:c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2",
+      "creator_key": "0EqyMnQrtKs6E2i9RhXk5tAiSrcaAWuvhSCjMsl3hzc",
+      "chain_root": "sha256:30fd61da2ca3dd4292027d88a743bae08bd0a6519ae7f877a56d46ab33fc23d4",
+      "event_type": "https://atrib.dev/v1/types/key_revocation",
+      "context_id": "e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1",
+      "timestamp": 1767225660000,
+      "revoked_key": "Zs1gi5KLiOUODv6qM_rxxDzv4HKUsLh-n-CrpqPPdjM",
+      "revocation_reason": "retirement",
+      "signature": "TD3aiXH-SuOP6TaMohHoo-wR3t-sqvSMb2sfPe0d4vdF9rzXoSHTu-y9J6zpkCed5fVm2c45pP1XB1VYYZdMDQ",
+      "machine_statement_hash": "sha256:abababababababababababababababababababababababababababababababab"
+    },
+    "statements": [
+      {
+        "counter": 3,
+        "machine_key": "Zs1gi5KLiOUODv6qM_rxxDzv4HKUsLh-n-CrpqPPdjM",
+        "machine_name": "studio",
+        "not_after": 1775001600000,
+        "not_before": 1767225600000,
+        "person_key": "0EqyMnQrtKs6E2i9RhXk5tAiSrcaAWuvhSCjMsl3hzc",
+        "statement_type": "atrib/machine-statement/v1",
+        "scope": {
+          "event_types": [
+            "https://atrib.dev/v1/types/tool_call",
+            "https://atrib.dev/v1/types/observation"
+          ]
+        },
+        "machine_signature": "zN-y3w4pKNEPoLQEHNgWGi_4VuR5YQ37GwQAlOjPy_BSxAwwYUs_9VNutZNrCIcT5tFyyNMmr_UYg0yxIP3AAw",
+        "signature": "xOKMKX2n1dOo2VTioJeKhXysuKX7WcyHgeSxdqsvyPLrtJkUpzV1hq5f7V56KeKawkJmzq30vhYBTvn-m6tYAQ"
+      }
+    ]
+  },
+  "expected": {
+    "authorized": false,
+    "reason": "machine_statement_not_resolved",
+    "unresolved": true
+  }
+}

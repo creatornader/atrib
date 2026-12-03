@@ -1,0 +1,30 @@
+{
+  "name": "statement-machine",
+  "spec_section": "1.13.1",
+  "family": "statement",
+  "description": "A machine statement with a scope, signed by the person key and co-signed by the machine key over the same signing input.",
+  "input": {
+    "statement": {
+      "counter": 3,
+      "machine_key": "Zs1gi5KLiOUODv6qM_rxxDzv4HKUsLh-n-CrpqPPdjM",
+      "machine_name": "studio",
+      "not_after": 1775001600000,
+      "not_before": 1767225600000,
+      "person_key": "0EqyMnQrtKs6E2i9RhXk5tAiSrcaAWuvhSCjMsl3hzc",
+      "statement_type": "atrib/machine-statement/v1",
+      "scope": {
+        "event_types": [
+          "https://atrib.dev/v1/types/tool_call",
+          "https://atrib.dev/v1/types/observation"
+        ]
+      },
+      "machine_signature": "zN-y3w4pKNEPoLQEHNgWGi_4VuR5YQ37GwQAlOjPy_BSxAwwYUs_9VNutZNrCIcT5tFyyNMmr_UYg0yxIP3AAw",
+      "signature": "xOKMKX2n1dOo2VTioJeKhXysuKX7WcyHgeSxdqsvyPLrtJkUpzV1hq5f7V56KeKawkJmzq30vhYBTvn-m6tYAQ"
+    }
+  },
+  "expected": {
+    "signing_input_utf8": "{\"counter\":3,\"machine_key\":\"Zs1gi5KLiOUODv6qM_rxxDzv4HKUsLh-n-CrpqPPdjM\",\"machine_name\":\"studio\",\"not_after\":1775001600000,\"not_before\":1767225600000,\"person_key\":\"0EqyMnQrtKs6E2i9RhXk5tAiSrcaAWuvhSCjMsl3hzc\",\"scope\":{\"event_types\":[\"https://atrib.dev/v1/types/tool_call\",\"https://atrib.dev/v1/types/observation\"]},\"statement_type\":\"atrib/machine-statement/v1\"}",
+    "statement_hash": "sha256:4ad76b8ab445652b5cfa9710afd633095e203030a89fe202a24e20e2f13f6bad",
+    "errors": []
+  }
+}

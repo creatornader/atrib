@@ -1,0 +1,20 @@
+{
+  "name": "statement-type-prototype-name",
+  "spec_section": "1.13.1",
+  "family": "statement",
+  "description": "A statement_type that is an Object.prototype property name is an unknown type like any other; it must not reach a lookup that finds an inherited value.",
+  "input": {
+    "statement": {
+      "counter": 0,
+      "person_key": "0EqyMnQrtKs6E2i9RhXk5tAiSrcaAWuvhSCjMsl3hzc",
+      "statement_type": "constructor"
+    }
+  },
+  "expected": {
+    "signing_input_utf8": "{\"counter\":0,\"person_key\":\"0EqyMnQrtKs6E2i9RhXk5tAiSrcaAWuvhSCjMsl3hzc\",\"statement_type\":\"constructor\"}",
+    "statement_hash": "sha256:4774931c6391121878a03a31b17408593930a79afc4210a68f2a7534db8c1097",
+    "errors": [
+      "statement_type_unknown"
+    ]
+  }
+}

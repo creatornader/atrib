@@ -1,0 +1,23 @@
+{
+  "name": "statement-counter-wrong-type",
+  "spec_section": "1.13.1",
+  "family": "statement",
+  "description": "A counter that is present but a string is counter_invalid, not statement_malformed.",
+  "input": {
+    "statement": {
+      "counter": "0",
+      "person_key": "0EqyMnQrtKs6E2i9RhXk5tAiSrcaAWuvhSCjMsl3hzc",
+      "recovery_key": "IEBA42TBDyvsnB_lAKHNTCR8idZQoB7X6CyrqGeHfCE",
+      "statement_type": "atrib/person-statement/v1",
+      "recovery_signature": "nu1JLnvFn88gsuJzq-ZWifWyRzeBrvdAFJ_gpMi5X5gkkOkZABiHmPCS6gzxRFBHRN8FnHCGlxqa3QrKIBDUBQ",
+      "signature": "OcQgTtsqVUM8-K_yO6vcEIteN0iVeTVEHl79wYoVO436p_-bPySUEsWvVHSJyMX0O_4x4pf0x3btAYUw7BNNDA"
+    }
+  },
+  "expected": {
+    "signing_input_utf8": "{\"counter\":\"0\",\"person_key\":\"0EqyMnQrtKs6E2i9RhXk5tAiSrcaAWuvhSCjMsl3hzc\",\"recovery_key\":\"IEBA42TBDyvsnB_lAKHNTCR8idZQoB7X6CyrqGeHfCE\",\"statement_type\":\"atrib/person-statement/v1\"}",
+    "statement_hash": "sha256:3cb60d91e7be7469f1ac212754f1cde6cfa50b9f046421dbdf3264a0e3447697",
+    "errors": [
+      "counter_invalid"
+    ]
+  }
+}

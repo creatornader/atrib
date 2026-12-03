@@ -1,0 +1,20 @@
+{
+  "name": "statement-type-unknown",
+  "spec_section": "1.13.1",
+  "family": "statement",
+  "description": "An unknown statement_type is rejected before any other check.",
+  "input": {
+    "statement": {
+      "counter": 0,
+      "person_key": "0EqyMnQrtKs6E2i9RhXk5tAiSrcaAWuvhSCjMsl3hzc",
+      "statement_type": "atrib/person-statement/v9"
+    }
+  },
+  "expected": {
+    "signing_input_utf8": "{\"counter\":0,\"person_key\":\"0EqyMnQrtKs6E2i9RhXk5tAiSrcaAWuvhSCjMsl3hzc\",\"statement_type\":\"atrib/person-statement/v9\"}",
+    "statement_hash": "sha256:6d513ae8bee6aa1f80dca2bc48c8ef35239944faffaaa0e48445a3116f8a1c15",
+    "errors": [
+      "statement_type_unknown"
+    ]
+  }
+}

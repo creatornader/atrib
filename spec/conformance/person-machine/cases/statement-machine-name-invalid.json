@@ -1,0 +1,26 @@
+{
+  "name": "statement-machine-name-invalid",
+  "spec_section": "1.13.1",
+  "family": "statement",
+  "description": "machine_name must match ^[a-z0-9][a-z0-9-]{0,31}$; uppercase fails.",
+  "input": {
+    "statement": {
+      "counter": 1,
+      "machine_key": "Zs1gi5KLiOUODv6qM_rxxDzv4HKUsLh-n-CrpqPPdjM",
+      "machine_name": "Studio",
+      "not_after": 1775001600000,
+      "not_before": 1767225600000,
+      "person_key": "0EqyMnQrtKs6E2i9RhXk5tAiSrcaAWuvhSCjMsl3hzc",
+      "statement_type": "atrib/machine-statement/v1",
+      "machine_signature": "H7FNdQQ9odYk-kyaSNpTzsWsZILRsX57kDcqvv1wO2PfvziUvjfHzmn7NrvDep-cwo2aGyUPACHIaJI4k3BLDw",
+      "signature": "spdAcHx7TjSrknngQO2v4PO2xKJo67nbxoSaCeDl9Sk6X1Kkb6KsU0x8eCEm-s7PGMH-iPqMYNyNZxvt3DUlBA"
+    }
+  },
+  "expected": {
+    "signing_input_utf8": "{\"counter\":1,\"machine_key\":\"Zs1gi5KLiOUODv6qM_rxxDzv4HKUsLh-n-CrpqPPdjM\",\"machine_name\":\"Studio\",\"not_after\":1775001600000,\"not_before\":1767225600000,\"person_key\":\"0EqyMnQrtKs6E2i9RhXk5tAiSrcaAWuvhSCjMsl3hzc\",\"statement_type\":\"atrib/machine-statement/v1\"}",
+    "statement_hash": "sha256:8ad03adcb60e424b4b7a0c4577dee271df57781c5ba8c197b3ab98c8cca513f3",
+    "errors": [
+      "machine_name_invalid"
+    ]
+  }
+}

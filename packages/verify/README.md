@@ -639,6 +639,51 @@ The local AP2 / VI evidence corpus lives under `packages/agent/test/fixtures/ap2
 
 The same evidence bundle can be passed to `verifyRecord(record, { ap2ViEvidence, ap2ViEvidenceOptions })` for transaction records or to `verifier.verify(doc, { ap2ViEvidence, ap2ViEvidenceOptions })` for settlement recommendation verification. Both APIs attach the result as `ap2_vi_evidence`; neither API fetches AP2 / VI material on its own.
 
+### `evaluatePerson(record, genesis, certificates, statements, options): Promise<PersonOutcome | null>`
+
+The [§1.13.7 person walk](https://github.com/creatornader/atrib/blob/main/atrib-spec.md#1137-person-walk) ([D193](https://github.com/creatornader/atrib/blob/main/DECISIONS.md#d193-person-and-machine-statements-name-the-key-behind-a-delegation-principal)). It runs the [§1.11.4](https://github.com/creatornader/atrib/blob/main/atrib-spec.md#1114-verifier-walk) certificate walk first. It then resolves the principal, a machine key, to the person who certified it, through machine statements and the person chain those statements name. `statements` holds person statements, person rotations, machine statements and off-log machine revocations, in any order and with duplicates allowed.
+
+```ts
+// Resolve the key_revocation records first; rule 4 records resolve against the statements.
+const resolved = await resolveDelegationRevocations(revocationEvidence, certificates, {
+  statements,
+})
+const revocations = [
+  ...resolved.accepted.map(({ log_index, revoked_key, revocation_reason }) => ({
+    log_index,
+    revoked_key,
+    revocation_reason,
+    status: 'accepted' as const,
+  })),
+  ...resolved.unresolved.map((r) => ({ ...r, status: 'unresolved' as const })),
+]
+const person = await evaluatePerson(record, genesis, certificates, statements, {
+  anchors: [pinnedAnchorHash], // genesis person statement hashes the caller trusts
+  revocations,
+  recordLogIndex,
+  trustedTimeMs: Date.now(),
+})
+```
+
+The result is `null` when the certificate walk is ambiguous, when the record has no string `creator_key`, or when no object in `statements` names the principal as its `machine_key`. Otherwise it carries:
+
+- the machine's name and statement hash, window, scope and revocation state;
+- the person key, its anchor and whether that anchor is trusted;
+- the person chain's head and current recovery key;
+- whether the key was rotated, and to which successor;
+- `person_ambiguous`, with `candidates` when rival statements disagree;
+- `errors` as typed codes.
+
+It is offline and deterministic, and never throws on malformed input. Call it directly: `verifyRecord()` does not produce a `person` block. It never changes record validity. `resolveDelegationRevocations` checks each `key_revocation` record and applies [§1.9.2](https://github.com/creatornader/atrib/blob/main/atrib-spec.md#192-signing-rules) rule 4 against the `statements` it is given, as does `evaluateRevokerAuthorization`. It does not handle rule 2 (emergency key) records, so a caller that accepts those adds them to `revocations` itself. `verifyRecord()`'s `delegationRevocations` path takes no statements, so it rejects every rule 4 record.
+
+The statement helpers are:
+
+- `statementSigningInput`, `statementHash`, `signStatementInput` and `statementErrors`;
+- the four `*_TYPE` constants;
+- `scopeWithin`.
+
+The join code ([§1.13.6](https://github.com/creatornader/atrib/blob/main/atrib-spec.md#1136-join-code)) uses `joinCommitment`, `joinCode`, `normalizeJoinCode` and `machineStatementMatchesJoin`. The `spec/conformance/person-machine/` corpus exercises `statementSigningInput`, `statementHash`, `statementErrors`, the walk (and through it `scopeWithin`) and the first three join helpers, but not `signStatementInput` or `machineStatementMatchesJoin`.
+
 ### `calculate(options): Promise<RecommendationDocument>`
 
 Post-hoc calculation when no agent SDK was present. Always returns a fully-shaped document, unsigned with a warning if the merchant key is missing.

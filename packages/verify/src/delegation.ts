@@ -37,6 +37,7 @@ import {
   type AtribRecord,
 } from '@atrib/mcp'
 import type { IdentityResolution } from './resolve-identity.js'
+import { MACHINE_STATEMENT_TYPE, statementErrors, statementHash } from './person-machine.js'
 
 // @noble/ed25519 v3 needs sha512 wired (idempotent; @atrib/mcp wires the
 // same instance at import time — kept here so this module stands alone).
@@ -108,6 +109,8 @@ export type KeyRevocationRecordLike = AtribRecord & {
   revocation_reason: string
   successor_key?: string
   delegation_cert_hash?: string
+  /** §1.9.2 rule 4 (§1.13.5): the machine statement covering `revoked_key`. */
+  machine_statement_hash?: string
 }
 
 /** §6.7.2-style scope check output. Signals only (§6.7.3). */
@@ -205,6 +208,14 @@ export interface EvaluateDelegationOptions {
    */
   revokedKeys?: ReadonlySet<string>
   /**
+   * Keys whose only covering revocation §1.9.3 reports as
+   * `revocation_unresolved` (a rule 4 record whose machine statement the
+   * verifier cannot resolve, from a revoker with standing). When the run
+   * key or the resolved principal is in this set and in neither
+   * `revokedKeys`, `revoked` is `null` (§1.11.4 step 6).
+   */
+  unresolvedKeys?: ReadonlySet<string>
+  /**
    * Host or verifier clock for the certificate window. When absent,
    * `in_window` is evaluated against the signed record timestamp and
    * `time_trusted` is false.
@@ -217,14 +228,29 @@ export interface EvaluateDelegationOptions {
 /** §1.9.2 revoker-authorization outcome (including §1.11.5 rule 3). */
 export interface RevokerAuthorization {
   authorized: boolean
-  /** 'retired_key' (rule 1) or 'principal_via_delegation_certificate' (rule 3). */
+  /**
+   * 'retired_key' (rule 1), 'principal_via_delegation_certificate'
+   * (rule 3) or 'person_via_machine_statement' (rule 4).
+   */
   rule?: string
   /**
    * Rejection reason: 'certificate_not_resolved', 'certificate_invalid',
    * 'certificate_does_not_cover_revoked_key',
-   * 'signer_is_not_certificate_principal', 'no_authorization_path'.
+   * 'signer_is_not_certificate_principal', 'no_authorization_path',
+   * 'record_malformed' (both rule 3 and rule 4 fields),
+   * 'reason_not_permitted' (rule 4 with 'rotation' or a successor),
+   * 'machine_statement_not_resolved', 'machine_statement_invalid',
+   * 'machine_statement_does_not_cover_revoked_key',
+   * 'signer_is_not_machine_statement_person'.
    */
   reason?: string
+  /**
+   * Rule 4 only: the referenced statement did not resolve, but the
+   * verifier holds another valid machine statement from `creator_key` for
+   * `revoked_key`, so §1.9.3 reports the record as `revocation_unresolved`
+   * rather than rejecting it.
+   */
+  unresolved?: boolean
 }
 
 export interface DelegationRevocationEvidence {
@@ -244,6 +270,13 @@ export interface DelegationRevocationRejection {
     | 'unauthorized_revoker'
 }
 
+/** A §1.9.3 `revocation_unresolved` record (rule 4, revoker with standing). */
+export interface DelegationRevocationUnresolved {
+  log_index: number
+  revoked_key: string
+  revocation_reason: string
+}
+
 export interface DelegationRevocationResolution {
   revokedKeys: ReadonlySet<string>
   accepted: ReadonlyArray<{
@@ -253,6 +286,10 @@ export interface DelegationRevocationResolution {
     rule: string
   }>
   rejected: ReadonlyArray<DelegationRevocationRejection>
+  /** Rule 4 records §1.9.3 reports as `revocation_unresolved`. */
+  unresolved: ReadonlyArray<DelegationRevocationUnresolved>
+  /** Keys with an unresolved revocation and no accepted one. */
+  unresolvedKeys: ReadonlySet<string>
 }
 
 /**
@@ -605,10 +642,15 @@ export async function evaluateDelegation(
       genesis,
       options,
     )
-    const revoked = options.revokedKeys
-      ? options.revokedKeys.has(record.creator_key) ||
-        options.revokedKeys.has(selected.cert.principal_key)
-      : false
+    const revokedHit =
+      options.revokedKeys !== undefined &&
+      (options.revokedKeys.has(record.creator_key) ||
+        options.revokedKeys.has(selected.cert.principal_key))
+    const unresolvedHit =
+      options.unresolvedKeys !== undefined &&
+      (options.unresolvedKeys.has(record.creator_key) ||
+        options.unresolvedKeys.has(selected.cert.principal_key))
+    const revoked: boolean | null = revokedHit ? true : unresolvedHit ? null : false
 
     return {
       depth: 1,
@@ -657,10 +699,26 @@ function safeCertHash(cert: DelegationCertificate): string {
 export async function evaluateRevokerAuthorization(
   revocation: KeyRevocationRecordLike,
   certs: readonly DelegationCertificate[],
+  statements: readonly unknown[] = [],
 ): Promise<RevokerAuthorization> {
+  // §1.9.2: a record carrying both rule 3 and rule 4 fields is malformed,
+  // as is either field present with a value that is not a string.
+  const certField = (revocation as { delegation_cert_hash?: unknown }).delegation_cert_hash
+  const machineField = (revocation as { machine_statement_hash?: unknown }).machine_statement_hash
+  if (
+    (certField !== undefined && machineField !== undefined) ||
+    (certField !== undefined && typeof certField !== 'string') ||
+    (machineField !== undefined && typeof machineField !== 'string')
+  ) {
+    return { authorized: false, reason: 'record_malformed' }
+  }
   // Rule 1: signed by the key being retired.
   if (revocation.creator_key === revocation.revoked_key) {
     return { authorized: true, rule: 'retired_key' }
+  }
+  // Rule 4: person key of a machine statement covering revoked_key.
+  if (typeof revocation.machine_statement_hash === 'string') {
+    return evaluateMachineStatementRevoker(revocation, statements)
   }
   // Rule 3: principal via delegation certificate.
   if (typeof revocation.delegation_cert_hash === 'string') {
@@ -682,6 +740,58 @@ export async function evaluateRevokerAuthorization(
   return { authorized: false, reason: 'no_authorization_path' }
 }
 
+async function evaluateMachineStatementRevoker(
+  revocation: KeyRevocationRecordLike,
+  statements: readonly unknown[],
+): Promise<RevokerAuthorization> {
+  if (
+    (revocation.revocation_reason !== 'retirement' &&
+      revocation.revocation_reason !== 'compromise') ||
+    revocation.successor_key !== undefined
+  ) {
+    return { authorized: false, reason: 'reason_not_permitted' }
+  }
+  const objects = statements.filter(
+    (s): s is Record<string, unknown> => typeof s === 'object' && s !== null && !Array.isArray(s),
+  )
+  const isCoveringMachineStatement = (s: Record<string, unknown>) =>
+    s['statement_type'] === MACHINE_STATEMENT_TYPE &&
+    s['machine_key'] === revocation.revoked_key &&
+    s['person_key'] === revocation.creator_key
+  const target = objects.find((s) => safeStatementHash(s) === revocation.machine_statement_hash)
+  if (target === undefined) {
+    // §1.9.3: unresolved only when the revoker has standing, shown by
+    // another valid machine statement from creator_key for revoked_key.
+    for (const s of objects) {
+      if (isCoveringMachineStatement(s) && (await statementErrors(s)).length === 0) {
+        return { authorized: false, reason: 'machine_statement_not_resolved', unresolved: true }
+      }
+    }
+    return { authorized: false, reason: 'machine_statement_not_resolved' }
+  }
+  if (
+    target['statement_type'] !== MACHINE_STATEMENT_TYPE ||
+    (await statementErrors(target)).length > 0
+  ) {
+    return { authorized: false, reason: 'machine_statement_invalid' }
+  }
+  if (target['machine_key'] !== revocation.revoked_key) {
+    return { authorized: false, reason: 'machine_statement_does_not_cover_revoked_key' }
+  }
+  if (target['person_key'] !== revocation.creator_key) {
+    return { authorized: false, reason: 'signer_is_not_machine_statement_person' }
+  }
+  return { authorized: true, rule: 'person_via_machine_statement' }
+}
+
+function safeStatementHash(statement: object): string {
+  try {
+    return statementHash(statement)
+  } catch {
+    return ''
+  }
+}
+
 /**
  * Verify and resolve log-carried run/principal revocations into the key set
  * consumed by the delegation walk and protected executors.
@@ -693,7 +803,7 @@ export async function evaluateRevokerAuthorization(
 export async function resolveDelegationRevocations(
   evidence: readonly DelegationRevocationEvidence[],
   certificates: readonly DelegationCertificate[],
-  options: { atLogIndex?: number } = {},
+  options: { atLogIndex?: number; statements?: readonly unknown[] } = {},
 ): Promise<DelegationRevocationResolution> {
   const acceptedByKey = new Map<
     string,
@@ -705,6 +815,7 @@ export async function resolveDelegationRevocations(
     }
   >()
   const rejected: DelegationRevocationRejection[] = []
+  const unresolved: DelegationRevocationUnresolved[] = []
   const targetLogIndexValid =
     options.atLogIndex === undefined ||
     (Number.isSafeInteger(options.atLogIndex) && options.atLogIndex >= 0)
@@ -760,7 +871,13 @@ export async function resolveDelegationRevocations(
       (item.record.revocation_reason === 'rotation' &&
         !/^[A-Za-z0-9_-]{43}$/.test(
           typeof item.record.successor_key === 'string' ? item.record.successor_key : '',
-        ))
+        )) ||
+      (item.record.delegation_cert_hash !== undefined &&
+        item.record.machine_statement_hash !== undefined) ||
+      (item.record.delegation_cert_hash !== undefined &&
+        typeof item.record.delegation_cert_hash !== 'string') ||
+      (item.record.machine_statement_hash !== undefined &&
+        typeof item.record.machine_statement_hash !== 'string')
     ) {
       rejected.push({
         log_index: item.log_index,
@@ -769,7 +886,19 @@ export async function resolveDelegationRevocations(
       })
       continue
     }
-    const authorization = await evaluateRevokerAuthorization(item.record, certificates)
+    const authorization = await evaluateRevokerAuthorization(
+      item.record,
+      certificates,
+      options.statements ?? [],
+    )
+    if (authorization.unresolved === true) {
+      unresolved.push({
+        log_index: item.log_index,
+        revoked_key: revokedKey,
+        revocation_reason: item.record.revocation_reason,
+      })
+      continue
+    }
     if (!authorization.authorized) {
       rejected.push({
         log_index: item.log_index,
@@ -792,9 +921,15 @@ export async function resolveDelegationRevocations(
   const accepted = [...acceptedByKey.values()].sort(
     (a, b) => a.log_index - b.log_index || a.revoked_key.localeCompare(b.revoked_key),
   )
+  const revokedKeys = new Set(accepted.map((entry) => entry.revoked_key))
+  unresolved.sort((a, b) => a.log_index - b.log_index || a.revoked_key.localeCompare(b.revoked_key))
   return {
-    revokedKeys: new Set(accepted.map((entry) => entry.revoked_key)),
+    revokedKeys,
     accepted,
     rejected,
+    unresolved,
+    unresolvedKeys: new Set(
+      unresolved.map((entry) => entry.revoked_key).filter((key) => !revokedKeys.has(key)),
+    ),
   }
 }

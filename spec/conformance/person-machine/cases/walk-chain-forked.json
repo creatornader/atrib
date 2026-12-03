@@ -1,0 +1,104 @@
+{
+  "name": "walk-chain-forked",
+  "spec_section": "1.13.7",
+  "family": "walk",
+  "description": "Two valid links on the same prev fork the chain for good; a statement by a key of a forked chain is ambiguous.",
+  "input": {
+    "genesis_record": null,
+    "certificates": [],
+    "anchors": [
+      "sha256:114d21fd94ea1d5f0b970b7362291bf602f6c6fa3bfa1c5177e879ef35223820"
+    ],
+    "revocations": [],
+    "record_log_index": null,
+    "trusted_time_ms": 1767225720000,
+    "record": {
+      "spec_version": "atrib/1.0",
+      "content_id": "sha256:c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1",
+      "creator_key": "Zs1gi5KLiOUODv6qM_rxxDzv4HKUsLh-n-CrpqPPdjM",
+      "chain_root": "sha256:36a47514d239c7488417d5b8e36182c5efb1cc89d6b07621158c6b6183d8a24d",
+      "event_type": "https://atrib.dev/v1/types/tool_call",
+      "context_id": "d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2",
+      "timestamp": 1767225660000,
+      "tool_name": "search",
+      "signature": "kRDNC9Od3_RahG2O77aPqTHuHnbDf0baFqlb9EgUfc7Eozww8FPtTo7gv6apbDGq0P9LCVxcZfHJAtgnVDuzDg"
+    },
+    "statements": [
+      {
+        "counter": 0,
+        "person_key": "0EqyMnQrtKs6E2i9RhXk5tAiSrcaAWuvhSCjMsl3hzc",
+        "recovery_key": "IEBA42TBDyvsnB_lAKHNTCR8idZQoB7X6CyrqGeHfCE",
+        "statement_type": "atrib/person-statement/v1",
+        "recovery_signature": "I1ukg86Io-PaqITBrW9R_GXTIzmJpPJ79t6ky-yR1eJY6swXuEVdRLW0ts2Pjyia1i8vQMhJwxHqHuaBrS7CDA",
+        "signature": "5STkBr32VophgReMkNbzrHsQdjLhHSAD_d4voWVutJN6byR0fEjpRQkGov8Jhd-hBy729Iexj3-Zh_PyFHACAg"
+      },
+      {
+        "counter": 3,
+        "machine_key": "Zs1gi5KLiOUODv6qM_rxxDzv4HKUsLh-n-CrpqPPdjM",
+        "machine_name": "studio",
+        "not_after": 1775001600000,
+        "not_before": 1767225600000,
+        "person_key": "0EqyMnQrtKs6E2i9RhXk5tAiSrcaAWuvhSCjMsl3hzc",
+        "statement_type": "atrib/machine-statement/v1",
+        "scope": {
+          "event_types": [
+            "https://atrib.dev/v1/types/tool_call",
+            "https://atrib.dev/v1/types/observation"
+          ]
+        },
+        "machine_signature": "zN-y3w4pKNEPoLQEHNgWGi_4VuR5YQ37GwQAlOjPy_BSxAwwYUs_9VNutZNrCIcT5tFyyNMmr_UYg0yxIP3AAw",
+        "signature": "xOKMKX2n1dOo2VTioJeKhXysuKX7WcyHgeSxdqsvyPLrtJkUpzV1hq5f7V56KeKawkJmzq30vhYBTvn-m6tYAQ"
+      },
+      {
+        "counter": 1,
+        "person_key": "0EqyMnQrtKs6E2i9RhXk5tAiSrcaAWuvhSCjMsl3hzc",
+        "prev": "sha256:114d21fd94ea1d5f0b970b7362291bf602f6c6fa3bfa1c5177e879ef35223820",
+        "recovery_key": "URw0oaLLUh3xa7JGuN6OeZfOI1x-drIqPXUDokgZ3Yo",
+        "statement_type": "atrib/person-statement/v1",
+        "recovery_signature": "7yRrBDHdhWf8FBBANsojemQx-hlQiIPVWuk-iwcFprZdrByR6mh_tFEtBA8sGS_N_ALdX8sQ4th0U7ps7aH2BQ",
+        "signature": "9_wi3aUcz8PsWdKsADZT5MV7jAXXtjNnBu1ZxpH_YYpvaq4_bGCAdKQw6bXVRJMM_JXud9Od_yXjwYz8B-dXDA"
+      },
+      {
+        "counter": 2,
+        "person_key": "0EqyMnQrtKs6E2i9RhXk5tAiSrcaAWuvhSCjMsl3hzc",
+        "prev": "sha256:114d21fd94ea1d5f0b970b7362291bf602f6c6fa3bfa1c5177e879ef35223820",
+        "recovery_key": "U0cJYlWKbgg5AirmXGsnI7MncuXAxfR3bLjmo-ELovM",
+        "statement_type": "atrib/person-statement/v1",
+        "recovery_signature": "z6pQSkZAMv59NF4zGnUuMIVB-64_wilky3OhjIbbuzU_EhLojqPlASfGs9zZ2eeWklTKUs-cLlkPLAPNIDEeDQ",
+        "signature": "IA98Mh9zp6U6JduRhO77SkFmjQJh0LFsWcu4ob9cEPfHDoqEBGX2RSZRUQBhY9qw1XXlngAdDJQ3hAdq27EkBA"
+      }
+    ]
+  },
+  "expected": {
+    "person": {
+      "machine_key": "Zs1gi5KLiOUODv6qM_rxxDzv4HKUsLh-n-CrpqPPdjM",
+      "machine_name": null,
+      "machine_statement_hash": null,
+      "in_window": null,
+      "time_basis": null,
+      "time_trusted": null,
+      "scope_attenuation_ok": null,
+      "machine_revoked": false,
+      "revocation_ordered": null,
+      "revocation_reason": null,
+      "person_key": null,
+      "person_anchor": null,
+      "person_anchored": false,
+      "person_head_hash": null,
+      "recovery_key": null,
+      "person_rotated": false,
+      "successor_key": null,
+      "person_ambiguous": true,
+      "errors": [
+        "chain_forked"
+      ],
+      "candidates": [
+        {
+          "machine_statement_hash": "sha256:4ad76b8ab445652b5cfa9710afd633095e203030a89fe202a24e20e2f13f6bad",
+          "person_key": "0EqyMnQrtKs6E2i9RhXk5tAiSrcaAWuvhSCjMsl3hzc",
+          "person_anchor": "sha256:114d21fd94ea1d5f0b970b7362291bf602f6c6fa3bfa1c5177e879ef35223820"
+        }
+      ]
+    }
+  }
+}

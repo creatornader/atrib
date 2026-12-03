@@ -1,0 +1,32 @@
+{
+  "name": "statement-malformed-key",
+  "spec_section": "1.13.1",
+  "family": "statement",
+  "description": "A machine_key that is not a 32-byte base64url key is malformed; signatures are not checked.",
+  "input": {
+    "statement": {
+      "counter": 3,
+      "machine_key": "not-a-key",
+      "machine_name": "studio",
+      "not_after": 1775001600000,
+      "not_before": 1767225600000,
+      "person_key": "0EqyMnQrtKs6E2i9RhXk5tAiSrcaAWuvhSCjMsl3hzc",
+      "statement_type": "atrib/machine-statement/v1",
+      "scope": {
+        "event_types": [
+          "https://atrib.dev/v1/types/tool_call",
+          "https://atrib.dev/v1/types/observation"
+        ]
+      },
+      "machine_signature": "zN-y3w4pKNEPoLQEHNgWGi_4VuR5YQ37GwQAlOjPy_BSxAwwYUs_9VNutZNrCIcT5tFyyNMmr_UYg0yxIP3AAw",
+      "signature": "xOKMKX2n1dOo2VTioJeKhXysuKX7WcyHgeSxdqsvyPLrtJkUpzV1hq5f7V56KeKawkJmzq30vhYBTvn-m6tYAQ"
+    }
+  },
+  "expected": {
+    "signing_input_utf8": "{\"counter\":3,\"machine_key\":\"not-a-key\",\"machine_name\":\"studio\",\"not_after\":1775001600000,\"not_before\":1767225600000,\"person_key\":\"0EqyMnQrtKs6E2i9RhXk5tAiSrcaAWuvhSCjMsl3hzc\",\"scope\":{\"event_types\":[\"https://atrib.dev/v1/types/tool_call\",\"https://atrib.dev/v1/types/observation\"]},\"statement_type\":\"atrib/machine-statement/v1\"}",
+    "statement_hash": "sha256:ffe51ece8306fa79b6bd93bee3c6fe39c29e197eff67649080106c1a37c746f8",
+    "errors": [
+      "statement_malformed"
+    ]
+  }
+}
