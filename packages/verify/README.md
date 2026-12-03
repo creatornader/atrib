@@ -732,7 +732,7 @@ if (signer) {
 }
 ```
 
-Every answer is checked against the pinned person key: one signature entry with the exact protected header for that key and type, a signature that verifies, the requested type and `person_key`, and for a join `machineStatementMatchesJoin`; a revocation must be valid on its own. `personSignerFromEnv` returns `null` when `ATRIB_PERSON_SIGNER_SOCK` is unset and throws when the pinned key is missing. A request is bounded by `ATRIB_PERSON_SIGNER_TIMEOUT_MS`, 120000 by default, since an answer waits on the person. The client accepts a socket the calling user owns and refuses one in a world-writable directory. The holder itself is host software and not part of this package.
+Every answer is checked against the pinned person key: one signature entry with the exact protected header for that key and type, a signature that verifies, a JCS payload, the requested type and `person_key`, and for a join well-formed claims with JWK-form keys and `machineStatementMatchesJoin`; a revocation must be valid on its own. `personSignerFromEnv` returns `null` when `ATRIB_PERSON_SIGNER_SOCK` is unset and throws when the pinned key is missing. A request is bounded by `ATRIB_PERSON_SIGNER_TIMEOUT_MS`, 120000 by default, since an answer waits on the person. The client accepts a socket the calling user owns, and refuses a symbolic link, a socket another account owns, and one in a directory a group or other users can write. Choosing the pinned key, the current key of the chain at the anchor you pin, is the caller's job. The holder is host software and not part of this package; its rules have no reference implementation or test here yet.
 
 ### `calculate(options): Promise<RecommendationDocument>`
 

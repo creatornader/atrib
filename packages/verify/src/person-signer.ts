@@ -34,7 +34,7 @@
  */
 
 import { connect } from 'node:net'
-import { statSync } from 'node:fs'
+import { lstatSync, statSync } from 'node:fs'
 import { dirname } from 'node:path'
 import * as ed from '@noble/ed25519'
 import canonicalize from 'canonicalize'
@@ -45,6 +45,7 @@ import {
   MACHINE_STATEMENT_TYPE,
   STATEMENT_ALG,
   STATEMENT_TYP,
+  joinCommitment,
   jwkThumbprint,
   machineStatementMatchesJoin,
   statementErrors,
@@ -60,6 +61,8 @@ export const ATRIB_PERSON_SIGNER_PUBKEY_ENV = 'ATRIB_PERSON_SIGNER_PUBKEY'
 export const ATRIB_PERSON_SIGNER_TIMEOUT_MS_ENV = 'ATRIB_PERSON_SIGNER_TIMEOUT_MS'
 
 const DEFAULT_TIMEOUT_MS = 120_000
+/** setTimeout's largest delay; a larger one fires at once. */
+const MAX_TIMEOUT_MS = 2 ** 31 - 1
 const MAX_RESPONSE_BYTES = 64 * 1024
 const COMMITMENT_PATTERN = /^sha256:[0-9a-f]{64}$/
 const encoder = new TextEncoder()
@@ -112,6 +115,9 @@ export function personSignerFromEnv(
   }
   const rawTimeout = env[ATRIB_PERSON_SIGNER_TIMEOUT_MS_ENV]
   const timeoutMs = rawTimeout ? Number(rawTimeout) : DEFAULT_TIMEOUT_MS
+  if (!Number.isFinite(timeoutMs) || timeoutMs <= 0) {
+    throw new Error(`atrib: ${ATRIB_PERSON_SIGNER_TIMEOUT_MS_ENV} must be a positive number`)
+  }
   return createPersonSigner({ socketPath, personKey, timeoutMs })
 }
 
@@ -128,12 +134,12 @@ export function createPersonSigner(options: PersonSignerOptions): PersonSigner {
   }
   const timeoutMs =
     Number.isFinite(options.timeoutMs) && (options.timeoutMs ?? 0) > 0
-      ? (options.timeoutMs as number)
+      ? Math.min(options.timeoutMs as number, MAX_TIMEOUT_MS)
       : DEFAULT_TIMEOUT_MS
   const socketPath = options.socketPath
 
   const ask = async (body: Record<string, unknown>): Promise<Record<string, unknown>> => {
-    checkSocketDirectory(socketPath)
+    checkSocketOwnership(socketPath)
     const response = await request(socketPath, { v: 1, ...body }, timeoutMs)
     if (response['ok'] !== true) {
       const reason =
@@ -168,8 +174,8 @@ export function createPersonSigner(options: PersonSignerOptions): PersonSigner {
       if (joinRequest.person_key?.x !== pinned) {
         throw new Error('atrib: join request names another person key than the pinned one')
       }
-      if (!COMMITMENT_PATTERN.test(commitment)) {
-        throw new Error('atrib: join commitment must be sha256: and 64 lowercase hex digits')
+      if (joinCommitment(joinRequest, machineNonce) !== commitment) {
+        throw new Error('atrib: the reveal does not match the join commitment')
       }
       const response = await ask({
         op: 'join-reveal',
@@ -179,6 +185,9 @@ export function createPersonSigner(options: PersonSignerOptions): PersonSigner {
       })
       const statement = response['statement']
       const claims = await personEntryClaims(statement, pinned, MACHINE_STATEMENT_TYPE)
+      if (!machineClaimsWellFormed(claims)) {
+        throw new Error('atrib: person signer returned a malformed machine statement')
+      }
       if (!machineStatementMatchesJoin(claims as unknown as MachineStatementClaims, joinRequest)) {
         throw new Error(
           'atrib: person signer returned a machine statement that does not match the join',
@@ -239,13 +248,14 @@ async function personEntryClaims(
   const payloadBytes = canonicalBytes(statement['payload'])
   if (payloadBytes === null) return fail('whose payload is not canonical base64url')
   let claims: unknown
+  let text: string
   try {
-    const text = decoder.decode(payloadBytes)
+    text = decoder.decode(payloadBytes)
     claims = JSON.parse(text)
-    if (canonicalize(claims) !== text) return fail('whose payload is not JCS')
   } catch {
     return fail('whose payload is not JSON')
   }
+  if (canonicalize(claims) !== text) return fail('whose payload is not JCS')
   if (!isRecord(claims) || claims['statement_type'] !== type) {
     return fail(`that is not of type ${type}`)
   }
@@ -284,6 +294,44 @@ async function personEntryClaims(
   return claims
 }
 
+const MACHINE_FIELDS = new Set([
+  'counter',
+  'exp',
+  'machine_key',
+  'machine_name',
+  'nbf',
+  'person_key',
+  'scope',
+  'statement_type',
+])
+
+const isNumericDate = (v: unknown): boolean =>
+  typeof v === 'number' && Number.isSafeInteger(v) && v >= 0 && Number.isSafeInteger(v * 1000)
+
+const isEd25519Jwk = (v: unknown): boolean =>
+  isRecord(v) &&
+  Object.keys(v).length === 3 &&
+  v['crv'] === 'Ed25519' &&
+  v['kty'] === 'OKP' &&
+  canonicalBytes(v['x'])?.length === 32
+
+/**
+ * The §1.13.4 claim shapes the person's entry alone can be checked for:
+ * known fields, both keys in §1.13.1 JWK form, a safe counter, NumericDate
+ * window bounds and a valid name. The machine's own entry and the scope's
+ * shape are checked once the joining machine completes the statement.
+ */
+function machineClaimsWellFormed(claims: Record<string, unknown>): boolean {
+  if (!Object.keys(claims).every((k) => MACHINE_FIELDS.has(k))) return false
+  const counter = claims['counter']
+  if (typeof counter !== 'number' || !Number.isSafeInteger(counter) || counter < 0) return false
+  if (!isNumericDate(claims['exp'])) return false
+  if (claims['nbf'] !== undefined && !isNumericDate(claims['nbf'])) return false
+  if (!isEd25519Jwk(claims['machine_key']) || !isEd25519Jwk(claims['person_key'])) return false
+  const name = claims['machine_name']
+  return typeof name === 'string' && /^[a-z0-9][a-z0-9-]{0,31}$/.test(name)
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
@@ -302,13 +350,29 @@ function canonicalBytes(value: unknown): Uint8Array | null {
 /**
  * The holder runs as the calling user (an app that asks for a press), so a
  * socket the caller owns is accepted: the statements are not secret, and
- * the pinned key and the person's press are the checks. A socket in a
- * directory anyone can write is refused, so another account cannot plant it.
+ * the pinned key and the person's press are the checks. Another account
+ * must not be able to plant it, so the socket must be the caller's or
+ * root's, not a symbolic link, in a directory no group or other user can
+ * write.
  */
-function checkSocketDirectory(socketPath: string): void {
-  const dir = statSync(dirname(socketPath))
-  if ((dir.mode & 0o002) !== 0) {
-    throw new Error('atrib: person signer socket directory is world-writable')
+function checkSocketOwnership(socketPath: string): void {
+  let sock: ReturnType<typeof lstatSync>
+  let dir: ReturnType<typeof statSync>
+  try {
+    sock = lstatSync(socketPath)
+    dir = statSync(dirname(socketPath))
+  } catch (error) {
+    throw new Error(`atrib: person signer socket: ${(error as Error).message}`, { cause: error })
+  }
+  if (sock.isSymbolicLink()) {
+    throw new Error('atrib: person signer socket is a symbolic link')
+  }
+  const uid = typeof process.getuid === 'function' ? process.getuid() : null
+  if (uid !== null && sock.uid !== uid && sock.uid !== 0) {
+    throw new Error('atrib: person signer socket belongs to another account')
+  }
+  if ((dir.mode & 0o022) !== 0) {
+    throw new Error('atrib: person signer socket directory is writable by group or others')
   }
 }
 

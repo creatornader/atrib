@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createServer, type Server, type Socket } from 'node:net'
-import { chmodSync, mkdtempSync, rmSync } from 'node:fs'
+import { chmodSync, mkdtempSync, rmSync, symlinkSync } from 'node:fs'
+import { generateKeyPairSync } from 'node:crypto'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import * as ed from '@noble/ed25519'
@@ -51,6 +52,8 @@ interface Holder {
   holderNonce: Uint8Array
   /** Never answers, as a holder waiting on a press that never comes. */
   silent?: boolean
+  /** Answers with these raw bytes instead, or closes without answering for ''. */
+  raw?: string
 }
 
 let holder: Holder
@@ -68,6 +71,10 @@ async function startHolder(): Promise<void> {
       text += chunk.toString('utf-8')
       const newline = text.indexOf('\n')
       if (newline === -1 || holder.silent) return
+      if (holder.raw !== undefined) {
+        socket.end(holder.raw)
+        return
+      }
       const req = JSON.parse(text.slice(0, newline)) as Record<string, unknown>
       void handle(req, socket).catch((e: Error) => reply(socket, { ok: false, error: e.message }))
     })
@@ -182,7 +189,7 @@ describe('person signer join', () => {
 
   it('rejects a statement signed by another key than the pinned person key', async () => {
     holder.seed = otherSeed
-    await expect(join_()).rejects.toThrow(/protected header|another person key/)
+    await expect(join_()).rejects.toThrow(/protected header is not/)
   })
 
   it('rejects a statement for another person key', async () => {
@@ -224,6 +231,41 @@ describe('person signer join', () => {
     await expect(join_()).rejects.toThrow(/exactly one signature entry/)
     holder.answer = (s) => ({ ...s, header: {} })
     await expect(join_()).rejects.toThrow(/members other than/)
+  })
+
+  it('rejects a payload that is not JCS and an entry with a third member', async () => {
+    holder.answer = (s) => {
+      const claims = JSON.parse(new TextDecoder().decode(base64urlDecode(s.payload))) as Record<
+        string,
+        unknown
+      >
+      const reordered = JSON.stringify(Object.fromEntries(Object.entries(claims).reverse()))
+      return { ...s, payload: base64urlEncode(new TextEncoder().encode(reordered)) }
+    }
+    await expect(join_()).rejects.toThrow(/not JCS/)
+    holder.answer = (s) => ({ ...s, signatures: [{ ...s.signatures[0]!, header: {} }] })
+    await expect(join_()).rejects.toThrow(/members other than protected and signature/)
+  })
+
+  it('rejects machine claims that are not well formed', async () => {
+    holder.claims = (c) => ({ ...c, machine_key: { ...c.machine_key, d: 'AAAA' } as never })
+    await expect(join_()).rejects.toThrow(/malformed machine statement/)
+    holder.claims = (c) => {
+      const { exp: _, ...rest } = c
+      return rest as never
+    }
+    await expect(join_()).rejects.toThrow(/malformed machine statement/)
+    holder.claims = (c) => ({ ...c, counter: 1.5 })
+    await expect(join_()).rejects.toThrow(/malformed machine statement/)
+  })
+
+  it('refuses a reveal that does not match the commitment before asking', async () => {
+    const signer = createPersonSigner({ socketPath, personKey: personX })
+    const request = joinRequest()
+    const commitment = joinCommitment(request, new Uint8Array(32).fill(1))
+    await expect(
+      signer.joinReveal(commitment, request, new Uint8Array(32).fill(2)),
+    ).rejects.toThrow(/does not match the join commitment/)
   })
 
   it('refuses a join request for another person key before asking', async () => {
@@ -294,7 +336,24 @@ describe('person signer revocations', () => {
     await expect(signer.signStatement(otherPerson)).rejects.toThrow(/another person key/)
   })
 
-  it('accepts the approval-key revocation type', async () => {
+  it('signs an approval-key revocation', async () => {
+    const signer = createPersonSigner({ socketPath, personKey: personX })
+    const jwk = generateKeyPairSync('ec', { namedCurve: 'P-256' }).publicKey.export({
+      format: 'jwk',
+    })
+    const claims = {
+      approval_key: { crv: 'P-256', kty: 'EC', x: jwk.x, y: jwk.y },
+      approval_key_statement_hash: `sha256:${'4'.repeat(64)}`,
+      counter: 1,
+      person_key: ed25519Jwk(personX),
+      revocation_reason: 'retirement',
+      statement_type: APPROVAL_KEY_REVOCATION_TYPE,
+    } as PersonTakeAwayClaims
+    const statement = await signer.signStatement(claims)
+    expect(await statementErrors(statement)).toEqual([])
+  })
+
+  it('refuses a signed answer that is not valid on its own', async () => {
     const signer = createPersonSigner({ socketPath, personKey: personX })
     const claims = {
       approval_key: { crv: 'P-256', kty: 'EC', x: 'a', y: 'b' },
@@ -327,10 +386,44 @@ describe('person signer configuration', () => {
     expect(() => createPersonSigner({ socketPath, personKey: 'abc' })).toThrow(/32 bytes/)
   })
 
-  it('refuses a socket in a world-writable directory', async () => {
-    chmodSync(dir, 0o777)
+  it('refuses a socket in a directory group or others can write', async () => {
     const signer = createPersonSigner({ socketPath, personKey: personX })
-    await expect(signer.joinCommit(`sha256:${'5'.repeat(64)}`)).rejects.toThrow(/world-writable/)
+    chmodSync(dir, 0o777)
+    await expect(signer.joinCommit(`sha256:${'5'.repeat(64)}`)).rejects.toThrow(/group or others/)
+    chmodSync(dir, 0o770)
+    await expect(signer.joinCommit(`sha256:${'5'.repeat(64)}`)).rejects.toThrow(/group or others/)
+  })
+
+  it('refuses a symbolic link to the socket and a missing socket', async () => {
+    const link = join(dir, 'link.sock')
+    symlinkSync(socketPath, link)
+    const viaLink = createPersonSigner({ socketPath: link, personKey: personX })
+    await expect(viaLink.joinCommit(`sha256:${'5'.repeat(64)}`)).rejects.toThrow(/symbolic link/)
+    const missing = createPersonSigner({ socketPath: join(dir, 'none.sock'), personKey: personX })
+    await expect(missing.joinCommit(`sha256:${'5'.repeat(64)}`)).rejects.toThrow(
+      /^atrib: person signer socket: /,
+    )
+  })
+
+  it('refuses a timeout setting that is not a positive number', () => {
+    expect(() =>
+      personSignerFromEnv({
+        ATRIB_PERSON_SIGNER_SOCK: socketPath,
+        ATRIB_PERSON_SIGNER_PUBKEY: personX,
+        ATRIB_PERSON_SIGNER_TIMEOUT_MS: 'soon',
+      }),
+    ).toThrow(/positive number/)
+  })
+
+  it('rejects a response that is not v1, too large, or missing', async () => {
+    const signer = createPersonSigner({ socketPath, personKey: personX })
+    const commit = () => signer.joinCommit(`sha256:${'7'.repeat(64)}`)
+    holder.raw = `${JSON.stringify({ v: 2, ok: true, holder_nonce: base64urlEncode(new Uint8Array(32)) })}\n`
+    await expect(commit()).rejects.toThrow(/not a v1 object/)
+    holder.raw = `{"v":1,"ok":true,"pad":"${'a'.repeat(70 * 1024)}"}\n`
+    await expect(commit()).rejects.toThrow(/too large/)
+    holder.raw = ''
+    await expect(commit()).rejects.toThrow(/without answering/)
   })
 
   it('times out when the holder does not answer', async () => {

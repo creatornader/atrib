@@ -10632,17 +10632,25 @@ framing ([§1.13.11](atrib-spec.md#11311-person-key-signer-interface)).
    person key's entry.
 3. The holder signs nothing else: no person statement or rotation, which needs
    the recovery key; no approval-key statement, since no one can judge at a
-   prompt whether an agent made the key; no record and no other bytes. It
-   answers only while the person has that join or revocation open in it, shows
-   the machine's name, and requires the code the joining machine shows, which
-   catches a planted socket that swaps the machine key. It may skip the code
-   for its own machine.
+   prompt whether an agent made the key; no freeze or unfreeze, which the
+   person starts in the holder's own flow or with an approval key; no record
+   and no other bytes. Its own machine's statement is signed in its own flow.
+   It answers only while the person has that join or revocation open in it,
+   once per open join or revocation. A join binds to the first commitment, and
+   the holder shows the machine's name and requires the code the joining
+   machine shows, which catches a planted socket that swaps the machine key or
+   widens the request. A revocation must be the one the person opened, with a
+   counter one above the highest the holder knows for the key, so a requester
+   cannot change its reason or spend the key's counters.
 4. The client checks every answer against the pinned key: one entry, the
    exact JCS protected header for that key and type, a signature that
-   verifies, the requested type and `person_key`, and for a join the
+   verifies, a JCS payload, the requested type and `person_key`, and for a
+   join JWK-form keys, well-formed claims and the
    [§1.13.6](atrib-spec.md#1136-join-code) step 5 match. Since the holder runs
-   as the person, the client accepts a socket the calling user owns, and
-   refuses one in a directory any user can write.
+   as the person, the client accepts a socket the calling user owns. It
+   refuses a symbolic link, a socket another account owns, and one in a
+   directory a group or other users can write. The caller chooses the pinned
+   key from the chain at the anchor it pins; the client cannot check that.
 5. `@atrib/verify` ships the client as `createPersonSigner` and
    `personSignerFromEnv`, with no new dependency.
 
@@ -10654,6 +10662,9 @@ framing ([§1.13.11](atrib-spec.md#11311-person-key-signer-interface)).
 - _Have the holder sign arbitrary statement payloads._ Rejected. An agent could
   then ask for a person statement, a rotation or an approval-key statement for
   a key it made, and a press is no check on any of them.
+- _Let the holder skip the code for its own machine._ Rejected. A local
+  process can reach that machine's key, so a request naming it could widen the
+  machine's scope or window without the person seeing the change.
 - _Send the whole join in one request with the typed code._ Rejected. The
   holder's nonce must reach the joining machine before it reveals, so the
   commit and the reveal are two requests.
@@ -10661,7 +10672,9 @@ framing ([§1.13.11](atrib-spec.md#11311-person-key-signer-interface)).
 **Consequences.**
 
 - Statements, the walks and the corpus do not change; the interface adds no
-  signed field.
+  signed field. No holder exists in this repository, so the holder's rules
+  have no reference implementation or test yet; the client's checks are
+  tested against a test holder.
 - A tool that relays joins names a socket and a pinned key, never an app. A
   user with no holder signs from a person key file in its own process, which
   is no gate against local agents.
@@ -10674,7 +10687,9 @@ framing ([§1.13.11](atrib-spec.md#11311-person-key-signer-interface)).
 - [§1.13.6](atrib-spec.md#1136-join-code),
   [§1.13.11](atrib-spec.md#11311-person-key-signer-interface).
 - [D190](#d190-a-local-signer-socket-is-a-final-key-source),
-  [D193](#d193-person-and-machine-statements-name-the-key-behind-a-delegation-principal).
+  [D193](#d193-person-and-machine-statements-name-the-key-behind-a-delegation-principal),
+  [D195](#d195-approval-keys-and-freeze-statements), which left this
+  interface to a later revision.
 
 ---
 
