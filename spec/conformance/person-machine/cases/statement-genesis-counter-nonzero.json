@@ -1,0 +1,23 @@
+{
+  "name": "statement-genesis-counter-nonzero",
+  "spec_section": "1.13.1",
+  "family": "statement",
+  "description": "A genesis (no prev) MUST have counter 0.",
+  "input": {
+    "statement": {
+      "counter": 2,
+      "person_key": "0EqyMnQrtKs6E2i9RhXk5tAiSrcaAWuvhSCjMsl3hzc",
+      "recovery_key": "IEBA42TBDyvsnB_lAKHNTCR8idZQoB7X6CyrqGeHfCE",
+      "statement_type": "atrib/person-statement/v1",
+      "recovery_signature": "2Zo_CwPKHlkbpoPqkG3uMc0i4hXzC_JmjhljHDXp-KT-v0ZFFQiShkSQfeTLZZueyZwFqYt5dCE6jHbf4KxAAg",
+      "signature": "VU6ShvserJHnr7MvwrVgJu_5vMEPeSwwsblNKRQqTIdGshV71KFUG3b9ImedxkgA_WcECUVfVUwi7q2BWtBNAg"
+    }
+  },
+  "expected": {
+    "signing_input_utf8": "{\"counter\":2,\"person_key\":\"0EqyMnQrtKs6E2i9RhXk5tAiSrcaAWuvhSCjMsl3hzc\",\"recovery_key\":\"IEBA42TBDyvsnB_lAKHNTCR8idZQoB7X6CyrqGeHfCE\",\"statement_type\":\"atrib/person-statement/v1\"}",
+    "statement_hash": "sha256:5b364bf0ba7b28a6d352507fcfd32b0d08acc1362d2dda5a67eee7ed2b9fb49c",
+    "errors": [
+      "counter_invalid"
+    ]
+  }
+}

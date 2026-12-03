@@ -1,0 +1,26 @@
+{
+  "name": "statement-unknown-field",
+  "spec_section": "1.13.1",
+  "family": "statement",
+  "description": "A field the type does not define makes the statement invalid, even when both signatures cover it.",
+  "input": {
+    "statement": {
+      "counter": 1,
+      "machine_key": "Zs1gi5KLiOUODv6qM_rxxDzv4HKUsLh-n-CrpqPPdjM",
+      "machine_name": "studio",
+      "nickname": "x",
+      "not_after": 1767312000000,
+      "person_key": "0EqyMnQrtKs6E2i9RhXk5tAiSrcaAWuvhSCjMsl3hzc",
+      "statement_type": "atrib/machine-statement/v1",
+      "machine_signature": "W0kPS9kI-c6_X-4Ta_nAYTACKI8Eq1HjAWKU9QxdD2yBlLPjQ_6dZHnif6FIgDRh_qetSXTaAZvbFk0uFipTAQ",
+      "signature": "cXb4A1mDcibCZJsW7A-Z_ZFQyMGG9heFfcbTF5-ZXsa28Bc5WHlp9I6vv1evTvf6jjTI4g8dyOEJsIQUT4KTDA"
+    }
+  },
+  "expected": {
+    "signing_input_utf8": "{\"counter\":1,\"machine_key\":\"Zs1gi5KLiOUODv6qM_rxxDzv4HKUsLh-n-CrpqPPdjM\",\"machine_name\":\"studio\",\"nickname\":\"x\",\"not_after\":1767312000000,\"person_key\":\"0EqyMnQrtKs6E2i9RhXk5tAiSrcaAWuvhSCjMsl3hzc\",\"statement_type\":\"atrib/machine-statement/v1\"}",
+    "statement_hash": "sha256:c25c93b5f129624d2b843a8022f24c5b3f243ba2a15d50ab6405980ad125d6ff",
+    "errors": [
+      "unknown_field"
+    ]
+  }
+}
