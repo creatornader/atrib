@@ -15,6 +15,8 @@ import {
   findSection,
   findBlocks,
   readAcks,
+  parseNumstat,
+  untrackedLines,
   run,
   drift,
 } from './docs-map.mjs'
@@ -711,5 +713,204 @@ test('upstreams: --drift lists the sections a pin move would flag', () => {
   } finally {
     r.cleanup()
     up.cleanup()
+  }
+})
+
+test('PR mode: a thin edit warns, never fails, and takes the same ack', () => {
+  const code = (n, tag) => Array.from({ length: n }, (_, i) => `${tag} ${i}`).join('\n') + '\n'
+  const r = repo({
+    'README.md': README,
+    'src/cli.js': code(10, 'a'),
+    'src/config.js': '1',
+    'docs/docs-map.json': baseMap(),
+  })
+  const opts = { map: 'docs/docs-map.json', base: 'main' }
+  try {
+    r.branch('feature')
+    // 250 lines changed in the code, one line edited in its section.
+    r.commit('rewrite cli', {
+      'src/cli.js': code(250, 'b'),
+      'README.md': README.replace('Run it.', 'Run it now.'),
+    })
+    let res = run(r.root, opts)
+    assert.deepEqual(res.flags, [])
+    assert.deepEqual(
+      res.thin.map((t) => [t.key, t.docLines, t.codeLines, t.changed, t.ack]),
+      [['README.md#commands', 2, 260, ['src/cli.js'], null]],
+    )
+    const cli = spawnSync('node', [SCRIPT, '--base', 'main'], { cwd: r.root, encoding: 'utf8' })
+    assert.equal(cli.status, 0)
+    assert.match(
+      cli.stdout,
+      /thin edit: README\.md § Commands \(2 lines edited, 260 changed in its code/,
+    )
+    assert.match(cli.stdout, /docs-map: ok \(no flags; 1 thin edit: 0 acknowledged\)/)
+
+    // Enough of the section edited: no warning.
+    r.put({ 'README.md': README.replace('Run it.', code(14, 'Run it')) })
+    assert.deepEqual(run(r.root, opts).thin, [])
+    r.put({ 'README.md': README.replace('Run it.', 'Run it now.') })
+
+    // Below the line floor: no warning, whatever the ratio.
+    r.put({ 'docs/docs-map.json': baseMap({ thin: { lines: 300 } }) })
+    assert.deepEqual(run(r.root, opts).thin, [])
+    r.put({ 'docs/docs-map.json': baseMap({ thin: false }) })
+    assert.deepEqual(run(r.root, opts).thin, [])
+    r.put({ 'docs/docs-map.json': baseMap({ thin: { lines: 0 } }) })
+    assert.match(run(r.root, opts).errors[0], /thin must be false or/)
+    r.put({ 'docs/docs-map.json': baseMap() })
+
+    // The flag's ack line clears it and counts as used.
+    r.commit('ack\n\ndocs-map: README.md#commands: rewrite keeps the same commands')
+    res = run(r.root, opts)
+    assert.equal(res.thin[0].ack, 'rewrite keeps the same commands')
+    assert.deepEqual(res.warnings, [])
+  } finally {
+    r.cleanup()
+  }
+})
+
+test('numstat: added plus deleted, binary counts none, paths keep tabs, renames', () => {
+  const m = parseNumstat(
+    '3\t2\ta.js\0-\t-\timg.png\0' + '1\t0\tdir/a\tb.md\0' + '0\t1\t\0old.js\0new.js\0',
+    'up:',
+  )
+  assert.deepEqual(
+    [...m],
+    [
+      ['up:a.js', 5],
+      ['up:img.png', 0],
+      ['up:dir/a\tb.md', 1],
+      ['up:old.js', 1],
+      ['up:new.js', 1],
+    ],
+  )
+})
+
+test('untracked line counts: newlines, an unterminated last line, binary and non-files', () => {
+  const root = mkdtempSync(join(tmpdir(), 'docs-map-u-'))
+  try {
+    writeFileSync(join(root, 'a'), 'x\ny\n')
+    writeFileSync(join(root, 'b'), 'x\ny')
+    writeFileSync(join(root, 'c'), '')
+    writeFileSync(join(root, 'd'), Buffer.from([1, 0, 10, 10]))
+    mkdirSync(join(root, 'e'))
+    assert.deepEqual(
+      ['a', 'b', 'c', 'd', 'e', 'missing'].map((f) => untrackedLines(root, f)),
+      [2, 2, 0, 0, 0, 0],
+    )
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('thin edits: deleted doc lines count, renames count their changes, untracked files count lines', () => {
+  const code = (n, tag) => Array.from({ length: n }, (_, i) => `${tag} ${i}`).join('\n') + '\n'
+  const long = README.replace('Run it.', code(40, 'Run it'))
+  const map = {
+    version: 1,
+    entries: [{ doc: 'README.md', section: 'Commands', covers: ['src/cli*.js'] }],
+  }
+  const r = repo({ 'README.md': long, 'src/cli.js': code(300, 'a'), 'docs/docs-map.json': map })
+  const opts = { map: 'docs/docs-map.json', base: 'main' }
+  try {
+    r.branch('feature')
+    // Cutting 39 doc lines for a 290-line removal is a full edit, not a thin one.
+    r.put({
+      'src/cli.js': code(10, 'a'),
+      'README.md': README.replace('Run it.', code(1, 'Run it')),
+    })
+    assert.deepEqual(run(r.root, opts).thin, [])
+
+    // A moved file counts only its changed lines.
+    r.git('reset', '-q', '--hard', 'main')
+    r.git('mv', 'src/cli.js', 'src/cli2.js')
+    r.put({ 'README.md': long.replace('Run it 0', 'Run it zero') })
+    assert.deepEqual(run(r.root, opts).thin, [])
+
+    // An untracked file counts its lines once, as git would.
+    r.git('reset', '-q', '--hard', 'main')
+    r.put({ 'README.md': long.replace('Run it 0', 'Run it zero') })
+    writeFileSync(join(r.root, 'src/cli-new.js'), code(199, 'n'))
+    assert.deepEqual(run(r.root, opts).thin, [])
+    writeFileSync(join(r.root, 'src/cli-new.js'), code(300, 'n'))
+    assert.deepEqual(
+      run(r.root, opts).thin.map((t) => [t.docLines, t.codeLines, t.changed]),
+      [[2, 300, ['src/cli-new.js']]],
+    )
+  } finally {
+    r.cleanup()
+  }
+})
+
+test('thin edits: an upstream pin move counts the upstream lines', () => {
+  const code = (n, tag) => Array.from({ length: n }, (_, i) => `${tag} ${i}`).join('\n') + '\n'
+  const up = repo({ 'src/verbs.ts': code(5, 'a') })
+  const r = repo({
+    '.gitignore': '.upstream/\n',
+    'README.md': '# site\n\nVerbs: a.\n',
+    'upstream/up.ref': `${up.git('rev-parse', 'HEAD').trim()}\n`,
+    'docs/docs-map.json': {
+      version: 1,
+      upstreams: { up: { ref: 'upstream/up.ref', path: '.upstream/up' } },
+      entries: [{ doc: 'README.md', covers: ['up:src/verbs.ts'] }],
+    },
+  })
+  try {
+    execFileSync('git', ['clone', '-q', up.root, join(r.root, '.upstream/up')])
+    up.commit('rewrite verbs', { 'src/verbs.ts': code(250, 'b') })
+    execFileSync('git', ['-C', join(r.root, '.upstream/up'), 'pull', '-q'])
+    r.branch('bump')
+    r.commit('bump', {
+      'upstream/up.ref': `${up.git('rev-parse', 'HEAD').trim()}\n`,
+      'README.md': '# site\n\nVerbs: b.\n',
+    })
+    assert.deepEqual(
+      run(r.root, { map: 'docs/docs-map.json', base: 'main' }).thin.map((t) => [
+        t.key,
+        t.docLines,
+        t.codeLines,
+        t.changed,
+      ]),
+      [['README.md', 2, 255, ['up:src/verbs.ts']]],
+    )
+  } finally {
+    r.cleanup()
+    up.cleanup()
+  }
+})
+
+test('thin edits: a renamed and edited file counts once; a pure deletion counts its lines', () => {
+  const code = (n, tag) => Array.from({ length: n }, (_, i) => `${tag} ${i}`).join('\n') + '\n'
+  const long = README.replace('Run it.', code(10, 'Run it'))
+  const r = repo({
+    'README.md': long,
+    'src/a.js': code(400, 'a'),
+    'docs/docs-map.json': {
+      version: 1,
+      entries: [{ doc: 'README.md', section: 'Commands', covers: ['src/**'] }],
+    },
+  })
+  const opts = { map: 'docs/docs-map.json', base: 'main' }
+  try {
+    r.branch('feature')
+    // 120 changed lines in a moved file, counted once: under the floor.
+    r.git('mv', 'src/a.js', 'src/b.js')
+    const moved = code(400, 'a').split('\n')
+    for (let i = 0; i < 60; i++) moved[i] = `b ${i}`
+    r.put({ 'src/b.js': moved.join('\n'), 'README.md': long.replace('Run it 0', 'Run it zero') })
+    assert.deepEqual(run(r.root, opts).thin, [])
+
+    // Deleting three doc lines counts three, not four.
+    r.put({
+      'src/b.js': code(400, 'c'),
+      'README.md': long.replace('Run it 3\nRun it 4\nRun it 5\n', ''),
+    })
+    assert.deepEqual(
+      run(r.root, opts).thin.map((t) => [t.docLines, t.codeLines]),
+      [[3, 800]],
+    )
+  } finally {
+    r.cleanup()
   }
 })
