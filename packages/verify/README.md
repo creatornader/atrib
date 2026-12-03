@@ -716,7 +716,23 @@ For each chain it returns the current person key, its head, whether the chain is
 
 ES256 entries and assertions are checked with WebCrypto (`globalThis.crypto.subtle`); `statementErrors` and both walks throw when it is unavailable, rather than report a signature failure. A passkey signs `statementChallenge(statement)`, the base64url of `SHA-256(STATEMENT_CHALLENGE_TAG || 0x00 || payload bytes)`, as its WebAuthn challenge. The verifier checks the RP ID hash, user presence and user verification, the client data type, challenge, origin and frame flags, that the client data names no member twice, and the strict DER signature; it does not check the signature counter or backup flags. `signStatement` signs Ed25519 roles only; an approval key's entry or assertion is made on its device.
 
-The join code ([§1.13.6](https://github.com/creatornader/atrib/blob/main/atrib-spec.md#1136-join-code)) uses `joinCommitment`, `joinCode`, `normalizeJoinCode` and `machineStatementMatchesJoin`. The `spec/conformance/person-machine/` corpus exercises `statementHash`, `statementErrors`, the walk (and through it `statementView` and `scopeWithin`) and the first three join helpers. `test/person-machine-jose.test.ts` checks every corpus statement `statementErrors` accepts, of all eight types, and one `signStatement` output with the `jose` library, and checks that `statementErrors` accepts a statement `jose` signs. No test covers `machineStatementMatchesJoin`.
+The join code ([§1.13.6](https://github.com/creatornader/atrib/blob/main/atrib-spec.md#1136-join-code)) uses `joinCommitment`, `joinCode`, `normalizeJoinCode` and `machineStatementMatchesJoin`. The `spec/conformance/person-machine/` corpus exercises `statementHash`, `statementErrors`, the walk (and through it `statementView` and `scopeWithin`) and the first three join helpers. `test/person-machine-jose.test.ts` checks every corpus statement `statementErrors` accepts, of all eight types, and one `signStatement` output with the `jose` library, and checks that `statementErrors` accepts a statement `jose` signs. `test/person-signer.test.ts` covers `machineStatementMatchesJoin` through the signer client below.
+
+### `createPersonSigner(options)` and `personSignerFromEnv(env)`
+
+The client side of the [§1.13.11 person-key signer interface](https://github.com/creatornader/atrib/blob/main/atrib-spec.md#11311-person-key-signer-interface) ([D196](https://github.com/creatornader/atrib/blob/main/DECISIONS.md#d196-a-person-key-holder-answers-on-its-own-socket)). A tool that relays a machine's join, or asks for a revocation, reaches a holder of the person key over a Unix socket instead of reading the key. The holder, typically an app that asks the person for a press, signs only machine statements at the end of a join and machine or approval-key revocations without `signer_key`.
+
+```ts
+const signer = personSignerFromEnv() // ATRIB_PERSON_SIGNER_SOCK, ATRIB_PERSON_SIGNER_PUBKEY
+if (signer) {
+  const holderNonce = await signer.joinCommit(commitment) // send to the joining machine
+  // ...the joining machine reveals; the person types the code it shows into the holder
+  const statement = await signer.joinReveal(commitment, joinRequest, machineNonce)
+  // send statement to the joining machine, which adds its own entry
+}
+```
+
+Every answer is checked against the pinned person key: one signature entry with the exact protected header for that key and type, a signature that verifies, the requested type and `person_key`, and for a join `machineStatementMatchesJoin`; a revocation must be valid on its own. `personSignerFromEnv` returns `null` when `ATRIB_PERSON_SIGNER_SOCK` is unset and throws when the pinned key is missing. A request is bounded by `ATRIB_PERSON_SIGNER_TIMEOUT_MS`, 120000 by default, since an answer waits on the person. The client accepts a socket the calling user owns and refuses one in a world-writable directory. The holder itself is host software and not part of this package.
 
 ### `calculate(options): Promise<RecommendationDocument>`
 

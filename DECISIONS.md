@@ -10601,6 +10601,83 @@ bytes)`, so the bytes a passkey signs for a statement can never be the
 
 ---
 
+## D196: A person-key holder answers on its own socket
+
+**Date:** 2026-12-03
+
+**Status:** Accepted
+
+**Extends:** [D190](#d190-a-local-signer-socket-is-a-final-key-source) and
+[D195](#d195-approval-keys-and-freeze-statements).
+
+**Context.** A tool that joins a machine to a person, such as a relay passing
+a new machine's join along, needs a person-key signature without naming the
+app that holds the key or reading the key itself. The
+[D190](#d190-a-local-signer-socket-is-a-final-key-source) signer socket
+expects a holder running as a separate account and signs records. A person-key
+holder is typically an app that runs as the person and asks them for a press,
+and it signs statements, not records.
+
+**Decision.** A new operation set on its own settings, reusing only [D190](#d190-a-local-signer-socket-is-a-final-key-source)'s
+framing ([§1.13.11](atrib-spec.md#11311-person-key-signer-interface)).
+
+1. `ATRIB_PERSON_SIGNER_SOCK` names the socket and `ATRIB_PERSON_SIGNER_PUBKEY`
+   the pinned person key, without which a client does not ask.
+   `ATRIB_SIGNER_SOCK` stays the record signer, and its ownership rule stays
+   as it is.
+2. Three operations: `join-commit` and `join-reveal` carry the
+   [§1.13.6](atrib-spec.md#1136-join-code) join between the joining machine
+   and the holder, and `sign-statement` asks for a machine revocation or an
+   approval-key revocation without `signer_key`. Each answer carries only the
+   person key's entry.
+3. The holder signs nothing else: no person statement or rotation, which needs
+   the recovery key; no approval-key statement, since no one can judge at a
+   prompt whether an agent made the key; no record and no other bytes. It
+   answers only while the person has that join or revocation open in it, shows
+   the machine's name, and requires the code the joining machine shows, which
+   catches a planted socket that swaps the machine key. It may skip the code
+   for its own machine.
+4. The client checks every answer against the pinned key: one entry, the
+   exact JCS protected header for that key and type, a signature that
+   verifies, the requested type and `person_key`, and for a join the
+   [§1.13.6](atrib-spec.md#1136-join-code) step 5 match. Since the holder runs
+   as the person, the client accepts a socket the calling user owns, and
+   refuses one in a directory any user can write.
+5. `@atrib/verify` ships the client as `createPersonSigner` and
+   `personSignerFromEnv`, with no new dependency.
+
+**Alternatives considered.**
+
+- _Grow [D190](#d190-a-local-signer-socket-is-a-final-key-source) with a case for a signed app that asks for a press itself._
+  Rejected. It would weaken the record signer's ownership rule for every
+  record a producer signs, to serve a few statements a person presses for.
+- _Have the holder sign arbitrary statement payloads._ Rejected. An agent could
+  then ask for a person statement, a rotation or an approval-key statement for
+  a key it made, and a press is no check on any of them.
+- _Send the whole join in one request with the typed code._ Rejected. The
+  holder's nonce must reach the joining machine before it reveals, so the
+  commit and the reveal are two requests.
+
+**Consequences.**
+
+- Statements, the walks and the corpus do not change; the interface adds no
+  signed field.
+- A tool that relays joins names a socket and a pinned key, never an app. A
+  user with no holder signs from a person key file in its own process, which
+  is no gate against local agents.
+- The holder's press, its display and how a tool finds the anchor it pins are
+  host policy. A phone passkey signing a join would need a format of its own
+  and is later work.
+
+**Cross-references.**
+
+- [§1.13.6](atrib-spec.md#1136-join-code),
+  [§1.13.11](atrib-spec.md#11311-person-key-signer-interface).
+- [D190](#d190-a-local-signer-socket-is-a-final-key-source),
+  [D193](#d193-person-and-machine-statements-name-the-key-behind-a-delegation-principal).
+
+---
+
 # Pending decisions
 
 These will get full ADRs when we act on them. Recorded here so they remain findable and don't silently drop. Per the global Deferred Decision Logging convention, this section uses the forward-looking pattern (forward-looking decisions that will become numbered ADRs when codified).
