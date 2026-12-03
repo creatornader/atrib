@@ -242,6 +242,10 @@
       "name": "walk-person-link-broken-copy-does-not-hide"
     },
     {
+      "file": "cases/walk-jwk-extra-member-names-nothing.json",
+      "name": "walk-jwk-extra-member-names-nothing"
+    },
+    {
       "file": "cases/walk-bare-key-not-statement.json",
       "name": "walk-bare-key-not-statement"
     },

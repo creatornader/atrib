@@ -1104,6 +1104,21 @@ async function main(): Promise<void> {
       happy(M, { anchor: G, head: link, recovery: K.recovery2 }),
     )
     walkCase(
+      'walk-jwk-extra-member-names-nothing',
+      'The only object with the machine key as machine_key carries it as a JWK with a private d member. That is not a key of §1.13.1 form, so it names nothing and the person block is null.',
+      {
+        record: machineRecord,
+        statements: [
+          G,
+          await jws({ ...claimsOf(M), machine_key: { ...jwk(K.machine), d: 'AAAA' } }, [
+            SEEDS.person,
+            SEEDS.machine,
+          ]),
+        ],
+      },
+      null,
+    )
+    walkCase(
       'walk-bare-key-not-statement',
       'An object whose machine_key claim is the machine key as a bare string, not a JWK, does not name the machine key: the person block is null.',
       {

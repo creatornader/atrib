@@ -665,7 +665,7 @@ const person = await evaluatePerson(record, genesis, certificates, statements, {
 })
 ```
 
-The result is `null` when the certificate walk is ambiguous, when the record has no string `creator_key`, or when no object in `statements` has claims whose `machine_key` JWK has the principal as its `x`. Otherwise it carries:
+The result is `null` when the certificate walk is ambiguous, when the record has no string `creator_key`, or when no object in `statements` has claims whose `machine_key` is a JWK with exactly `crv`, `kty` and `x`, and the principal as its `x`. Otherwise it carries:
 
 - the machine's name and statement hash, window, scope and revocation state;
 - the person key, its anchor and whether that anchor is trusted;
@@ -676,7 +676,7 @@ The result is `null` when the certificate walk is ambiguous, when the record has
 
 It is offline and deterministic, and never throws on malformed input. Call it directly: `verifyRecord()` does not produce a `person` block. It never changes record validity. `resolveDelegationRevocations` checks each `key_revocation` record and applies [§1.9.2](https://github.com/creatornader/atrib/blob/main/atrib-spec.md#192-signing-rules) rule 4 against the `statements` it is given, as does `evaluateRevokerAuthorization`. It does not handle rule 2 (emergency key) records, so a caller that accepts those adds them to `revocations` itself. `verifyRecord()`'s `delegationRevocations` path takes no statements, so it rejects every rule 4 record.
 
-Statements are JWS objects in the General JWS JSON Serialization, with Ed25519 JWK keys and one signature entry per signer ([§1.13.1](https://github.com/creatornader/atrib/blob/main/atrib-spec.md#1131-common-rules), [D194](https://github.com/creatornader/atrib/blob/main/DECISIONS.md#d194-identity-statements-are-jws-objects-with-jwk-keys)), so any JOSE library can check their signatures. The walk reads and reports keys by the JWK's `x`, the same string records carry.
+Statements are JWS objects in the General JWS JSON Serialization, with Ed25519 JWK keys and one signature entry per signer ([§1.13.1](https://github.com/creatornader/atrib/blob/main/atrib-spec.md#1131-common-rules), [D194](https://github.com/creatornader/atrib/blob/main/DECISIONS.md#d194-identity-statements-are-jws-objects-with-jwk-keys)), so any JOSE library can check their signatures. A JOSE library can also sign one if each protected header comes out as the JCS form of `alg`, `kid` and `typ`: with `jose`, pass those members in that order. The walk reads and reports keys by the JWK's `x`, the same string records carry.
 
 ```ts
 const statement = await signStatement(

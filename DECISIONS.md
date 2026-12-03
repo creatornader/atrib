@@ -10406,9 +10406,10 @@ statement is a JWS in the General JWS JSON Serialization.
    check passes if any kept copy passes it, so a broken copy never hides a
    valid one. A statement with no valid copy reports the union of its copies'
    codes, so the result does not depend on their order.
-7. The profile is stricter than RFC 7515 where RFC 7515 leaves a choice: members
-   it says to ignore are malformed, and `typ` is compared as an exact string.
-   Every verifier then reaches the same verdict on the same bytes.
+7. The profile is stricter than RFC 7515 in two places: members RFC 7515 says
+   to ignore are malformed, and `typ` is an exact string rather than a
+   case-insensitive media type. Every verifier then reaches the same verdict on
+   the same bytes.
 
 The walk, the chain rules, the revocation table and the join code's steps keep
 their meaning. The join request carries its keys as JWKs and its window as `nbf`
