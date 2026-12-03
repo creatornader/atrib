@@ -83,6 +83,7 @@ atrib/
     check-release-publish-readiness.mjs # Release preflight. Verifies every Changesets-publishable workspace package already exists on npm, while first-publish-pending packages stay in `.changeset/config.json` ignore.
     check-mcp-v2-owned-surfaces.mjs # MCP v2 source and publish-archive inventory gate. Uses pnpm pack so workspace dependencies match the publish-ready manifest.
     check-mcp-v2-packed-runtime.mjs # Fresh-installs every published MCP v2 surface and its atrib dependency closure from local pnpm archives. Checks stdio and daemon HTTP negotiation, tool execution, invalid-input rejection, recovery, signed mirrors, and wrapper configuration with the installed client and isolated local endpoints.
+    docs-map.mjs                 # Docs map check, shared byte for byte with atrib's other repos. Reads docs/docs-map.json (which doc sections describe which code), fails on a stale map, and on a pull request flags sections whose code changed while they did not. See "Docs map" below.
   metrics/                     # Dated JSON snapshots from `pnpm --filter @atrib/log-node metrics` and `pnpm metrics:npm-downloads` (npm + PyPI download counts per package, current/deprecated tagged)
   packages/
     mcp/                       # @atrib/mcp: MCP server middleware (public)
@@ -122,6 +123,8 @@ atrib/
           paid-x402-action-gate/ # Local Cloudflare x402 paid-agent proof with Action Gate policy and hash-only lifecycle facts.
           x402-path-b-reference/ # Local x402 v2 Path B reference: 402 challenge, paid retry context propagation, PAYMENT-RESPONSE detection, agent-side transaction emission, and counterparty attestation.
           oauth-evidence-infra/ # Cloudflare Worker + Durable Object reference for DPoP replay cache and OAuth introspection evidence.
+        acp-checkout-reference/ # Local ACP 2026-04-17 REST checkout: X-atrib-Context on every request, record signed at the synchronous completion, ACP-versus-UCP detection, ACP idempotency rules, and merchant counter-signature checked with a trust set.
+        ucp-checkout-reference/ # Local UCP v2026-08-25 REST checkout: X-atrib-Context on every request, no record until completed, UCP-versus-ACP detection, agent-side transaction emission, and business counter-signature checked with a trust set.
         mcp-interceptor-audit/ # Experimental MCP interceptor proof: exact request/response pairing, hash-only receipt, private sidecar.
         vercel-ai-sdk/         # createMCPClient + AI Gateway example
         langchain-js/          # MultiServerMCPClient + loadMcpTools example
@@ -155,7 +158,7 @@ atrib/
         graphiti/              # Graphiti MCP-shaped add/search/get episodes boundary proof through @atrib/mcp-wrap, plus optional real Graphiti core + Ollama proof.
         signer-proxy/          # D102 sandboxed-execution signer proxy example. Sandbox requests signatures, host signer keeps the key outside the sandbox.
   python/                       # atrib Python SDK (PyPI distribution `atrib`, published). First non-TypeScript implementation of §1/§5: JCS via rfc8785, Ed25519 via cryptography, bit-for-bit resolve_chain_root port, §5.9 mirror conventions, §2.6.1 client-side validation, AtribClient attest/recall verbs under the §5.8 degradation contract. Byte-identity with the TS implementation is enforced by the shared conformance corpora and python/tests/cross_impl/ (D136). Not a pnpm workspace member; publishing follows docs/publishing-new-pypi-package.md.
-  proof-packets/                # External-facing proof artifacts and draft-only contact copy generated from integration examples. Browserbase Stagehand, Firecrawl web ingestion, Cloudflare x402 paid agent, Cloudflare x402 Path B reference, OpenETR transfer, and x401 open credential proofs keep public evidence narrow and private upstream payloads hash-only.
+  proof-packets/                # External-facing proof artifacts and draft-only contact copy generated from integration examples. Browserbase Stagehand, Firecrawl web ingestion, Cloudflare x402 paid agent, Cloudflare x402 Path B reference, OpenETR transfer, x401 open credential, and UCP and ACP checkout reference proofs keep public evidence narrow and private upstream payloads hash-only.
   policies/                     # Attribution policy templates and guide (6 templates + README)
   skills/
     atrib/SKILL.md             # The atrib practice doc, agent-facing guidance for using atrib from the inside out (memory, reasoning, and continuity across sessions). Source of truth; symlinked into ~/.agents/skills/atrib/SKILL.md and ~/.claude/skills/atrib/SKILL.md so supported local agent hosts discover the same copy.
@@ -238,7 +241,19 @@ records its core field, compatibility and degradation decisions.
 ## Sync triggers
 
 The full event-to-doc mapping lives at [`DOC-SYNC-TRIGGERS.md`](DOC-SYNC-TRIGGERS.md) (73 rows; the `doc-sync-triggers-row-count` check keeps this claim honest). It was extracted from this file so the hub doc stays under the 40k-char SessionStart performance threshold. Both files are authoritative; this section is the quick reference, the linked file is the canonical source.
-A subset of triggers is mechanically enforced by `scripts/check-doc-sync.mjs` (run via `pnpm doc-sync` and integrated into CI). It detects number-word drift between canonical sources and target documents (edge type count, node type count, dashboard view count, public package count, workspace package list completeness, payment detection-case count, evidence profile count, DOC-SYNC-TRIGGERS row count). When adding a new "<word> <thing>" claim that should remain synchronized with an enumeration, extend the script with a new check to avoid reliance on manual review.
+A subset of triggers is mechanically enforced by `scripts/check-doc-sync.mjs` (run via `pnpm doc-sync` and integrated into CI). It detects number-word drift between canonical sources and target documents (edge type count, node type count, dashboard view count, public package count, workspace package list completeness, payment detection-case count, evidence profile count, DOC-SYNC-TRIGGERS row count) and checks that the framework adapter tables and the CLI's README sections name what the code exports. When adding a new "<word> <thing>" claim that should remain synchronized with an enumeration, extend the script with a new check to avoid reliance on manual review.
+
+### Docs map
+
+[`docs/docs-map.json`](docs/docs-map.json) binds each doc, or a section of one, to the code it describes. [`scripts/docs-map.mjs`](scripts/docs-map.mjs) checks it, in `pnpm doc-sync` and as a pull-request step in CI. It fails when a mapped doc, heading or path is gone or a doc is in no entry. On a pull request it also flags each section whose code the branch changed while the section stayed untouched.
+
+Before asking for review, run `node scripts/docs-map.mjs --base origin/main`. For each flag, edit the section in the same PR, or put a line in a commit message or the PR description that says why it needs no edit (a bot PR, such as a Dependabot bump, can only use the description):
+
+```
+docs-map: packages/mcp/README.md: internal refactor, public API unchanged
+```
+
+A section is named by its heading's anchor (`README.md#packages`). Flags on `fail` entries fail CI until edited or acknowledged; `warn` entries only report. Add a new doc to the map in the PR that adds it. DOC-SYNC-TRIGGERS rows that name code paths belong in the map; event rows stay prose.
 
 ### Quick reference (most-frequent triggers)
 

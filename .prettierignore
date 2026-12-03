@@ -3,3 +3,5 @@ node_modules/
 coverage/
 pnpm-lock.yaml
 *.html
+proof-packets/ucp-checkout-reference/verifier-output.json
+proof-packets/acp-checkout-reference/verifier-output.json
