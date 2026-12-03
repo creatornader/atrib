@@ -10584,8 +10584,9 @@ bytes)`, so the bytes a passkey signs for a statement can never be the
   makes a new key, as a machine joins again with a new machine key.
 - Rotating a stolen person key does not stop a holder of the retired key and
   the recovery key in force with it from forking the chain at a link before
-  the rotation ([D193](#d193-person-and-machine-statements-name-the-key-behind-a-delegation-principal)). With pinned anchors the walk fails closed, as forked
-  and frozen; without them the successor's statements read as unchained. The
+  the rotation ([D193](#d193-person-and-machine-statements-name-the-key-behind-a-delegation-principal)). With pinned anchors the walks fail closed: the approval
+  walk reads the chain as forked and frozen, and the person walk reports the
+  statement as ambiguous or reports none; without them the successor's statements read as unchained. The
   person recovers with a new genesis.
 - The formats of the application decisions an approval key signs, the meaning
   of `may_approve`, enrollment, and the local interface through which a tool
