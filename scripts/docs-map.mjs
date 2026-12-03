@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// docs-map v1.1.0
+// docs-map v1.2.0
 //
 // Binds doc sections to the code they describe and checks the binding.
 // The same file is copied byte for byte into every repo that uses it; change
@@ -38,7 +38,8 @@
 //   "upstreams": {
 //     "atrib": { "repo": "creatornader/atrib", "ref": "upstream/atrib.ref",
 //                "path": ".upstream/atrib" }
-//   }
+//   },
+//   "thin": { "lines": 200, "ratio": 20 }   the defaults; false turns it off
 // }
 //
 // - section is a heading's text or its GitHub slug; omit it to bind the whole
@@ -61,6 +62,13 @@
 //     docs-map: README.md#packages: <why no edit is needed>
 //   in a commit message on the branch, or in DOCS_MAP_PR_BODY, acknowledges a
 //   flag (doc path, then # and the heading's slug; no # for a whole file).
+// - With --base, an edited section can still be a thin edit: the files it
+//   covers changed by at least thin.lines lines, more than thin.ratio times
+//   the section's own changed lines. Both sides count lines added plus
+//   deleted, as git diff --numstat does, and a renamed file counts only what
+//   changed in it. One small edit clears a whole-file binding however much
+//   of its code changed, so a thin edit is reported as a warning. It never
+//   fails the check, and the same ack line clears it.
 // - A doc is any text file an entry names; docs globs only set which files
 //   must be in the map. Sections need markdown headings; a whole-file entry
 //   can bind a page's source, such as a .tsx or .html file.
@@ -79,11 +87,11 @@
 //   can say what moving the pin will ask for.
 
 import { execFileSync, execSync } from 'node:child_process'
-import { existsSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
+import { existsSync, lstatSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
 import { join, posix } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
-const VERSION = '1.1.0'
+const VERSION = '1.2.0'
 
 // Plain stream writes, so linters that forbid console calls stay quiet.
 const print = (text) => process.stdout.write(`${text}\n`)
@@ -427,7 +435,50 @@ export function changesSince(root, base) {
     .split('\0')
     .filter(Boolean)
   for (const f of untracked) changed.add(f)
-  return { mergeBase: mb, changed, untracked: new Set(untracked) }
+  // Line counts follow renames, so a moved file counts only what changed in it.
+  const lines = parseNumstat(
+    git(root, ['diff', '--no-color', '--no-ext-diff', '--numstat', '-M', '-z', mb, '--']),
+  )
+  return { mergeBase: mb, changed, untracked: new Set(untracked), lines }
+}
+
+// Lines added plus deleted per file, from `git diff --numstat -z`. A binary
+// file counts no lines. A rename record ("a\td\t", old path, new path) gives
+// its count to both paths, and lines.renames maps the old path to the new one
+// so a section that covers both counts the rename once.
+export function parseNumstat(text, prefix = '') {
+  const lines = new Map()
+  lines.renames = new Map()
+  const recs = text.split('\0')
+  for (let i = 0; i < recs.length; i++) {
+    const m = recs[i].match(/^(\d+|-)\t(\d+|-)\t([\s\S]*)$/)
+    if (!m) continue
+    const n = (Number(m[1]) || 0) + (Number(m[2]) || 0)
+    if (m[3]) lines.set(prefix + m[3], n)
+    else {
+      lines.set(prefix + recs[i + 1], n)
+      lines.set(prefix + recs[i + 2], n)
+      lines.renames.set(prefix + recs[i + 1], prefix + recs[i + 2])
+      i += 2
+    }
+  }
+  return lines
+}
+
+// An untracked file counts as wholly added: its newlines, plus one for an
+// unterminated last line. Anything but a regular text file counts none, as
+// git counts a binary file.
+export function untrackedLines(root, file) {
+  try {
+    if (!lstatSync(join(root, file)).isFile()) return 0
+    const buf = readFileSync(join(root, file))
+    if (buf.includes(0)) return 0
+    let n = 0
+    for (const byte of buf) if (byte === 10) n++
+    return buf.length && buf[buf.length - 1] !== 10 ? n + 1 : n
+  } catch {
+    return 0
+  }
 }
 
 export function touchedLines(root, mergeBase, doc, isNew) {
@@ -446,14 +497,28 @@ export function touchedLines(root, mergeBase, doc, isNew) {
   // A new file, or one git shows as binary (an encrypted doc, say), counts as wholly edited.
   if (/^new file mode/m.test(diff) || /^Binary files /m.test(diff)) return 'all'
   const touched = new Set()
-  for (const m of diff.matchAll(/^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@/gm)) {
-    const start = Number(m[1])
-    const count = m[2] === undefined ? 1 : Number(m[2])
+  // Each hunk's deleted lines, kept at the new-side line the hunk starts at,
+  // so a thin-edit check can count a section's edit as numstat counts code.
+  touched.deleted = new Map()
+  touched.anchors = new Set()
+  for (const m of diff.matchAll(/^@@ -\d+(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/gm)) {
+    const old = m[1] === undefined ? 1 : Number(m[1])
+    const start = Number(m[2])
+    const count = m[3] === undefined ? 1 : Number(m[3])
     // A pure deletion sits after new-side line `start`; those lines belonged to
     // the section that holds `start`, so only that line counts (line 1 when
-    // the deletion was at the top).
-    if (count === 0) touched.add(Math.max(start, 1))
-    else for (let l = start; l < start + count; l++) touched.add(l)
+    // the deletion was at the top). The line itself is unchanged, so it marks
+    // the section edited without adding to its changed lines.
+    const anchor = count === 0 ? Math.max(start, 1) : start
+    if (count === 0) {
+      if (!touched.has(anchor)) touched.anchors.add(anchor)
+      touched.add(anchor)
+    } else
+      for (let l = start; l < start + count; l++) {
+        touched.add(l)
+        touched.anchors.delete(l)
+      }
+    if (old) touched.deleted.set(anchor, (touched.deleted.get(anchor) || 0) + old)
   }
   return touched
 }
@@ -539,6 +604,8 @@ export function upstreamState(root, map) {
 // branch that moves a pin it cannot check fails, so the move gets a review.
 export function upstreamChanges(root, mergeBase, changed, up, map) {
   const out = []
+  const lines = new Map()
+  lines.renames = new Map()
   const errors = []
   for (const [name, u] of Object.entries(map.upstreams || {})) {
     if (!changed.has(u.ref)) continue
@@ -567,13 +634,26 @@ export function upstreamChanges(root, mergeBase, changed, up, map) {
         sha,
       ])
       for (const f of diff.split('\0').filter(Boolean)) out.push(`${name}:${f}`)
+      const stat = ugit(dir, [
+        'diff',
+        '--no-color',
+        '--no-ext-diff',
+        '--numstat',
+        '-M',
+        '-z',
+        old,
+        sha,
+      ])
+      const parsed = parseNumstat(stat, `${name}:`)
+      for (const [f, n] of parsed) lines.set(f, n)
+      for (const [o, n] of parsed.renames) lines.renames.set(o, n)
     } catch {
       errors.push(
         `upstream ${name}: cannot compare ${old} with ${sha} in its clone; fetch with full history`,
       )
     }
   }
-  return { files: out, errors }
+  return { files: out, lines, errors }
 }
 
 // ---------- the check ----------
@@ -622,6 +702,19 @@ export function loadMap(root, mapPath) {
           )
             errors.push(`${mapPath}: upstreams.${name}.${key} must be a path inside the repo`)
       }
+  }
+  if (map.thin !== undefined && map.thin !== false) {
+    const t = map.thin
+    if (
+      !t ||
+      typeof t !== 'object' ||
+      Array.isArray(t) ||
+      Object.keys(t).some((k) => k !== 'lines' && k !== 'ratio') ||
+      [t.lines, t.ratio].some((v) => v !== undefined && !(typeof v === 'number' && v > 0))
+    )
+      errors.push(
+        `${mapPath}: thin must be false or { "lines": n, "ratio": n } with positive numbers`,
+      )
   }
   setUpstreamNames(errors.length ? [] : Object.keys(map.upstreams || {}))
   const ids = new Set()
@@ -703,10 +796,11 @@ export function run(root, opts, env = process.env) {
   const errors = []
   const warnings = []
   const flags = []
+  const thin = []
   const written = []
   const { map, errors: mapErrors } = loadMap(root, opts.map)
   errors.push(...mapErrors)
-  if (mapErrors.length) return { errors, warnings, flags, written }
+  if (mapErrors.length) return { errors, warnings, flags, thin, written }
 
   const files = listFiles(root, { untracked: Boolean(opts.base) })
   const isDoc = (f) => anyMatch(map.docs || ['**/*.md'], f) && !anyMatch(map.ignore, f)
@@ -818,10 +912,15 @@ export function run(root, opts, env = process.env) {
 
   // PR mode.
   if (opts.base) {
-    const { mergeBase, changed, untracked } = changesSince(root, opts.base)
+    const { mergeBase, changed, untracked, lines } = changesSince(root, opts.base)
     const upChanged = upstreamChanges(root, mergeBase, changed, up, map)
     errors.push(...upChanged.errors)
     for (const f of upChanged.files) changed.add(f)
+    for (const [f, n] of upChanged.lines) lines.set(f, n)
+    for (const [o, n] of upChanged.lines.renames) lines.renames.set(o, n)
+    const thinMin = map.thin === false ? Infinity : (map.thin?.lines ?? 200)
+    const thinRatio = map.thin?.ratio ?? 20
+    const thinByKey = new Map()
     const acks = readAcks(root, mergeBase, env.DOCS_MAP_PR_BODY)
     const used = new Set()
     const touchCache = new Map()
@@ -839,9 +938,27 @@ export function run(root, opts, env = process.env) {
       const hits = [...changed].filter((f) => f !== b.doc && matchesCovers(b.covers, f))
       if (hits.length === 0) continue
       const t = touched(b.doc)
-      let edited = t === 'all'
-      for (let l = b.start; !edited && l <= b.end; l++) if (t.has(l)) edited = true
-      if (edited) continue
+      if (t === 'all') continue
+      // Lines added and deleted in the section, counted as numstat counts code.
+      const inSection = (l) => l >= b.start && l <= b.end
+      if ([...t].some(inSection)) {
+        let docLines = 0
+        for (const l of t) if (inSection(l) && !t.anchors?.has(l)) docLines++
+        for (const [l, n] of t.deleted || []) if (inSection(l)) docLines += n
+        // Entries that bind the same section share one thin-edit check.
+        const prior = thinByKey.get(b.key)
+        if (prior) for (const h of hits) prior.changed.add(h)
+        else
+          thinByKey.set(b.key, {
+            key: b.key,
+            doc: b.doc,
+            section: b.section,
+            line: b.start,
+            docLines,
+            changed: new Set(hits),
+          })
+        continue
+      }
       // Entries that bind the same section make one flag: fail if any of them
       // is fail, listing every changed file they cover.
       const prior = byKey.get(b.key)
@@ -864,6 +981,21 @@ export function run(root, opts, env = process.env) {
       byKey.set(b.key, flag)
       flags.push(flag)
     }
+    for (const c of thinByKey.values()) {
+      const changedList = [...c.changed]
+      // A rename whose old and new paths are both covered counts once.
+      const codeLines = changedList.reduce(
+        (n, f) =>
+          c.changed.has(lines.renames.get(f))
+            ? n
+            : n + (lines.get(f) ?? (untracked.has(f) ? untrackedLines(root, f) : 0)),
+        0,
+      )
+      if (codeLines < thinMin || codeLines <= thinRatio * c.docLines) continue
+      const ack = acks.get(c.key)
+      if (ack !== undefined) used.add(c.key)
+      thin.push({ ...c, changed: changedList, codeLines, ack: ack ?? null })
+    }
     for (const k of acks.keys())
       if (!used.has(k)) warnings.push(`ack "docs-map: ${k}" matches no flag on this branch`)
     for (const line of acks.malformed)
@@ -872,7 +1004,7 @@ export function run(root, opts, env = process.env) {
       )
   }
 
-  return { errors, warnings, flags, written }
+  return { errors, warnings, flags, thin, written }
 }
 
 // --why: which sections bind these files.
@@ -956,7 +1088,7 @@ export function drift(root, opts) {
 // ---------- output ----------
 
 function report(result, opts) {
-  const { errors, warnings, flags, written } = result
+  const { errors, warnings, flags, thin = [], written } = result
   const failing = flags.filter((f) => f.mode === 'fail' && f.ack === null)
   const gha = process.env.GITHUB_ACTIONS === 'true'
   const out = []
@@ -982,16 +1114,27 @@ function report(result, opts) {
         `::${f.mode === 'fail' ? 'error' : 'warning'} file=${f.doc},line=${f.line}::${ghaEscape(`Code this section describes changed (${f.changed[0]}${f.changed.length > 1 ? ` and ${f.changed.length - 1} more` : ''}). Edit the section, or add "docs-map: ${f.key}: <reason>" to a commit message or, where the workflow reads it, the PR body.`)}`,
       )
   }
+  for (const t of thin) {
+    const where = t.section ? `${t.doc} § ${t.section}` : t.doc
+    const counts = `${t.docLines} line${t.docLines === 1 ? '' : 's'} edited for ${t.codeLines} changed in the code it covers`
+    out.push(
+      `thin edit: ${where} (${counts}; ${t.ack !== null ? `acknowledged: ${t.ack}` : 'warning'})\n  changed: ${t.changed.slice(0, 5).join(', ')}${t.changed.length > 5 ? ', ...' : ''}${t.ack === null ? `\n  check that the edit covers the change, or ack: docs-map: ${t.key}: <why>` : ''}`,
+    )
+    if (gha && t.ack === null)
+      print(
+        `::warning file=${t.doc},line=${t.line}::${ghaEscape(`Thin edit: ${counts}. Check that the section still describes the code, or add "docs-map: ${t.key}: <reason>".`)}`,
+      )
+  }
   if (!errors.length && !failing.length)
     out.push(
-      `docs-map: ok${!opts.base ? '' : flags.length ? ` (${flags.length} flag${flags.length === 1 ? '' : 's'}: ${flags.filter((f) => f.ack !== null).length} acknowledged, ${flags.filter((f) => f.ack === null).length} warn-only)` : ' (no flags)'}`,
+      `docs-map: ok${!opts.base ? '' : ` (${flags.length ? `${flags.length} flag${flags.length === 1 ? '' : 's'}: ${flags.filter((f) => f.ack !== null).length} acknowledged, ${flags.filter((f) => f.ack === null).length} warn-only` : 'no flags'}${thin.length ? `; ${thin.length} thin edit${thin.length === 1 ? '' : 's'}: ${thin.filter((t) => t.ack !== null).length} acknowledged` : ''})`}`,
     )
   if (failing.length)
     out.push(
       `docs-map: ${failing.length} flag${failing.length === 1 ? ' needs' : 's need'} an edit to the section or an ack line in a commit message (or the PR body, where the workflow reads it)`,
     )
   print(out.join('\n'))
-  if (gha && process.env.GITHUB_STEP_SUMMARY && (errors.length || flags.length)) {
+  if (gha && process.env.GITHUB_STEP_SUMMARY && (errors.length || flags.length || thin.length)) {
     const md = ['### docs-map', '']
     for (const e of errors) md.push(`- ❌ ${e}`)
     for (const f of flags)
@@ -1000,6 +1143,13 @@ function report(result, opts) {
           .slice(0, 3)
           .map((c) => `\`${c}\``)
           .join(', ')})${f.ack !== null ? `: ${f.ack}` : ''}`,
+      )
+    for (const t of thin)
+      md.push(
+        `- ${t.ack !== null ? '✅' : '⚠️'} \`${t.key}\` thin edit, ${t.docLines} doc line${t.docLines === 1 ? '' : 's'} for ${t.codeLines} code lines (changed: ${t.changed
+          .slice(0, 3)
+          .map((c) => `\`${c}\``)
+          .join(', ')})${t.ack !== null ? `: ${t.ack}` : ''}`,
       )
     try {
       writeFileSync(process.env.GITHUB_STEP_SUMMARY, md.join('\n') + '\n', {
