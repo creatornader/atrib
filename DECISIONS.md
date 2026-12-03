@@ -10906,6 +10906,8 @@ pre-allocate.
 
 **Likely outcome (not committed):** hold indefinitely; the manifest hash stays the interface between the substrate (anchors, verification) and memory tools (retrieval).
 
+**Note (2026-12-03):** a host may read back the tool calls on transcript windows it already signed, for a session or a piece of work the caller names, rebuilding each window's manifest hash before using a line. That builds no corpus and offers no search, so it stays within this hold: the manifest hash is the interface, and free-text search over transcripts stays with memory tools.
+
 **ADR number** will be assigned when the decision is acted on. Do not pre-allocate.
 
 ## P054: hide-superseded recall must cover supersession metadata (`prior_position` projection leak)
