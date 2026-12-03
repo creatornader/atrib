@@ -1,5 +1,35 @@
 # @atrib/sdk
 
+## 8.0.3
+
+### Patch Changes
+
+- f30631d: History and content reads fold re-signed copies of one statement into the
+  earliest copy.
+
+  A producer that retried after a timeout could sign the same statement many
+  times. Those copies now appear once, with `duplicate_count` and
+  `duplicate_latest_timestamp` on the kept record and `collapsed_duplicates` on
+  the response. The group is ordered by its latest copy. An annotation aimed
+  at any copy counts for the statement, and so does a revision that targets
+  the latest copy or was signed at or after it. Copies must match in every
+  signed field except `timestamp`, `chain_root` and `signature`, and
+  `tool_call` and `transaction` records are never folded. Pass
+  `collapse_duplicates: false` to see every signed copy.
+
+  `@atrib/sdk` adds `collapse_duplicates` to the history and content query
+  types.
+
+- Updated dependencies [f30631d]
+- Updated dependencies [38a9435]
+- Updated dependencies [f30631d]
+- Updated dependencies [2509ffc]
+  - @atrib/recall@6.1.0
+  - @atrib/verify@0.16.0
+  - @atrib/mcp@0.28.0
+  - @atrib/verify-mcp@2.0.3
+  - @atrib/emit@2.0.3
+
 ## 8.0.2
 
 ### Patch Changes

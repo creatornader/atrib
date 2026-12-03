@@ -1,5 +1,12 @@
 # @atrib/annotate
 
+## 2.0.3
+
+### Patch Changes
+
+- Updated dependencies [f30631d]
+  - @atrib/attest@0.7.0
+
 ## 2.0.2
 
 ### Patch Changes

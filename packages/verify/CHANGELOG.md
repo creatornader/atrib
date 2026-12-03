@@ -1,5 +1,24 @@
 # @atrib/verify
 
+## 0.16.0
+
+### Minor Changes
+
+- 38a9435: Add person and machine statements ([spec §1.13](https://github.com/creatornader/atrib/blob/main/atrib-spec.md#113-person-and-machine-statements), [D193](https://github.com/creatornader/atrib/blob/main/DECISIONS.md#d193-person-and-machine-statements-name-the-key-behind-a-delegation-principal)). New exports verify statements (`statementErrors`, `statementHash`, `statementSigningInput`), check a certificate scope against a machine statement scope (`scopeWithin`), compute the join commitment and code (`joinCommitment`, `joinCode`, `normalizeJoinCode`, `machineStatementMatchesJoin`), and run the person walk (`evaluatePerson`), which resolves a record's machine key to a person through an anchored chain.
+
+  `evaluateRevokerAuthorization` takes an optional statement set and accepts [§1.9.2](https://github.com/creatornader/atrib/blob/main/atrib-spec.md#192-signing-rules) rule 4 revocations: a person key revoking a machine key through `machine_statement_hash`. `resolveDelegationRevocations` takes `statements` and returns `unresolved` and `unresolvedKeys` for rule 4 records whose statement cannot be resolved but whose revoker has standing. `evaluateDelegation` takes `unresolvedKeys` and reports `revoked: null` for them. A record carrying both `delegation_cert_hash` and `machine_statement_hash` is now rejected as malformed.
+
+- 2509ffc: Update `@sd-jwt/core` and `@sd-jwt/sd-jwt-vc` to 0.25.0. The `vctFetcher` option type is now the upstream `VctFetcher`.
+
+  SD-JWT verification is stricter on the default path, so VI credentials that passed SD-JWT conformance before can now fail with `vi_sd_jwt_conformance_invalid`. The library now rejects issuer-signed and Key Binding JWTs whose header has `crit`, and in the `sd-jwt-vc` profile it rejects credentials where a protected claim (`iss`, `nbf`, `exp`, `cnf`, `vct`, `vct#integrity`, `aka_vcts` or `status`) arrives in a Disclosure or has selectively disclosable parts.
+
+  SD-JWT VC 0.25 also rejects any `typ` header other than `dc+sd-jwt`, so the `sd-jwt-vc` profile now verifies a VI credential against the `typ` its layer requires (`sd+jwt` for L1, `kb-sd-jwt` or `kb-sd-jwt+kb` for later layers). A credential with any other `typ`, including `dc+sd-jwt`, fails SD-JWT conformance with reason `typ` before the library runs, in addition to the existing `vi_typ_mismatch` check.
+
+### Patch Changes
+
+- Updated dependencies [f30631d]
+  - @atrib/mcp@0.28.0
+
 ## 0.15.2
 
 ### Patch Changes

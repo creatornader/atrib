@@ -1,5 +1,12 @@
 # @atrib/mcp-wrap
 
+## 0.14.2
+
+### Patch Changes
+
+- Updated dependencies [f30631d]
+  - @atrib/mcp@0.28.0
+
 ## 0.14.1
 
 ### Patch Changes
