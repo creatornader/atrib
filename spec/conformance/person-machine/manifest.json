@@ -46,6 +46,10 @@
       "name": "statement-malformed-key"
     },
     {
+      "file": "cases/statement-malformed-only-code.json",
+      "name": "statement-malformed-only-code"
+    },
+    {
       "file": "cases/statement-type-prototype-name.json",
       "name": "statement-type-prototype-name"
     },

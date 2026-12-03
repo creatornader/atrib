@@ -386,6 +386,12 @@ async function main(): Promise<void> {
   )
 
   statementCase(
+    'statement-malformed-only-code',
+    'A malformed statement reports statement_malformed and no other code, even when its counter type and name would also fail, since its signatures cannot be checked.',
+    { ...M, counter: '3', machine_name: 'BAD', machine_key: 'not-a-key' },
+    ['statement_malformed'],
+  )
+  statementCase(
     'statement-type-prototype-name',
     'A statement_type that is an Object.prototype property name is an unknown type like any other; it must not reach a lookup that finds an inherited value.',
     { counter: 0, person_key: K.person, statement_type: 'constructor' },
