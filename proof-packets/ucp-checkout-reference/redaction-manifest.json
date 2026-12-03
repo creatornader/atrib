@@ -1,0 +1,38 @@
+{
+  "packet": "ucp-checkout-reference",
+  "schema": "atrib.proof-packet-redaction-manifest.v1",
+  "public_artifact": "verifier-output.json",
+  "redactions": [
+    {
+      "item": "buyer email and name",
+      "public_binding": "checkout_facts.buyer_hmac",
+      "reason": "The packet commits to the buyer with HMAC-SHA256 (spec §8.3) instead of publishing personal details. An unkeyed hash of an email can be reversed by guessing, so the commitment is keyed."
+    },
+    {
+      "item": "payment instrument credential",
+      "public_binding": "checkout_facts.payment_instrument_hmac",
+      "reason": "Payment credentials never belong in a public artifact."
+    },
+    {
+      "item": "checkout and order identifiers and the order permalink",
+      "public_binding": "checkout_facts.checkout_id_hmac, checkout_facts.order_id_hmac and checkout_facts.order_permalink_hmac",
+      "reason": "The packet carries no raw identifiers. The record's content_id is a plain SHA-256 of the permalink (payments profile §3, Path 2), so it binds the order without hiding it from someone who can guess the permalink."
+    },
+    {
+      "item": "checkout request and response bodies",
+      "public_binding": "steps[].response_hmac",
+      "reason": "Line items and the buyer stay outside the signed record and the packet. The packet publishes only the currency and the order total."
+    }
+  ],
+  "safe_to_publish": [
+    "record hashes and HMAC commitments",
+    "checkout status sequence",
+    "detected protocol per step",
+    "currency and order total",
+    "verifier output",
+    "business probe results",
+    "proof booleans",
+    "package and protocol surface names"
+  ],
+  "commitment_key": "The reference run uses a fixed HMAC key from the example source so the packet is reproducible. Anyone holding the source can test guesses against these commitments, which is acceptable only because the data are placeholders. A real integration keeps the key private."
+}

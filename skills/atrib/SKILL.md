@@ -1,13 +1,14 @@
 ---
 name: atrib
-version: 0.6.0
+version: 0.7.0
 description: |
   Use atrib as the verifiable substrate for memory, reasoning, and getting
   sharper over time, not as instrumentation that observes you from the
   outside. atrib gives the agent two cognitive verbs: `attest` (write:
   sign an observation, mark a past record's importance, or supersede a
   prior position) and `recall` (read: look up prior records by shape,
-  walk lineage, verify handoff evidence). The seven legacy primitive
+  walk lineage, project where revised positions stand now, verify handoff
+  evidence). The seven legacy primitive
   names (emit, atrib-annotate, atrib-revise, the recall_* family, trace,
   summarize, atrib-verify) stay mounted as permanent aliases over the
   same handlers; records are byte-identical either way. Use them like
@@ -104,7 +105,7 @@ atrib's agent-facing surface is two verbs. Each is monomorphic in purpose: `atte
 | Verb     | Use it when                                                                                                                 | Produces / returns                                                                                                                                                                       |
 | -------- | --------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `attest` | You notice or conclude something (no `ref`), a past record matters more than it looked (`ref.kind: "annotates"`), or you now hold a position incompatible with a past claim (`ref.kind: "revises"`). | A signed `observation`, `annotation`, or `revision` record; annotations and revisions add ANNOTATES / REVISES edges to the target. |
-| `recall` | You want to find prior records (`shape`), walk lineage (`shape: "walk"` with a `direction`), or check supplied handoff evidence before linking work (the `verification` parameter). | Verified records per shape, JSON-identical to the legacy tool the shape maps onto; verification returns accepted hashes for `informed_by` plus rejection reasons. |
+| `recall` | You want to find prior records (`shape`), walk lineage (`shape: "walk"` with a `direction`), see where revised positions stand now (`shape: "state"`), or check supplied handoff evidence before linking work (the `verification` parameter). | Verified records per shape, JSON-identical to the legacy tool the shape maps onto (`state` is new and has no legacy tool); verification returns accepted hashes for `informed_by` plus rejection reasons. |
 
 The event_type vocabulary, required args per relationship kind, and graph effects are unchanged from the seven-primitive surface ([D079](../../DECISIONS.md#d079-the-six-core-cognitive-primitives--atribs-agent-facing-surface), [D106](../../DECISIONS.md#d106-verify-is-promoted-to-cognitive-primitive-7)); they moved from the tool-name axis to the argument axis. The legacy names stay mounted as permanent aliases over the same handlers, so records are byte-identical regardless of which name signed them, and hosts that want the affordance of a tool literally named `atrib-revise` in the tool list keep it:
 
@@ -242,16 +243,22 @@ The decision tree at each moment of substantive work:
 - Resolving a `record_hash` reference into its local neighborhood or body through shape `walk`.
 - Running a critical-path audit where missing evidence would change the answer. Use shape `content` with `evidence_mode: "require_complete"`; if it returns `evidence_status: "incomplete"` or `fallback_required: true`, do not use the partial result. Sign an observation naming the incomplete recall and rerun without `max_records` for full loaded-mirror coverage, or run a caller-owned partition plan and treat each partition as its own explicit coverage claim. If the response lacks `runtime.content_index_version` or `coverage.index`, treat the live MCP process as stale relative to [D126](../../DECISIONS.md#d126-content-recall-uses-a-durable-index-behind-complete-evidence-coverage) and record the propagation gap.
 
-**`recall` with `shape: "walk"` and a `direction`** (LINEAGE): you have a record and want to walk its causal chain. Use it when:
+**`recall` with `shape: "walk"` and a `direction`** (LINEAGE): you have a record and want to walk its declared lineage, the `informed_by` links its signers claimed. Use it when:
 
 - "How did we get here?", walk `informed_by` backward (`direction: "backward"`) from the current record.
 - "What built on this later?", walk forward (`direction: "forward"`).
-- Debugging cross-session causality: which prior records led to a wrong conclusion?
+- Debugging across sessions: which prior records did the signers say informed a wrong conclusion?
 - Surfacing the reasoning chain when defending a claim to another agent or operator.
 
 **`recall` with the `verification` parameter** (ACCEPT / REJECT): another agent, harness, merchant, or archive gives you a packet and asks you to build on it. Check record signatures, body commitment, proof, signer trust, context policy, and freshness before linking work. Returns accepted record hashes for `informed_by`, plus explicit rejection reasons.
 
+**`recall` with `shape: "state"`** (WHERE IT STANDS NOW): you need the current position on something that has been revised, possibly by more than one signer. The shape projects each verified revision lineage to its current heads under the policy you pass: `trusted_creator_keys` (omit it, or pass an empty list, only for a local view that accepts every signer in the mirror; the response warns), `allowed_context_ids` (omit for a cross-context view), optional `root_record_hashes` to project chosen lineages, `head_limit` (heads per lineage), plus the shared `limit` (lineages, default 100) and `include_content`. A lineage with one head is `resolved`. Two or more heads are a `conflict`, and the projector never picks a winner. Report a conflict and leave both heads visible: deciding between them is the caller's or the application's policy, and no record can close it today, because a revision supersedes exactly one target ([P053](../../DECISIONS.md#p053-multi-head-revision-merge-semantics-require-independent-application-proof) holds merge semantics). If one head is your own position and you have changed it, revise that head and give the reason, citing the other head in `informed_by` if it shaped the change; the lineage still reads `conflict`. Excluded revisions come back under `excluded_revisions` with a typed reason, and requested roots outside the view are listed in `unresolved_root_hashes`. The projection checks signatures, not log inclusion (`log_inclusion_verified: false`). See [D174](../../DECISIONS.md#d174-current-state-is-a-policy-bound-revision-projection).
+
 **Digest across many records**: resuming a long context_id, producing a handoff summary, or reading another agent's session-graph at a glance. Pull shape `chain` or `history` and synthesize yourself; the legacy `summarize` tool remains mounted through the alias window if your host wires an LLM key for it.
+
+### What a signature proves
+
+A valid signature proves that a key signed this account. It does not prove that the action happened, and a shared `context_id`, chronology or `informed_by` link does not establish that one record caused another. When you rely on someone else's record, treat it as their signed account and decide what you need on top of it, such as a counterparty signature, log inclusion or source evidence. See [D189](../../DECISIONS.md#d189-source-bound-evidence-separates-signed-accounts-from-receiver-reliance).
 
 ### When NOT to invoke either verb
 
@@ -262,7 +269,7 @@ The decision tree at each moment of substantive work:
 
 The default discipline depends on which auto-signing layers your host has wired:
 
-- **MCP-wrapper layer (canonical, host-agnostic).** Per-MCP-tool-call signing happens automatically via the `@atrib/mcp` middleware for any tool served through a wrapped MCP. Every host that runs `@atrib/mcp-wrap` (or equivalent) gets this for free.
+- **MCP-wrapper layer (canonical, host-agnostic).** Per-MCP-tool-call signing happens automatically via the `@atrib/mcp` middleware for any tool served through a wrapped MCP. Every host that runs `@atrib/mcp-wrap` (or equivalent) gets this for free. `@atrib/mcp-wrap` defaults to verifiable-action mode: each wrapped call signs one record with a hashed tool name and salted hashes of its arguments and result. Tools configured for pre-call receipt injection sign a linked request and outcome pair instead. The lower-level `@atrib/mcp` middleware still defaults to minimal records ([D166](../../DECISIONS.md#d166-verifiable-action-mode-commits-request-and-outcome-by-default-in-the-wrapper)).
 - **Host-native-tool layer (optional, host-specific).** Some hosts also auto-sign their native tool surface (for example shell, file edits, reads, searches, web fetches, or subagent dispatches) via a post-tool hook that signs each tool call as a `tool_call` record with verb-based importance grading. Whether this layer is wired is up to the host operator. The Claude Code reference implementation lives in `~/.claude/scripts/atrib-tool-signer-hook.mjs`; other hosts can use the same pattern with their own tool names.
 
 Verify which layers are live: read the SessionStart output (it surfaces signed-action counts split by producer). If only the MCP wrapper is wired, builtin-tool work is silent and you MUST attest explicitly to leave a trail. If both layers are wired, builtin tools are auto-signed at low/medium/high importance per verb + path-pattern + exit-code heuristics, and you only reach for the write verb at decision moments (not for every mechanical edit).
@@ -282,6 +289,15 @@ Before calling the write verb:
 4. **What importance signal does future-me need?** If future-me needs this record surfaced, follow the attest with a second attest annotating the new record's hash with `importance: high` or `critical`.
 
 If you can't answer #1 in one line, you don't need to sign yet.
+
+## Retrying a write safely
+
+A write to `atribd` can fail in a way that leaves you unsure whether the record was signed. If you write through the SDK or your own MCP client, give each consequential write an idempotency key; an agent calling the tool through a harness usually cannot set one, because the key travels in `params._meta["dev.atrib/idempotencyKey"]`, not in the tool arguments. The rules ([D184](../../DECISIONS.md#d184-stateless-mcp-writes-use-action-bound-idempotency-keys)):
+
+- The key is 16 to 128 visible ASCII characters, and the write needs an explicit or resolved `context_id`. Only `atribd` honors it; the older runtime and standalone servers ignore it, so a retry there can sign twice.
+- After an uncertain failure, retry with the same key, tool name, context and arguments. The daemon replays the first result for seven days instead of signing again. A retry under another tool name, such as `emit` instead of `attest`, or with changed arguments, is rejected as a different write.
+- In the SDK, pass `idempotency_key` to `createAtribClient().attest(...)`. With a key set, the SDK never falls back to signing in process: on a daemon failure it returns `record_hash: null` and a warning rather than throwing, so check `record_hash` and retry with the same key, unless the error says the key is bound to a different write.
+- An "indeterminate outcome" error means the daemon cannot tell whether the first attempt ran. Do not switch keys to get past it, because that can sign a duplicate. Report the key to the operator, who stops the daemon and runs `atribd reconcile-idempotency`.
 
 ## Code-shape examples
 
@@ -372,7 +388,7 @@ await attest({
 
 ## How recall works
 
-One read verb, dispatched by `shape`. Each shape returns exactly what the legacy tool it absorbs returned (JSON-identical; the read-equivalence conformance family pins this):
+One read verb, dispatched by `shape`. Each shape that absorbs a legacy tool returns exactly what that tool returned (JSON-identical; the read-equivalence conformance family pins this). `state` is new and has no legacy tool:
 
 | Shape           | Query shape                                | Use case                                                         |
 | --------------- | ------------------------------------------ | ----------------------------------------------------------------- |
@@ -384,8 +400,9 @@ One read verb, dispatched by `shape`. Each shape returns exactly what the legacy
 | `chain`         | chronological context_id chain             | "What happened in this session?"                                 |
 | `orphans`       | records nothing else cites via informed_by | "What did I note and never follow up on?"                        |
 | `by_signer`     | aggregate mirror records by creator_key    | "Who else has records in this mirror?"                           |
+| `state`         | current heads of each verified revision lineage, under your trust and context policy | "Where does this position stand now, after every revision?" |
 
-All shapes read your local signed-record mirror, verify each Ed25519 signature, and return records newest-first by default unless the shape says otherwise. Every compact result keeps `record_hash` so you can chain calls.
+All shapes read your local signed-record mirror, verify each Ed25519 signature, and return records newest-first by default unless the shape says otherwise. `state` returns one cell per lineage, roots newest-first, with the heads inside a cell oldest-first. Every compact result keeps `record_hash` so you can chain calls.
 
 Shape `content` has two evidence modes:
 
@@ -401,6 +418,7 @@ Filters on shape `history` (passed under `filters`):
 | `event_type`                                       | Filter by event kind. Accepts `tool_call`, `transaction`, `observation`, `directory_anchor`, `annotation`, `revision`, or a full event_type URI.                                                    |
 | `content_id`, `tool_name`, `args_hash`             | Exact-match probes per spec [§1.2.2](../../atrib-spec.md#122-content_id-derivation) / [§8.2](../../atrib-spec.md#82-opaque-name-posture) / [§8.3](../../atrib-spec.md#83-salted-commitment-posture) |
 | `min_importance`, `topic_tags`, `include_revised`  | Annotation / revision-aware filtering. `include_revised=true` hides records superseded by a revision.                                                                                               |
+| `collapse_duplicates`                              | Default true: re-signed copies of one statement fold into the earliest copy, which carries `duplicate_count` and `duplicate_latest_timestamp`. Also applies to content search. Pass false to see every signed copy.                                                  |
 | `min_signers`                                      | Signer-count threshold.                                                                                                                                                                             |
 
 Ordering, paging, and presentation ride at the top level: `rank_by`, `rank_anchor`, `limit`, `offset`, `compact`, `include_unverified`, `toc`.
