@@ -127,6 +127,8 @@ describe('§1.13.7 person walk', () => {
     }
   })
 
+  // Replays every walk case several times with repeated statements; it
+  // takes seconds on a shared CI runner, so it gets its own timeout.
   it('is deterministic under shuffles and repeated statements', async () => {
     // Small fixed-seed LCG so the permutations are the same on every run.
     let seed = 0x5eed
@@ -161,7 +163,7 @@ describe('§1.13.7 person walk', () => {
         expect(outcome, `${c.name} round ${round}`).toEqual(c.expected['person'])
       }
     }
-  })
+  }, 60_000)
 })
 
 describe('§1.9.2 rule 4 revoker authorization', () => {
