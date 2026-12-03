@@ -5,14 +5,18 @@
   "description": "A statement_type that is an Object.prototype property name is an unknown type like any other; it must not reach a lookup that finds an inherited value.",
   "input": {
     "statement": {
-      "counter": 0,
-      "person_key": "0EqyMnQrtKs6E2i9RhXk5tAiSrcaAWuvhSCjMsl3hzc",
-      "statement_type": "constructor"
+      "payload": "eyJjb3VudGVyIjowLCJwZXJzb25fa2V5Ijp7ImNydiI6IkVkMjU1MTkiLCJrdHkiOiJPS1AiLCJ4IjoiMEVxeU1uUXJ0S3M2RTJpOVJoWGs1dEFpU3JjYUFXdXZoU0NqTXNsM2h6YyJ9LCJzdGF0ZW1lbnRfdHlwZSI6ImNvbnN0cnVjdG9yIn0",
+      "signatures": [
+        {
+          "protected": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoidmFKUHRlZi12UG5HQUlXRTE5cWxNUERZV0dhRVIzemVlSk1fM3IxV083RSIsInR5cCI6ImF0cmliLXVua25vd24tc3RhdGVtZW50K2pzb24ifQ",
+          "signature": "joy_MDwdwv_EHQibfouk3AorlEDBAkK6eXK8C5ojk6q6homGHH3xKn6mDG4KftYAxNqvUQpNLEAdP83_ACo5CA"
+        }
+      ]
     }
   },
   "expected": {
-    "signing_input_utf8": "{\"counter\":0,\"person_key\":\"0EqyMnQrtKs6E2i9RhXk5tAiSrcaAWuvhSCjMsl3hzc\",\"statement_type\":\"constructor\"}",
-    "statement_hash": "sha256:4774931c6391121878a03a31b17408593930a79afc4210a68f2a7534db8c1097",
+    "payload_utf8": "{\"counter\":0,\"person_key\":{\"crv\":\"Ed25519\",\"kty\":\"OKP\",\"x\":\"0EqyMnQrtKs6E2i9RhXk5tAiSrcaAWuvhSCjMsl3hzc\"},\"statement_type\":\"constructor\"}",
+    "statement_hash": "sha256:97afb1f6868f4de3dfac9ede51531e15176166b123ae958d904265b4dfea9b3a",
     "errors": [
       "statement_type_unknown"
     ]

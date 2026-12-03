@@ -5,17 +5,25 @@
   "description": "Commitment and code for a fixed request and nonces. The code is the first 40 bits of the digest, most significant bit first, in the Crockford alphabet. The typed form uses lowercase, l for 1, o for 0 and a hyphen, and normalizes back to the code.",
   "input": {
     "join_request": {
-      "machine_key": "Zs1gi5KLiOUODv6qM_rxxDzv4HKUsLh-n-CrpqPPdjM",
+      "machine_key": {
+        "crv": "Ed25519",
+        "kty": "OKP",
+        "x": "Zs1gi5KLiOUODv6qM_rxxDzv4HKUsLh-n-CrpqPPdjM"
+      },
       "machine_name": "studio",
-      "person_key": "0EqyMnQrtKs6E2i9RhXk5tAiSrcaAWuvhSCjMsl3hzc"
+      "person_key": {
+        "crv": "Ed25519",
+        "kty": "OKP",
+        "x": "0EqyMnQrtKs6E2i9RhXk5tAiSrcaAWuvhSCjMsl3hzc"
+      }
     },
     "machine_nonce_hex": "2121212121212121212121212121212121212121212121212121212121212121",
     "holder_nonce_hex": "2222222222222222222222222222222222222222222222222222222222222222",
-    "typed_code": "hxdz-6kab"
+    "typed_code": "hh7d-cymm"
   },
   "expected": {
-    "commitment": "sha256:72d72e62d1481810e18df79f345d54ec631cc45732bf1613b5690e39b2832d94",
-    "code": "HXDZ6KAB",
-    "normalized_typed_code": "HXDZ6KAB"
+    "commitment": "sha256:9dc18b566aeb33aef7abeafce4910baf8eb407e25326afac79641f3afb48bc3e",
+    "code": "HH7DCYMM",
+    "normalized_typed_code": "HH7DCYMM"
   }
 }

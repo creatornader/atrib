@@ -1,0 +1,5 @@
+---
+'@atrib/verify': minor
+---
+
+Person and machine statements are now JWS objects ([spec §1.13.1](https://github.com/creatornader/atrib/blob/main/atrib-spec.md#1131-common-rules), [D194](https://github.com/creatornader/atrib/blob/main/DECISIONS.md#d194-identity-statements-are-jws-objects-with-jwk-keys)). Each statement uses the General JWS JSON Serialization, with Ed25519 JWK keys, one signature entry per signer whose `kid` is the signer's RFC 7638 thumbprint, the RFC 9864 `Ed25519` algorithm, and NumericDate `nbf` and `exp`. The statement hash covers the payload bytes. This breaks the 0.16.0 statement API: `statementSigningInput` and `signStatementInput` are removed, `signStatement` builds a signed statement, and `statementView`, `ed25519Jwk`, `jwkThumbprint`, `STATEMENT_TYP` and `STATEMENT_ALG` are new. The statement types are now `PersonStatementClaims`, `PersonRotationClaims`, `MachineStatementClaims`, `MachineRevocationClaims` and `Statement`. `JoinRequest` carries JWK keys and `nbf` and `exp`.

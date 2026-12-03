@@ -2,29 +2,25 @@
   "name": "statement-key-noncanonical",
   "spec_section": "1.13.1",
   "family": "statement",
-  "description": "A machine_key in a non-canonical base64url form (a nonzero unused trailing bit) decodes to the same 32 bytes but is malformed, so that each key has one string.",
+  "description": "A machine_key JWK whose x is in a non-canonical base64url form (a nonzero unused trailing bit) decodes to the same 32 bytes but is malformed, so that each key has one string.",
   "input": {
     "statement": {
-      "counter": 3,
-      "machine_key": "Zs1gi5KLiOUODv6qM_rxxDzv4HKUsLh-n-CrpqPPdjN",
-      "machine_name": "studio",
-      "not_after": 1775001600000,
-      "not_before": 1767225600000,
-      "person_key": "0EqyMnQrtKs6E2i9RhXk5tAiSrcaAWuvhSCjMsl3hzc",
-      "statement_type": "atrib/machine-statement/v1",
-      "scope": {
-        "event_types": [
-          "https://atrib.dev/v1/types/tool_call",
-          "https://atrib.dev/v1/types/observation"
-        ]
-      },
-      "machine_signature": "zN-y3w4pKNEPoLQEHNgWGi_4VuR5YQ37GwQAlOjPy_BSxAwwYUs_9VNutZNrCIcT5tFyyNMmr_UYg0yxIP3AAw",
-      "signature": "xOKMKX2n1dOo2VTioJeKhXysuKX7WcyHgeSxdqsvyPLrtJkUpzV1hq5f7V56KeKawkJmzq30vhYBTvn-m6tYAQ"
+      "payload": "eyJjb3VudGVyIjozLCJleHAiOjE3NzUwMDE2MDAsIm1hY2hpbmVfa2V5Ijp7ImNydiI6IkVkMjU1MTkiLCJrdHkiOiJPS1AiLCJ4IjoiWnMxZ2k1S0xpT1VPRHY2cU1fcnh4RHp2NEhLVXNMaC1uLUNycHFQUGRqTiJ9LCJtYWNoaW5lX25hbWUiOiJzdHVkaW8iLCJuYmYiOjE3NjcyMjU2MDAsInBlcnNvbl9rZXkiOnsiY3J2IjoiRWQyNTUxOSIsImt0eSI6Ik9LUCIsIngiOiIwRXF5TW5RcnRLczZFMmk5UmhYazV0QWlTcmNhQVd1dmhTQ2pNc2wzaHpjIn0sInNjb3BlIjp7ImV2ZW50X3R5cGVzIjpbImh0dHBzOi8vYXRyaWIuZGV2L3YxL3R5cGVzL3Rvb2xfY2FsbCIsImh0dHBzOi8vYXRyaWIuZGV2L3YxL3R5cGVzL29ic2VydmF0aW9uIl19LCJzdGF0ZW1lbnRfdHlwZSI6ImF0cmliL21hY2hpbmUtc3RhdGVtZW50L3YxIn0",
+      "signatures": [
+        {
+          "protected": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoidmFKUHRlZi12UG5HQUlXRTE5cWxNUERZV0dhRVIzemVlSk1fM3IxV083RSIsInR5cCI6ImF0cmliLW1hY2hpbmUtc3RhdGVtZW50K2pzb24ifQ",
+          "signature": "gX2C2PJzVD6kC0b_ZrqPDw3oLK3jttMYU-sdwVoRrpOEavXt_kBOGciJEEtJqOzs3sHpY_WeLMgyQzgprSMzCw"
+        },
+        {
+          "protected": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiZ0hhaEJIUXRfNTJfWUxqMzloVzh3U05yQW9rTGIxYzZKZG9PbGdLWVJlayIsInR5cCI6ImF0cmliLW1hY2hpbmUtc3RhdGVtZW50K2pzb24ifQ",
+          "signature": "Ri4PoNggZHWSmL4ipED_hL2rQgNhhxW2AQPSCyepH16gJW_CfOHn3DkNGgeMbQIeHIQu6d23I_ZBpTaHv7BJBA"
+        }
+      ]
     }
   },
   "expected": {
-    "signing_input_utf8": "{\"counter\":3,\"machine_key\":\"Zs1gi5KLiOUODv6qM_rxxDzv4HKUsLh-n-CrpqPPdjN\",\"machine_name\":\"studio\",\"not_after\":1775001600000,\"not_before\":1767225600000,\"person_key\":\"0EqyMnQrtKs6E2i9RhXk5tAiSrcaAWuvhSCjMsl3hzc\",\"scope\":{\"event_types\":[\"https://atrib.dev/v1/types/tool_call\",\"https://atrib.dev/v1/types/observation\"]},\"statement_type\":\"atrib/machine-statement/v1\"}",
-    "statement_hash": "sha256:df56162bd83e3f78379765568308c36d7c5e15542e3750fa69a956b08dfbe596",
+    "payload_utf8": "{\"counter\":3,\"exp\":1775001600,\"machine_key\":{\"crv\":\"Ed25519\",\"kty\":\"OKP\",\"x\":\"Zs1gi5KLiOUODv6qM_rxxDzv4HKUsLh-n-CrpqPPdjN\"},\"machine_name\":\"studio\",\"nbf\":1767225600,\"person_key\":{\"crv\":\"Ed25519\",\"kty\":\"OKP\",\"x\":\"0EqyMnQrtKs6E2i9RhXk5tAiSrcaAWuvhSCjMsl3hzc\"},\"scope\":{\"event_types\":[\"https://atrib.dev/v1/types/tool_call\",\"https://atrib.dev/v1/types/observation\"]},\"statement_type\":\"atrib/machine-statement/v1\"}",
+    "statement_hash": "sha256:bc596b47bf66f0b3f583f4244ed007edecc113c7dc5bdd0c6c0c7fb35c4b58ec",
     "errors": [
       "statement_malformed"
     ]

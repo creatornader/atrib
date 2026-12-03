@@ -1,7 +1,7 @@
 {
   "spec_section": "1.13",
   "spec_title": "Person and machine statements",
-  "decision_link": "D193",
+  "decision_link": "D193, D194",
   "generated_at": 1767225600000,
   "generator": "packages/log-dev/scripts/generate-conformance-person-machine.ts",
   "cases": [
@@ -16,6 +16,10 @@
     {
       "file": "cases/statement-machine-signature-wrong-key.json",
       "name": "statement-machine-signature-wrong-key"
+    },
+    {
+      "file": "cases/statement-machine-kid-wrong.json",
+      "name": "statement-machine-kid-wrong"
     },
     {
       "file": "cases/statement-unknown-field.json",
@@ -60,6 +64,42 @@
     {
       "file": "cases/statement-counter-wrong-type.json",
       "name": "statement-counter-wrong-type"
+    },
+    {
+      "file": "cases/statement-jwk-private-member.json",
+      "name": "statement-jwk-private-member"
+    },
+    {
+      "file": "cases/statement-envelope-extra-member.json",
+      "name": "statement-envelope-extra-member"
+    },
+    {
+      "file": "cases/statement-entry-unprotected-header.json",
+      "name": "statement-entry-unprotected-header"
+    },
+    {
+      "file": "cases/statement-alg-eddsa.json",
+      "name": "statement-alg-eddsa"
+    },
+    {
+      "file": "cases/statement-header-extra-parameter.json",
+      "name": "statement-header-extra-parameter"
+    },
+    {
+      "file": "cases/statement-typ-mismatch.json",
+      "name": "statement-typ-mismatch"
+    },
+    {
+      "file": "cases/statement-payload-not-jcs.json",
+      "name": "statement-payload-not-jcs"
+    },
+    {
+      "file": "cases/statement-signature-count.json",
+      "name": "statement-signature-count"
+    },
+    {
+      "file": "cases/statement-hash-ignores-signatures.json",
+      "name": "statement-hash-ignores-signatures"
     },
     {
       "file": "cases/walk-valid-depth1.json",
@@ -174,6 +214,10 @@
       "name": "walk-junk-prototype-type"
     },
     {
+      "file": "cases/walk-invalid-copy-does-not-hide.json",
+      "name": "walk-invalid-copy-does-not-hide"
+    },
+    {
       "file": "cases/walk-link-multiple-errors.json",
       "name": "walk-link-multiple-errors"
     },
@@ -265,5 +309,5 @@
     "thief_recovery": "U0cJYlWKbgg5AirmXGsnI7MncuXAxfR3bLjmo-ELovM",
     "stranger": "ZMMIFf8m1cSv-OESdKOO1t0FUwSdpMEDcqlXW3p3aQk"
   },
-  "note": "Four families: statement signing input, hash and validity (family \"statement\"); the §1.13.7 person walk (family \"walk\"); §1.9.2 rule 4 revoker authorization (family \"revoker\"); the §1.13.6 join code (family \"join\"). Walk inputs map to evaluatePerson(record, genesis_record, certificates, statements, { anchors, revocations, recordLogIndex, trustedTimeMs }); a null anchors, record_log_index or trusted_time_ms means the input is absent."
+  "note": "Four families: statement payload, hash and validity, with each statement a General JWS JSON Serialization object (family \"statement\"); the §1.13.7 person walk (family \"walk\"); §1.9.2 rule 4 revoker authorization (family \"revoker\"); the §1.13.6 join code (family \"join\"). Walk inputs map to evaluatePerson(record, genesis_record, certificates, statements, { anchors, revocations, recordLogIndex, trustedTimeMs }); a null anchors, record_log_index or trusted_time_ms means the input is absent."
 }

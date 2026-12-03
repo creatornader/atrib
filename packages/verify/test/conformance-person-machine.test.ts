@@ -17,7 +17,7 @@
 import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { hexDecode } from '@atrib/mcp'
+import { base64urlDecode, hexDecode } from '@atrib/mcp'
 import {
   evaluatePerson,
   joinCode,
@@ -25,7 +25,6 @@ import {
   normalizeJoinCode,
   statementErrors,
   statementHash,
-  statementSigningInput,
   type JoinRequest,
   type PersonRevocationEvidence,
 } from '../src/person-machine.js'
@@ -57,7 +56,6 @@ const cases: CaseFile[] = manifest.cases.map(
 )
 const byFamily = (family: CaseFile['family']) => cases.filter((c) => c.family === family)
 
-const decoder = new TextDecoder()
 
 describe('§1.13 person-machine corpus', () => {
   it('has cases in every family', () => {
@@ -71,15 +69,14 @@ describe('§1.13.1 statements', () => {
   for (const c of byFamily('statement')) {
     it(c.name, async () => {
       const statement = c.input['statement'] as Record<string, unknown>
-      if (
-        c.expected['errors'] &&
-        !(c.expected['errors'] as string[]).includes('statement_type_unknown')
-      ) {
-        expect(decoder.decode(statementSigningInput(statement))).toBe(
-          c.expected['signing_input_utf8'],
-        )
+      const payload = c.expected['payload_utf8'] as string | null
+      if (payload !== null) {
+        const encoded = statement['payload'] as string
+        expect(new TextDecoder().decode(base64urlDecode(encoded))).toBe(payload)
+        expect(statementHash(statement)).toBe(c.expected['statement_hash'])
+      } else {
+        expect(() => statementHash(statement)).toThrow()
       }
-      expect(statementHash(statement)).toBe(c.expected['statement_hash'])
       expect(await statementErrors(statement)).toEqual(c.expected['errors'])
     })
   }

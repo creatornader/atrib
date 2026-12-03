@@ -5,20 +5,22 @@
   "description": "machine_name must match ^[a-z0-9][a-z0-9-]{0,31}$; uppercase fails.",
   "input": {
     "statement": {
-      "counter": 1,
-      "machine_key": "Zs1gi5KLiOUODv6qM_rxxDzv4HKUsLh-n-CrpqPPdjM",
-      "machine_name": "Studio",
-      "not_after": 1775001600000,
-      "not_before": 1767225600000,
-      "person_key": "0EqyMnQrtKs6E2i9RhXk5tAiSrcaAWuvhSCjMsl3hzc",
-      "statement_type": "atrib/machine-statement/v1",
-      "machine_signature": "H7FNdQQ9odYk-kyaSNpTzsWsZILRsX57kDcqvv1wO2PfvziUvjfHzmn7NrvDep-cwo2aGyUPACHIaJI4k3BLDw",
-      "signature": "spdAcHx7TjSrknngQO2v4PO2xKJo67nbxoSaCeDl9Sk6X1Kkb6KsU0x8eCEm-s7PGMH-iPqMYNyNZxvt3DUlBA"
+      "payload": "eyJjb3VudGVyIjoxLCJleHAiOjE3NzUwMDE2MDAsIm1hY2hpbmVfa2V5Ijp7ImNydiI6IkVkMjU1MTkiLCJrdHkiOiJPS1AiLCJ4IjoiWnMxZ2k1S0xpT1VPRHY2cU1fcnh4RHp2NEhLVXNMaC1uLUNycHFQUGRqTSJ9LCJtYWNoaW5lX25hbWUiOiJTdHVkaW8iLCJuYmYiOjE3NjcyMjU2MDAsInBlcnNvbl9rZXkiOnsiY3J2IjoiRWQyNTUxOSIsImt0eSI6Ik9LUCIsIngiOiIwRXF5TW5RcnRLczZFMmk5UmhYazV0QWlTcmNhQVd1dmhTQ2pNc2wzaHpjIn0sInN0YXRlbWVudF90eXBlIjoiYXRyaWIvbWFjaGluZS1zdGF0ZW1lbnQvdjEifQ",
+      "signatures": [
+        {
+          "protected": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoidmFKUHRlZi12UG5HQUlXRTE5cWxNUERZV0dhRVIzemVlSk1fM3IxV083RSIsInR5cCI6ImF0cmliLW1hY2hpbmUtc3RhdGVtZW50K2pzb24ifQ",
+          "signature": "t_hXhiRocS24I_q-tjAwNuiNI0YAqH5KrK0V5vNLjpIKKg0h6HfSc2q6CmNprFWtVKq3KPx_6VjCQzSrVwdDDQ"
+        },
+        {
+          "protected": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiZ0hhaEJIUXRfNTJfWUxqMzloVzh3U05yQW9rTGIxYzZKZG9PbGdLWVJlayIsInR5cCI6ImF0cmliLW1hY2hpbmUtc3RhdGVtZW50K2pzb24ifQ",
+          "signature": "J0DtEf3q0esg6zRYWsr-7M-PFkN9S2ZA7ZHtyeXdrmrhhANqIRpnKMRBEJBgg6TWbowzGRMNLBMwoARKb1SYBA"
+        }
+      ]
     }
   },
   "expected": {
-    "signing_input_utf8": "{\"counter\":1,\"machine_key\":\"Zs1gi5KLiOUODv6qM_rxxDzv4HKUsLh-n-CrpqPPdjM\",\"machine_name\":\"Studio\",\"not_after\":1775001600000,\"not_before\":1767225600000,\"person_key\":\"0EqyMnQrtKs6E2i9RhXk5tAiSrcaAWuvhSCjMsl3hzc\",\"statement_type\":\"atrib/machine-statement/v1\"}",
-    "statement_hash": "sha256:8ad03adcb60e424b4b7a0c4577dee271df57781c5ba8c197b3ab98c8cca513f3",
+    "payload_utf8": "{\"counter\":1,\"exp\":1775001600,\"machine_key\":{\"crv\":\"Ed25519\",\"kty\":\"OKP\",\"x\":\"Zs1gi5KLiOUODv6qM_rxxDzv4HKUsLh-n-CrpqPPdjM\"},\"machine_name\":\"Studio\",\"nbf\":1767225600,\"person_key\":{\"crv\":\"Ed25519\",\"kty\":\"OKP\",\"x\":\"0EqyMnQrtKs6E2i9RhXk5tAiSrcaAWuvhSCjMsl3hzc\"},\"statement_type\":\"atrib/machine-statement/v1\"}",
+    "statement_hash": "sha256:9c7e17f430933dc2d388a3a5620f0e74841a259e8dcfd2fff5e3a8486bfcc17b",
     "errors": [
       "machine_name_invalid"
     ]
