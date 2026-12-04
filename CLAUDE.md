@@ -46,6 +46,7 @@ The complete protocol specification is in `atrib-spec.md` ([§0](atrib-spec.md#0
 ```
 atrib/
   .github/
+    scripts/strip_cloud_footer.py # Removes the footer a Claude Code cloud session's proxy appends to the owner's PRs, issues, comments and reviews; run by workflows/strip-cloud-footer.yml
     scripts/check-log-smoke.mjs # Shared public log smoke checker for deploy and scheduled workflows. Checks response shape plus TTFB/total latency budgets for pubkey, stats, recent, feed, explorer shell, and public website/explorer asset parity.
   README.md                    # Public-facing project description (developer entry point)
   STATUS.md                    # Implementation status: deployed services, published/deprecated package census, protocol surface implemented vs spec-defined-only. README carries the summary; this file is the enumeration.
