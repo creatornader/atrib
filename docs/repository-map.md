@@ -1,9 +1,9 @@
 # Repository map
 
 The full annotated tree of this repository. [`CLAUDE.md`](../CLAUDE.md#repository-structure)
-keeps a one-line entry per directory and file so every agent session loads less;
-this file keeps the longer notes. Update both when a directory is added, moved or
-removed.
+points here instead of keeping its own tree, so every agent session loads less.
+Update this file when a directory is added, moved or removed; `pnpm doc-sync`
+fails when a workspace package directory is missing from the tree.
 
 ```
 atrib/
@@ -176,3 +176,20 @@ atrib/
       atribd/                  # D148 daemon conformance corpus, seven case families: stateless-transport, routing-headers, context-resolution, record-byte-parity, health-gates, degradation, concurrent-writer-serialization. Consumed by services/atribd reference tests.
       attest-recall/           # D164 rename conformance corpus, six case families: byte-identity (legacy name vs attest verb, plus a pre-rename historical record), ref-mapping (adversarial ref vectors), read-equivalence (legacy read tool vs recall shape, JSON-identical), alias-window (tools/list union, ttlMs bound, Mcp-Name consistency, mcp-wrap pass-through), persisted-labels (mixed producer labels + mixed D084 calls.jsonl accepted forever), frozen-constants (mcp://atrib-emit, six event-type URIs, content_id derivation). Consumed by @atrib/attest, @atrib/recall, atribd, and @atrib/mcp-wrap tests.
 ```
+
+## Workspace packages
+
+This is a TypeScript monorepo with **thirty-four workspace packages**:
+
+- **Eleven public SDK and integration packages** (`@atrib/mcp`, `@atrib/agent`, `@atrib/action-gate`, `@atrib/verify`, `@atrib/cli`, `@atrib/mcp-wrap`, `@atrib/directory`, `@atrib/openinference`, `@atrib/memory-tool`, `@atrib/runtime-log`, `@atrib/sdk`)
+- **Eight cognitive-primitive MCP packages** (`@atrib/attest` (write-verb home) and `@atrib/recall` (read-verb home), plus the legacy `@atrib/emit`, `@atrib/annotate`, `@atrib/revise`, `@atrib/trace`, `@atrib/summarize`, `@atrib/verify-mcp`, of which all but summarize are re-export shims per [D164](../DECISIONS.md#d164-attestrecall-verb-rename-and-primitive-surface-collapse)) - published to npm with binaries
+- **Two private test/example packages** (`@atrib/log-dev`, `@atrib/integration`)
+- **Five private deployable-service packages** (`@atrib/log-node`, `@atrib/graph-node`, `@atrib/directory-node`, `@atrib/archive-node`, `@atrib/witness-node`)
+- **One public local-daemon package** (`atribd`, npm name @atrib/daemon)
+- **One private local-runtime package** (`@atrib/primitives-runtime`)
+- **Two private product-surface packages** (`@atrib/dashboard`, `@atrib/operating-graph`)
+- **Four private Cloudflare example packages** (`@atrib/cloudflare-live-proof`, `@atrib/cloudflare-live-client-proof`, `@atrib/cloudflare-approval-trace`, `@atrib/cloudflare-oauth-evidence-infra`)
+
+Plus a Rust crate (`atrib-directory-bridge`, source-only; built artifacts ship inside `@atrib/directory`) and the `atrib` Python distribution (`python/`, not a pnpm workspace member). Five deployable services are not on npm: `services/log-node`, `services/graph-node`, `services/directory-node`, `services/archive-node`, and `services/witness-node`. The first four are production deployments; witness-node remains reference software until an independent operator deploys it.
+
+Each package under `packages/` has `src/index.ts` (the public API surface), `test/`, a developer-facing `README.md`, `package.json` and `tsconfig.json`; packages with several host integrations, such as `@atrib/agent`, keep them in `src/adapters/`.

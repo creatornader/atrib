@@ -244,44 +244,51 @@ function findLineMatches(filePath, pattern) {
 
 // ─── Check 1: edge type count consistency ──────────────────────────────────
 //
-// Ground truth: the enumeration in CLAUDE.md's "Key technical decisions"
-// section. The line begins "**<Word> edge types, deterministic derivation.**"
-// and is followed by a comma-separated list of UPPER_SNAKE identifiers.
+// Ground truth: the EdgeType union in packages/verify/src/types.ts. The spec's
+// §3.2.3 must agree: its "<Word> edge types are defined." sentence and the
+// first column of its edge-type table.
 //
-// Targets: README.md, ARCHITECTURE.md. Any "<word> edge type" claim must use
-// the same number-word.
+// Targets: README.md, ARCHITECTURE.md, CLAUDE.md. Any "<word> edge type" claim
+// must use the same number-word.
 
 function checkEdgeTypeCount() {
   const check = 'edge-type-count'
-  const claude = read('CLAUDE.md')
-  const m = claude.match(/\*\*([A-Z][a-z]+) edge types,[^*]*\*\*\s*([\s\S]*?)Two implementations/)
-  if (!m) {
-    fail(check, 'CLAUDE.md "Key technical decisions" edge type enumeration not found')
+  const types = read('packages/verify/src/types.ts')
+  const union = types.match(/export type EdgeType =([\s\S]*?)\n\n/)
+  if (!union) {
+    fail(check, 'packages/verify/src/types.ts EdgeType union not found')
     return
   }
-  const claimedWord = m[1].toLowerCase()
-  const enumeration = m[2]
-  // Capture all-caps identifiers (length >= 4) that aren't ADR codes (D041, D058)
-  // or doc filename roots (DECISIONS).
-  const NON_EDGE_NOISE = new Set(['DECISIONS', 'ARCHITECTURE', 'CLAUDE'])
-  const tokens = [...enumeration.matchAll(/\b([A-Z][A-Z0-9_]*[A-Z0-9])\b/g)]
-    .map((x) => x[1])
-    .filter((t) => t.length >= 4 && !/^D\d/.test(t) && !NON_EDGE_NOISE.has(t))
-  const distinctEdges = [...new Set(tokens)]
+  const distinctEdges = [...new Set([...union[1].matchAll(/'([A-Z][A-Z_]*)'/g)].map((x) => x[1]))]
   const actualCount = distinctEdges.length
   const expectedWord = NUMBER_WORDS[actualCount]
 
-  if (claimedWord !== expectedWord) {
+  const spec = read('atrib-spec.md')
+  const section = spec.match(/#### 3\.2\.3 Edge Types\n([\s\S]*?)\n#### /)
+  if (!section) {
+    fail(check, 'atrib-spec.md §3.2.3 Edge Types section not found')
+    return
+  }
+  const claim = section[1].match(/\b([A-Z][a-z]+) edge types are defined\./)
+  const tableEdges = [...section[1].matchAll(/^\| ([A-Z][A-Z_]+)\s+\|/gm)].map((x) => x[1])
+  const missingFromSpec = distinctEdges.filter((e) => !tableEdges.includes(e))
+  const extraInSpec = tableEdges.filter((e) => !distinctEdges.includes(e))
+  if (
+    !claim ||
+    claim[1].toLowerCase() !== expectedWord ||
+    missingFromSpec.length > 0 ||
+    extraInSpec.length > 0
+  ) {
     fail(
       check,
-      `CLAUDE.md self-inconsistent: claims "${claimedWord} edge types" but enumeration has ${actualCount} distinct identifiers`,
-      { claimedWord, actualCount, distinctEdges },
+      `atrib-spec.md §3.2.3 disagrees with the EdgeType union in packages/verify/src/types.ts (${actualCount} types)`,
+      { claimed: claim ? claim[1] : null, distinctEdges, missingFromSpec, extraInSpec },
     )
     return
   }
 
-  // Now scan README + ARCHITECTURE for any "<word> edge type" that disagrees.
-  const targets = ['README.md', 'ARCHITECTURE.md']
+  // Now scan the hub docs for any "<word> edge type" that disagrees.
+  const targets = ['README.md', 'ARCHITECTURE.md', 'CLAUDE.md']
   const numberWordPattern = NUMBER_WORDS.slice(1, 16).join('|') // exclude 'zero'
   const re = new RegExp(`\\b(${numberWordPattern})(\\s+|-)edge[ -]types?\\b`, 'gi')
   let mismatchCount = 0
@@ -292,7 +299,7 @@ function checkEdgeTypeCount() {
       if (found !== expectedWord) {
         fail(
           check,
-          `${t}:${m.lineNo} says "${m.match[0]}", expected "${expectedWord} edge types" (CLAUDE.md ground truth)`,
+          `${t}:${m.lineNo} says "${m.match[0]}", expected "${expectedWord} edge types" (EdgeType union ground truth)`,
           {
             file: t,
             line: m.lineNo,
@@ -306,7 +313,7 @@ function checkEdgeTypeCount() {
     }
   }
   if (mismatchCount === 0) {
-    ok(check, `${actualCount} edge types, all canonical docs agree`)
+    ok(check, `${actualCount} edge types: EdgeType union, spec §3.2.3 and hub docs agree`)
   }
 }
 
@@ -446,8 +453,8 @@ function checkDashboardViewCount() {
 // Ground truth: pnpm-workspace.yaml globs expanded against the filesystem,
 // each yielding a name+private flag from its package.json.
 //
-// Targets: CLAUDE.md "Repository structure" tree must list each public
-// package directory. The "Monorepo" paragraph's enumeration of public +
+// Targets: the docs/repository-map.md tree must list each workspace package
+// directory. Its "Workspace packages" paragraph's enumeration of public +
 // private + cognitive-primitive packages must agree with the count claim
 // in the same paragraph.
 
@@ -476,10 +483,10 @@ function checkWorkspacePackages() {
     }
   }
 
-  const claude = read('CLAUDE.md')
-  const treeBlockMatch = claude.match(/^```\natrib\/[\s\S]*?\n```/m)
+  const map = read('docs/repository-map.md')
+  const treeBlockMatch = map.match(/^```\natrib\/[\s\S]*?\n```/m)
   if (!treeBlockMatch) {
-    fail(check, 'CLAUDE.md repository-structure tree block not found')
+    fail(check, 'docs/repository-map.md tree block not found')
     return
   }
   const tree = treeBlockMatch[0]
@@ -494,20 +501,25 @@ function checkWorkspacePackages() {
   if (missing.length > 0) {
     fail(
       check,
-      `${missing.length} workspace package(s) missing from CLAUDE.md repository-structure tree`,
+      `${missing.length} workspace package(s) missing from the docs/repository-map.md tree`,
       { missing: missing.map((p) => p.dir) },
     )
   } else {
-    ok(check, `all ${expanded.length} workspace packages present in CLAUDE.md tree`)
+    ok(
+      check,
+      `all ${expanded.length} workspace packages present in the docs/repository-map.md tree`,
+    )
   }
 
-  // Cross-check the "<word> workspace packages" claim near the Monorepo paragraph.
-  // CLAUDE.md's framing groups bullets explicitly: count those bullets and
-  // verify the number-word claim matches.
-  const monorepoMatch = claude.match(
+  // Cross-check the "<word> workspace packages" claim in the Workspace
+  // packages section, which groups bullets explicitly: count those bullets
+  // and verify the number-word claim matches.
+  const monorepoMatch = map.match(
     /monorepo with \*\*([a-z-]+) workspace packages\*\*:\s*\n([\s\S]*?)\n\n/,
   )
-  if (monorepoMatch) {
+  if (!monorepoMatch) {
+    fail(check, 'docs/repository-map.md "<word> workspace packages" paragraph not found')
+  } else {
     const claimedWord = monorepoMatch[1].toLowerCase()
     const bulletBlock = monorepoMatch[2]
     // Count package references in the bullet block (each is one package).
@@ -517,7 +529,7 @@ function checkWorkspacePackages() {
     if (claimedWord !== expectedWord) {
       fail(
         check,
-        `CLAUDE.md "Monorepo" paragraph claims "${claimedWord} workspace packages" but enumerates ${enumerated} packages in its own bullets`,
+        `docs/repository-map.md claims "${claimedWord} workspace packages" but enumerates ${enumerated} packages in its own bullets`,
         { claimedWord, expected: expectedWord, enumerated },
       )
     }
@@ -1235,7 +1247,7 @@ function checkPaymentProtocolCount() {
 // Ground truth: the evidence-envelope corpus manifest's
 // atrib_profile_registry array. Every registered name must have a
 // docs/evidence-profiles/<name>.md document and vice versa, and the
-// CLAUDE.md "<word> atrib-maintained evidence-envelope profiles" claim
+// docs/repository-map.md "<word> atrib-maintained evidence-envelope profiles" claim
 // must match the count.
 
 function checkEvidenceProfileCount() {
@@ -1271,28 +1283,34 @@ function checkEvidenceProfileCount() {
   }
   const actualCount = registry.length
   const expectedWord = NUMBER_WORDS[actualCount]
-  const claude = read('CLAUDE.md')
-  const m = claude.match(/\b(\w+) atrib-maintained evidence-envelope profiles\b/)
+  const map = read('docs/repository-map.md')
+  const m = map.match(/\b(\w+) atrib-maintained evidence-envelope profiles\b/)
   if (!m) {
-    fail(check, 'CLAUDE.md "<word> atrib-maintained evidence-envelope profiles" claim not found')
+    fail(
+      check,
+      'docs/repository-map.md "<word> atrib-maintained evidence-envelope profiles" claim not found',
+    )
     mismatchCount += 1
   } else if (m[1].toLowerCase() !== expectedWord) {
     fail(
       check,
-      `CLAUDE.md claims "${m[1]} atrib-maintained evidence-envelope profiles" but the registry lists ${actualCount}`,
+      `docs/repository-map.md claims "${m[1]} atrib-maintained evidence-envelope profiles" but the registry lists ${actualCount}`,
       { claimed: m[1], actualCount, registry },
     )
     mismatchCount += 1
   }
   if (mismatchCount === 0) {
-    ok(check, `${actualCount} evidence profiles: registry, profile docs, and CLAUDE.md agree`)
+    ok(
+      check,
+      `${actualCount} evidence profiles: registry, profile docs, and docs/repository-map.md agree`,
+    )
   }
 }
 
 // ─── Check: DOC-SYNC-TRIGGERS row count ────────────────────────────────────
 //
 // Ground truth: the data rows of the DOC-SYNC-TRIGGERS.md triggers table.
-// CLAUDE.md's quick-reference paragraph claims "(N rows)"; the two must
+// CLAUDE.md's Sync triggers paragraph claims "(N rows)"; the two must
 // agree so the hub-doc claim can never drift again.
 
 function checkDocSyncTriggersRowCount() {
