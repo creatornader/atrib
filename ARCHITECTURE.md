@@ -524,7 +524,7 @@ A complete per-protocol artifact demonstrates both paths: **Path A** (retrospect
 
 The spec stays protocol-agnostic. Protocol-specific attribution rationale lives in the adapter's documentation, not in the spec body. This preserves [§3.6](atrib-spec.md#36-implementation-notes)'s fact/policy separation.
 
-First protocol adapter: x402. Others (ACP, UCP, AP2, MPP) follow the same template.
+First protocol adapter: x402, which will live at `packages/x402/` or `services/x402-scanner/` when published. Others (ACP, UCP, AP2, MPP) follow the same template.
 
 ---
 
