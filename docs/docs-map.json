@@ -82,19 +82,6 @@
       "mode": "warn"
     },
     {
-      "doc": "CLAUDE.md",
-      "section": "Repository structure",
-      "covers": [
-        "packages/*/package.json",
-        "services/*/package.json",
-        "apps/*/package.json",
-        "scripts/*.mjs",
-        "spec/conformance/*/manifest.json",
-        ".github/scripts/**"
-      ],
-      "mode": "warn"
-    },
-    {
       "doc": "docs/repository-map.md",
       "covers": [
         "packages/*/package.json",
@@ -109,12 +96,7 @@
     {
       "doc": "CLAUDE.md",
       "section": "Monorepo",
-      "covers": [
-        "packages/*/package.json",
-        "services/*/package.json",
-        "apps/*/package.json",
-        "pnpm-workspace.yaml"
-      ],
+      "covers": ["pnpm-workspace.yaml", "turbo.json"],
       "mode": "warn"
     },
     {

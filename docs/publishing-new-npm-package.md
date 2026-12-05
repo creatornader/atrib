@@ -113,8 +113,8 @@ Update these in the same PR:
 - Package README: if it includes an npm install command, label it as the
   post-publication command until first publish completes. Include a workspace or
   packed-tarball path for pre-publication testing.
-- `CLAUDE.md`: a one-line repository tree entry and the public package count.
-  `docs/repository-map.md`: the full tree note.
+- `docs/repository-map.md`: the tree entry, and the package's group and the
+  count in the Workspace packages section.
 - `DECISIONS.md`: an ADR for the package boundary, rejected alternatives, and
   degradation behavior.
 - `DOC-SYNC-TRIGGERS.md`: if this runsheet changes the new-package checklist.
