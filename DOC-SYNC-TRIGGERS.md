@@ -1,6 +1,6 @@
 # Doc-sync triggers
 
-Canonical mapping from "this thing changed" to "these docs must be updated in lockstep." Extracted from `CLAUDE.md` so the hub doc stays under the 40k-char SessionStart threshold; the table is referenced from there as the source of truth.
+Canonical mapping from "this thing changed" to "these docs must be updated in lockstep." Extracted from `CLAUDE.md` to keep the hub doc small (the `claude-md-size` check holds it under 48,000 characters); the table is referenced from there as the source of truth.
 
 Rows here name events. Bindings from a doc section to the code paths it describes live in [`docs/docs-map.json`](docs/docs-map.json), which CI checks on every pull request; see [CLAUDE.md](CLAUDE.md#docs-map).
 
