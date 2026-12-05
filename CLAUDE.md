@@ -46,6 +46,7 @@ The complete protocol specification is in `atrib-spec.md` ([§0](atrib-spec.md#0
 ```
 atrib/
   .github/
+    scripts/strip_cloud_footer.py # Strips the cloud proxy's footer from the owner's GitHub posts; run by workflows/strip-cloud-footer.yml
     scripts/check-log-smoke.mjs # Shared public log smoke checker for deploy and scheduled workflows
   README.md # Public-facing project description (developer entry point); the root docs below are described under Authoritative docs
   STATUS.md

@@ -31,7 +31,7 @@ import { createFileSubmissionOutbox, type SubmissionOutbox } from '@atrib/mcp'
 import { appendFile, mkdir } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
-import type { AtribRecord } from '@atrib/mcp'
+import type { AtribRecord, DelegationCertificate } from '@atrib/mcp'
 import type { ProofBundle } from '@atrib/mcp'
 
 /**
@@ -44,6 +44,8 @@ export type LocalSidecar = {
   content?: Record<string, unknown>
   /** Producer that emitted this record, for cross-source disambiguation. */
   producer?: string
+  /** The §1.11 certificate for the signing key, when the caller passed one. */
+  delegation_cert?: DelegationCertificate
 }
 
 export interface MirrorLine {

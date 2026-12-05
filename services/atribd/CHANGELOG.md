@@ -1,5 +1,17 @@
 # @atrib/daemon
 
+## 0.5.5
+
+### Patch Changes
+
+- Updated dependencies [f5b3d98]
+- Updated dependencies [142343d]
+- Updated dependencies [74f2528]
+- Updated dependencies [f7bc42c]
+  - @atrib/attest@0.8.0
+  - @atrib/verify@0.17.0
+  - @atrib/recall@6.1.1
+
 ## 0.5.4
 
 ### Patch Changes

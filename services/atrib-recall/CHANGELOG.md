@@ -1,5 +1,14 @@
 # @atrib/recall
 
+## 6.1.1
+
+### Patch Changes
+
+- Updated dependencies [142343d]
+- Updated dependencies [74f2528]
+- Updated dependencies [f7bc42c]
+  - @atrib/verify@0.17.0
+
 ## 6.1.0
 
 ### Minor Changes
