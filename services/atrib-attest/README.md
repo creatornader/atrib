@@ -135,11 +135,24 @@ any MCP host wired to a legacy factory still gets the two-verb surface.
 A host that signs with a run key its principal certified passes the
 certificate as `delegationCert` to `emitInProcess` or `attestInProcess`
 ([§1.11](https://github.com/creatornader/atrib/blob/main/atrib-spec.md#111-delegation-certificates)).
-Each mirror line keeps it in `_local.delegation_cert`, and a context
-genesis the call signs carries `delegation_cert_hash` ([§1.11.3](https://github.com/creatornader/atrib/blob/main/atrib-spec.md#1113-the-delegation_cert_hash-field)). Later
-records in the context carry nothing new. A certificate that does not cover
-the signing key, or has expired, is skipped with an `atrib:` warning and
-the record is signed without the field.
+Before it is used, the call checks it as
+[§1.11.10](https://github.com/creatornader/atrib/blob/main/atrib-spec.md#11110-producer-requirements)
+asks: a valid principal signature, the signing key as `run_pubkey`, a
+window (`not_before`, `not_after`, `scope.expires_at`) that holds now, and
+a `context_id` and `scope.event_types`, when present, that cover the record.
+A certificate that passes goes to each mirror line's `_local.delegation_cert`,
+and a record whose `chain_root` is its context's genesis root carries
+`delegation_cert_hash`
+([§1.11.3](https://github.com/creatornader/atrib/blob/main/atrib-spec.md#1113-the-delegation_cert_hash-field)),
+stamped before signing. Later records carry nothing new in their signed
+bytes. A certificate that fails is dropped entirely, the result's `warnings`
+says why, and the record is signed without it. Genesis is decided by the
+`chain_root` alone, so a caller that passes the genesis root twice, or a
+producer joining a context whose genesis is in another mirror file, signs a
+second stamped genesis; such a caller passes the chain tail instead.
+
+The `@atrib/mcp` middleware's `delegationCert` option only fills the
+sidecar and stamps nothing.
 
 ## Configuration
 

@@ -23,7 +23,7 @@ import {
   type AtribRecord,
   type DelegationCertificate,
 } from '@atrib/mcp'
-import { emitInProcess } from '../src/index.js'
+import { attestInProcess, emitInProcess } from '../src/index.js'
 
 const OBSERVATION = 'https://atrib.dev/v1/types/observation'
 
@@ -112,8 +112,6 @@ describe('emitInProcess with a delegation certificate', () => {
 
   it('signs without the field when the certificate covers another key', async () => {
     const cert = await certFor(seed(3), seed(9))
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
-
     const out = await emitInProcess(
       { event_type: OBSERVATION, context_id: 'b'.repeat(32), content: { n: 1 } },
       {
@@ -124,12 +122,112 @@ describe('emitInProcess with a delegation certificate', () => {
       },
     )
     expect(out.signed).toBe(true)
+    if (out.signed) expect(out.warnings.join('\n')).toContain('does not cover the signing key')
     const [line] = await mirrorLines(mirrorPath)
     expect(line!.record).not.toHaveProperty('delegation_cert_hash')
+    expect(line!._local).not.toHaveProperty('delegation_cert')
     expect(await verifyRecord(line!.record)).toBe(true)
-    expect(warn).toHaveBeenCalledWith(
-      expect.stringContaining("does not cover this record's creator_key"),
+  })
+
+  it('stamps an explicit genesis chain_root, as the work log passes it, through attestInProcess', async () => {
+    const runSeed = seed(7)
+    const contextId = 'd'.repeat(32)
+    const cert = await issueDelegationCertificate(seed(9), {
+      run_pubkey: base64urlEncode(await ed.getPublicKeyAsync(runSeed)),
+      not_after: Date.now() + 3600_000,
+      context_id: contextId,
+      scope: { event_types: [OBSERVATION] },
+    })
+    const out = await attestInProcess(
+      { context_id: contextId, chain_root: genesisChainRoot(contextId), content: { n: 1 } },
+      {
+        key: { privateKey: runSeed, source: 'env' },
+        submit: false,
+        mirrorPath,
+        delegationCert: cert,
+      },
     )
+    expect(out.signed).toBe(true)
+    if (out.signed) expect(out.warnings).toEqual([])
+    const [line] = await mirrorLines(mirrorPath)
+    expect(line!.record.delegation_cert_hash).toBe(delegationCertHash(cert))
+  })
+
+  it('drops a certificate that fails a producer check, says so in the output, and signs without it', async () => {
+    const runSeed = seed(7)
+    const runKey = base64urlEncode(await ed.getPublicKeyAsync(runSeed))
+    const good = await certFor(runSeed, seed(9))
+    const cases: Array<[string, unknown, string]> = [
+      [
+        'a bad principal signature',
+        { ...good, signature: base64urlEncode(new Uint8Array(64).fill(1)) },
+        'principal_signature_invalid',
+      ],
+      [
+        'expired',
+        await issueDelegationCertificate(seed(9), {
+          run_pubkey: runKey,
+          not_after: Date.now() - 1,
+        }),
+        'outside its window',
+      ],
+      [
+        'not yet valid',
+        await issueDelegationCertificate(seed(9), {
+          run_pubkey: runKey,
+          not_after: Date.now() + 3600_000,
+          not_before: Date.now() + 600_000,
+        }),
+        'outside its window',
+      ],
+      [
+        'past its scope expiry',
+        await issueDelegationCertificate(seed(9), {
+          run_pubkey: runKey,
+          not_after: Date.now() + 3600_000,
+          scope: { expires_at: Date.now() - 1 },
+        }),
+        'outside its window',
+      ],
+      [
+        'bound to another context',
+        await issueDelegationCertificate(seed(9), {
+          run_pubkey: runKey,
+          not_after: Date.now() + 3600_000,
+          context_id: 'f'.repeat(32),
+        }),
+        'bound to another context',
+      ],
+      [
+        'scoped to other event types',
+        await issueDelegationCertificate(seed(9), {
+          run_pubkey: runKey,
+          not_after: Date.now() + 3600_000,
+          scope: { event_types: ['https://atrib.dev/v1/types/annotation'] },
+        }),
+        'leaves out this event type',
+      ],
+      ['not a certificate', null, 'not an object'],
+    ]
+    for (const [i, [, cert, why]] of cases.entries()) {
+      const contextId = i.toString(16).padStart(32, '0')
+      const out = await emitInProcess(
+        { event_type: OBSERVATION, context_id: contextId, content: { i } },
+        {
+          key: { privateKey: runSeed, source: 'env' },
+          submit: false,
+          mirrorPath,
+          delegationCert: cert as DelegationCertificate,
+        },
+      )
+      expect(out.signed).toBe(true)
+      if (out.signed) expect(out.warnings.join('\n')).toContain(why)
+    }
+    for (const line of await mirrorLines(mirrorPath)) {
+      expect(line.record).not.toHaveProperty('delegation_cert_hash')
+      expect(line._local).not.toHaveProperty('delegation_cert')
+      expect(await verifyRecord(line.record)).toBe(true)
+    }
   })
 
   it('changes nothing without a certificate', async () => {
