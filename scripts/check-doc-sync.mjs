@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Validate internal consistency of canonical docs.
 //
-// The sync-trigger table in CLAUDE.md defines a manual enforcement
+// The sync-trigger table in DOC-SYNC-TRIGGERS.md defines a manual enforcement
 // mechanism: when an edge type is added, multiple files must be updated
 // manually. Inconsistent adherence can introduce drift. This script
 // mechanically detects the specific staleness pattern, number-word count
@@ -512,7 +512,7 @@ function checkWorkspacePackages() {
   if (missing.length > 0) {
     fail(
       check,
-      `${missing.length} workspace package(s) missing from the docs/repository-map.md tree`,
+      `${missing.length} workspace package(s) missing from the docs/repository-map.md tree: ${missing.map((p) => p.dir).join(', ')}`,
       { missing: missing.map((p) => p.dir) },
     )
   } else {
@@ -533,15 +533,35 @@ function checkWorkspacePackages() {
   } else {
     const claimedWord = monorepoMatch[1].toLowerCase()
     const bulletBlock = monorepoMatch[2]
-    // Count package references in the bullet block (each is one package).
-    // Most are `@atrib/<name>`; the unscoped daemon package `atribd` counts too.
-    const enumerated = [...bulletBlock.matchAll(/`(?:@atrib\/[a-z-]+|atribd)`/g)].length
+    // Each backticked package name in the bullet block is one package. Most
+    // are `@atrib/<name>`; the daemon is listed by its directory name `atribd`.
+    const listed = [...bulletBlock.matchAll(/`(@atrib\/[a-z-]+|atribd)`/g)].map((x) =>
+      x[1] === 'atribd' ? expanded.find((p) => p.dir === 'services/atribd')?.name : x[1],
+    )
+    const listedSet = new Set(listed)
+    const actualNames = new Set(expanded.map((p) => p.name))
+    const unlisted = [...actualNames].filter((n) => !listedSet.has(n))
+    const unknown = [...listedSet].filter((n) => !actualNames.has(n))
+    const duplicates = listed.filter((n, i) => listed.indexOf(n) !== i)
     const expectedWord = NUMBER_WORDS[expanded.length]
-    if (claimedWord !== expectedWord || enumerated !== expanded.length) {
+    if (!expectedWord) {
       fail(
         check,
-        `docs/repository-map.md claims "${claimedWord} workspace packages" and lists ${enumerated} in its bullets, but pnpm-workspace.yaml expands to ${expanded.length}`,
-        { claimedWord, expected: expectedWord, enumerated, actual: expanded.length },
+        `pnpm-workspace.yaml expands to ${expanded.length} packages, outside the number-word table`,
+      )
+    } else if (
+      claimedWord !== expectedWord ||
+      unlisted.length > 0 ||
+      unknown.length > 0 ||
+      duplicates.length > 0
+    ) {
+      fail(
+        check,
+        `docs/repository-map.md claims "${claimedWord} workspace packages" but pnpm-workspace.yaml expands to ${expanded.length}` +
+          (unlisted.length ? `; not listed: ${unlisted.join(', ')}` : '') +
+          (unknown.length ? `; not a workspace package: ${unknown.join(', ')}` : '') +
+          (duplicates.length ? `; listed twice: ${duplicates.join(', ')}` : ''),
+        { claimedWord, expected: expectedWord, unlisted, unknown, duplicates },
       )
     } else {
       ok(check, `docs/repository-map.md lists and counts all ${expanded.length} workspace packages`)

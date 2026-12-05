@@ -191,4 +191,4 @@ This is a TypeScript monorepo with **thirty-four workspace packages**:
 
 Plus a Rust crate (`atrib-directory-bridge`, source-only; built artifacts ship inside `@atrib/directory`) and the `atrib` Python distribution (`python/`, not a pnpm workspace member). Five deployable services are not on npm: `services/log-node`, `services/graph-node`, `services/directory-node`, `services/archive-node`, and `services/witness-node`. The first four are production deployments; witness-node remains reference software until an independent operator deploys it.
 
-Each package under `packages/` has `src/index.ts` (the public API surface), `test/`, a developer-facing `README.md`, `package.json` and `tsconfig.json`; packages with several host integrations, such as `@atrib/agent`, keep them in `src/adapters/`.
+Each TypeScript library package under `packages/` has `src/index.ts` (the public API surface), `test/`, a developer-facing `README.md`, `package.json` and `tsconfig.json`; packages with several host integrations, such as `@atrib/agent`, keep them in `src/adapters/`.
