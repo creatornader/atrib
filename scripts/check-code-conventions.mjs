@@ -47,14 +47,30 @@ export const ALTERNATIVE_CRYPTO_LIBRARIES = [
   'canonical-json',
 ]
 
+// Agent frameworks @atrib/agent adapts to. Patterns match a package name, so
+// a subpath import such as `agents/mcp` counts as `agents`. When a new
+// framework adapter lands, add its npm package names here.
 export const FRAMEWORK_PACKAGE_PATTERNS = [
   /^ai$/,
   /^@ai-sdk\//,
   /^langchain$/,
   /^@langchain\//,
   /^agents$/,
-  /^@cloudflare\/agents/,
+  /^@cloudflare\/agents$/,
   /^@anthropic-ai\/claude-agent-sdk$/,
+]
+
+// The `--strict` family. `strict: true` turns these on, and a tsconfig can
+// still turn one off again.
+const STRICT_FAMILY = [
+  'noImplicitAny',
+  'noImplicitThis',
+  'alwaysStrict',
+  'strictBindCallApply',
+  'strictFunctionTypes',
+  'strictNullChecks',
+  'strictPropertyInitialization',
+  'useUnknownInCatchVariables',
 ]
 
 const DEPENDENCY_FIELDS = [
@@ -64,30 +80,46 @@ const DEPENDENCY_FIELDS = [
   'optionalDependencies',
 ]
 
-export function isFrameworkPackage(name) {
+// `@scope/name/sub` -> `@scope/name`, `name/sub` -> `name`.
+export function packageName(specifier) {
+  const parts = specifier.split('/')
+  return specifier.startsWith('@') ? parts.slice(0, 2).join('/') : parts[0]
+}
+
+export function isFrameworkPackage(specifier) {
+  const name = packageName(specifier)
   return FRAMEWORK_PACKAGE_PATTERNS.some((p) => p.test(name))
 }
 
-// Expand the pnpm-workspace.yaml globs to package directories. Only the
-// trailing `/*` form is used in this repo.
+// Expand the pnpm-workspace.yaml globs to package directories. This repo
+// uses a block list of `dir/*` and exact-directory entries; any other form
+// throws, so a format change cannot make every check pass with nothing to
+// check. check-doc-sync.mjs has its own copy of the block-list reader.
 export function listWorkspaceDirs(root) {
   const text = readFileSync(join(root, 'pnpm-workspace.yaml'), 'utf8')
   const globs = []
   let inPackages = false
   for (const line of text.split('\n')) {
+    if (/^\s*(#.*)?$/.test(line)) continue
     if (/^packages:\s*$/.test(line)) {
       inPackages = true
       continue
     }
     if (!inPackages) continue
-    const m = line.match(/^\s*-\s*['"]?([^'"\s]+)['"]?\s*$/)
+    const m = line.match(/^\s*-\s*['"]?([^'"\s]+)['"]?\s*(#.*)?$/)
     if (m) globs.push(m[1])
     else if (/^\S/.test(line)) inPackages = false
   }
   const dirs = []
   for (const glob of globs) {
+    const base = glob.endsWith('/*') ? glob.slice(0, -2) : glob
+    if (base.includes('*') || glob.startsWith('!')) {
+      throw new Error(
+        `pnpm-workspace.yaml entry ${glob} is not a dir/* or exact-directory entry; extend listWorkspaceDirs`,
+      )
+    }
     if (glob.endsWith('/*')) {
-      const parent = join(root, glob.slice(0, -2))
+      const parent = join(root, base)
       if (!existsSync(parent)) continue
       for (const entry of readdirSync(parent, { withFileTypes: true })) {
         if (entry.isDirectory() && existsSync(join(parent, entry.name, 'package.json'))) {
@@ -98,6 +130,7 @@ export function listWorkspaceDirs(root) {
       dirs.push(join(root, glob))
     }
   }
+  if (dirs.length === 0) throw new Error('no workspace packages found in pnpm-workspace.yaml')
   return dirs.sort()
 }
 
@@ -116,25 +149,31 @@ export function resolvedStrict(tsconfigPath) {
   const fatal = parsed.errors.filter((e) => e.code !== 18003) // 18003: no inputs found
   if (fatal.length > 0)
     return { error: ts.flattenDiagnosticMessageText(fatal[0].messageText, '\n') }
-  return { strict: parsed.options.strict === true }
+  const off = STRICT_FAMILY.filter((flag) => parsed.options[flag] === false)
+  return { strict: parsed.options.strict === true && off.length === 0, off }
 }
 
 export function checkTypescriptStrict(root, dirs) {
   const problems = []
+  const skipped = []
   let checked = 0
   for (const dir of dirs) {
     const tsconfig = join(dir, 'tsconfig.json')
-    if (!existsSync(tsconfig)) continue
+    if (!existsSync(tsconfig)) {
+      skipped.push(relative(root, dir))
+      continue
+    }
     checked++
     const result = resolvedStrict(tsconfig)
     const rel = relative(root, tsconfig)
     if (result.error) problems.push(`${rel}: could not read (${result.error})`)
-    else if (!result.strict)
-      problems.push(
-        `${rel}: strict is not true; extend tsconfig.base.json or set compilerOptions.strict`,
-      )
+    else if (!result.strict) {
+      const why =
+        result.off.length > 0 ? `${result.off.join(', ')} turned off` : 'strict is not true'
+      problems.push(`${rel}: ${why}; extend tsconfig.base.json or set compilerOptions.strict`)
+    }
   }
-  return { checked, problems }
+  return { checked, skipped, problems }
 }
 
 export function checkCryptoLibraries(root, dirs) {
@@ -160,36 +199,51 @@ export function checkCryptoLibraries(root, dirs) {
 export function runtimeFrameworkImports(source) {
   const file = ts.createSourceFile('adapter.ts', source, ts.ScriptTarget.Latest, true)
   const found = []
+  // A string or no-substitution template literal names the module.
+  const literal = (node) =>
+    node && (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node))
+      ? node.text
+      : undefined
+  // With isolatedModules and no verbatimModuleSyntax, tsc drops a named
+  // import or re-export whose specifiers are all `type`, or which has none.
+  const allTypeOnly = (elements) => elements.every((e) => e.isTypeOnly)
   const visit = (node) => {
-    if (ts.isImportDeclaration(node) && ts.isStringLiteral(node.moduleSpecifier)) {
-      const name = node.moduleSpecifier.text
+    if (ts.isImportDeclaration(node)) {
+      const name = literal(node.moduleSpecifier)
       const clause = node.importClause
-      const typeOnly =
+      const elided =
         clause !== undefined &&
         (clause.isTypeOnly ||
           (clause.name === undefined &&
             clause.namedBindings !== undefined &&
             ts.isNamedImports(clause.namedBindings) &&
-            clause.namedBindings.elements.length > 0 &&
-            clause.namedBindings.elements.every((e) => e.isTypeOnly)))
-      if (isFrameworkPackage(name) && !typeOnly) found.push(name)
+            allTypeOnly(clause.namedBindings.elements)))
+      if (name && isFrameworkPackage(name) && !elided) found.push(name)
+    } else if (ts.isExportDeclaration(node)) {
+      const name = literal(node.moduleSpecifier)
+      const elided =
+        node.isTypeOnly ||
+        (node.exportClause !== undefined &&
+          ts.isNamedExports(node.exportClause) &&
+          allTypeOnly(node.exportClause.elements))
+      if (name && isFrameworkPackage(name) && !elided) found.push(name)
     } else if (
-      ts.isExportDeclaration(node) &&
-      node.moduleSpecifier &&
-      ts.isStringLiteral(node.moduleSpecifier) &&
-      !node.isTypeOnly &&
-      isFrameworkPackage(node.moduleSpecifier.text)
+      ts.isImportEqualsDeclaration(node) &&
+      ts.isExternalModuleReference(node.moduleReference)
     ) {
-      found.push(node.moduleSpecifier.text)
-    } else if (
-      ts.isCallExpression(node) &&
-      node.arguments.length > 0 &&
-      ts.isStringLiteral(node.arguments[0]) &&
-      isFrameworkPackage(node.arguments[0].text) &&
-      (node.expression.kind === ts.SyntaxKind.ImportKeyword ||
-        (ts.isIdentifier(node.expression) && node.expression.text === 'require'))
-    ) {
-      found.push(node.arguments[0].text)
+      const name = literal(node.moduleReference.expression)
+      if (name && isFrameworkPackage(name) && !node.isTypeOnly) found.push(name)
+    } else if (ts.isCallExpression(node) && node.arguments.length > 0) {
+      const name = literal(node.arguments[0])
+      const callee = node.expression
+      const loads =
+        callee.kind === ts.SyntaxKind.ImportKeyword ||
+        (ts.isIdentifier(callee) && callee.text === 'require') ||
+        // createRequire(import.meta.url)('pkg')
+        (ts.isCallExpression(callee) &&
+          ts.isIdentifier(callee.expression) &&
+          callee.expression.text === 'createRequire')
+      if (name && loads && isFrameworkPackage(name)) found.push(name)
     }
     ts.forEachChild(node, visit)
   }
@@ -240,7 +294,8 @@ export function checkAgentFrameworkDeps(root) {
 export function checkAdapterTests(root) {
   const adaptersDir = join(root, 'packages', 'agent', 'src', 'adapters')
   const problems = []
-  const adapters = readdirSync(adaptersDir).filter((f) => f.endsWith('.ts'))
+  // Adapters sit at the top level of src/adapters.
+  const adapters = readdirSync(adaptersDir).filter((f) => f.endsWith('.ts') && !f.endsWith('.d.ts'))
   for (const file of adapters) {
     const test = join(root, 'packages', 'agent', 'test', file.replace(/\.ts$/, '.test.ts'))
     if (!existsSync(test)) {
@@ -256,7 +311,7 @@ export function runChecks(root) {
   const dirs = listWorkspaceDirs(root)
   return [
     ['typescript-strict', 'workspace tsconfig files', checkTypescriptStrict(root, dirs)],
-    ['crypto-libraries', 'workspace packages', checkCryptoLibraries(root, dirs)],
+    ['crypto-libraries', 'package.json files', checkCryptoLibraries(root, [root, ...dirs])],
     ['agent-framework-deps', '@atrib/agent source files', checkAgentFrameworkDeps(root)],
     ['adapter-tests', '@atrib/agent adapters', checkAdapterTests(root)],
   ]
@@ -277,7 +332,8 @@ if (isMain) {
     )
   } else {
     for (const [name, what, r] of results) {
-      if (r.problems.length === 0) console.log(`  ok  ${name}: ${r.checked} ${what}`)
+      const skipped = r.skipped?.length ? ` (no tsconfig.json: ${r.skipped.join(', ')})` : ''
+      if (r.problems.length === 0) console.log(`  ok  ${name}: ${r.checked} ${what}${skipped}`)
       else for (const p of r.problems) console.log(`  FAIL  ${name}: ${p}`)
     }
     console.log()

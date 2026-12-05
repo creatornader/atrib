@@ -120,7 +120,17 @@
     {
       "doc": "CLAUDE.md",
       "section": "Dependencies",
-      "covers": ["packages/mcp/package.json", "packages/agent/package.json"],
+      "covers": [
+        "packages/mcp/package.json",
+        "packages/agent/package.json",
+        "scripts/check-code-conventions.mjs"
+      ],
+      "mode": "warn"
+    },
+    {
+      "doc": "CLAUDE.md",
+      "section": "Code style",
+      "covers": ["scripts/check-code-conventions.mjs", "eslint.config.js", "tsconfig.base.json"],
       "mode": "warn"
     },
     {

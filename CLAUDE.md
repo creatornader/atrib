@@ -283,9 +283,9 @@ Established by [D027](DECISIONS.md#d027-protocol-adapters-as-a-parallel-integrat
 
 ### Dependencies
 
-- **Ed25519, JCS and SHA-256:** `@noble/ed25519`, `canonicalize` (RFC 8785) and `@noble/hashes/sha2.js` for record and protocol hashes; they run in Node and browsers without a fallback. `pnpm lint` fails on any other Ed25519 or JCS library.
+- **Ed25519, JCS and SHA-256:** sign records with `@noble/ed25519` (pure JS, audited), canonicalize with `canonicalize` (RFC 8785), and hash record bytes with `@noble/hashes/sha2.js`. `pnpm lint` fails on the known alternatives listed in `scripts/check-code-conventions.mjs`.
 - **MCP SDK:** `@modelcontextprotocol/sdk`, the official MCP TypeScript SDK. Note that `@ai-sdk/mcp` (Vercel) and the LangChain `MultiServerMCPClient` ship their own JSON-RPC implementations and are NOT structurally compatible with this SDK at the Client level; see [D023](DECISIONS.md#d023-vercel-ai-sdk-mcp-adapter-monkey-patch-mcpclientrequest-not-wrapmcpclient-and-not-the-tools-execute-callbacks) and [D024](DECISIONS.md#d024-langchain-js-mcp-adapter-not-docs-only-multiservermcpclient-needs-a-proper-helper-because-its-internal-client-references-are-private) for the integration implications.
-- **Framework dependencies:** adapters type against the host framework's public shape, so users pay only for the frameworks they use. `pnpm lint` fails if `@atrib/agent` takes a framework as a hard dependency or imports one at runtime.
+- **Framework dependencies:** adapters declare structural types that mirror the host framework's API instead of importing it, so users install only the frameworks they use. `pnpm lint` fails if `@atrib/agent` depends on, or imports at runtime, a framework listed in `scripts/check-code-conventions.mjs`; add a new framework there.
 
 ### Testing
 
@@ -305,5 +305,5 @@ Files in this repo describe orchestration infrastructure in role terms (orchestr
 
 ### Code style
 
-- `pnpm lint` fails on a workspace tsconfig that is not strict and on `any` in source files. The spec defines exact shapes; use them.
+- Strict TypeScript and no `any`: the spec defines exact shapes, so use them. `pnpm lint` fails on a non-strict workspace tsconfig and on `any` in workspace `src` files.
 - Observational attribution follows the degradation contract ([§5.8](atrib-spec.md#58-degradation-contract)): catch exceptions, log with `atrib:` prefix, and preserve the primary response. Explicit host execution policies may require durable evidence before protected actions.
