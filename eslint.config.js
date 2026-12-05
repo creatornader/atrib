@@ -61,4 +61,12 @@ export default tseslint.config(
       'require-yield': 'warn',
     },
   },
+  {
+    // Source files hold the spec's exact shapes, so `any` is an error there.
+    // A deliberate escape needs an eslint-disable comment that says why.
+    files: ['packages/*/src/**/*.ts', 'services/*/src/**/*.ts', 'apps/*/src/**/*.ts'],
+    rules: {
+      '@typescript-eslint/no-explicit-any': 'error',
+    },
+  },
 )
