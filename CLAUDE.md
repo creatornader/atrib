@@ -4,7 +4,7 @@
 
 atrib makes the actions an AI agent takes provable. Every agent action becomes a signed, chain-linked record committed to a public Merkle log. Downstream consumers (the agent itself, merchants, auditors, other agents) can independently verify what happened without trusting any operator.
 
-Product teams can put that record in the action path. A host can check an action before it runs, and later work can carry the signed context forward. atrib records tool calls (MCP via `@atrib/mcp-wrap`, framework-native via `@atrib/agent` or `@atrib/openinference`), transactions (six payment-related completion cases per the [payments profile](docs/payments-profile.md): ACP, UCP, x402, MPP, AP2, a2a-x402), and the agent's own intentional records and reads through the two cognitive verbs: `attest` (write: observation by default, annotation via `ref.kind: "annotates"`, revision via `ref.kind: "revises"`) and `recall` (read: shape-dispatched lookups, lineage walks, and handoff verification). The seven legacy primitive names (`emit`, `atrib-annotate`, `atrib-revise`, the `recall_*` family, `trace`, `summarize`, `atrib-verify`) stay mounted as permanent aliases over the same handlers per [D164](DECISIONS.md#d164-attestrecall-verb-rename-and-primitive-surface-collapse); records are byte-identical either way.
+Product teams can put that record in the action path. A host can check an action before it runs, and later work can carry the signed context forward. atrib records tool calls (MCP via `@atrib/mcp-wrap`, framework-native via `@atrib/agent` or `@atrib/openinference`), transactions (six payment-related completion cases per the [payments profile](docs/payments-profile.md): ACP, UCP, x402, MPP, AP2, a2a-x402), and the agent's own intentional records and reads through the two cognitive verbs: `attest` (write: observation by default, annotation via `ref.kind: "annotates"`, revision via `ref.kind: "revises"`) and `recall` (read: shape-dispatched lookups, lineage walks, and handoff verification). The legacy primitive names stay mounted as permanent aliases (see Key technical decisions).
 
 The same substrate supports agent recall, third-party audit, commerce settlement, handoffs, and controlled high-impact actions when a harness or runtime puts atrib records in the action path. atrib sits between identity (DIF/W3C) and payment or commerce surfaces (ACP/UCP/x402/MPP/AP2). It also makes post-hoc claims about agent activity provable.
 
@@ -47,15 +47,15 @@ The complete protocol specification is in `atrib-spec.md` ([§0](atrib-spec.md#0
 atrib/
   .github/
     scripts/check-log-smoke.mjs # Shared public log smoke checker for deploy and scheduled workflows
-  README.md # Public-facing project description (developer entry point)
-  STATUS.md # Implementation status: deployed services, package census, protocol surface implemented
+  README.md # Public-facing project description (developer entry point); the root docs below are described under Authoritative docs
+  STATUS.md
   CLAUDE.md # THIS FILE: hub doc, conventions, invariants
-  DESIGN.md # Product design system source of truth
-  atrib-spec.md # The single source of truth for the protocol
+  DESIGN.md
+  atrib-spec.md
   DECISIONS.md # Architectural decision log and Pending decisions; read the entry you need there
-  ARCHITECTURE.md # Technical architecture overview: trust model, protocol layers, design decisions
-  PRIOR-ART.md # Prior art and standards map: every spec and protocol atrib builds on, by layer
-  METRICS.md # Tiered metrics framework for the dogfood experiment
+  ARCHITECTURE.md
+  PRIOR-ART.md
+  METRICS.md
   docs/ # Guides, runsheets, research notes, ADR drafts, the MCP extension and the payments profile
   docs/evidence-profiles/ # §5.5.7 (D137) docs for the thirteen atrib-maintained evidence-envelope profiles
   scripts/
@@ -120,7 +120,7 @@ atrib/
 
 Each entry above is one line, and long lists are collapsed. [`docs/repository-map.md`](docs/repository-map.md) keeps the full note for every directory and file. [`DECISIONS.md`](DECISIONS.md) keeps the decision entries; this file keeps no index of them.
 
-Public packages are intended for npm publication. Private workspace packages and services (`log-dev`, `integration`, `cloudflare-live-proof`, `cloudflare-live-client-proof`, `cloudflare-approval-trace`, `cloudflare-oauth-evidence-infra`, `log-node`, `graph-node`, `directory-node`, `archive-node`, `witness-node`, `primitives-runtime`, `dashboard`, `operating-graph`) are fixtures, proof harnesses, deployed services, examples, local runtimes, or product surfaces with `private: true` in their `package.json` so they cannot be accidentally published. The `directory-bridge` Rust crate is source-only, its WASM build artifacts ship inside `@atrib/directory` (see [`packages/directory-bridge/README.md`](packages/directory-bridge/README.md) for the build procedure).
+Public packages are intended for npm publication. The private workspace packages listed under [Monorepo](#monorepo) carry `private: true` in their `package.json` so they cannot be published by accident. The `directory-bridge` Rust crate is source-only; its WASM build artifacts ship inside `@atrib/directory` (build steps in [`packages/directory-bridge/README.md`](packages/directory-bridge/README.md)).
 
 ## Hub doc
 
@@ -154,7 +154,7 @@ A subset of triggers is mechanically enforced by `scripts/check-doc-sync.mjs` (r
 
 ### Docs map
 
-[`docs/docs-map.json`](docs/docs-map.json) binds each doc, or a section of one, to the code it describes, and [`scripts/docs-map.mjs`](scripts/docs-map.mjs) checks it in `pnpm doc-sync` and on pull requests. It fails when a mapped doc, heading or path is gone or a doc is in no entry, flags each section whose code changed while the section did not, and warns about thin edits.
+[`docs/docs-map.json`](docs/docs-map.json) binds each doc, or a section of one, to the code it describes, and [`scripts/docs-map.mjs`](scripts/docs-map.mjs) checks it in `pnpm doc-sync` and on pull requests. It fails when a mapped doc, heading or path is gone or a doc is in no entry, and on a pull request flags each section whose code changed while the section did not, and warns about thin edits.
 
 Before asking for review, run `node scripts/docs-map.mjs --base origin/main`. Edit each flagged section in the same PR, or say why it needs no edit in a commit message or the PR description (a bot PR can only use the description):
 
@@ -162,7 +162,7 @@ Before asking for review, run `node scripts/docs-map.mjs --base origin/main`. Ed
 docs-map: packages/mcp/README.md: internal refactor, public API unchanged
 ```
 
-A section is named by its heading's anchor (`README.md#packages`). `fail` entries block CI until edited or acknowledged; `warn` entries only report. Add a new doc to the map in the PR that adds it. DOC-SYNC-TRIGGERS rows that name code paths belong in the map.
+A section is named by its heading's anchor (`README.md#packages`). Flags on `fail` entries block CI until edited or acknowledged; `warn` entries only report. Add a new doc to the map in the PR that adds it. DOC-SYNC-TRIGGERS rows that name code paths belong in the map.
 
 ### Quick reference (most-frequent triggers)
 
@@ -204,7 +204,7 @@ These are non-negotiable. They come from the founding conversation and are the c
 - **Provenance_token is the genesis-record-only stricter subset of informed_by.** Single-valued, scoped to session ancestry, truncated to 16 bytes for cross-session API ergonomics. Multi-valued / per-record consultation references use informed_by with full hashes. See [D044](DECISIONS.md#d044-provenance_token-field-for-cross-session-causal-anchoring) + [§1.2.6](atrib-spec.md#126-provenance_token).
 - **Transaction records require ≥2 distinct verified signer keys ([D052](DECISIONS.md#d052-cross-attestation-requirement-for-transaction-records), [§1.7.6](atrib-spec.md#176-cross-attestation-requirement-for-transaction-records), [D107](DECISIONS.md#d107-ap2-counterparty-attestation-signs-atrib-transaction-bytes)).** The `signers` array carries both agent and counterparty signatures over the same canonical bytes. Duplicate signer entries do not satisfy the minimum. Path 2 producer fallback records carry the agent signer via `signTransactionRecord()` but still flag `cross_attestation_missing: true` until a counterparty signs the same bytes. AP2 receipt signatures remain external evidence per [D098](DECISIONS.md#d098-ap2-receipts-stay-external-evidence-for-cross-attestation).
 - **Cross-log replication is OPTIONAL ([D050](DECISIONS.md#d050-cross-log-replication-for-equivocation-defense), [§2.11](atrib-spec.md#211-cross-log-replication)).** Single-log bundles remain valid; multi-log bundles use the `log_proofs` array form. Verifier threshold M ≥ 2 with a trusted set of independent logs gives equivocation-detection.
-- **Record body archive is a SEPARATE service from the log ([D070](DECISIONS.md#d070-record-body-archive-layer), [§2.12](atrib-spec.md#212-record-body-archive-layer)).** The log commits to a record's hash; the body lives at the producer's mirror ([§5.9](atrib-spec.md#59-local-mirror-conventions)) and OPTIONALLY at a separate Record Body Archive Layer ([§2.12](atrib-spec.md#212-record-body-archive-layer)). Never collapse the archive into the log operator's surface - that would erode the salted-commitment privacy posture ([§8.3](atrib-spec.md#83-salted-commitment-posture)) the commitment-only design exists to support. Verifiability is tiered: Tier 1 (commitment) needs the log; Tier 2 (body retrieval) needs producer-mirror or archive; Tier 3 (signature re-verification) needs Tier 2.
+- **Record body archive is a SEPARATE service from the log ([D070](DECISIONS.md#d070-record-body-archive-layer), [§2.12](atrib-spec.md#212-record-body-archive-layer)).** The log commits to a record's hash; the body lives at the producer's mirror ([§5.9](atrib-spec.md#59-local-mirror-conventions)) and OPTIONALLY at a separate Record Body Archive Layer ([§2.12](atrib-spec.md#212-record-body-archive-layer)). Never collapse the archive into the log operator's surface - that would erode the salted-commitment privacy posture ([§8.3](atrib-spec.md#83-salted-commitment-posture)) the commitment-only design exists to support. Verifiability is tiered: Tier 1 (commitment) needs the log; Tier 2 (body retrieval) needs producer-mirror or archive; Tier 3 (signature re-verification) needs Tier 2. Cross-harness continuation ([§7.8](atrib-spec.md#78-cross-harness-continuation-packets)) needs Tier 2/3 material, not Tier 1 alone.
 - **Capability declarations are OPTIONAL ([D051](DECISIONS.md#d051-capability-scoped-records-via-directory-published-envelopes), [§6.7](atrib-spec.md#67-capability-declarations)).** Identity claims gain a `capabilities` field; verifiers flag out-of-envelope records with `in_envelope: false` but do not invalidate them (signal not block).
 - **Adversarial threat model lives at [§8.7](atrib-spec.md#87-adversarial-threat-model).** atrib does NOT certify truth, only signing. Trust assessment is a 10-layer stack (signature, identity, capability, revocation, cross-attestation, tool-side attestation, external evidence, witnessing, anchor plurality, structural anomaly detection). See [§8.7](atrib-spec.md#87-adversarial-threat-model) for the full enumeration.
 - **Edge weight uses max(), not sum().** Because every node has CONVERGES_ON plus its primary edge. Sum would inflate all structural contributors equally. See [payments profile §4.2](docs/payments-profile.md#42-edge-weights).
@@ -276,9 +276,9 @@ Each adapter ships with:
 5. A `Dxxx` entry in `DECISIONS.md` documenting the integration-shape choice and the alternatives rejected
 6. Adapter export from `packages/agent/src/index.ts`
 
-### Protocol adapter pattern (established by [D027](DECISIONS.md#d027-protocol-adapters-as-a-parallel-integration-surface-to-framework-adapters))
+### Protocol adapter pattern
 
-Protocol adapters are orthogonal to framework adapters: they observe one payment protocol's ecosystem (registry, scanner, attribution) rather than hooking into an agent framework. None lives in this repo yet. [ARCHITECTURE.md "Protocol adapters"](ARCHITECTURE.md#protocol-adapters) holds the three-layer template, the two observation surfaces and the Path A / Path B artifact every adapter ships.
+Established by [D027](DECISIONS.md#d027-protocol-adapters-as-a-parallel-integration-surface-to-framework-adapters). Protocol adapters are orthogonal to framework adapters: they observe one payment protocol's ecosystem (registry, scanner, attribution) rather than hooking into an agent framework. None lives in this repo yet. [ARCHITECTURE.md "Protocol adapters"](ARCHITECTURE.md#protocol-adapters) holds the three-layer template, the two observation surfaces and the Path A / Path B artifact every adapter ships.
 
 ### Dependencies
 
@@ -296,8 +296,8 @@ Every normative MUST in the spec must have a corresponding test. The spec's test
 
 The full policy, with its rationale, is [`docs/orchestration-cost-policy.md`](docs/orchestration-cost-policy.md) ([D165](DECISIONS.md#d165-orchestration-wiring-with-routing-and-cost-accounting)). Multi-agent orchestration must compose with model routing; "token cost is not a constraint" directives change scope, never tier policy. The five rules:
 
-1. **Tier by task class, not by inheritance.** Mechanical agents run the cheapest capable tier at low effort, set explicitly on every spawn; prefer the pinned `mechanical-builder` and `mechanical-sweeper` agent types in `.claude/agents/`. Only judgment agents may inherit or upshift. Edits under about 20 lines with obvious verification skip delegation.
-2. **Cross-harness offload is a routing tier above subagents.** For mechanical, self-contained work with executable gates, prefer an executor work-package (a committed charter, a dedicated branch, review on push) to a subagent fleet. Executor legs never get MCP tools, credentials or GitHub mutation rights, and the orchestrator reviews every diff.
+1. **Tier by task class, not by inheritance.** Mechanical agents (corpus regeneration, linkification, doc placement, test refactors, catalog sweeps, format migrations) run the cheapest capable tier at low effort, set explicitly on every spawn; prefer the pinned `mechanical-builder` and `mechanical-sweeper` agent types in `.claude/agents/`. Only judgment agents (adversarial judges, design drafters, cross-consistency reviewers) may inherit or upshift. Edits under about 20 lines with obvious verification skip delegation.
+2. **Cross-harness offload is a routing tier above subagents.** Before spawning any fleet for mechanical, self-contained work, ask whether it should be an executor work-package (a committed charter, a dedicated branch, review on push) to a subagent fleet. Executor legs never get MCP tools, credentials or GitHub mutation rights, and the orchestrator reviews every diff.
 3. **Every fleet gets a budget.** Use the harness budget mechanism; without one, state the estimate to the operator in the launch message when a fleet would plausibly exceed about 500k tokens.
 4. **Prefer the relay to the fan-out when a warm context exists.** Fan out only for genuinely parallel, verification-heavy, or scale-bound work.
 5. **Account for spend.** Report per-fleet token totals and tier choices in the integration summary.
