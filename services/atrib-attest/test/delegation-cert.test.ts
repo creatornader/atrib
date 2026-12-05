@@ -208,6 +208,19 @@ describe('emitInProcess with a delegation certificate', () => {
         'leaves out this event type',
       ],
       ['not a certificate', null, 'not an object'],
+      [
+        'signed without not_after',
+        await (async () => {
+          const { signature: _s, not_after: _n, ...rest } = good
+          const { delegationCertSigningInput } = await import('@atrib/mcp')
+          const unsigned = { ...rest } as unknown as Parameters<
+            typeof delegationCertSigningInput
+          >[0]
+          const sig = await ed.signAsync(delegationCertSigningInput(unsigned), seed(9))
+          return { ...rest, signature: base64urlEncode(sig) }
+        })(),
+        'malformed window or scope',
+      ],
     ]
     for (const [i, [, cert, why]] of cases.entries()) {
       const contextId = i.toString(16).padStart(32, '0')

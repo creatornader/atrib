@@ -936,6 +936,15 @@ async function usableDelegationCert(
   const errors = await delegationCertErrors(c)
   if (errors.length > 0) return reject(errors.join(', '))
   if (c.run_pubkey !== at.creatorKey) return reject('it does not cover the signing key')
+  const optionalNumber = (value: unknown) => value === undefined || Number.isFinite(value)
+  if (
+    !Number.isFinite(c.not_after) ||
+    !optionalNumber(c.not_before) ||
+    !optionalNumber(c.scope?.expires_at) ||
+    (c.scope?.event_types !== undefined && !Array.isArray(c.scope.event_types))
+  ) {
+    return reject('malformed window or scope')
+  }
   const expiresAt = Math.min(c.not_after, c.scope?.expires_at ?? Number.POSITIVE_INFINITY)
   if (at.now < (c.not_before ?? 0) || at.now > expiresAt) return reject('outside its window')
   if (c.context_id !== undefined && c.context_id !== at.contextId)
@@ -1447,11 +1456,12 @@ export interface EmitInProcessOptions {
   localSubstrateCommit?: EmitLocalSubstrateCommitOptions | false | undefined
   /**
    * Optional §1.11 delegation certificate for the signing key, for a host
-   * that signs with a run key its principal certified. The certificate is
-   * written to the sidecar's `_local.delegation_cert`, and a context genesis
-   * this call signs carries `delegation_cert_hash` (§1.11.3). A certificate
-   * that does not cover the key, or has expired, is skipped with a warning
-   * (§1.11.10) and the record is signed without the field.
+   * that signs with a run key its principal certified. It is checked first
+   * (§1.11.10: principal signature, coverage of the signing key, window,
+   * context_id and scope.event_types). One that passes is written to the
+   * sidecar's `_local.delegation_cert`, and a context genesis this call signs
+   * carries `delegation_cert_hash` (§1.11.3). One that fails is dropped, the
+   * result's `warnings` says why, and the record is signed without it.
    */
   delegationCert?: DelegationCertificate | undefined
 }

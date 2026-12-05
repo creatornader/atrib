@@ -93,11 +93,10 @@ export interface BuildEmitRecordInput {
   /** Optional 16-byte base64url salt paired with resultHash. */
   resultSalt?: string | undefined
   /**
-   * Optional §1.11 delegation certificate for the signing key. On a context
-   * genesis the record carries `delegation_cert_hash` (§1.11.3 role 1),
-   * stamped before signing; later records in the context carry nothing new.
-   * A certificate that does not cover the signing key, or has expired, is
-   * skipped with an `atrib:` warning and the record is signed without it.
+   * Optional §1.11 delegation certificate for the signing key, already
+   * checked by the caller (handleEmit). On a context genesis the record
+   * carries `delegation_cert_hash` (§1.11.3 role 1), stamped before signing;
+   * later records in the context carry nothing new.
    */
   delegationCert?: DelegationCertificate | undefined
 }
