@@ -254,23 +254,23 @@ function findLineMatches(filePath, pattern) {
 function checkEdgeTypeCount() {
   const check = 'edge-type-count'
   const types = read('packages/verify/src/types.ts')
-  const union = types.match(/export type EdgeType =([\s\S]*?)\n\n/)
+  const union = types.match(/export type EdgeType =((?:\s*\|\s*'[A-Z0-9_]+')+)/)
   if (!union) {
     fail(check, 'packages/verify/src/types.ts EdgeType union not found')
     return
   }
-  const distinctEdges = [...new Set([...union[1].matchAll(/'([A-Z][A-Z_]*)'/g)].map((x) => x[1]))]
+  const distinctEdges = [...new Set([...union[1].matchAll(/'([A-Z0-9_]+)'/g)].map((x) => x[1]))]
   const actualCount = distinctEdges.length
   const expectedWord = NUMBER_WORDS[actualCount]
 
   const spec = read('atrib-spec.md')
-  const section = spec.match(/#### 3\.2\.3 Edge Types\n([\s\S]*?)\n#### /)
+  const section = spec.match(/#### 3\.2\.3 Edge Types\n([\s\S]*?)\n#{2,4} /)
   if (!section) {
     fail(check, 'atrib-spec.md §3.2.3 Edge Types section not found')
     return
   }
   const claim = section[1].match(/\b([A-Z][a-z]+) edge types are defined\./)
-  const tableEdges = [...section[1].matchAll(/^\| ([A-Z][A-Z_]+)\s+\|/gm)].map((x) => x[1])
+  const tableEdges = [...section[1].matchAll(/^\| ([A-Z][A-Z0-9_]+)\s+\|/gm)].map((x) => x[1])
   const missingFromSpec = distinctEdges.filter((e) => !tableEdges.includes(e))
   const extraInSpec = tableEdges.filter((e) => !distinctEdges.includes(e))
   if (
@@ -489,12 +489,23 @@ function checkWorkspacePackages() {
     fail(check, 'docs/repository-map.md tree block not found')
     return
   }
-  const tree = treeBlockMatch[0]
+  // Rebuild each entry's full path from the tree's indentation, so a package
+  // directory only counts when it sits at its real place (packages/sdk/, not
+  // claude-agent-sdk/ or a spec/conformance/ folder of the same name).
+  const treePaths = new Set()
+  const stack = []
+  for (const line of treeBlockMatch[0].split('\n').slice(1, -1)) {
+    const entry = line.match(/^( *)([^\s#]+)/)
+    if (!entry) continue
+    const indent = entry[1].length
+    while (stack.length > 0 && stack[stack.length - 1].indent >= indent) stack.pop()
+    const path = [...stack.map((e) => e.name), entry[2]].join('').replace(/\/+$/, '')
+    treePaths.add(path)
+    stack.push({ indent, name: entry[2].endsWith('/') ? entry[2] : `${entry[2]}/` })
+  }
   let missing = []
   for (const p of expanded) {
-    const dirBase = p.dir.split('/').pop()
-    // Tree uses `<dirBase>/` lines under packages/ or services/
-    if (!new RegExp(`\\b${dirBase}/`).test(tree)) {
+    if (!treePaths.has(`atrib/${p.dir}`)) {
       missing.push(p)
     }
   }
@@ -525,13 +536,15 @@ function checkWorkspacePackages() {
     // Count package references in the bullet block (each is one package).
     // Most are `@atrib/<name>`; the unscoped daemon package `atribd` counts too.
     const enumerated = [...bulletBlock.matchAll(/`(?:@atrib\/[a-z-]+|atribd)`/g)].length
-    const expectedWord = NUMBER_WORDS[enumerated]
-    if (claimedWord !== expectedWord) {
+    const expectedWord = NUMBER_WORDS[expanded.length]
+    if (claimedWord !== expectedWord || enumerated !== expanded.length) {
       fail(
         check,
-        `docs/repository-map.md claims "${claimedWord} workspace packages" but enumerates ${enumerated} packages in its own bullets`,
-        { claimedWord, expected: expectedWord, enumerated },
+        `docs/repository-map.md claims "${claimedWord} workspace packages" and lists ${enumerated} in its bullets, but pnpm-workspace.yaml expands to ${expanded.length}`,
+        { claimedWord, expected: expectedWord, enumerated, actual: expanded.length },
       )
+    } else {
+      ok(check, `docs/repository-map.md lists and counts all ${expanded.length} workspace packages`)
     }
   }
 }

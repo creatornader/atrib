@@ -90,7 +90,8 @@
         "apps/*/package.json",
         "scripts/*.mjs",
         "spec/conformance/*/manifest.json",
-        ".github/scripts/**"
+        ".github/scripts/**",
+        "pnpm-workspace.yaml"
       ],
       "mode": "warn"
     },
