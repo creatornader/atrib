@@ -284,11 +284,9 @@ Established by [D027](DECISIONS.md#d027-protocol-adapters-as-a-parallel-integrat
 
 ### Dependencies
 
-- **Ed25519:** Use `@noble/ed25519`. Pure JS, no native deps, audited.
-- **JCS:** Use `canonicalize` npm package (RFC 8785 implementation).
-- **SHA-256:** Use `@noble/hashes/sha2.js` (`sha256` named export). The earlier convention of "Web Crypto API with Node fallback" was simplified; `@noble/hashes` works in both runtimes without a fallback path and is already a dep.
+- **Ed25519, JCS and SHA-256:** `@noble/ed25519`, `canonicalize` (RFC 8785) and `@noble/hashes/sha2.js` for record and protocol hashes; they run in Node and browsers without a fallback. `pnpm lint` fails on any other Ed25519 or JCS library.
 - **MCP SDK:** `@modelcontextprotocol/sdk`, the official MCP TypeScript SDK. Note that `@ai-sdk/mcp` (Vercel) and the LangChain `MultiServerMCPClient` ship their own JSON-RPC implementations and are NOT structurally compatible with this SDK at the Client level; see [D023](DECISIONS.md#d023-vercel-ai-sdk-mcp-adapter-monkey-patch-mcpclientrequest-not-wrapmcpclient-and-not-the-tools-execute-callbacks) and [D024](DECISIONS.md#d024-langchain-js-mcp-adapter-not-docs-only-multiservermcpclient-needs-a-proper-helper-because-its-internal-client-references-are-private) for the integration implications.
-- **Framework dependencies (Vercel AI SDK, LangChain, Cloudflare Agents, Claude Agent SDK):** Never imported as hard dependencies of `@atrib/agent`. Adapters use structural typing against the host framework's public shape so users only pay the dependency cost of frameworks they actually use.
+- **Framework dependencies:** adapters type against the host framework's public shape, so users pay only for the frameworks they use. `pnpm lint` fails if `@atrib/agent` takes a framework as a hard dependency or imports one at runtime.
 
 ### Testing
 
@@ -308,6 +306,5 @@ Files in this repo describe orchestration infrastructure in role terms (orchestr
 
 ### Code style
 
-- TypeScript strict mode.
-- No `any` types. The spec defines exact shapes; use them.
+- `pnpm lint` fails on a workspace tsconfig that is not strict and on `any` in source files. The spec defines exact shapes; use them.
 - Observational attribution follows the degradation contract ([§5.8](atrib-spec.md#58-degradation-contract)): catch exceptions, log with `atrib:` prefix, and preserve the primary response. Explicit host execution policies may require durable evidence before protected actions.
