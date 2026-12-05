@@ -454,9 +454,9 @@ function checkDashboardViewCount() {
 // each yielding a name+private flag from its package.json.
 //
 // Targets: the docs/repository-map.md tree must list each workspace package
-// directory. Its "Workspace packages" paragraph's enumeration of public +
-// private + cognitive-primitive packages must agree with the count claim
-// in the same paragraph.
+// directory at its real path. Its "Workspace packages" bullets must name
+// every workspace package exactly once, and the paragraph's "<word>
+// workspace packages" claim must match the real count.
 
 function checkWorkspacePackages() {
   const check = 'workspace-packages'
@@ -522,9 +522,8 @@ function checkWorkspacePackages() {
     )
   }
 
-  // Cross-check the "<word> workspace packages" claim in the Workspace
-  // packages section, which groups bullets explicitly: count those bullets
-  // and verify the number-word claim matches.
+  // Cross-check the Workspace packages section: its bullets must name each
+  // workspace package once, and its number-word claim must match the count.
   const monorepoMatch = map.match(
     /monorepo with \*\*([a-z-]+) workspace packages\*\*:\s*\n([\s\S]*?)\n\n/,
   )
@@ -535,8 +534,11 @@ function checkWorkspacePackages() {
     const bulletBlock = monorepoMatch[2]
     // Each backticked package name in the bullet block is one package. Most
     // are `@atrib/<name>`; the daemon is listed by its directory name `atribd`.
-    const listed = [...bulletBlock.matchAll(/`(@atrib\/[a-z-]+|atribd)`/g)].map((x) =>
-      x[1] === 'atribd' ? expanded.find((p) => p.dir === 'services/atribd')?.name : x[1],
+    const listed = [...bulletBlock.matchAll(/`(@atrib\/[a-z0-9-]+|atribd)`/g)].map((x) =>
+      x[1] === 'atribd'
+        ? (expanded.find((p) => p.dir === 'services/atribd')?.name ??
+          'atribd (services/atribd not found)')
+        : x[1],
     )
     const listedSet = new Set(listed)
     const actualNames = new Set(expanded.map((p) => p.name))
@@ -557,7 +559,10 @@ function checkWorkspacePackages() {
     ) {
       fail(
         check,
-        `docs/repository-map.md claims "${claimedWord} workspace packages" but pnpm-workspace.yaml expands to ${expanded.length}` +
+        `docs/repository-map.md Workspace packages section disagrees with pnpm-workspace.yaml` +
+          (claimedWord !== expectedWord
+            ? `; claims "${claimedWord}" but the workspace has ${expanded.length}`
+            : '') +
           (unlisted.length ? `; not listed: ${unlisted.join(', ')}` : '') +
           (unknown.length ? `; not a workspace package: ${unknown.join(', ')}` : '') +
           (duplicates.length ? `; listed twice: ${duplicates.join(', ')}` : ''),
