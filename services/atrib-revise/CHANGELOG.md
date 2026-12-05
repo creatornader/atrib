@@ -1,5 +1,12 @@
 # @atrib/revise
 
+## 2.0.4
+
+### Patch Changes
+
+- Updated dependencies [f5b3d98]
+  - @atrib/attest@0.8.0
+
 ## 2.0.3
 
 ### Patch Changes

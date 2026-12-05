@@ -1,5 +1,14 @@
 # @atrib/action-gate
 
+## 0.3.3
+
+### Patch Changes
+
+- Updated dependencies [142343d]
+- Updated dependencies [74f2528]
+- Updated dependencies [f7bc42c]
+  - @atrib/verify@0.17.0
+
 ## 0.3.2
 
 ### Patch Changes
