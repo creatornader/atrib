@@ -47,79 +47,80 @@ The complete protocol specification is in `atrib-spec.md` ([§0](atrib-spec.md#0
 atrib/
   .github/
     scripts/check-log-smoke.mjs # Shared public log smoke checker for deploy and scheduled workflows
-  README.md                    # Public-facing project description (developer entry point)
-  STATUS.md                    # Implementation status: deployed services, published/deprecated package census, protocol surface implemented vs spec-defined-only
-  CLAUDE.md                    # THIS FILE: hub doc, conventions, invariants
-  DESIGN.md                    # Product design system source of truth: current state, target state, tokens, components, surface backlog
-  atrib-spec.md                # The single source of truth for the protocol
-  DECISIONS.md                 # Architectural decision log (D001-D196) and the Pending decisions section. Read the entry you need there.
-  ARCHITECTURE.md              # Technical architecture overview: trust model, protocol layers, design decisions
-  PRIOR-ART.md                 # Prior art and standards map: every spec and protocol atrib builds on, by layer
-  METRICS.md                   # Tiered metrics framework + lifecycle states + quarterly evolution review for the dogfood experiment
-  docs/                        # Guides, runsheets, research notes, ADR drafts, the MCP extension (docs/extensions/) and the payments profile (docs/payments-profile.md)
-  docs/evidence-profiles/       # §5.5.7 (D137) profile documents for the thirteen atrib-maintained evidence-envelope profiles
+  README.md # Public-facing project description (developer entry point)
+  STATUS.md # Implementation status: deployed services, package census, protocol surface implemented
+  CLAUDE.md # THIS FILE: hub doc, conventions, invariants
+  DESIGN.md # Product design system source of truth
+  atrib-spec.md # The single source of truth for the protocol
+  DECISIONS.md # Architectural decision log and Pending decisions; read the entry you need there
+  ARCHITECTURE.md # Technical architecture overview: trust model, protocol layers, design decisions
+  PRIOR-ART.md # Prior art and standards map: every spec and protocol atrib builds on, by layer
+  METRICS.md # Tiered metrics framework for the dogfood experiment
+  docs/ # Guides, runsheets, research notes, ADR drafts, the MCP extension and the payments profile
+  docs/evidence-profiles/ # §5.5.7 (D137) docs for the thirteen atrib-maintained evidence-envelope profiles
   scripts/
-    *.mjs                      # Local-substrate proofs and reports, the primitive runtime updater, the emit-cli refresher, release and MCP v2 gates, the npm download collector
-    docs-map.mjs               # Docs map check, shared byte for byte with atrib's other repos
-  metrics/                     # Dated JSON snapshots from `pnpm --filter @atrib/log-node metrics` and `pnpm metrics:npm-downloads`
+    check-doc-sync.mjs # `pnpm doc-sync` checks
+    *.mjs # Other release, MCP v2, atribd and log checks, local-substrate proofs, runtime updaters
+    docs-map.mjs # Docs map check, shared byte for byte with atrib's other repos
+  metrics/ # Dated JSON snapshots from the log-node metrics and npm download collectors
   packages/
-    mcp/                       # @atrib/mcp: MCP server middleware (public)
-    agent/                     # @atrib/agent: Agent middleware + framework adapters (public)
-    action-gate/               # @atrib/action-gate: host-owned pre-action policy gate and protected MCP execution permits (public)
-    verify/                    # @atrib/verify: verifier library (records, settlement, evidence and authorization checks, handoff acceptance) (public)
-    cli/                       # @atrib/cli: keygen + Keychain key management (public)
-    mcp-wrap/                  # @atrib/mcp-wrap: generic config-driven MCP wrapper (public)
-    directory/                 # @atrib/directory: AKD-backed identity-claim directory SDK (public)
-    directory-bridge/          # atrib-directory-bridge: Rust crate wrapping facebook/akd via wasm-bindgen
-    openinference/             # @atrib/openinference: OpenTelemetry SpanProcessor that signs OpenInference-shaped spans (spec §9 Pattern #4)
-    memory-tool/               # @atrib/memory-tool: Anthropic Memory Tool handler wrapper (public)
-    runtime-log/               # @atrib/runtime-log: Runtime-log proof helpers (public)
-    sdk/                       # @atrib/sdk: consolidated client SDK with the attest and recall verbs (public)
-    log-dev/                   # @atrib/log-dev: in-memory dev Merkle log stub (PRIVATE, dev only)
-    integration/               # @atrib/integration: cross-package tests + runnable framework examples (private)
+    mcp/ # @atrib/mcp: MCP server middleware (public)
+    agent/ # @atrib/agent: Agent middleware + framework adapters (public)
+    action-gate/ # @atrib/action-gate: pre-action policy gate and protected MCP execution permits (public)
+    verify/ # @atrib/verify: verifier library (public)
+    cli/ # @atrib/cli: keygen + Keychain key management (public)
+    mcp-wrap/ # @atrib/mcp-wrap: generic config-driven MCP wrapper (public)
+    directory/ # @atrib/directory: AKD-backed identity-claim directory SDK (public)
+    directory-bridge/ # atrib-directory-bridge: Rust crate wrapping facebook/akd via wasm-bindgen
+    openinference/ # @atrib/openinference: OpenTelemetry SpanProcessor for OpenInference spans (public)
+    memory-tool/ # @atrib/memory-tool: Anthropic Memory Tool handler wrapper (public)
+    runtime-log/ # @atrib/runtime-log: Runtime-log proof helpers (public)
+    sdk/ # @atrib/sdk: consolidated client SDK with the attest and recall verbs (public)
+    log-dev/ # @atrib/log-dev: in-memory dev Merkle log stub (PRIVATE, dev only)
+    integration/ # @atrib/integration: cross-package tests + runnable framework examples (private)
       demo-record-surfaces.json # Machine-readable D117 demo record treatment manifest
       scripts/
-        *.ts, *.py             # Opt-in AP2 / VI, MCP/OAuth and x401 interop harnesses and fixture generators
+        *.ts, *.mjs, *.py # Opt-in AP2 / VI, MCP/OAuth and x401 interop harnesses, generators and packed-install checks
       examples/
-        <framework or proof>/  # One runnable example per supported framework and per proof
-        cloudflare-agents/     # McpAgent + Agent examples
-          live-worker-proof/   # Real Cloudflare Worker + Durable Object proof for server-side MCP signing and prior-action recall
-          live-client-proof/   # Real Cloudflare Agent.addMcpServer proof for client-side wrapping and fallback transaction signing
-          approval-trace/      # Interactive Cloudflare Agents HITL example: trigger -> CodemodeRuntime approval -> human decision -> signed audit trace
-          oauth-evidence-infra/ # Cloudflare Worker + Durable Object reference for DPoP replay cache and OAuth introspection evidence
-  python/                       # atrib Python SDK (PyPI distribution `atrib`, published)
-  proof-packets/                # External-facing proof artifacts and draft-only contact copy generated from integration examples
-  policies/                     # Attribution policy templates and guide (6 templates + README)
+        <framework or proof>/ # One runnable example per supported framework and per proof
+        cloudflare-agents/ # McpAgent + Agent examples; the four below are workspace packages, plus two x402 examples
+          live-worker-proof/ # Real Cloudflare Worker + Durable Object server-side MCP signing proof
+          live-client-proof/ # Real Cloudflare Agent.addMcpServer client-side wrapping proof
+          approval-trace/ # Cloudflare Agents human-approval example with a signed audit trace
+          oauth-evidence-infra/ # Cloudflare Worker reference for DPoP replay cache and OAuth introspection evidence
+  python/ # atrib Python SDK (PyPI distribution `atrib`, published)
+  proof-packets/ # External-facing proof artifacts generated from integration examples
+  policies/ # Attribution policy templates and guide (6 templates + README)
   skills/
-    atrib/SKILL.md             # The atrib practice doc, agent-facing guidance for using atrib from the inside out (memory, reasoning, and continuity across sessions)
+    atrib/SKILL.md # The atrib practice doc for agents; source of truth, symlinked into the agent skill folders
   apps/
-    dashboard/                  # Public explorer (D054 option 1): vanilla HTML/CSS/JS served from log-node's Docker image
-    operating-graph/            # Open-source D178 application proof over verified local mirrors
+    dashboard/ # Public explorer (D054 option 1), served from log-node's Docker image
+    operating-graph/ # Open-source D178 application proof over verified local mirrors
   services/
-    log/                       # FUTURE: Tessera-backed Merkle log (Go), placeholder README
-    log-node/                  # Production Node.js Merkle log with real RFC 6962 proofs
-    graph-node/                # Production Node.js graph query service
-    directory-node/            # Production Node.js AKD-backed identity-claim directory service per §6.2
-    archive-node/              # Production Record Body Archive Layer per §2.12
-    witness-node/              # External-operator-ready checkpoint witness per §2.9, D167, and D170
-    atrib-attest/              # @atrib/attest: the write-verb home (D164)
-    atrib-emit/                # Legacy home of the `emit` write primitive (cognitive primitive #1 of D079)
-    atrib-annotate/            # Legacy home of the `atrib-annotate` write primitive
-    atrib-revise/              # Legacy home of the `atrib-revise` write primitive
-    atrib-recall/              # @atrib/recall: the read-verb home (D164); the `recall` tool and the legacy read names
-    atrib-trace/               # Legacy home of the `trace` / `trace_forward` read primitives
-    atrib-summarize/           # MCP server for narrative synthesis across N records
-    atrib-verify/              # Legacy home of the `atrib-verify` read primitive
-    atrib-primitives/          # Private local MCP runtime, superseded by atribd (D148) and kept for compatibility
-    atribd/                    # atribd: public stateless-native local daemon (D148), published as @atrib/daemon
+    log/ # FUTURE: Tessera-backed Merkle log (Go), placeholder README
+    log-node/ # Production Node.js Merkle log with real RFC 6962 proofs
+    graph-node/ # Production Node.js graph query service
+    directory-node/ # Production Node.js AKD-backed identity-claim directory service per §6.2
+    archive-node/ # Production Record Body Archive Layer per §2.12
+    witness-node/ # External-operator-ready checkpoint witness per §2.9, D167, and D170
+    atrib-attest/ # @atrib/attest: the write-verb home (D164)
+    atrib-emit/ # Legacy home of the `emit` write primitive (cognitive primitive #1 of D079)
+    atrib-annotate/ # Legacy home of the `atrib-annotate` write primitive
+    atrib-revise/ # Legacy home of the `atrib-revise` write primitive
+    atrib-recall/ # @atrib/recall: the read-verb home (D164); the `recall` tool and the legacy read names
+    atrib-trace/ # Legacy home of the `trace` / `trace_forward` read primitives
+    atrib-summarize/ # MCP server for narrative synthesis across N records
+    atrib-verify/ # Legacy home of the `atrib-verify` read primitive
+    atrib-primitives/ # Private local MCP runtime, superseded by atribd (D148) and kept for compatibility
+    atribd/ # atribd: public stateless-native local daemon (D148), published as @atrib/daemon
   spec/
     conformance/
-      <section or feature>/    # One corpus per spec section (1.4, 1.2.6, 2.6.1, 3.2.4, 4.6, 5.5.6, ...) or feature (atribd, attest-recall, evidence-envelope, person-machine, ...)
+      <section or feature>/ # Corpora by spec section (some nested, as 5.5.6/oauth) or by feature (atribd, attest-recall, ...)
 ```
 
-Each entry above is one line, and long lists are collapsed. [`docs/repository-map.md`](docs/repository-map.md) keeps the full note for every directory and file. [`DECISIONS.md`](DECISIONS.md) is where decisions are summarized; this file does not list them.
+Each entry above is one line, and long lists are collapsed. [`docs/repository-map.md`](docs/repository-map.md) keeps the full note for every directory and file. [`DECISIONS.md`](DECISIONS.md) keeps the decision entries; this file keeps no index of them.
 
-Public packages are intended for npm publication. Private workspace packages and services (`log-dev`, `integration`, `cloudflare-live-proof`, `cloudflare-live-client-proof`, `cloudflare-approval-trace`, `cloudflare-oauth-evidence-infra`, `log-node`, `graph-node`, `directory-node`, `archive-node`, `primitives-runtime`, `dashboard`) are fixtures, proof harnesses, deployed services, examples, local runtimes, or product surfaces with `private: true` in their `package.json` so they cannot be accidentally published. The `directory-bridge` Rust crate is source-only, its WASM build artifacts ship inside `@atrib/directory` (see [`packages/directory-bridge/README.md`](packages/directory-bridge/README.md) for the build procedure).
+Public packages are intended for npm publication. Private workspace packages and services (`log-dev`, `integration`, `cloudflare-live-proof`, `cloudflare-live-client-proof`, `cloudflare-approval-trace`, `cloudflare-oauth-evidence-infra`, `log-node`, `graph-node`, `directory-node`, `archive-node`, `witness-node`, `primitives-runtime`, `dashboard`, `operating-graph`) are fixtures, proof harnesses, deployed services, examples, local runtimes, or product surfaces with `private: true` in their `package.json` so they cannot be accidentally published. The `directory-bridge` Rust crate is source-only, its WASM build artifacts ship inside `@atrib/directory` (see [`packages/directory-bridge/README.md`](packages/directory-bridge/README.md) for the build procedure).
 
 ## Hub doc
 
@@ -133,47 +134,43 @@ records its core field, compatibility and degradation decisions.
 
 ## Authoritative docs
 
-| Doc                                       | Responsible for                                                                                                                                                                                                                                        |
-| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `atrib-spec.md`                           | Complete protocol specification: record format, Merkle log, graph model, policy format, SDK contract                                                                                                                                                   |
-| `STATUS.md`                               | Implementation status: deployed services, published and deprecated package census, protocol surface implemented vs spec-defined-only                                                                                                                   |
-| `CLAUDE.md`                               | Project conventions, invariants, implementation guidance                                                                                                                                                                                               |
-| `ARCHITECTURE.md`                         | Technical architecture overview: trust model, protocol layers, payment integration, design decisions                                                                                                                                                   |
-| `DESIGN.md`                               | Product design system: current surface inventory, north-star direction, tokens, components, UI writing rules, design backlog                                                                                                                           |
-| `DECISIONS.md`                            | Architectural decision log: what was decided, why, what alternatives were considered                                                                                                                                                                   |
-| `PRIOR-ART.md`                            | Every standard and protocol atrib builds on, extends, or hooks into, organized by layer                                                                                                                                                                |
-| `METRICS.md`                              | Tiered metrics framework, metric lifecycle states, quarterly evolution review process, annual meta-review for the dogfood experiment                                                                                                                   |
-| `docs/payments-profile.md`                | The atrib Payments Profile: payment-related completion detection hooks, SDK detection contract, policy format, calculation algorithm, settlement documents, settlement verification, AP2 / VI evidence checks. Versions independently of the core spec |
-| `docs/publishing-new-npm-package.md`      | Runsheet for creating and publishing a new public npm package                                                                                                                                                                                          |
-| `docs/publishing-new-pypi-package.md`     | Runsheet for creating and publishing a new public PyPI distribution                                                                                                                                                                                    |
-| `docs/stateless-mcp-v2-follow-through.md` | Active post-cutover execution program for MCP v2 correctness, operations, SDKs, interoperability, compatibility retirement, and product propagation                                                                                                    |
+- `atrib-spec.md`: Complete protocol specification: record format, Merkle log, graph model, policy format, SDK contract
+- `STATUS.md`: Implementation status: deployed services, published and deprecated package census, protocol surface implemented vs spec-defined-only
+- `CLAUDE.md`: Project conventions, invariants, implementation guidance
+- `ARCHITECTURE.md`: Technical architecture overview: trust model, protocol layers, payment integration, design decisions
+- `DESIGN.md`: Product design system: current surface inventory, north-star direction, tokens, components, UI writing rules, design backlog
+- `DECISIONS.md`: Architectural decision log: what was decided, why, what alternatives were considered
+- `PRIOR-ART.md`: Every standard and protocol atrib builds on, extends, or hooks into, organized by layer
+- `METRICS.md`: Tiered metrics framework, metric lifecycle states, quarterly evolution review process, annual meta-review for the dogfood experiment
+- `docs/payments-profile.md`: The atrib Payments Profile: payment-related completion detection hooks, SDK detection contract, policy format, calculation algorithm, settlement documents, settlement verification, AP2 / VI evidence checks. Versions independently of the core spec
+- `docs/publishing-new-npm-package.md`: Runsheet for creating and publishing a new public npm package
+- `docs/publishing-new-pypi-package.md`: Runsheet for creating and publishing a new public PyPI distribution
+- `docs/stateless-mcp-v2-follow-through.md`: Active post-cutover execution program for MCP v2 correctness, operations, SDKs, interoperability, compatibility retirement, and product propagation
 
 ## Sync triggers
 
-The full event-to-doc mapping lives at [`DOC-SYNC-TRIGGERS.md`](DOC-SYNC-TRIGGERS.md) (73 rows; the `doc-sync-triggers-row-count` check keeps this claim honest). It was extracted from this file to keep the hub doc small; the `claude-md-size` check holds this file under 48,000 characters. Both files are authoritative; this section is the quick reference, the linked file is the canonical source.
-A subset of triggers is mechanically enforced by `scripts/check-doc-sync.mjs` (run via `pnpm doc-sync` and integrated into CI). It detects number-word drift between canonical sources and target documents (edge type count, node type count, dashboard view count, public package count, workspace package list completeness, payment detection-case count, evidence profile count, DOC-SYNC-TRIGGERS row count) and checks that the framework adapter tables and the CLI's README sections name what the code exports. When adding a new "<word> <thing>" claim that should remain synchronized with an enumeration, extend the script with a new check to avoid reliance on manual review.
+The full event-to-doc mapping lives at [`DOC-SYNC-TRIGGERS.md`](DOC-SYNC-TRIGGERS.md) (73 rows; the `doc-sync-triggers-row-count` check keeps this claim honest). It was extracted from this file to keep the hub doc small; the `claude-md-size` check holds this file under 40,000 characters, the size at which Claude Code warns that a CLAUDE.md slows sessions. Both files are authoritative; this section is the quick reference, the linked file is the canonical source.
+A subset of triggers is mechanically enforced by `scripts/check-doc-sync.mjs` (run via `pnpm doc-sync` and integrated into CI). It detects number-word drift between canonical sources and the docs that count them (edge types, packages, profiles, detection cases, trigger rows and others), checks that the adapter tables and CLI README sections name what the code exports, and holds this file's size. When adding a new "<word> <thing>" claim that should remain synchronized with an enumeration, extend the script with a new check to avoid reliance on manual review.
 
 ### Docs map
 
-[`docs/docs-map.json`](docs/docs-map.json) binds each doc, or a section of one, to the code it describes. [`scripts/docs-map.mjs`](scripts/docs-map.mjs) checks it, in `pnpm doc-sync` and as a pull-request step in CI. It fails when a mapped doc, heading or path is gone or a doc is in no entry. On a pull request it also flags each section whose code the branch changed while the section stayed untouched, and warns about a thin edit: a section edited while its code changed far more.
+[`docs/docs-map.json`](docs/docs-map.json) binds each doc, or a section of one, to the code it describes, and [`scripts/docs-map.mjs`](scripts/docs-map.mjs) checks it in `pnpm doc-sync` and on pull requests. It fails when a mapped doc, heading or path is gone or a doc is in no entry, flags each section whose code changed while the section did not, and warns about thin edits.
 
-Before asking for review, run `node scripts/docs-map.mjs --base origin/main`. For each flag or thin edit, edit the section in the same PR, or put a line in a commit message or the PR description that says why it needs no edit (a bot PR, such as a Dependabot bump, can only use the description):
+Before asking for review, run `node scripts/docs-map.mjs --base origin/main`. Edit each flagged section in the same PR, or say why it needs no edit in a commit message or the PR description (a bot PR can only use the description):
 
 ```
 docs-map: packages/mcp/README.md: internal refactor, public API unchanged
 ```
 
-A section is named by its heading's anchor (`README.md#packages`). Flags on `fail` entries fail CI until edited or acknowledged; `warn` entries only report. Add a new doc to the map in the PR that adds it. DOC-SYNC-TRIGGERS rows that name code paths belong in the map; event rows stay prose.
+A section is named by its heading's anchor (`README.md#packages`). `fail` entries block CI until edited or acknowledged; `warn` entries only report. Add a new doc to the map in the PR that adds it. DOC-SYNC-TRIGGERS rows that name code paths belong in the map.
 
 ### Quick reference (most-frequent triggers)
 
-| Event                                                              | Update                                                                                                                                                                                                           |
-| ------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Architectural decision made                                        | `DECISIONS.md`: new entry with date, context, decision, alternatives                                                                                                                                             |
-| New package created                                                | This file (repository structure), `README.md` (packages table), and `ARCHITECTURE.md` if the public package-family summary changes; public npm packages also follow `docs/publishing-new-npm-package.md`         |
-| Product design surface changed                                     | `DESIGN.md` first, then the surface README if a view/component contract changed                                                                                                                                  |
-| Feature ships, service deploys, package publishes or is deprecated | `STATUS.md` in the same change; `README.md` `Status` summary only if the one-paragraph summary is affected                                                                                                       |
-| New framework adapter shipped                                      | `packages/agent/README.md` (adapter table + side-by-side quick-starts) AND `README.md` (top-level adapter table) AND `DECISIONS.md` (a Dxxx entry with the integration shape decision and rejected alternatives) |
+- **Architectural decision made:** `DECISIONS.md`: new entry with date, context, decision, alternatives
+- **New package created:** This file (one-line repository structure entry), `docs/repository-map.md` (full note), `README.md` (packages table), and `ARCHITECTURE.md` if the public package-family summary changes; public npm packages also follow `docs/publishing-new-npm-package.md`
+- **Product design surface changed:** `DESIGN.md` first, then the surface README if a view/component contract changed
+- **Feature ships, service deploys, package publishes or is deprecated:** `STATUS.md` in the same change; `README.md` `Status` summary only if the one-paragraph summary is affected
+- **New framework adapter shipped:** `packages/agent/README.md` (adapter table + side-by-side quick-starts) AND `README.md` (top-level adapter table) AND `DECISIONS.md` (a Dxxx entry with the integration shape decision and rejected alternatives)
 
 ## Critical invariants (never violate)
 
@@ -207,13 +204,13 @@ These are non-negotiable. They come from the founding conversation and are the c
 - **Provenance_token is the genesis-record-only stricter subset of informed_by.** Single-valued, scoped to session ancestry, truncated to 16 bytes for cross-session API ergonomics. Multi-valued / per-record consultation references use informed_by with full hashes. See [D044](DECISIONS.md#d044-provenance_token-field-for-cross-session-causal-anchoring) + [§1.2.6](atrib-spec.md#126-provenance_token).
 - **Transaction records require ≥2 distinct verified signer keys ([D052](DECISIONS.md#d052-cross-attestation-requirement-for-transaction-records), [§1.7.6](atrib-spec.md#176-cross-attestation-requirement-for-transaction-records), [D107](DECISIONS.md#d107-ap2-counterparty-attestation-signs-atrib-transaction-bytes)).** The `signers` array carries both agent and counterparty signatures over the same canonical bytes. Duplicate signer entries do not satisfy the minimum. Path 2 producer fallback records carry the agent signer via `signTransactionRecord()` but still flag `cross_attestation_missing: true` until a counterparty signs the same bytes. AP2 receipt signatures remain external evidence per [D098](DECISIONS.md#d098-ap2-receipts-stay-external-evidence-for-cross-attestation).
 - **Cross-log replication is OPTIONAL ([D050](DECISIONS.md#d050-cross-log-replication-for-equivocation-defense), [§2.11](atrib-spec.md#211-cross-log-replication)).** Single-log bundles remain valid; multi-log bundles use the `log_proofs` array form. Verifier threshold M ≥ 2 with a trusted set of independent logs gives equivocation-detection.
-- **Record body archive is a SEPARATE service from the log ([D070](DECISIONS.md#d070-record-body-archive-layer), [§2.12](atrib-spec.md#212-record-body-archive-layer)).** The log commits to a record's hash; the body lives at the producer's mirror ([§5.9](atrib-spec.md#59-local-mirror-conventions)) and OPTIONALLY at a separate Record Body Archive Layer ([§2.12](atrib-spec.md#212-record-body-archive-layer)). Never collapse the archive into the log operator's surface - that would erode the salted-commitment privacy posture ([§8.3](atrib-spec.md#83-salted-commitment-posture)) the commitment-only design exists to support. Verifiability is tiered: Tier 1 (commitment) needs the log; Tier 2 (body retrieval) needs producer-mirror or archive; Tier 3 (signature re-verification) needs Tier 2. Cross-harness continuation is the product forcing function: a future agent can prove a record existed from Tier 1, but it needs Tier 2/3 material plus redacted evidence, skill versions, chain tail, and provenance anchors to continue the work without guessing.
+- **Record body archive is a SEPARATE service from the log ([D070](DECISIONS.md#d070-record-body-archive-layer), [§2.12](atrib-spec.md#212-record-body-archive-layer)).** The log commits to a record's hash; the body lives at the producer's mirror ([§5.9](atrib-spec.md#59-local-mirror-conventions)) and OPTIONALLY at a separate Record Body Archive Layer ([§2.12](atrib-spec.md#212-record-body-archive-layer)). Never collapse the archive into the log operator's surface - that would erode the salted-commitment privacy posture ([§8.3](atrib-spec.md#83-salted-commitment-posture)) the commitment-only design exists to support. Verifiability is tiered: Tier 1 (commitment) needs the log; Tier 2 (body retrieval) needs producer-mirror or archive; Tier 3 (signature re-verification) needs Tier 2.
 - **Capability declarations are OPTIONAL ([D051](DECISIONS.md#d051-capability-scoped-records-via-directory-published-envelopes), [§6.7](atrib-spec.md#67-capability-declarations)).** Identity claims gain a `capabilities` field; verifiers flag out-of-envelope records with `in_envelope: false` but do not invalidate them (signal not block).
 - **Adversarial threat model lives at [§8.7](atrib-spec.md#87-adversarial-threat-model).** atrib does NOT certify truth, only signing. Trust assessment is a 10-layer stack (signature, identity, capability, revocation, cross-attestation, tool-side attestation, external evidence, witnessing, anchor plurality, structural anomaly detection). See [§8.7](atrib-spec.md#87-adversarial-threat-model) for the full enumeration.
 - **Edge weight uses max(), not sum().** Because every node has CONVERGES_ON plus its primary edge. Sum would inflate all structural contributors equally. See [payments profile §4.2](docs/payments-profile.md#42-edge-weights).
-- **Two cognitive verbs, seven legacy primitives as permanent aliases ([D164](DECISIONS.md#d164-attestrecall-verb-rename-and-primitive-surface-collapse), superseding the surface enumeration of [D079](DECISIONS.md#d079-the-six-core-cognitive-primitives--atribs-agent-facing-surface) and [D106](DECISIONS.md#d106-verify-is-promoted-to-cognitive-primitive-7)).** atrib's agent-facing surface is `attest` (write: one signed statement now; `ref.kind` declares the annotates/revises relationship, with per-kind required args intact) and `recall` (read: `shape` dispatch over history/walk/content/chain/annotations/revisions/orphans/by_signer, `direction` for informed_by walks, a `verification` parameter for handoff acceptance). The fifteen legacy tool names stay mounted as permanent aliases over the same two handlers; old-name and new-name calls produce byte-identical canonical records (the byte-identity conformance family pins this). `summarize` has no successor shape (the read surface returns verified material; the caller synthesizes) and stays mounted through the alias window. [D079](DECISIONS.md#d079-the-six-core-cognitive-primitives--atribs-agent-facing-surface)'s monomorphic bar stands: `attest` does not switch on an event_type enum, new write primitives still require a new event_type promoted per [D036](DECISIONS.md#d036-bar-for-promoting-an-extension-uri-to-atribs-normative-event_type-vocabulary), and new read primitives still pass the [D080](DECISIONS.md#d080-primitive-lifecycle--extensions-first-dedicated-mcps-upon-promotion) extension-first gate.
-- **Harness session-id discovery extends env-default lookup ([D083](DECISIONS.md#d083-harness-session-id-discovery-extends-d078-for-cognitive-primitive-mcp-servers)).** Extends [D078](DECISIONS.md#d078-mcp-servers-honor-atrib_context_id-env-as-context_id-default). When `ATRIB_CONTEXT_ID` is unset or invalid, the cognitive-primitive MCP servers call `resolveEnvContextId` in `@atrib/mcp`, which derives `context_id` from a documented harness env var through the static registry `KNOWN_HARNESS_DISCOVERIES` in [`packages/mcp/src/harness-context.ts`](packages/mcp/src/harness-context.ts) (`CLAUDE_CODE_SESSION_ID`, `CODEX_THREAD_ID`), with an optional host-written file fallback per entry. Adding a harness is a one-line registry entry; signed records are byte-identical. On atribd's stateless HTTP surface this ladder applies only through the stdio shim per [D148](DECISIONS.md#d148-atribd-is-the-public-stateless-native-local-daemon-for-the-primitive-runtime); HTTP write calls resolve context explicitly per request. [D083](DECISIONS.md#d083-harness-session-id-discovery-extends-d078-for-cognitive-primitive-mcp-servers)'s v2 and v3 entries give the file-fallback and profile details.
-- **Per-server producer label in mirror sidecar.** `handleEmit` and `emitInProcess` accept an optional `producer` field that lands in `_local.producer` (sidecar only; signed bytes unchanged). Each primitive and CLI writes its own label, and CLI envelopes may override it for finer hook attribution. Historical labels are opaque pass-through forever ([D164](DECISIONS.md#d164-attestrecall-verb-rename-and-primitive-surface-collapse) rule L1): no consumer filters or joins on hardcoded producer equality. The `LocalSidecar` type in `services/atrib-emit/src/storage.ts` is the shape.
+- **Two cognitive verbs, seven legacy primitives as permanent aliases ([D164](DECISIONS.md#d164-attestrecall-verb-rename-and-primitive-surface-collapse), superseding the surface enumeration of [D079](DECISIONS.md#d079-the-six-core-cognitive-primitives--atribs-agent-facing-surface) and [D106](DECISIONS.md#d106-verify-is-promoted-to-cognitive-primitive-7)).** The agent-facing surface is `attest` (write; `ref.kind` declares annotates or revises, with per-kind required args) and `recall` (read; `shape` dispatch, `direction` for informed_by walks, a `verification` parameter for handoffs). The fifteen legacy tool names stay mounted as aliases over the same two handlers and produce byte-identical records. `summarize` has no successor shape and stays mounted through the alias window. The monomorphic bar stands: `attest` does not switch on an event_type enum, new write primitives need a new event_type promoted per [D036](DECISIONS.md#d036-bar-for-promoting-an-extension-uri-to-atribs-normative-event_type-vocabulary), and new read primitives pass the [D080](DECISIONS.md#d080-primitive-lifecycle--extensions-first-dedicated-mcps-upon-promotion) extension-first gate.
+- **Harness session-id discovery extends env-default lookup ([D083](DECISIONS.md#d083-harness-session-id-discovery-extends-d078-for-cognitive-primitive-mcp-servers)).** Extends [D078](DECISIONS.md#d078-mcp-servers-honor-atrib_context_id-env-as-context_id-default). When `ATRIB_CONTEXT_ID` is unset or invalid, the cognitive-primitive MCP servers call `resolveEnvContextId` in `@atrib/mcp`, which derives `context_id` from a documented harness env var through the static registry `KNOWN_HARNESS_DISCOVERIES` in [`packages/mcp/src/harness-context.ts`](packages/mcp/src/harness-context.ts) (`CLAUDE_CODE_SESSION_ID`, `CODEX_THREAD_ID`), with an optional host-written file fallback per entry, plus a file-only profile entry keyed by `ATRIB_ACTIVE_SESSION_PROFILE` or `ATRIB_AGENT`. Adding a harness is a one-line registry entry; signed records are byte-identical. On atribd's stateless HTTP surface this ladder applies only through the stdio shim per [D148](DECISIONS.md#d148-atribd-is-the-public-stateless-native-local-daemon-for-the-primitive-runtime); HTTP write calls resolve context explicitly per request. [D083](DECISIONS.md#d083-harness-session-id-discovery-extends-d078-for-cognitive-primitive-mcp-servers)'s v2 and v3 entries give the file-fallback and profile details.
+- **Per-server producer label in mirror sidecar.** `handleEmit` and `emitInProcess` accept an optional `producer` field that lands in `_local.producer` (sidecar only; signed bytes unchanged). Each primitive and CLI writes its own label, and CLI envelopes may override it for finer hook attribution. Historical labels are opaque pass-through forever ([D164](DECISIONS.md#d164-attestrecall-verb-rename-and-primitive-surface-collapse) rule L1): no consumer filters or joins on hardcoded producer equality. The forwarded `atrib-emit-cli` keeps writing `'atrib-emit-cli'` by default. The `LocalSidecar` type in `services/atrib-attest/src/storage.ts` is the shape.
 - **Explicit emit content commitment per [D099](DECISIONS.md#d099-explicit-emit-records-commit-local-content-through-default-args_hash).** `@atrib/emit` computes `args_hash = sha256(JCS(content))` when callers omit `argsHash`. Full content stays local in `_local.content`; the signed record carries the replay-checkable hash. `content_id` remains the event-kind identifier, not a body hash. Direct `atrib-emit-cli` mirrors default to `~/.atrib/records/atrib-emit-${ATRIB_AGENT:-claude-code}.jsonl` when `ATRIB_MIRROR_FILE` is unset.
 - **Loop-closure instrumentation per [D084](DECISIONS.md#d084-read-primitive-instrumentation-for-empirical-loop-closure-measurement).** Read primitives (via `logReadPrimitiveCall` in `@atrib/mcp`), the host's SessionStart hook, the decision-guidance hook and the cli-spawn helper each write a jsonl pillar under `~/.atrib/state/`, which a host-side analyzer joins with the signed-record mirror. Every writer fails silently per [§5.8](atrib-spec.md#58-degradation-contract); instrumentation never blocks the primary path. `@atrib/recall`'s compact response always includes `record_hash` so callers and the analyzer can chain from any result.
 
@@ -266,9 +263,9 @@ packages/<name>/
 
 The `@atrib/integration` package also has an `examples/` directory containing one runnable example per supported framework (excluded from `tsconfig` so examples typecheck against user-installed dependency versions, not the workspace build). New framework support always ships with both a unit test in `packages/agent/test/` and a runnable example in `packages/integration/examples/`.
 
-### Framework adapter pattern (established by [D018](DECISIONS.md#d018-w3c-trace-context-and-baggage-conformance-leftmost-atrib-lenient-parse-evict-from-end-on-overflow), [D021](DECISIONS.md#d021-claude-agent-sdk-case-a-is-zero-new-code-case-b-uses-createatribproxy-in-process-forwarder), [D022](DECISIONS.md#d022-cloudflare-agents-adapter-mcpagent-server-side-is-zero-code-agent-client-side-uses-attributecloudflareagentmcp-not-createatribproxy), [D023](DECISIONS.md#d023-vercel-ai-sdk-mcp-adapter-monkey-patch-mcpclientrequest-not-wrapmcpclient-and-not-the-tools-execute-callbacks), [D024](DECISIONS.md#d024-langchain-js-mcp-adapter-not-docs-only-multiservermcpclient-needs-a-proper-helper-because-its-internal-client-references-are-private))
+### Framework adapter pattern
 
-When adding support for a new MCP framework, the integration shape is determined by **source-reading the host framework first**, not by guessing from the dependency graph. Five integrations have shipped (`@modelcontextprotocol/sdk` raw client, Claude Agent SDK Cases A and B, Cloudflare Agents, Vercel AI SDK, LangChain JS) and every one had a different correct integration point that the source revealed. The general approach holds: one `atrib()` interceptor + one adapter helper per framework + identical observable behavior. The adapter helper signature varies because the host framework's surface varies; that variation is forced, not invented.
+Established by [D018](DECISIONS.md#d018-w3c-trace-context-and-baggage-conformance-leftmost-atrib-lenient-parse-evict-from-end-on-overflow), [D021](DECISIONS.md#d021-claude-agent-sdk-case-a-is-zero-new-code-case-b-uses-createatribproxy-in-process-forwarder), [D022](DECISIONS.md#d022-cloudflare-agents-adapter-mcpagent-server-side-is-zero-code-agent-client-side-uses-attributecloudflareagentmcp-not-createatribproxy), [D023](DECISIONS.md#d023-vercel-ai-sdk-mcp-adapter-monkey-patch-mcpclientrequest-not-wrapmcpclient-and-not-the-tools-execute-callbacks) and [D024](DECISIONS.md#d024-langchain-js-mcp-adapter-not-docs-only-multiservermcpclient-needs-a-proper-helper-because-its-internal-client-references-are-private). When adding support for a new MCP framework, the integration shape is determined by **source-reading the host framework first**, not by guessing from the dependency graph. Five integrations have shipped (`@modelcontextprotocol/sdk` raw client, Claude Agent SDK Cases A and B, Cloudflare Agents, Vercel AI SDK, LangChain JS) and every one had a different correct integration point that the source revealed. The general approach holds: one `atrib()` interceptor + one adapter helper per framework + identical observable behavior. The adapter helper signature varies because the host framework's surface varies; that variation is forced, not invented.
 
 Each adapter ships with:
 
@@ -297,12 +294,12 @@ Every normative MUST in the spec must have a corresponding test. The spec's test
 
 ### Orchestration cost policy (binding for any agent working in this repo)
 
-The full policy, with its rationale, is [`docs/orchestration-cost-policy.md`](docs/orchestration-cost-policy.md) ([D165](DECISIONS.md#d165-orchestration-wiring-with-routing-and-cost-accounting)). Its five rules bind every agent here:
+The full policy, with its rationale, is [`docs/orchestration-cost-policy.md`](docs/orchestration-cost-policy.md) ([D165](DECISIONS.md#d165-orchestration-wiring-with-routing-and-cost-accounting)). Multi-agent orchestration must compose with model routing; "token cost is not a constraint" directives change scope, never tier policy. The five rules:
 
-1. **Tier by task class, not by inheritance.** Mechanical agents run the cheapest capable tier at low effort, set explicitly on every spawn; prefer the pinned `mechanical-builder` and `mechanical-sweeper` agent types in `.claude/agents/`. Only judgment agents may inherit or upshift. Edits under about 20 lines skip delegation.
+1. **Tier by task class, not by inheritance.** Mechanical agents run the cheapest capable tier at low effort, set explicitly on every spawn; prefer the pinned `mechanical-builder` and `mechanical-sweeper` agent types in `.claude/agents/`. Only judgment agents may inherit or upshift. Edits under about 20 lines with obvious verification skip delegation.
 2. **Cross-harness offload is a routing tier above subagents.** For mechanical, self-contained work with executable gates, prefer an executor work-package (a committed charter, a dedicated branch, review on push) to a subagent fleet. Executor legs never get MCP tools, credentials or GitHub mutation rights, and the orchestrator reviews every diff.
-3. **Every fleet gets a budget.** Use the harness budget mechanism; without one, state the estimate when a fleet would plausibly exceed about 500k tokens.
-4. **Prefer the relay to the fan-out when a warm context exists.**
+3. **Every fleet gets a budget.** Use the harness budget mechanism; without one, state the estimate to the operator in the launch message when a fleet would plausibly exceed about 500k tokens.
+4. **Prefer the relay to the fan-out when a warm context exists.** Fan out only for genuinely parallel, verification-heavy, or scale-bound work.
 5. **Account for spend.** Report per-fleet token totals and tier choices in the integration summary.
 
 Files in this repo describe orchestration infrastructure in role terms (orchestrator, relay, executor harness, loop layer) rather than naming local tools, spend figures, or plan details. `pnpm doc-sync` enforces the vocabulary through an optional wordlist check whose pattern file lives outside the repo; CI skips it silently when no wordlist is present.

@@ -1336,14 +1336,16 @@ function checkDocSyncTriggersRowCount() {
 //
 // Every agent session in this repo loads CLAUDE.md, including subagents and
 // sessions that attach several repositories at once. It grew past twice its
-// stated limit once, so the limit is now checked. Long notes belong in
+// stated limit once, so the limit is now checked. 40,000 is where Claude
+// Code warns that a large CLAUDE.md will slow sessions; it counts string
+// length, so this does too. Long notes belong in
 // docs/repository-map.md, DECISIONS.md, or the doc the note describes.
 
-const CLAUDE_MD_MAX_CHARS = 48000
+const CLAUDE_MD_MAX_CHARS = 40000
 
 function checkClaudeMdSize() {
   const check = 'claude-md-size'
-  const chars = [...read('CLAUDE.md')].length
+  const chars = read('CLAUDE.md').length
   if (chars > CLAUDE_MD_MAX_CHARS) {
     fail(
       check,
