@@ -12,7 +12,7 @@ atrib/
     scripts/check-log-smoke.mjs # Shared public log smoke checker for deploy and scheduled workflows. Checks response shape plus TTFB/total latency budgets for pubkey, stats, recent, feed, explorer shell, and public website/explorer asset parity.
   README.md                    # Public-facing project description (developer entry point)
   STATUS.md                    # Implementation status: deployed services, published/deprecated package census, protocol surface implemented vs spec-defined-only. README carries the summary; this file is the enumeration.
-  CLAUDE.md                    # The hub doc: conventions, invariants, and a one-line version of this tree
+  CLAUDE.md                    # The hub doc: conventions, invariants and rules; points here for the tree
   DESIGN.md                    # Product design system source of truth: current state, target state, tokens, components, surface backlog
   atrib-spec.md                # The single source of truth for the protocol
   DECISIONS.md                 # Architectural decision log and the Pending decisions section. Each entry is the summary; this map does not repeat them.
@@ -35,7 +35,7 @@ atrib/
   docs/traces-integration-research.md # Research doc (2026-07-14, not an ADR): agent-trace landscape across harnesses, the four objects called "trace", overlap and difference with the D121/D122 runtime-log layer, dogfood trace-surface inventory, and decision candidates (session-transcript RuntimeLogSource adapter recommended; transcript recall corpus held for its own ADR).
   docs/recall-vector-layer-research.md # Research doc (2026-07-14, not an ADR): what the deferred recall "Layer 2" vector sidecar would take (local-first embedding provider, fingerprint-plus-model-keyed flat sidecar, RRF fusion, lexical-only completeness claims, memory-substrate eval gate) and the strategic boundaries (cache-never-evidence invariant, signed corpus vs transcript corpus, zero-native-dependency posture).
   docs/payments-profile.md      # The atrib Payments Profile (D147): payment-related completion detection hooks, SDK detection contract, policy format, calculation algorithm, settlement documents, settlement verification, and AP2 / VI evidence checks, relocated from the core spec. Versions independently as payments-profile vMAJOR.MINOR.PATCH; every vacated core section keeps a stable tombstone anchor. Canonical source for the six-case detection enumeration.
-  docs/repository-map.md       # THIS FILE: the full annotated tree; CLAUDE.md keeps a one-line version
+  docs/repository-map.md       # THIS FILE: the full annotated tree and the workspace package groups
   docs/orchestration-cost-policy.md # Full text of the orchestration cost policy that CLAUDE.md summarizes
   scripts/
     prove-local-substrate-process-health.mjs # D120 process-health proof. Builds on the fixture corpus by starting/probing a real local-substrate host, exercising startup-spawn, long-lived-agent, and watcher-WAL requests over HTTP, and checking stale-child/orphan/fallback gates before default dogfood config changes.
