@@ -132,6 +132,15 @@ Each legacy factory (`createAtribEmitServer`, `createAtribAnnotateServer`,
 `createAtribReviseServer`) mounts `attest` alongside its own named tool, so
 any MCP host wired to a legacy factory still gets the two-verb surface.
 
+A host that signs with a run key its principal certified passes the
+certificate as `delegationCert` to `emitInProcess` or `attestInProcess`
+([§1.11](https://github.com/creatornader/atrib/blob/main/atrib-spec.md#111-delegation-certificates)).
+Each mirror line keeps it in `_local.delegation_cert`, and a context
+genesis the call signs carries `delegation_cert_hash` ([§1.11.3](https://github.com/creatornader/atrib/blob/main/atrib-spec.md#1113-the-delegation_cert_hash-field)). Later
+records in the context carry nothing new. A certificate that does not cover
+the signing key, or has expired, is skipped with an `atrib:` warning and
+the record is signed without the field.
+
 ## Configuration
 
 Environment variables are unchanged from the legacy emit surface:
@@ -160,7 +169,6 @@ Programmatic callers can set `mirrorPath` and `autochainSource` in
 `autochainSource` selects its mirror-based chain inheritance source. When only
 `mirrorPath` is set, it is also the read source. Calls that omit both options
 retain the environment and per-agent default ladder above.
-
 
 ### Unconfirmed records are resent
 

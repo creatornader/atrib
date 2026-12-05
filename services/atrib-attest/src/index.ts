@@ -37,6 +37,7 @@ import {
   sha256,
   tryLocalSubstrateCoordinator,
   type AtribRecord,
+  type DelegationCertificate,
   type LocalSubstrateCoordinatorRequest,
   type LocalSubstrateCoordinatorTransport,
   type LocalSubstrateDegradationPolicy,
@@ -603,6 +604,8 @@ interface HandleEmitInput {
   recordReferenceResolver?: RecordReferenceResolver | undefined
   localSubstrate?: EmitLocalSubstrateShadowOptions | undefined
   localSubstrateCommit?: EmitLocalSubstrateCommitOptions | undefined
+  /** §1.11 certificate for the signing key; see EmitInProcessOptions. */
+  delegationCert?: DelegationCertificate | undefined
 }
 
 /**
@@ -620,6 +623,7 @@ async function handleEmit({
   recordReferenceResolver,
   localSubstrate,
   localSubstrateCommit,
+  delegationCert,
 }: HandleEmitInput): Promise<EmitOutput> {
   const warnings: string[] = []
   const eventType = normalizeEventType(input.event_type)
@@ -786,6 +790,7 @@ async function handleEmit({
       argsSalt: input.args_salt,
       resultHash: input.result_hash,
       resultSalt: input.result_salt,
+      delegationCert,
     })
   } catch (e) {
     return refusalOutput(contextId, [
@@ -846,6 +851,7 @@ async function handleEmit({
     {
       content: input.content,
       producer: producer ?? 'atrib-emit',
+      ...(delegationCert !== undefined ? { delegation_cert: delegationCert } : {}),
     },
     mirrorPath,
   )
@@ -1378,6 +1384,15 @@ export interface EmitInProcessOptions {
    * local queue path remains the fallback.
    */
   localSubstrateCommit?: EmitLocalSubstrateCommitOptions | false | undefined
+  /**
+   * Optional §1.11 delegation certificate for the signing key, for a host
+   * that signs with a run key its principal certified. The certificate is
+   * written to the sidecar's `_local.delegation_cert`, and a context genesis
+   * this call signs carries `delegation_cert_hash` (§1.11.3). A certificate
+   * that does not cover the key, or has expired, is skipped with a warning
+   * (§1.11.10) and the record is signed without the field.
+   */
+  delegationCert?: DelegationCertificate | undefined
 }
 
 const DEFAULT_FLUSH_DEADLINE_MS = 5000
@@ -1435,6 +1450,7 @@ export async function emitInProcess(
     mirrorPath: options.mirrorPath,
     autochainSource: options.autochainSource,
     recordReferenceResolver: options.recordReferenceResolver,
+    delegationCert: options.delegationCert,
     localSubstrate: resolveLocalSubstrateOption(options.localSubstrate, {
       producer: options.producer ?? 'atrib-emit',
       transport: 'emit-in-process',
