@@ -60,18 +60,9 @@ export const FRAMEWORK_PACKAGE_PATTERNS = [
   /^@anthropic-ai\/claude-agent-sdk$/,
 ]
 
-// The `--strict` family. `strict: true` turns these on, and a tsconfig can
-// still turn one off again.
-const STRICT_FAMILY = [
-  'noImplicitAny',
-  'noImplicitThis',
-  'alwaysStrict',
-  'strictBindCallApply',
-  'strictFunctionTypes',
-  'strictNullChecks',
-  'strictPropertyInitialization',
-  'useUnknownInCatchVariables',
-]
+// The `--strict` family, as the compiler defines it. `strict: true` turns
+// these on, and a tsconfig can still turn one off again.
+const STRICT_FAMILY = ts.optionDeclarations.filter((o) => o.strictFlag).map((o) => o.name)
 
 const DEPENDENCY_FIELDS = [
   'dependencies',
@@ -137,6 +128,7 @@ export function listWorkspaceDirs(root) {
 // Resolve a tsconfig.json through its `extends` chain with the TypeScript
 // compiler's own reader, so comments and inherited options count.
 export function resolvedStrict(tsconfigPath) {
+  tsconfigPath = resolve(tsconfigPath)
   const read = ts.readConfigFile(tsconfigPath, ts.sys.readFile)
   if (read.error) return { error: ts.flattenDiagnosticMessageText(read.error.messageText, '\n') }
   const parsed = ts.parseJsonConfigFileContent(

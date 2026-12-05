@@ -83,7 +83,7 @@ New MCP framework adapters follow an established pattern (see `CLAUDE.md` for th
 
 ## Code Style
 
-- TypeScript strict mode, no `any` types; `pnpm lint` enforces both in workspace `src` files
+- TypeScript strict mode, no `any` types; `pnpm lint` checks that workspace tsconfigs are strict and that workspace `src` files have no `any`
 - Observational middleware defaults to pass-through under the spec's degradation contract ([§5.8](atrib-spec.md#58-degradation-contract)): catch attribution failures, log with `atrib:` prefix, and preserve the primary call.
 - Tests use Vitest 5
 - Execution preconditions and refusal behavior belong to a separately specified host policy.
