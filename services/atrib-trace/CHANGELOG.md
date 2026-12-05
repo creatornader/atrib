@@ -1,5 +1,11 @@
 # @atrib/trace
 
+## 2.0.4
+
+### Patch Changes
+
+- @atrib/recall@6.1.1
+
 ## 2.0.3
 
 ### Patch Changes

@@ -1,5 +1,14 @@
 # @atrib/agent
 
+## 0.6.4
+
+### Patch Changes
+
+- Updated dependencies [142343d]
+- Updated dependencies [74f2528]
+- Updated dependencies [f7bc42c]
+  - @atrib/verify@0.17.0
+
 ## 0.6.3
 
 ### Patch Changes

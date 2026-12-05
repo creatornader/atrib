@@ -22,7 +22,10 @@ import {
   base64urlEncode,
   sha256,
   hexEncode,
+  genesisChainRoot,
+  withDelegationCertHash,
   type AtribRecord,
+  type DelegationCertificate,
   type RecordSigner,
 } from '@atrib/mcp'
 import canonicalize from 'canonicalize'
@@ -89,6 +92,13 @@ export interface BuildEmitRecordInput {
   resultHash?: string | undefined
   /** Optional 16-byte base64url salt paired with resultHash. */
   resultSalt?: string | undefined
+  /**
+   * Optional §1.11 delegation certificate for the signing key, already
+   * checked by the caller (handleEmit). On a context genesis the record
+   * carries `delegation_cert_hash` (§1.11.3 role 1), stamped before signing;
+   * later records in the context carry nothing new.
+   */
+  delegationCert?: DelegationCertificate | undefined
 }
 
 /**
@@ -139,7 +149,12 @@ export async function buildAndSignEmitRecord(input: BuildEmitRecordInput): Promi
     ...(input.toolName ? { tool_name: input.toolName } : {}),
   } as AtribRecord
 
-  return signer ? signer.signRecord(record) : signRecord(record, privateKey as Uint8Array)
+  const body =
+    input.delegationCert !== undefined && input.chainRoot === genesisChainRoot(input.contextId)
+      ? withDelegationCertHash(record, input.delegationCert)
+      : record
+
+  return signer ? signer.signRecord(body) : signRecord(body, privateKey as Uint8Array)
 }
 
 function contentHash(content: Record<string, unknown>): string {

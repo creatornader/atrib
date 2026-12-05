@@ -26,7 +26,10 @@ import {
   canonicalRecord,
   createHttpLocalSubstrateTransport,
   createSubmissionQueue,
+  delegationCertErrors,
   genesisChainRoot,
+  getPublicKey,
+  base64urlEncode,
   hexEncode,
   inheritChainContext,
   isValidEventTypeUri,
@@ -37,6 +40,7 @@ import {
   sha256,
   tryLocalSubstrateCoordinator,
   type AtribRecord,
+  type DelegationCertificate,
   type LocalSubstrateCoordinatorRequest,
   type LocalSubstrateCoordinatorTransport,
   type LocalSubstrateDegradationPolicy,
@@ -603,6 +607,8 @@ interface HandleEmitInput {
   recordReferenceResolver?: RecordReferenceResolver | undefined
   localSubstrate?: EmitLocalSubstrateShadowOptions | undefined
   localSubstrateCommit?: EmitLocalSubstrateCommitOptions | undefined
+  /** §1.11 certificate for the signing key; see EmitInProcessOptions. */
+  delegationCert?: DelegationCertificate | undefined
 }
 
 /**
@@ -620,6 +626,7 @@ async function handleEmit({
   recordReferenceResolver,
   localSubstrate,
   localSubstrateCommit,
+  delegationCert,
 }: HandleEmitInput): Promise<EmitOutput> {
   const warnings: string[] = []
   const eventType = normalizeEventType(input.event_type)
@@ -769,6 +776,20 @@ async function handleEmit({
     ? Array.from(new Set([validParentHash, ...(resolvedInputInformedBy ?? [])]))
     : resolvedInputInformedBy
 
+  const certificate =
+    delegationCert === undefined
+      ? undefined
+      : await usableDelegationCert(delegationCert, {
+          creatorKey:
+            key.source === 'signer-socket'
+              ? key.signer.creatorKey
+              : base64urlEncode(await getPublicKey(key.privateKey)),
+          contextId,
+          eventType,
+          now: Date.now(),
+          warnings,
+        })
+
   let record
   try {
     record = await buildAndSignEmitRecord({
@@ -786,11 +807,22 @@ async function handleEmit({
       argsSalt: input.args_salt,
       resultHash: input.result_hash,
       resultSalt: input.result_salt,
+      delegationCert: certificate,
     })
   } catch (e) {
     return refusalOutput(contextId, [
       `signing failed: ${e instanceof Error ? e.message : String(e)}`,
     ])
+  }
+
+  if (
+    certificate !== undefined &&
+    chainRoot === genesisChainRoot(contextId) &&
+    !('delegation_cert_hash' in record)
+  ) {
+    warnings.push(
+      'atrib: delegation certificate not stamped on this genesis (§1.11.10); the record is signed without delegation_cert_hash',
+    )
   }
 
   const recordHash = hashRecord(record)
@@ -846,6 +878,7 @@ async function handleEmit({
     {
       content: input.content,
       producer: producer ?? 'atrib-emit',
+      ...(certificate !== undefined ? { delegation_cert: certificate } : {}),
     },
     mirrorPath,
   )
@@ -877,6 +910,49 @@ async function handleEmit({
     ...(localSubstrateReceiptId !== undefined ? { receipt_id: localSubstrateReceiptId } : {}),
     warnings,
   }
+}
+
+/**
+ * The §1.11.10 producer checks on a certificate before anything is stamped:
+ * it is a well-formed certificate, its principal signature verifies, it
+ * covers the signing key, and its window, context binding and event types
+ * cover this record. A certificate that fails is dropped with an `atrib:`
+ * warning, and the record is signed and mirrored without it (§5.8).
+ */
+async function usableDelegationCert(
+  cert: unknown,
+  at: { creatorKey: string; contextId: string; eventType: string; now: number; warnings: string[] },
+): Promise<DelegationCertificate | undefined> {
+  const reject = (why: string): undefined => {
+    at.warnings.push(
+      `atrib: delegation certificate not used (${why}); signing without it (§1.11.10)`,
+    )
+    return undefined
+  }
+  if (cert === null || typeof cert !== 'object' || Array.isArray(cert))
+    return reject('not an object')
+  const c = cert as DelegationCertificate
+  if (c.cert_type !== 'atrib/delegation-cert/v1') return reject('cert_type')
+  const errors = await delegationCertErrors(c)
+  if (errors.length > 0) return reject(errors.join(', '))
+  if (c.run_pubkey !== at.creatorKey) return reject('it does not cover the signing key')
+  const optionalNumber = (value: unknown) => value === undefined || Number.isFinite(value)
+  if (
+    !Number.isFinite(c.not_after) ||
+    !optionalNumber(c.not_before) ||
+    !optionalNumber(c.scope?.expires_at) ||
+    (c.scope?.event_types !== undefined && !Array.isArray(c.scope.event_types))
+  ) {
+    return reject('malformed window or scope')
+  }
+  const expiresAt = Math.min(c.not_after, c.scope?.expires_at ?? Number.POSITIVE_INFINITY)
+  if (at.now < (c.not_before ?? 0) || at.now > expiresAt) return reject('outside its window')
+  if (c.context_id !== undefined && c.context_id !== at.contextId)
+    return reject('bound to another context')
+  if (c.scope?.event_types !== undefined && !c.scope.event_types.includes(at.eventType)) {
+    return reject('its scope leaves out this event type')
+  }
+  return c
 }
 
 function refusalOutput(contextId: string, refusals: string[]): EmitRefusalOutput {
@@ -1378,6 +1454,16 @@ export interface EmitInProcessOptions {
    * local queue path remains the fallback.
    */
   localSubstrateCommit?: EmitLocalSubstrateCommitOptions | false | undefined
+  /**
+   * Optional §1.11 delegation certificate for the signing key, for a host
+   * that signs with a run key its principal certified. It is checked first
+   * (§1.11.10: principal signature, coverage of the signing key, window,
+   * context_id and scope.event_types). One that passes is written to the
+   * sidecar's `_local.delegation_cert`, and a context genesis this call signs
+   * carries `delegation_cert_hash` (§1.11.3). One that fails is dropped, the
+   * result's `warnings` says why, and the record is signed without it.
+   */
+  delegationCert?: DelegationCertificate | undefined
 }
 
 const DEFAULT_FLUSH_DEADLINE_MS = 5000
@@ -1435,6 +1521,7 @@ export async function emitInProcess(
     mirrorPath: options.mirrorPath,
     autochainSource: options.autochainSource,
     recordReferenceResolver: options.recordReferenceResolver,
+    delegationCert: options.delegationCert,
     localSubstrate: resolveLocalSubstrateOption(options.localSubstrate, {
       producer: options.producer ?? 'atrib-emit',
       transport: 'emit-in-process',
