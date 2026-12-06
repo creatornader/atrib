@@ -55,7 +55,7 @@ Agents SDK is planned. Each helper has a runnable example in
 `@atrib/mcp-wrap` runs any MCP server behind a signing boundary. Write a config
 file that names the upstream:
 
-```json title="/Users/you/.atrib/filesystem.json"
+```json title="filesystem.json"
 {
   "name": "filesystem",
   "upstream": {
@@ -76,7 +76,7 @@ when the host starts the server from another folder.
   "mcpServers": {
     "filesystem": {
       "command": "npx",
-      "args": ["-y", "@atrib/mcp-wrap", "/Users/you/.atrib/filesystem.json"],
+      "args": ["-y", "@atrib/mcp-wrap", "/absolute/path/to/filesystem.json"],
       "env": { "ATRIB_PRIVATE_KEY": "<your private key>" }
     }
   }
