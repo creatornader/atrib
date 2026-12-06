@@ -83,6 +83,15 @@ const assetGroups = [
     assets: [
       { name: 'marketing', url: 'https://atrib.dev/opengraph-image.png' },
       { name: 'cdn', url: 'https://cdn.atrib.dev/opengraph-image.png' },
+    ],
+  },
+  {
+    // The explorer has its own card, generated in atrib-web next to the home
+    // and protocol cards and served from the CDN as opengraph-explorer.png.
+    name: 'explorer-opengraph-parity',
+    expectedContentTypes: ['image/png'],
+    assets: [
+      { name: 'explorer-cdn', url: 'https://cdn.atrib.dev/opengraph-explorer.png' },
       { name: 'explorer-static', url: 'https://explore.atrib.dev/static/opengraph-image.png' },
     ],
   },
