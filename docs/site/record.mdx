@@ -62,6 +62,11 @@ presence changes the signed bytes.
   chooses to disclose about the call. The hashes commit to the arguments and
   result without revealing them.
 - `timestamp_granularity`: `s`, `min`, `h` or `d` when the time is coarsened.
+- `session_token`: a 16-byte token that marks records in different contexts
+  as one logical session, for work that crosses trace boundaries.
+
+A few more, such as `delegation_cert_hash` and `checkpoint`, are listed with
+their rules in the spec.
 
 ## Signing
 
@@ -89,7 +94,8 @@ or a fork.
 
 ## What the log stores
 
-The log never sees the record. It stores a 90-byte entry: a version byte, the
+The log receives the signed record so it can check the signature and the
+fields, then stores only a 90-byte entry: a version byte, the
 record hash, the creator key, the context id, the timestamp and one byte for
 the event type. Arguments, results and notes stay with the signer.
 

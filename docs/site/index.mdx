@@ -21,8 +21,10 @@ A valid record proves five things:
 - **What kind of action it was.** The `event_type`, such as a tool call or an
   observation.
 - **When the signer says it happened.** The `timestamp`.
-- **What came before it.** The `chain_root` links each record to the one
-  before it in the same context.
+- **Which record the signer says came before it.** The `chain_root` links each
+  record to the one before it in the same context. Like `informed_by`, it is
+  the signer's claim: two records can name the same predecessor, and the chain
+  then forks.
 - **What the signer says informed it.** The optional `informed_by`,
   `annotates` and `revises` fields name earlier records.
 

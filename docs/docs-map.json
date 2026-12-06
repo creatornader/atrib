@@ -323,7 +323,9 @@
         "services/atrib-attest/src/**",
         "services/atrib-recall/src/**",
         "packages/sdk/src/attest.ts",
-        "packages/sdk/src/index.ts"
+        "packages/sdk/src/index.ts",
+        "packages/sdk/src/recall.ts",
+        "packages/sdk/src/client.ts"
       ],
       "mode": "warn"
     },
@@ -332,7 +334,9 @@
       "covers": [
         "packages/agent/src/adapters/**",
         "packages/agent/src/index.ts",
-        "packages/mcp-wrap/src/config.ts"
+        "packages/mcp-wrap/src/config.ts",
+        "packages/mcp/src/proxy.ts",
+        "packages/mcp-wrap/src/wrap.ts"
       ],
       "mode": "warn"
     },
@@ -340,7 +344,9 @@
       "doc": "docs/site/stateless-mcp.mdx",
       "covers": [
         "docs/extensions/dev.atrib-attribution/**",
-        "docs/stateless-mcp-attribution-guide.md"
+        "docs/stateless-mcp-attribution-guide.md",
+        "packages/mcp/src/extension-attribution.ts",
+        "services/atribd/src/idempotency.ts"
       ],
       "mode": "warn"
     }

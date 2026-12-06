@@ -19,24 +19,31 @@ passes the attribution context in `_meta`:
   "jsonrpc": "2.0",
   "id": 7,
   "method": "tools/call",
-  "params": { "name": "charge_card", "arguments": { "invoice_id": "inv-7" } },
-  "_meta": {
-    "io.modelcontextprotocol/protocolVersion": "2026-07-28",
-    "io.modelcontextprotocol/clientInfo": { "name": "billing-agent", "version": "1.0.0" },
-    "io.modelcontextprotocol/clientCapabilities": {
-      "extensions": {
-        "dev.atrib/attribution": { "version": "0.1", "accept": ["token", "record"] }
-      }
-    },
-    "dev.atrib/attribution": { "context_id": "0123456789abcdef0123456789abcdef" },
-    "dev.atrib/idempotencyKey": "invoice7"
+  "params": {
+    "name": "charge_card",
+    "arguments": { "invoice_id": "inv-7" },
+    "_meta": {
+      "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+      "io.modelcontextprotocol/clientInfo": { "name": "billing-agent", "version": "1.0.0" },
+      "io.modelcontextprotocol/clientCapabilities": {
+        "extensions": {
+          "dev.atrib/attribution": { "version": "0.1", "accept": ["token", "record"] }
+        }
+      },
+      "dev.atrib/attribution": { "context_id": "0123456789abcdef0123456789abcdef" },
+      "dev.atrib/idempotencyKey": "invoice7"
+    }
   }
 }
 ```
 
+`_meta` goes inside `params`. A `_meta` beside `params` negotiates nothing.
+
 When a write times out, retry it with the same arguments and the same
-idempotency key. The server returns the original result instead of acting
-twice. Reusing a key with different arguments is an error.
+idempotency key. The `atribd` daemon keeps each key's result and returns the
+original instead of acting twice; reusing a key with different arguments is an
+error. `@atrib/mcp` and `@atrib/mcp-wrap` do not read the key, so a server built
+on them that needs safe retries has to keep results by key itself.
 
 ## The result and the receipt
 
@@ -47,15 +54,21 @@ back to the server or the log is needed for the signature.
 
 ## Three ways in
 
-- **You own the server.** Advertise `dev.atrib/attribution` in
-  `server/discover` and sign with [`@atrib/mcp`](./quick-start.mdx). Emit a
-  receipt only on requests that asked for one.
+- **You own the server.** Sign with [`@atrib/mcp`](./quick-start.mdx) and set
+  `extensionAttribution: true` in its options, so it adds a receipt to each
+  request that asked for one. Receipts are off by default. Advertise the
+  extension yourself, under `extensions` in the server's capabilities, with
+  the id and version `@atrib/mcp` exports as `ATTRIBUTION_EXTENSION_ID` and
+  `ATTRIBUTION_EXTENSION_VERSION`.
 - **You do not own the server.** Put it behind
-  [`@atrib/mcp-wrap`](./frameworks.mdx#wrap-a-server-you-do-not-own). The
-  wrapper speaks MCP 2026-07-28 to the client even when the server behind it
-  is older.
-- **You write the client.** `@atrib/sdk` and the `atrib` Python package send
-  the full request metadata and read receipts by default.
+  [`@atrib/mcp-wrap`](./frameworks.mdx#wrap-a-server-you-do-not-own) and set
+  `"extensionAttribution": true` in the wrap config. The wrapper then
+  advertises the extension for the server, and speaks MCP 2026-07-28 to the
+  client even when the server behind it is older.
+- **You run `atribd`.** `@atrib/sdk` and the `atrib` Python package are the
+  clients for the local `atribd` daemon, which serves `attest` and `recall`.
+  They send the full request metadata and read receipts by default. They are
+  not general MCP clients for other servers.
 
 ## What a receipt proves
 

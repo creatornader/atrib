@@ -32,7 +32,9 @@ Ed25519 signature against `creator_key`, and checks the record's shape: the
 spec version, a valid `event_type` URI, a 32-character `context_id`, and a
 timestamp no more than five minutes in the future. All of these must pass.
 The timestamp rule is the one input from outside: it reads the current
-time.
+time. A record that fails one of the shape checks is reported as a failed
+signature, with `signatureOk: false`, so check the fields before you suspect
+the key.
 
 A valid signature proves the holder of that key signed the record. It does not
 prove the key belongs to anyone in particular. To tie a key to a name, look it
@@ -42,7 +44,8 @@ or keep your own list of trusted keys.
 ## The log
 
 The log returns a proof bundle when a record is submitted, and anyone can fetch
-one later from `https://log.atrib.dev/v1/proof/<record_hash>`. The bundle holds
+one later from `https://log.atrib.dev/v1/proof/<hash>`, where `<hash>` is the
+record hash as 64 hex characters without the `sha256:` prefix. The bundle holds
 an RFC 6962 inclusion proof and a checkpoint, the log's signed statement of its
 size and root hash.
 
@@ -50,7 +53,13 @@ To check it, rebuild the 90-byte log entry from the record, hash it as a leaf,
 walk the proof up to a root, and compare that root with the checkpoint. Then
 check the checkpoint's signature against the log's public key. Pin that key
 once, from `https://log.atrib.dev/v1/pubkey`, rather than fetching it on every
-check.
+check. The response gives the key as base64url in `public_key`, with the log's
+`origin` beside it. Decode it to bytes for `verifyHandoffClaims`:
+
+```ts
+const { public_key, origin } = await (await fetch('https://log.atrib.dev/v1/pubkey')).json()
+const logPublicKey = new Uint8Array(Buffer.from(public_key, 'base64url'))
+```
 
 `verifyHandoffClaims` runs the signature and log checks together. It is built
 for an agent accepting another agent's record before citing it:
@@ -66,7 +75,7 @@ const claims = handoffClaimsFromEvidencePacket({
 const result = await verifyHandoffClaims(claims, {
   trusted_creator_keys: [signerKey],
   require_log_inclusion: true,
-  log_public_key: logPublicKey, // the pinned key, as bytes
+  log_public_key: logPublicKey,
 })
 // result.all_accepted
 ```
@@ -82,12 +91,36 @@ without the signing key.
 Pass the record's anchor proofs and your own trust policy to `verifyRecord`:
 
 ```ts
-const result = await verifyRecord(record, { proofBundle, anchorTrust })
+const result = await verifyRecord(record, {
+  proofBundle: { record_hash, log_proofs },
+  anchorTrust: {
+    trust_material: {
+      logs: {
+        [logId]: {
+          // keyed by the log_id each log_proofs entry names
+          origin,
+          pubkey_b64: Buffer.from(public_key, 'base64url').toString('base64'),
+        },
+      },
+    },
+  },
+})
 // result.anchor_plurality
 ```
 
-With proofs from two anchors under different operators, the record no longer
-rests on trusting any one of them.
+`proofBundle` here is an anchor bundle, with one entry in `log_proofs` per
+anchor. It is not the log's proof bundle above: an atrib log entry also needs
+the log's id, the index and the 90-byte entry bytes. The entry shapes are in
+[spec §2.11.3](https://github.com/creatornader/atrib/blob/main/atrib-spec.md#2113-proof-bundle-format-extension)
+and [§2.11.9](https://github.com/creatornader/atrib/blob/main/atrib-spec.md#2119-log_proofs-element-discriminator).
+`anchorTrust` takes each log's key as standard base64, not base64url.
+
+The verifier counts anchors as independent by type and id. Two logs run by the
+same operator count as two unless you say otherwise in `operator_groups`. It
+checks atrib log and Rekor proofs in full. For RFC 3161 and OpenTimestamps
+proofs it checks only that they name this record's hash; it does not check the
+timestamp token or the `.ots` file itself, so verify those with their own tools
+before you rely on them.
 
 ## What verification does not tell you
 
