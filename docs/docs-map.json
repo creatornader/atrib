@@ -303,7 +303,13 @@
     },
     {
       "doc": "docs/site/record.mdx",
-      "covers": ["atrib-spec.md", "packages/mcp/src/signing.ts", "packages/mcp/src/types.ts"],
+      "covers": [
+        "atrib-spec.md",
+        "packages/mcp/src/signing.ts",
+        "packages/mcp/src/types.ts",
+        "services/log-node/src/server.ts",
+        "services/log-node/fly.toml"
+      ],
       "mode": "warn"
     },
     {
@@ -340,7 +346,9 @@
         "packages/agent/src/middleware.ts",
         "packages/agent/src/policy.ts",
         "packages/mcp-wrap/src/main.ts",
-        "packages/mcp-wrap/src/keys.ts"
+        "packages/mcp-wrap/src/keys.ts",
+        "packages/mcp/src/middleware.ts",
+        "packages/mcp/src/content-id.ts"
       ],
       "mode": "warn"
     },

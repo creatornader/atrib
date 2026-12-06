@@ -94,12 +94,12 @@ or a fork.
 
 ## What the log stores
 
-The log receives the signed record so it can check the signature and the
-fields, then stores only a 90-byte entry: a version byte, the
-record hash, the creator key, the context id, the timestamp and one byte for
-the event type. The hosted log at `log.atrib.dev` also passes the signed
-record, which holds hashes and not contents, to `graph.atrib.dev` to build the
-graph. Arguments, results and notes stay with the signer.
+The log receives the signed record so it can check the signature and the fields,
+then stores only a 90-byte entry: a version byte, the record hash, the creator
+key, the context id, the timestamp and one byte for the event type. The hosted
+log at `log.atrib.dev` also passes the signed record, which by default holds
+hashes and not contents, to `graph.atrib.dev` to build the graph. Arguments,
+results and notes stay with the signer.
 
 The full field list, with every rule, is in
 [spec §1.2](https://github.com/creatornader/atrib/blob/main/atrib-spec.md#12-the-attribution-record).
