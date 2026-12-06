@@ -10,10 +10,13 @@ log at `log.atrib.dev`. You need Node 22 or newer.
 ## Install
 
 ```bash
-pnpm add @atrib/mcp @modelcontextprotocol/sdk
+pnpm add @atrib/mcp @modelcontextprotocol/server
 ```
 
-If your server already depends on the MCP SDK, add only `@atrib/mcp`.
+`@atrib/mcp` is built on version 2 of the MCP TypeScript SDK, which speaks MCP
+2026-07-28. A server on the version 1 SDK (`@modelcontextprotocol/sdk`) also
+works, but cannot use the stateless request shape in
+[Stateless MCP](./stateless-mcp.mdx).
 
 ## Make a key
 
@@ -29,7 +32,7 @@ signs your records: keep it secret and set it in your server's environment.
 ## Wrap the server
 
 ```ts title="server.ts"
-import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
+import { McpServer } from '@modelcontextprotocol/server'
 import { atrib } from '@atrib/mcp'
 
 const server = atrib(new McpServer({ name: 'my-tool', version: '1.0.0' }), {

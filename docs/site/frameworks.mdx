@@ -20,8 +20,9 @@ transaction record when a payment completes and the server signed none.
 ## Agent frameworks
 
 `@atrib/agent` has one interceptor and a helper for each framework. Make the
-interceptor once. `merchantDomain` names the merchant a transaction record is
-for, and `serverUrls` lists the servers whose calls it should follow:
+interceptor once. `merchantDomain` and `serverUrls` are optional: at session
+start the interceptor fetches the merchant's and each tool server's attribution
+policy from `/.well-known/atrib-policy.json`.
 
 ```ts
 import { atrib } from '@atrib/agent'
@@ -87,13 +88,14 @@ The agent loop and the tool schemas stay the same, and the wrapper never
 changes the upstream result. After each successful call it signs one record
 that commits to the tool's name as a hash and to the arguments and result as
 salted hashes. A tool set to `injectReceiptId: true` in the config's `tools`
-map gets a pair instead: a request record signed before the call, whose receipt
+map gets a pair instead, unless the config sets its own `disclosure`: a request record signed before the call, whose receipt
 id is passed to the upstream, and an outcome record linked to it.
 
-The records name the server as `<serverUrl>/<agent>`. `agent` defaults to
-`claude-code`, so the example above signs as `mcp://filesystem.local/claude-code`.
-The wrapper reads the key from `ATRIB_PRIVATE_KEY` and refuses to start
-without one, so a missing key shows up at once.
+The wrapper derives each record's `content_id` from `<serverUrl>/<agent>` and
+the tool name. `agent` defaults to `claude-code`, so the example uses
+`mcp://filesystem.local/claude-code`. The key comes from `ATRIB_PRIVATE_KEY`, a
+key file, the macOS Keychain or a signer socket, and the wrapper refuses to
+start when none of them gives one, so a missing key shows up at once.
 
 ## Agent runtimes
 

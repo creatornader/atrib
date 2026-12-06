@@ -54,7 +54,9 @@ hashes of records that led to it. Each kind expects its own content fields:
 Records are grouped by `context_id`. Pass one with the call, set
 `ATRIB_CONTEXT_ID` in the server's environment, or run the server under a
 harness it can read a session id from, such as Claude Code or Codex.
-With neither, each call starts a context of its own.
+With none of these, each call starts a context of its own. The
+environment variable and the harness session id apply to a server started over
+stdio; `atribd` over HTTP takes the context from each request.
 
 The content stays in the local mirror. The signed record carries only
 `args_hash`, a SHA-256 commitment to it, so the public log never sees what the
@@ -110,7 +112,7 @@ checking another agent's records before you cite them.
 
 The SDK talks to a local `atribd` daemon when one is running. With no daemon,
 `attest` signs in process, and `recall` falls back to reading the mirror in
-process only for `history`, and only if `@atrib/recall` is installed beside
+process only for `history` and `state`, and only if `@atrib/recall` is installed beside
 the SDK. `verify` falls back the same way with `@atrib/verify-mcp`.
 
 Older tool names such as `emit`, `atrib-annotate` and `recall_walk` still work

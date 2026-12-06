@@ -119,8 +119,9 @@ The verifier counts anchors as independent by type and id. Two logs run by the
 same operator count as two unless you say otherwise in `operator_groups`. It
 checks atrib log and Rekor proofs in full. For RFC 3161 and OpenTimestamps
 proofs it checks only that they name this record's hash; it does not check the
-timestamp token or the `.ots` file itself, so verify those with their own tools
-before you rely on them.
+timestamp token or the `.ots` file itself, yet a proof that names the hash still
+counts toward `plurality_met`. Verify those proofs with their own tools before
+you rely on them.
 
 ## What verification does not tell you
 

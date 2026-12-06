@@ -336,7 +336,11 @@
         "packages/agent/src/index.ts",
         "packages/mcp-wrap/src/config.ts",
         "packages/mcp/src/proxy.ts",
-        "packages/mcp-wrap/src/wrap.ts"
+        "packages/mcp-wrap/src/wrap.ts",
+        "packages/agent/src/middleware.ts",
+        "packages/agent/src/policy.ts",
+        "packages/mcp-wrap/src/main.ts",
+        "packages/mcp-wrap/src/keys.ts"
       ],
       "mode": "warn"
     },
@@ -346,7 +350,9 @@
         "docs/extensions/dev.atrib-attribution/**",
         "docs/stateless-mcp-attribution-guide.md",
         "packages/mcp/src/extension-attribution.ts",
-        "services/atribd/src/idempotency.ts"
+        "services/atribd/src/idempotency.ts",
+        "packages/mcp/src/middleware.ts",
+        "packages/mcp-wrap/src/config.ts"
       ],
       "mode": "warn"
     }
