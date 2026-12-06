@@ -1,0 +1,83 @@
+---
+title: Frameworks and runtimes
+description: Where to add signing, on the server, in the agent, or around a server you do not own.
+---
+
+There are three places to sign a tool call. Pick the one you control.
+
+| You control              | Use               | Page or package                                                      |
+| ------------------------ | ----------------- | -------------------------------------------------------------------- |
+| The MCP server           | `@atrib/mcp`      | [Quick start](./quick-start.mdx)                                     |
+| The agent's code         | `@atrib/agent`    | [Agent frameworks](#agent-frameworks), below                         |
+| Neither, only the config | `@atrib/mcp-wrap` | [Wrap a server you do not own](#wrap-a-server-you-do-not-own), below |
+
+Sign each call in one place only. If a wrapper already signs a tool call, the
+agent side should not sign it again.
+
+## Agent frameworks
+
+`@atrib/agent` has one interceptor and a helper for each framework. Make the
+interceptor once:
+
+```ts
+import { atrib } from '@atrib/agent'
+
+const interceptor = atrib({
+  creatorKey: process.env.ATRIB_PRIVATE_KEY!,
+  merchantDomain: 'https://merchant.example.com',
+  serverUrls: ['https://search.example.com'],
+})
+```
+
+Then hand it to the helper for your framework:
+
+| Framework                          | Helper                                                            |
+| ---------------------------------- | ----------------------------------------------------------------- |
+| MCP TypeScript SDK client          | `wrapMcpClient(client, interceptor, { serverUrl })`               |
+| Claude Agent SDK, in-process tools | Wrap the `McpServer` with `@atrib/mcp`'s `atrib()`                |
+| Claude Agent SDK, third-party MCP  | `createAtribProxy({ upstream, interceptor })`                     |
+| Cloudflare Agents                  | `attributeCloudflareAgentMcp(agent, { interceptor, serverUrls })` |
+| Vercel AI SDK MCP                  | `attributeVercelAiSdkMcp(mcpClient, { interceptor, serverUrl })`  |
+| LangChain JS MCP                   | `attributeLangchainMcp(multiClient, { interceptor, serverUrls })` |
+
+`@atrib/agent` does not depend on any of these frameworks. Install the one you
+use alongside it. Mastra has a working proof but no helper yet, and the OpenAI
+Agents SDK is planned. Each helper has a runnable example in
+[`packages/integration/examples`](https://github.com/creatornader/atrib/tree/main/packages/integration/examples).
+
+## Wrap a server you do not own
+
+`@atrib/mcp-wrap` runs any MCP server behind a signing boundary. Point your MCP
+host at `atrib-wrap` instead of the server's own command, with a config file
+that names the upstream:
+
+```json title="wrap-config.json"
+{
+  "name": "filesystem",
+  "upstream": {
+    "type": "stdio",
+    "command": "npx",
+    "args": ["-y", "@modelcontextprotocol/server-filesystem", "/tmp"]
+  },
+  "serverUrl": "mcp://filesystem.local"
+}
+```
+
+```bash
+npx -y @atrib/mcp-wrap wrap-config.json
+```
+
+The agent loop and the tool schemas stay the same. The wrapper reads the key
+from `ATRIB_PRIVATE_KEY`, signs one record as each call goes out and a linked
+one when its outcome comes back, and never changes the upstream result. With no
+key it refuses to start, so a missing key shows up at once.
+
+## Agent runtimes
+
+Claude Code, Codex, Cursor and other runtimes own more than tool calls:
+sessions, hooks, approvals and subagents. For those, combine the pieces:
+`@atrib/mcp-wrap` for MCP tools, `atrib-attest-cli` for hook events,
+[`@atrib/openinference`](https://github.com/creatornader/atrib/tree/main/packages/openinference)
+for OpenInference spans, and
+[`@atrib/runtime-log`](https://github.com/creatornader/atrib/tree/main/packages/runtime-log)
+for bounded windows of a run log.

@@ -1,6 +1,7 @@
 {
   "version": 1,
   "mode": "fail",
+  "docs": ["**/*.md", "docs/site/*.mdx"],
   "ignore": [
     "node_modules/**",
     "**/node_modules/**",
@@ -284,6 +285,63 @@
     {
       "doc": "docs/stateless-mcp-attribution-guide.md",
       "covers": ["packages/mcp/src/**", "packages/mcp-wrap/src/**", "services/atribd/src/**"],
+      "mode": "warn"
+    },
+    {
+      "doc": "docs/site/index.mdx",
+      "covers": ["atrib-spec.md"],
+      "mode": "warn"
+    },
+    {
+      "doc": "docs/site/quick-start.mdx",
+      "covers": [
+        "packages/mcp/src/index.ts",
+        "packages/mcp/src/middleware.ts",
+        "packages/cli/src/**"
+      ],
+      "mode": "warn"
+    },
+    {
+      "doc": "docs/site/record.mdx",
+      "covers": ["atrib-spec.md", "packages/mcp/src/signing.ts", "packages/mcp/src/types.ts"],
+      "mode": "warn"
+    },
+    {
+      "doc": "docs/site/verify.mdx",
+      "covers": [
+        "packages/verify/src/verify-record.ts",
+        "packages/verify/src/handoff.ts",
+        "packages/verify/src/anchor-plurality.ts",
+        "packages/mcp/src/signing.ts",
+        "services/log-node/src/server.ts"
+      ],
+      "mode": "warn"
+    },
+    {
+      "doc": "docs/site/attest-recall.mdx",
+      "covers": [
+        "services/atrib-attest/src/**",
+        "services/atrib-recall/src/**",
+        "packages/sdk/src/attest.ts",
+        "packages/sdk/src/index.ts"
+      ],
+      "mode": "warn"
+    },
+    {
+      "doc": "docs/site/frameworks.mdx",
+      "covers": [
+        "packages/agent/src/adapters/**",
+        "packages/agent/src/index.ts",
+        "packages/mcp-wrap/src/config.ts"
+      ],
+      "mode": "warn"
+    },
+    {
+      "doc": "docs/site/stateless-mcp.mdx",
+      "covers": [
+        "docs/extensions/dev.atrib-attribution/**",
+        "docs/stateless-mcp-attribution-guide.md"
+      ],
       "mode": "warn"
     }
   ]

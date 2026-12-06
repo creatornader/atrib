@@ -1,0 +1,61 @@
+---
+title: Quick start
+description: Sign the tool calls your MCP server handles, then find the records in the public log.
+---
+
+This page adds signing to an MCP server you already run. Each successful tool
+call becomes a signed record, and the record's commitment goes to the public
+log at `log.atrib.dev`. You need Node 22 or newer.
+
+## Install
+
+```bash
+pnpm add @atrib/mcp
+```
+
+## Make a key
+
+```bash
+npx @atrib/cli keygen
+```
+
+This prints two lines. `ATRIB_PRIVATE_KEY` is the 32-byte Ed25519 seed that
+signs your records: keep it secret and set it in your server's environment.
+`ATRIB_PUBLIC_KEY` is the key verifiers will see on every record as
+`creator_key`.
+
+## Wrap the server
+
+```ts title="server.ts"
+import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
+import { atrib } from '@atrib/mcp'
+
+const server = atrib(new McpServer({ name: 'my-tool', version: '1.0.0' }), {
+  creatorKey: process.env.ATRIB_PRIVATE_KEY!,
+  serverUrl: 'https://my-tool.example.com',
+})
+```
+
+Register tools the usual way. The wrapper does not change their arguments or
+results. `serverUrl` is your server's canonical URL: it and the tool name
+derive the record's `content_id`, so keep it stable.
+
+Signing never blocks the call. If the key is missing, or the log cannot be
+reached, the tool still answers as it would without atrib, and the record is
+queued or skipped.
+
+## Find your records
+
+Call a tool once, then open the explorer at
+`https://explore.atrib.dev/identity/<your ATRIB_PUBLIC_KEY>`. Each session is a
+`context_id`, and each record has its own page under `/action/<record_hash>`.
+
+The log shows the 90-byte commitment for each record: its hash, your key, the
+context, the time and the event type. It never shows arguments or results.
+
+## Next
+
+- [The record](./record.mdx) explains the fields you will see.
+- [Verify a record](./verify.mdx) checks one without trusting the explorer.
+- [Frameworks and runtimes](./frameworks.mdx) covers signing on the agent
+  side instead of the server.

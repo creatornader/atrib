@@ -1,0 +1,49 @@
+---
+title: Overview
+description: What atrib protocol is, where it sits under atrib, and what a signed record proves.
+---
+
+atrib protocol is the open record format under [atrib](https://atrib.dev). An
+agent, or the server it calls, signs each action as a small JSON record. The
+record names who signed it, what kind of action it was, when, and which record
+came before it. A public Merkle log stores a commitment to each record, so
+anyone can later check that the record existed and has not changed.
+
+The atrib app uses these records to show what your agents did and to carry
+work across sessions. You can also use the protocol on its own: sign the tool
+calls your server handles, or check records someone else produced.
+
+## What a record certifies
+
+A valid record proves five things:
+
+- **Who signed it.** An Ed25519 key, carried as `creator_key`.
+- **What kind of action it was.** The `event_type`, such as a tool call or an
+  observation.
+- **When the signer says it happened.** The `timestamp`.
+- **What came before it.** The `chain_root` links each record to the one
+  before it in the same context.
+- **What the signer says informed it.** The optional `informed_by`,
+  `annotates` and `revises` fields name earlier records.
+
+## What it does not certify
+
+A signature proves who committed to a claim, never that the claim is true. A
+record does not show that the agent's reasoning was sound, that the records it
+cites really shaped its decision, or that a tool's response was real. That last
+gap narrows when another party signs its own evidence: the tool signs its
+response, or a counterparty co-signs a transaction.
+
+The log stores commitments, not content. Arguments, results and notes stay
+with whoever signed them unless they choose to publish them.
+
+## Where to go next
+
+- [Quick start](./quick-start.mdx): sign the tool calls your MCP server
+  handles, then find the records in the public log.
+- [The record](./record.mdx): every field, how a record is signed, and how
+  records chain.
+- [Verify a record](./verify.mdx): check a signature, an inclusion proof and
+  an anchor proof.
+- [The spec](./spec.mdx): the normative text. Where a page here and the spec
+  differ, the spec is right.

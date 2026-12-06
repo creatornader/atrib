@@ -1,0 +1,103 @@
+---
+title: Verify a record
+description: Check a record's signature, its place in the log, and its anchors, without trusting the explorer.
+---
+
+Checking a record answers three separate questions, each with its own
+evidence. Once you hold the evidence, every check runs offline. The inclusion
+and anchor checks are pure functions, so anyone with the same inputs gets the
+same answer.
+
+| Question                                     | Evidence                             |
+| -------------------------------------------- | ------------------------------------ |
+| Did this key sign these bytes?               | The record and its `creator_key`.    |
+| Was the record in the log by a given point?  | An inclusion proof and a checkpoint. |
+| Can someone other than the log vouch for it? | One or more anchor proofs.           |
+
+```bash
+pnpm add @atrib/verify
+```
+
+## The signature
+
+```ts
+import { verifyRecord } from '@atrib/verify'
+
+const result = await verifyRecord(record)
+// result.valid, result.signatureOk, result.warnings
+```
+
+`verifyRecord` serializes the record without `signature` using JCS, checks the
+Ed25519 signature against `creator_key`, and checks the record's shape: the
+spec version, a valid `event_type` URI, a 32-character `context_id`, and a
+timestamp no more than five minutes in the future. All of these must pass.
+The timestamp rule is the one input from outside: it reads the current
+time.
+
+A valid signature proves the holder of that key signed the record. It does not
+prove the key belongs to anyone in particular. To tie a key to a name, look it
+up in the [key directory](https://github.com/creatornader/atrib/blob/main/atrib-spec.md#6-key-directory)
+or keep your own list of trusted keys.
+
+## The log
+
+The log returns a proof bundle when a record is submitted, and anyone can fetch
+one later from `https://log.atrib.dev/v1/proof/<record_hash>`. The bundle holds
+an RFC 6962 inclusion proof and a checkpoint, the log's signed statement of its
+size and root hash.
+
+To check it, rebuild the 90-byte log entry from the record, hash it as a leaf,
+walk the proof up to a root, and compare that root with the checkpoint. Then
+check the checkpoint's signature against the log's public key. Pin that key
+once, from `https://log.atrib.dev/v1/pubkey`, rather than fetching it on every
+check.
+
+`verifyHandoffClaims` runs the signature and log checks together. It is built
+for an agent accepting another agent's record before citing it:
+
+```ts
+import { handoffClaimsFromEvidencePacket, verifyHandoffClaims } from '@atrib/verify'
+
+const claims = handoffClaimsFromEvidencePacket({
+  required_record_hashes: [recordHash],
+  records: [{ record_hash: recordHash, record, proof }],
+})
+
+const result = await verifyHandoffClaims(claims, {
+  trusted_creator_keys: [signerKey],
+  require_log_inclusion: true,
+  log_public_key: logPublicKey, // the pinned key, as bytes
+})
+// result.all_accepted
+```
+
+## Anchors
+
+A proof from one log still asks you to trust that log's operator. An anchor is
+any independent service that accepts a 32-byte hash and later proves it existed
+by a stated time. atrib logs, Sigstore Rekor, RFC 3161 timestamp authorities and
+OpenTimestamps all qualify. Anyone can anchor an existing record later,
+without the signing key.
+
+Pass the record's anchor proofs and your own trust policy to `verifyRecord`:
+
+```ts
+const result = await verifyRecord(record, { proofBundle, anchorTrust })
+// result.anchor_plurality
+```
+
+With proofs from two anchors under different operators, the record no longer
+rests on trusting any one of them.
+
+## What verification does not tell you
+
+A record that passes every check was signed by that key and committed to the
+log when the proofs say. It does not show that the action did what the record
+claims, or that the records it cites shaped the decision. Evidence signed by
+someone else, such as a tool's own receipt or a counterparty's signature, is
+what narrows that gap.
+
+See [spec §1.4](https://github.com/creatornader/atrib/blob/main/atrib-spec.md#14-signing-and-verification),
+[§2.7](https://github.com/creatornader/atrib/blob/main/atrib-spec.md#27-inclusion-proof-verification)
+and [§2.11.7](https://github.com/creatornader/atrib/blob/main/atrib-spec.md#2117-anchors-generalizing-the-replication-target)
+for the full procedures.
