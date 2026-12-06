@@ -68,6 +68,7 @@ atrib/
   docs/evidence-profiles/       # §5.5.7 (D137) profile documents for the thirteen atrib-maintained evidence-envelope profiles, including Nostr and Buzz event evidence per D179.
   docs/extensions/dev.atrib-attribution/ # dev.atrib/attribution MCP extension specification (P049): v0.1 extension document (identifier, capability settings, prefixed _meta carriage, attestation receipts, negotiation, degradation, versioning per SEP-2133).
   docs/website-redesign-relay.md # Relay brief for the website-overhaul session: approved P042-P050 facts that change public language, vocabulary table, embargoes/timeline, and the governance rules copy changes are bound by.
+  docs/site/                    # The pages of docs.atrib.dev: one MDX file per page plus meta.json for their order. atrib-web stages them at build from the commit it pins in upstream/atrib.ref. Pages summarize and link; atrib-spec.md stays the authority. Each page is bound in docs/docs-map.json.
   docs/stateless-mcp-attribution-guide.md # Developer guide for native servers, wrappers, SDK clients, request receipts, retry behavior, and independent verification under stateless MCP.
   docs/ots-pending-receipt-worker.md # Host-owned OTS pending-receipt worker contract and a sample launchd schedule. It never installs a LaunchAgent.
   docs/attest-recall-rename-impact.md # Blast-radius catalog for the attest/recall verb rename (executed as D164): npm packages, MCP tool names, persisted producer labels, signed-bytes analysis, operator machine state, and doc/skill surfaces.

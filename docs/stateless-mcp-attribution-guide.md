@@ -61,7 +61,8 @@ Use the native path when you own the MCP server. Advertise
 `dev.atrib/attribution` in `server/discover`, read its request metadata on each
 call, and emit a receipt only when that request negotiated the extension.
 [`@atrib/mcp`](../packages/mcp/README.md) supplies the signing middleware and
-receipt helpers.
+receipt helpers. Receipts are off by default: set `extensionAttribution: true`
+in the middleware options.
 
 The request must be complete at the boundary:
 
@@ -72,26 +73,26 @@ The request must be complete at the boundary:
   "method": "tools/call",
   "params": {
     "name": "charge_card",
-    "arguments": { "invoice_id": "inv-7" }
-  },
-  "_meta": {
-    "io.modelcontextprotocol/protocolVersion": "2026-07-28",
-    "io.modelcontextprotocol/clientInfo": {
-      "name": "billing-agent",
-      "version": "1.0.0"
-    },
-    "io.modelcontextprotocol/clientCapabilities": {
-      "extensions": {
-        "dev.atrib/attribution": {
-          "version": "0.1",
-          "accept": ["token", "record"]
+    "arguments": { "invoice_id": "inv-7" },
+    "_meta": {
+      "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+      "io.modelcontextprotocol/clientInfo": {
+        "name": "billing-agent",
+        "version": "1.0.0"
+      },
+      "io.modelcontextprotocol/clientCapabilities": {
+        "extensions": {
+          "dev.atrib/attribution": {
+            "version": "0.1",
+            "accept": ["token", "record"]
+          }
         }
-      }
-    },
-    "dev.atrib/attribution": {
-      "context_id": "0123456789abcdef0123456789abcdef"
-    },
-    "dev.atrib/idempotencyKey": "invoice7"
+      },
+      "dev.atrib/attribution": {
+        "context_id": "0123456789abcdef0123456789abcdef"
+      },
+      "dev.atrib/idempotencyKey": "invoice7"
+    }
   }
 }
 ```
@@ -99,15 +100,19 @@ The request must be complete at the boundary:
 The exact wire schema is defined by the
 [`dev.atrib/attribution` v0.1 document](extensions/dev.atrib-attribution/v0.1.md).
 Use a stable action-bound idempotency key when retrying a write after a timeout
-or disconnect. Reusing a key with changed arguments is an error.
+or disconnect. Reusing a key with changed arguments is an error. `atribd`
+stores each key's result and replays it. `@atrib/mcp` and `@atrib/mcp-wrap` do
+not read the key, so a server built on them must keep results by key itself.
 
 ## Existing server path
 
 Use [`@atrib/mcp-wrap`](../packages/mcp-wrap/README.md) when you do not own the
 upstream server. Point the host at `atrib-wrap` instead of the upstream binary.
 The agent loop and tool schema stay unchanged. The wrapper exposes a native
-MCP 2026-07-28 boundary, signs request and outcome commitments, and can talk to
-an older upstream MCP implementation behind that boundary.
+MCP 2026-07-28 boundary, signs tool, argument and result commitments (a linked
+request and outcome pair for tools set to `injectReceiptId`), and can talk to
+an older upstream MCP implementation behind that boundary. Set
+`extensionAttribution: true` in the wrap config for receipts.
 
 The outer boundary can therefore be native v2 while the wrapped dependency
 remains a compatibility component. Operational reports must keep those two

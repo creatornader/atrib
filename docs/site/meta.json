@@ -1,0 +1,16 @@
+{
+  "title": "atrib protocol",
+  "pages": [
+    "index",
+    "quick-start",
+    "---The protocol---",
+    "record",
+    "verify",
+    "attest-recall",
+    "---Integrations---",
+    "frameworks",
+    "stateless-mcp",
+    "---Reference---",
+    "spec"
+  ]
+}

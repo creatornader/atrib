@@ -254,7 +254,7 @@ the [OpenClaw/Hermes map](docs/concepts/15-openclaw-hermes-integration-map.md).
 | ------------------------------------------ | ----------------------------------------------------------------- | ---------- |
 | **Raw `@modelcontextprotocol/sdk`**        | `wrapMcpClient(client, interceptor, { serverUrl? })`              | ✅ Shipped |
 | **Claude Agent SDK** (in-process, Case A)  | Wrap `McpServer` with `atrib()` directly                          | ✅ Shipped |
-| **Claude Agent SDK** (third-party, Case B) | `createAtribProxy({ upstream, interceptor })`                     | ✅ Shipped |
+| **Claude Agent SDK** (third-party, Case B) | `createAtribProxy({ name, upstream, atrib })`                     | ✅ Shipped |
 | **Cloudflare Agents**                      | `attributeCloudflareAgentMcp(agent, { interceptor, serverUrls })` | ✅ Shipped |
 | **Vercel AI SDK MCP**                      | `attributeVercelAiSdkMcp(mcpClient, { interceptor, serverUrl })`  | ✅ Shipped |
 | **LangChain JS MCP**                       | `attributeLangchainMcp(multiClient, { interceptor, serverUrls })` | ✅ Shipped |
@@ -352,19 +352,19 @@ Current packages come first. The deprecated legacy packages follow: all are re-e
 | [`@atrib/openinference`](packages/openinference/README.md) | OpenTelemetry SpanProcessor consuming OpenInference-shaped spans and emitting signed atrib records plus recall-readable local sidecar content. Reference impl of spec [§9](atrib-spec.md#9-runtime-integration-patterns) Pattern #4; one adapter transitively covers every framework with OpenInference instrumentation.                                                                                                |
 | [`@atrib/memory-tool`](packages/memory-tool/README.md)     | Anthropic Memory Tool handler wrapper. Signs memory commands as atrib records while the host keeps its own storage backend.                                                                                                                                                                                                                                                                                             |
 | [`@atrib/runtime-log`](packages/runtime-log/README.md)     | Runtime-log proof helpers. Builds and verifies bounded run-window and expected-surface coverage manifests. The [`buzz`](packages/runtime-log/README.md#buzz-observer-source) source verifies observer captures. The [observation adapters](packages/runtime-log/README.md#live-observation-adapters) expose cursor-bound host telemetry without implying execution or accepted state.                                   |
-| [`@atrib/summarize`](services/atrib-summarize/README.md) | Cognitive-primitive MCP server: reads N records and synthesizes a narrative via an OpenAI-compatible LLM. No successor shape in the read verb; stays mounted through the alias window. |
+| [`@atrib/summarize`](services/atrib-summarize/README.md)   | Cognitive-primitive MCP server: reads N records and synthesizes a narrative via an OpenAI-compatible LLM. No successor shape in the read verb; stays mounted through the alias window.                                                                                                                                                                                                                                  |
 
 ### Deprecated legacy packages
 
 All five are deprecated on npm and remain installable. Their tool names stay mounted as permanent aliases, so existing configurations keep working and signed records are byte-identical either way.
 
-| Package                                                  | What it was, and where it went                                                                                                                                                         |
-| -------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [`@atrib/emit`](services/atrib-emit/README.md)           | Legacy home of the `emit` write primitive; re-export shim over `@atrib/attest`, binaries forward.                                                                                      |
-| [`@atrib/annotate`](services/atrib-annotate/README.md)   | Legacy home of `atrib-annotate` (marks past records' importance, topics, and summary); folds into `attest` and stays mounted as a permanent alias.                                     |
-| [`@atrib/revise`](services/atrib-revise/README.md)       | Legacy home of `atrib-revise` (supersedes a prior position with a stated reason); folds into `attest` and stays mounted as a permanent alias.                                          |
-| [`@atrib/trace`](services/atrib-trace/README.md)         | Legacy home of `trace` / `trace_forward` (informed_by walks); re-export shim over `@atrib/recall`; the tools fold into `recall` shape `walk` with a direction.                         |
-| [`@atrib/verify-mcp`](services/atrib-verify/README.md)   | Legacy home of `atrib-verify` (handoff-evidence acceptance); re-export shim over `@atrib/recall`; the tool folds into the `recall` verification parameter.                             |
+| Package                                                | What it was, and where it went                                                                                                                                 |
+| ------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`@atrib/emit`](services/atrib-emit/README.md)         | Legacy home of the `emit` write primitive; re-export shim over `@atrib/attest`, binaries forward.                                                              |
+| [`@atrib/annotate`](services/atrib-annotate/README.md) | Legacy home of `atrib-annotate` (marks past records' importance, topics, and summary); folds into `attest` and stays mounted as a permanent alias.             |
+| [`@atrib/revise`](services/atrib-revise/README.md)     | Legacy home of `atrib-revise` (supersedes a prior position with a stated reason); folds into `attest` and stays mounted as a permanent alias.                  |
+| [`@atrib/trace`](services/atrib-trace/README.md)       | Legacy home of `trace` / `trace_forward` (informed_by walks); re-export shim over `@atrib/recall`; the tools fold into `recall` shape `walk` with a direction. |
+| [`@atrib/verify-mcp`](services/atrib-verify/README.md) | Legacy home of `atrib-verify` (handoff-evidence acceptance); re-export shim over `@atrib/recall`; the tool folds into the `recall` verification parameter.     |
 
 ### Private workspace packages
 
