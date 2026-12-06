@@ -477,7 +477,7 @@ Purpose: orient the visitor immediately.
 Requirements:
 
 - Brand mark uses the amber seal.
-- Primary links: explorer, spec, GitHub.
+- Primary links (the ladder): protocol, docs, explorer. GitHub is in the footer map. Both are rendered from atrib-web's `lib/surfaces.json` by its `scripts/render-nav.mjs`, so the explorer and the protocol page share one list.
 - Header must fit mobile without horizontal page overflow.
 - Public site header and explorer header should feel related, not identical.
 
