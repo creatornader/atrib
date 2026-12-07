@@ -332,7 +332,10 @@ Options:
   --endpoint <url>               HTTP MCP endpoint for stdio-http-proxy mode.
   --connect-retry-ms <ms>        stdio-http-proxy only: keep retrying the first connection to
                                  the endpoint while it refuses or resets connections.
-                                 Defaults to 30000. 0 disables retry.
+                                 Defaults to 300000 (5 minutes). 0 disables retry.
+                                 tools/list is answered from the daemon's last tool list
+                                 meanwhile, cached per endpoint under ~/.atrib/state/atribd-proxy/
+                                 (ATRIBD_PROXY_TOOLS_CACHE sets another file, or off).
   --host <host>                  HTTP bind host. Defaults to 127.0.0.1.
   --port <port>                  HTTP bind port. Defaults to 8796. Use 0 for ephemeral.
   --path <path>                  HTTP MCP path. Defaults to /mcp.
@@ -430,13 +433,17 @@ async function main(): Promise<void> {
 
   if (options.transport === 'stdio-http-proxy') {
     // Serve stdio before the upstream connects. The proxy answers the
-    // client's initialize itself and holds tools/list and tools/call until
-    // the daemon is reachable, so a client spawned before the daemon neither
-    // times out on initialize nor loses a request. If the retry budget runs
+    // client's initialize itself, answers tools/list from the daemon's last
+    // tool list when it has one, and holds tools/call (and an uncached
+    // tools/list) until the daemon is reachable, so a client spawned before
+    // the daemon neither times out on its start nor loses a request. If the retry budget runs
     // out, held requests get their error responses and the proxy exits 1.
+    // ATRIBD_PROXY_TOOLS_CACHE: a file path for the tool-list cache, or `off`.
+    const toolsCache = envString('ATRIBD_PROXY_TOOLS_CACHE')
     const proxy = startAtribdHttpProxyRuntime(options.endpoint, {
       toolTimeoutMs: options.toolTimeoutMs,
       connectRetryMs: options.connectRetryMs,
+      toolsCacheFile: toolsCache === 'off' ? false : toolsCache,
     })
     const stdio = serveStdio(() => proxy.server)
     let shuttingDown = false

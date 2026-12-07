@@ -14,6 +14,8 @@ import {
 } from '@modelcontextprotocol/client'
 import { StdioClientTransport as ModernStdioClientTransport } from '@modelcontextprotocol/client/stdio'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
+import { StdioClientTransport as LegacyStdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
+import { ToolListChangedNotificationSchema } from '@modelcontextprotocol/sdk/types.js'
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js'
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import {
@@ -83,6 +85,8 @@ function processEnvWith(env: NodeJS.ProcessEnv): Record<string, string> {
     if (typeof value === 'string') merged[key] = value
   }
   merged.ATRIB_LOG_ENDPOINT = env.ATRIB_LOG_ENDPOINT ?? TEST_LOG_ENDPOINT
+  // A proxy under test keeps no tool-list cache in the real home unless a test asks for one.
+  merged.ATRIBD_PROXY_TOOLS_CACHE = env.ATRIBD_PROXY_TOOLS_CACHE ?? 'off'
   return merged
 }
 
@@ -1836,6 +1840,130 @@ describe('atribd stdio proxy startup retry', () => {
   )
 
   it(
+    'answers tools/list from the last tool list while the daemon is down, then calls through',
+    { timeout: 90_000 },
+    async () => {
+      const port = await freeTcpPort()
+      const endpoint = `http://127.0.0.1:${port}/mcp`
+      const cacheFile = join(tmp, 'proxy-tools.json')
+      const spawnClient = async (name: string) => {
+        const transport = new ModernStdioClientTransport({
+          command: 'node',
+          args: [BINARY, '--transport', 'stdio-http-proxy', '--endpoint', endpoint],
+          env: processEnvWith({
+            ATRIB_RECORD_FILE: recordFile,
+            ATRIBD_PROXY_TOOLS_CACHE: cacheFile,
+          }),
+          stderr: 'pipe',
+        })
+        const client = new ModernClient(
+          { name, version: '0.0.0' },
+          { versionNegotiation: { mode: { pin: '2026-07-28' } } },
+        )
+        await client.connect(transport)
+        return client
+      }
+
+      // A first start with the daemon up leaves its tool list behind.
+      let host: HttpHostProcess | undefined = await startHttpHostProcess(
+        { ATRIB_AGENT: 'test-agent', ATRIB_RECORD_FILE: recordFile },
+        ['--port', String(port)],
+      )
+      const first = await spawnClient('atribd-proxy-cache-first')
+      try {
+        await first.listTools()
+      } finally {
+        await first.close().catch(() => {})
+        await host.close()
+        host = undefined
+      }
+      const kept = JSON.parse(readFileSync(cacheFile, 'utf8')) as {
+        endpoint: string
+        tools: { name: string }[]
+      }
+      expect(kept.endpoint).toBe(endpoint)
+      expect(kept.tools.map((tool) => tool.name).sort()).toEqual(EXPECTED_TOOL_NAMES)
+
+      // The next start, with the daemon down, lists the tools at once.
+      const second = await spawnClient('atribd-proxy-cache-second')
+      try {
+        const startedAt = Date.now()
+        const listed = await second.listTools()
+        expect(Date.now() - startedAt).toBeLessThan(5_000)
+        expect(listed.tools.map((tool) => tool.name).sort()).toEqual(EXPECTED_TOOL_NAMES)
+        // A call waits for the daemon and goes through once it is up.
+        const call = second.callTool({
+          name: 'recall_my_attribution_history',
+          arguments: { compact: true },
+        })
+        await delay(1_000)
+        host = await startHttpHostProcess(
+          { ATRIB_AGENT: 'test-agent', ATRIB_RECORD_FILE: recordFile },
+          ['--port', String(port)],
+        )
+        const result = await call
+        const payload = JSON.parse(
+          (result as { content: { text: string }[] }).content[0]!.text,
+        ) as {
+          total: number
+        }
+        expect(payload.total).toBe(0)
+      } finally {
+        await second.close().catch(() => {})
+        await host?.close()
+      }
+    },
+  )
+
+  it(
+    "tells a legacy client when the daemon's tools differ from the cached list it served",
+    { timeout: 60_000 },
+    async () => {
+      const port = await freeTcpPort()
+      const endpoint = `http://127.0.0.1:${port}/mcp`
+      const cacheFile = join(tmp, 'proxy-tools.json')
+      writeFileSync(
+        cacheFile,
+        JSON.stringify({
+          schema: 'atribd.proxy-tools.v1',
+          endpoint,
+          tools: [{ name: 'old_tool', inputSchema: { type: 'object' } }],
+        }),
+      )
+      // Claude Desktop negotiates the legacy era with this proxy, where the
+      // server pushes list_changed on stdio.
+      const transport = new LegacyStdioClientTransport({
+        command: 'node',
+        args: [BINARY, '--transport', 'stdio-http-proxy', '--endpoint', endpoint],
+        env: processEnvWith({ ATRIB_RECORD_FILE: recordFile, ATRIBD_PROXY_TOOLS_CACHE: cacheFile }),
+        stderr: 'pipe',
+      })
+      const client = new Client({ name: 'atribd-proxy-cache-changed', version: '0.0.0' })
+      let host: HttpHostProcess | undefined
+      try {
+        let changed!: () => void
+        const heard = new Promise<void>((resolveHeard) => {
+          changed = resolveHeard
+        })
+        client.setNotificationHandler(ToolListChangedNotificationSchema, () => changed())
+        await client.connect(transport)
+        expect((await client.listTools()).tools.map((tool) => tool.name)).toEqual(['old_tool'])
+        host = await startHttpHostProcess(
+          { ATRIB_AGENT: 'test-agent', ATRIB_RECORD_FILE: recordFile },
+          ['--port', String(port)],
+        )
+        await heard
+        expect((await client.listTools()).tools.map((tool) => tool.name).sort()).toEqual(
+          EXPECTED_TOOL_NAMES,
+        )
+      } finally {
+        await client.close().catch(() => {})
+        await host?.close()
+      }
+    },
+  )
+
+  it(
     'exits non-zero with the connect error once the retry budget is spent',
     { timeout: 30_000 },
     async () => {
@@ -2430,7 +2558,7 @@ describe('atribd CLI options', () => {
 
   it('parses the proxy connect retry budget from the flag and env', () => {
     expect(parseCliOptions([]).connectRetryMs).toBe(DEFAULT_CONNECT_RETRY_MS)
-    expect(DEFAULT_CONNECT_RETRY_MS).toBe(30_000)
+    expect(DEFAULT_CONNECT_RETRY_MS).toBe(300_000)
     expect(parseCliOptions(['--connect-retry-ms', '0']).connectRetryMs).toBe(0)
     expect(parseCliOptions(['--connect-retry-ms', '5000']).connectRetryMs).toBe(5000)
     expect(() => parseCliOptions(['--connect-retry-ms', '-1'])).toThrow(/non-negative integer/)
