@@ -12,12 +12,13 @@
  * and forwarding the result as an explicit `context_id` on write calls.
  */
 
-import { createHash } from 'node:crypto'
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { createHash, randomUUID } from 'node:crypto'
+import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client'
 import { Server, type CallToolResult, type Tool } from '@modelcontextprotocol/server'
+import { ListToolsResultSchema } from '@modelcontextprotocol/sdk/types.js'
 import {
   callWithToolTimeout,
   createAtribdBackend,
@@ -136,11 +137,27 @@ export interface AtribdHttpProxyOptions extends AtribdRuntimeOptions {
    * Defaults to {@link defaultToolsCacheFile} for the endpoint.
    */
   toolsCacheFile?: string | false
+  /**
+   * How long `tools/call`, and `tools/list` with no cached list, wait for the
+   * first upstream connection before answering with an error. Retrying goes
+   * on in the background, so a later request can still succeed. Defaults to
+   * {@link DEFAULT_UPSTREAM_WAIT_MS}.
+   */
+  upstreamWaitMs?: number
 }
 
 /**
+ * Default time a request waits for the first upstream connection. It is about
+ * as long as a client usually waits for an answer, so a request held for a
+ * daemon that is missing, rather than slow, gets an error it can show instead
+ * of hanging for the whole retry budget.
+ */
+export const DEFAULT_UPSTREAM_WAIT_MS = 60_000
+
+/**
  * The default tool-list cache for an endpoint: one small file per endpoint
- * under `~/.atrib/state/atribd-proxy/`. It holds tool names and schemas only.
+ * under `~/.atrib/state/atribd-proxy/`. It holds the daemon's tool
+ * definitions as `tools/list` returned them, and nothing from tool calls.
  */
 export function defaultToolsCacheFile(endpoint: string): string {
   const key = createHash('sha256').update(endpoint).digest('hex').slice(0, 16)
@@ -149,40 +166,66 @@ export function defaultToolsCacheFile(endpoint: string): string {
 
 const TOOLS_CACHE_SCHEMA = 'atribd.proxy-tools.v1'
 
-/** The cached tool list for this endpoint, or undefined when there is none or it does not parse. */
-function readToolsCache(file: string, endpoint: string): Tool[] | undefined {
+/**
+ * A cached list older than this is ignored. Tool names can be retired once
+ * the advertised `tools/list` TTL has passed (D164 rule W2), so a list from a
+ * daemon that has not answered for weeks is not offered as current.
+ */
+const TOOLS_CACHE_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000
+
+/** An unchanged list is written again only this often, to keep its age current. */
+const TOOLS_CACHE_REFRESH_MS = 24 * 60 * 60 * 1000
+
+interface ToolsCache {
+  tools: Tool[]
+  fetchedAt: number
+}
+
+/**
+ * The cached tool list for this endpoint, or undefined when there is none, it
+ * is too old, or it is not a list every MCP client would accept.
+ */
+function readToolsCache(file: string, endpoint: string, now: number): ToolsCache | undefined {
   try {
     const value = JSON.parse(readFileSync(file, 'utf8')) as {
       schema?: unknown
       endpoint?: unknown
+      fetched_at?: unknown
       tools?: unknown
     }
     if (value.schema !== TOOLS_CACHE_SCHEMA || value.endpoint !== endpoint) return undefined
+    const fetchedAt = typeof value.fetched_at === 'string' ? Date.parse(value.fetched_at) : NaN
+    if (!Number.isFinite(fetchedAt) || now - fetchedAt > TOOLS_CACHE_MAX_AGE_MS) return undefined
     if (!Array.isArray(value.tools) || value.tools.length === 0) return undefined
-    const named = value.tools.every(
-      (tool: unknown) =>
-        !!tool &&
-        typeof tool === 'object' &&
-        typeof (tool as { name?: unknown }).name === 'string' &&
-        !!(tool as { inputSchema?: unknown }).inputSchema,
-    )
-    return named ? (value.tools as Tool[]) : undefined
+    // Check the list the way a client will, so a bad entry cannot break a
+    // client's tools/list; the daemon's own answer always replaces it later.
+    if (!ListToolsResultSchema.safeParse({ tools: value.tools }).success) return undefined
+    return { tools: value.tools as Tool[], fetchedAt }
   } catch {
     return undefined
   }
 }
 
 /** Keeps the daemon's tool list for the next start. A cache that cannot be written is only a slower next start. */
-function writeToolsCache(file: string, endpoint: string, tools: Tool[]): void {
+function writeToolsCache(file: string, endpoint: string, tools: Tool[], now: number): void {
+  const temp = `${file}.${process.pid}.${randomUUID()}.tmp`
   try {
     mkdirSync(dirname(file), { recursive: true, mode: 0o700 })
-    const temp = `${file}.${process.pid}.tmp`
-    writeFileSync(temp, `${JSON.stringify({ schema: TOOLS_CACHE_SCHEMA, endpoint, tools })}\n`, {
-      mode: 0o600,
-    })
+    const body = {
+      schema: TOOLS_CACHE_SCHEMA,
+      endpoint,
+      fetched_at: new Date(now).toISOString(),
+      tools,
+    }
+    writeFileSync(temp, `${JSON.stringify(body)}\n`, { mode: 0o600 })
     renameSync(temp, file)
   } catch {
     // Best effort.
+    try {
+      rmSync(temp, { force: true })
+    } catch {
+      // Nothing left to clean up.
+    }
   }
 }
 
@@ -213,6 +256,13 @@ interface UpstreamConnection {
  * is left. A daemon that is up but slow to answer still has room to finish.
  */
 const MIN_CONNECT_ATTEMPT_MS = 5_000
+
+/**
+ * Longest time one connect attempt gets. A daemon that is still starting
+ * refuses connections, so a long wait on one attempt only means a daemon that
+ * accepted the connection and stalled; a fresh attempt is the better bet.
+ */
+const MAX_CONNECT_ATTEMPT_MS = 30_000
 
 /** Largest delay Node's timers accept; longer budgets are clamped to it. */
 const MAX_TIMER_MS = 2_147_483_647
@@ -299,7 +349,7 @@ async function connectUpstreamWithRetry(
     attempts += 1
     const attemptMs = Math.min(
       Math.max(deadline - Date.now(), MIN_CONNECT_ATTEMPT_MS),
-      MAX_TIMER_MS,
+      MAX_CONNECT_ATTEMPT_MS,
     )
     const attemptTimeout = new AbortController()
     const timer = setTimeout(
@@ -319,7 +369,9 @@ async function connectUpstreamWithRetry(
     } catch (error) {
       if (closeSignal.aborted) throw closeSignal.reason
       const remaining = deadline - Date.now()
-      if (!isUpstreamConnectionError(error) || remaining <= 0) {
+      // An attempt that ran out of time is retried like a refused connection.
+      const retryable = attemptTimeout.signal.aborted || isUpstreamConnectionError(error)
+      if (!retryable || remaining <= 0) {
         if (attempts > 1) {
           log(
             `atribd: gave up on ${endpoint} after ${attempts} attempts (${Date.now() - startedAt}ms)`,
@@ -366,7 +418,12 @@ export function startAtribdHttpProxyRuntime(
     options.toolsCacheFile === false
       ? undefined
       : (options.toolsCacheFile ?? defaultToolsCacheFile(endpoint))
-  const cached = cacheFile ? readToolsCache(cacheFile, endpoint) : undefined
+  const upstreamWaitMs = Math.min(
+    Math.max(options.upstreamWaitMs ?? DEFAULT_UPSTREAM_WAIT_MS, 0),
+    MAX_TIMER_MS,
+  )
+  const cache = cacheFile ? readToolsCache(cacheFile, endpoint, Date.now()) : undefined
+  const cached = cache?.tools
   const closing = new AbortController()
   const connecting = connectUpstreamWithRetry(endpoint, connectRetryMs, log, closing.signal)
   // The handlers and `ready` observe failures; this keeps an early rejection
@@ -390,9 +447,13 @@ export function startAtribdHttpProxyRuntime(
   void connecting.then(
     (connection) => {
       connected = connection
-      if (cacheFile) writeToolsCache(cacheFile, endpoint, connection.tools)
+      const now = Date.now()
+      const unchanged = !!cached && sameTools(cached, connection.tools)
+      if (cacheFile && !(unchanged && cache && now - cache.fetchedAt < TOOLS_CACHE_REFRESH_MS)) {
+        writeToolsCache(cacheFile, endpoint, connection.tools, now)
+      }
       // A client that listed the cached tools hears when the daemon's differ.
-      if (servedCache && cached && !sameTools(cached, connection.tools)) {
+      if (servedCache && !unchanged) {
         void Promise.resolve(server.sendToolListChanged()).catch(() => {})
       }
     },
@@ -404,17 +465,36 @@ export function startAtribdHttpProxyRuntime(
   // gave, when there is one. Calls still wait for the daemon.
   // A request the client cancels while it waits for the upstream is dropped,
   // so a cancelled write never reaches the daemon once it comes up.
+  // A held request gets an error after `upstreamWaitMs` while retrying goes on,
+  // so a missing daemon shows as an error the client can report.
+  const waitForUpstream = (signal: AbortSignal): Promise<UpstreamConnection> => {
+    if (connected) return Promise.resolve(connected)
+    const waited = new AbortController()
+    const timer = setTimeout(
+      () =>
+        waited.abort(
+          new Error(
+            `atribd: ${endpoint} has not answered after ${upstreamWaitMs}ms; still retrying`,
+          ),
+        ),
+      upstreamWaitMs,
+    )
+    return untilAborted(connecting, AbortSignal.any([signal, waited.signal])).finally(() =>
+      clearTimeout(timer),
+    )
+  }
+
   server.setRequestHandler('tools/list', async (_request, context) => {
     if (connected) return { tools: connected.tools }
     if (cached) {
       servedCache = true
       return { tools: cached }
     }
-    return { tools: (await untilAborted(connecting, context.mcpReq.signal)).tools }
+    return { tools: (await waitForUpstream(context.mcpReq.signal)).tools }
   })
   server.setRequestHandler('tools/call', async (request, context) => {
     const signal = context.mcpReq.signal
-    const { upstream } = await untilAborted(connecting, signal)
+    const { upstream } = await waitForUpstream(signal)
     const params = applyStdioProxyContext(request.params)
     return callWithToolTimeout(
       params.name,

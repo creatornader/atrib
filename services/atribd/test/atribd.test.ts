@@ -1879,9 +1879,11 @@ describe('atribd stdio proxy startup retry', () => {
       }
       const kept = JSON.parse(readFileSync(cacheFile, 'utf8')) as {
         endpoint: string
+        fetched_at: string
         tools: { name: string }[]
       }
       expect(kept.endpoint).toBe(endpoint)
+      expect(Date.now() - Date.parse(kept.fetched_at)).toBeLessThan(60_000)
       expect(kept.tools.map((tool) => tool.name).sort()).toEqual(EXPECTED_TOOL_NAMES)
 
       // The next start, with the daemon down, lists the tools at once.
@@ -1908,8 +1910,103 @@ describe('atribd stdio proxy startup retry', () => {
           total: number
         }
         expect(payload.total).toBe(0)
+        // The same list from the daemon is not written again.
+        const after = JSON.parse(readFileSync(cacheFile, 'utf8')) as { fetched_at: string }
+        expect(after.fetched_at).toBe(kept.fetched_at)
       } finally {
         await second.close().catch(() => {})
+        await host?.close()
+      }
+    },
+  )
+
+  it(
+    'ignores a cached list that is too old or that a client would reject',
+    { timeout: 30_000 },
+    async () => {
+      const port = await freeTcpPort()
+      const endpoint = `http://127.0.0.1:${port}/mcp`
+      const cacheFile = join(tmp, 'proxy-tools.json')
+      const day = 24 * 60 * 60 * 1000
+      const caches = [
+        {
+          fetched_at: new Date(Date.now() - 40 * day).toISOString(),
+          tools: [{ name: 'old_tool', inputSchema: { type: 'object' } }],
+        },
+        {
+          fetched_at: new Date().toISOString(),
+          tools: [{ name: 'bad_tool', inputSchema: 'not a schema' }],
+        },
+        { tools: [{ name: 'undated_tool', inputSchema: { type: 'object' } }] },
+      ]
+      for (const cache of caches) {
+        writeFileSync(
+          cacheFile,
+          JSON.stringify({ schema: 'atribd.proxy-tools.v1', endpoint, ...cache }),
+        )
+        const transport = new LegacyStdioClientTransport({
+          command: 'node',
+          args: [BINARY, '--transport', 'stdio-http-proxy', '--endpoint', endpoint],
+          env: processEnvWith({
+            ATRIB_RECORD_FILE: recordFile,
+            ATRIBD_PROXY_TOOLS_CACHE: cacheFile,
+            ATRIBD_PROXY_UPSTREAM_WAIT_MS: '500',
+          }),
+          stderr: 'pipe',
+        })
+        const client = new Client({ name: 'atribd-proxy-cache-ignored', version: '0.0.0' })
+        try {
+          await client.connect(transport)
+          // With no usable cache, tools/list waits for the daemon and errors.
+          await expect(client.listTools()).rejects.toThrow(/has not answered/)
+        } finally {
+          await client.close().catch(() => {})
+        }
+      }
+    },
+  )
+
+  it(
+    'answers a held call with an error after the wait and connects once the daemon is up',
+    { timeout: 60_000 },
+    async () => {
+      const port = await freeTcpPort()
+      const endpoint = `http://127.0.0.1:${port}/mcp`
+      const transport = new LegacyStdioClientTransport({
+        command: 'node',
+        args: [BINARY, '--transport', 'stdio-http-proxy', '--endpoint', endpoint],
+        env: processEnvWith({
+          ATRIB_RECORD_FILE: recordFile,
+          ATRIBD_PROXY_UPSTREAM_WAIT_MS: '500',
+        }),
+        stderr: 'pipe',
+      })
+      const client = new Client({ name: 'atribd-proxy-held-call', version: '0.0.0' })
+      let host: HttpHostProcess | undefined
+      try {
+        await client.connect(transport)
+        const call = { name: 'recall_my_attribution_history', arguments: { compact: true } }
+        await expect(client.callTool(call)).rejects.toThrow(/still retrying/)
+        host = await startHttpHostProcess(
+          { ATRIB_AGENT: 'test-agent', ATRIB_RECORD_FILE: recordFile },
+          ['--port', String(port)],
+        )
+        // Retrying went on, so a later call reaches the daemon.
+        let result: unknown
+        for (let tries = 0; tries < 20 && result === undefined; tries++) {
+          result = await client.callTool(call).catch(async () => {
+            await delay(250)
+            return undefined
+          })
+        }
+        const payload = JSON.parse(
+          (result as { content: { text: string }[] }).content[0]!.text,
+        ) as {
+          total: number
+        }
+        expect(payload.total).toBe(0)
+      } finally {
+        await client.close().catch(() => {})
         await host?.close()
       }
     },
@@ -1927,6 +2024,7 @@ describe('atribd stdio proxy startup retry', () => {
         JSON.stringify({
           schema: 'atribd.proxy-tools.v1',
           endpoint,
+          fetched_at: new Date().toISOString(),
           tools: [{ name: 'old_tool', inputSchema: { type: 'object' } }],
         }),
       )

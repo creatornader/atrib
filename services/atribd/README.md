@@ -58,26 +58,46 @@ before launchd starts it. A busy login can also keep the daemon from answering
 for minutes: on one Mac, three daemons that start in under a second on a quiet
 machine took 90 to 110 seconds after a reboot. The proxy therefore answers the
 client's `initialize` itself and keeps retrying the endpoint with capped
-backoff (250ms doubling to 2s). Meanwhile `tools/list` is answered from the
-daemon's last tool list, which the proxy keeps after each connection in
-`~/.atrib/state/atribd-proxy/tools-<endpoint hash>.json` (tool names and
-schemas only). A client's own request timeout is usually shorter than a busy
-login, so a client that lists tools at start no longer fails on it. When the
-daemon's list turns out different, the proxy sends
-`notifications/tools/list_changed`. With no cached list yet, `tools/list`
-waits for the connection. `tools/call` always waits for the connection
-instead of failing, and a call the client cancels while it waits is dropped
-rather than sent later.
-Only connection-level failures are retried: a refused, reset, or failed fetch.
-An HTTP error or a protocol mismatch fails at once. Progress goes to stderr.
-Each attempt is bounded too, so a daemon that accepts a connection and never
-answers cannot hold the proxy open: one attempt gets the rest of the budget,
-and at least 5 seconds. When the budget runs out, held requests get a JSON-RPC
-error and the proxy exits non-zero with the last connect error. If the client
-closes stdin or the proxy gets SIGTERM while retrying, it stops and exits 0.
+backoff (250ms doubling to 2s).
+
+Meanwhile `tools/list` is answered from the daemon's last tool list. The proxy
+keeps it after each connection in
+`~/.atrib/state/atribd-proxy/tools-<endpoint hash>.json`: the daemon's tool
+definitions as `tools/list` returned them, with the time they were fetched,
+and nothing from tool calls. A list older than 30 days, or one a client would
+reject, is ignored. A client's own request timeout is usually shorter than a
+busy login, so a client that lists tools at start no longer fails on it. When
+the daemon's list turns out different, the proxy sends
+`notifications/tools/list_changed`. A client on the legacy protocol gets it on
+stdio; a modern-era client hears it only through a `subscriptions/listen`
+stream and otherwise refreshes when the list's `ttlMs` of 0 runs out.
+
+With no cached list yet, `tools/list` waits for the connection, and a client's
+own startup timeout can still be shorter than the budget. `tools/call` waits
+for the connection instead of failing, and a call the client cancels while it
+waits is dropped rather than sent later. A request held this way gets a
+JSON-RPC error after 60 seconds while the proxy keeps retrying, so a later
+request can still succeed.
+
+Only connection-level failures are retried: a refused, reset, or failed fetch,
+or an attempt that got no answer. An HTTP error or a protocol mismatch fails at
+once. Progress goes to stderr. Each attempt is bounded, so a daemon that
+accepts a connection and never answers cannot hold the proxy: one attempt gets
+at most 30 seconds, and at least 5 seconds even near the end of the budget.
+When the budget runs out, held requests get a JSON-RPC error and the proxy
+exits non-zero with the last connect error. If the client closes stdin or the
+proxy gets SIGTERM while retrying, it stops and exits 0.
+
+Because the proxy answers `initialize` and, with a cache, `tools/list` itself,
+a client sees the server as running even when no daemon is installed or
+launchd never starts it. The first sign is a tool call that fails after 60
+seconds, and the proxy exiting once the budget is spent.
+
 Set the budget with `--connect-retry-ms <ms>` or `ATRIBD_CONNECT_RETRY_MS`.
 The default is 300000 (5 minutes). `0` restores the old fail-fast behavior.
 `ATRIBD_PROXY_TOOLS_CACHE` names another cache file, or `off` to keep none.
+`ATRIBD_PROXY_UPSTREAM_WAIT_MS` sets how long a held request waits (default
+60000).
 
 Direct stdio (no shared daemon) also works:
 

@@ -131,6 +131,8 @@ export {
   startAtribdHttpProxyRuntime,
   isUpstreamConnectionError,
   DEFAULT_CONNECT_RETRY_MS,
+  DEFAULT_UPSTREAM_WAIT_MS,
+  defaultToolsCacheFile,
   type AtribdRuntime,
   type AtribdRuntimeOptions,
   type AtribdHttpProxyOptions,
@@ -336,6 +338,8 @@ Options:
                                  tools/list is answered from the daemon's last tool list
                                  meanwhile, cached per endpoint under ~/.atrib/state/atribd-proxy/
                                  (ATRIBD_PROXY_TOOLS_CACHE sets another file, or off).
+                                 A tool call waits up to 60 seconds for the daemon
+                                 (ATRIBD_PROXY_UPSTREAM_WAIT_MS sets another wait).
   --host <host>                  HTTP bind host. Defaults to 127.0.0.1.
   --port <port>                  HTTP bind port. Defaults to 8796. Use 0 for ephemeral.
   --path <path>                  HTTP MCP path. Defaults to /mcp.
@@ -439,11 +443,16 @@ async function main(): Promise<void> {
     // the daemon neither times out on its start nor loses a request. If the retry budget runs
     // out, held requests get their error responses and the proxy exits 1.
     // ATRIBD_PROXY_TOOLS_CACHE: a file path for the tool-list cache, or `off`.
+    // ATRIBD_PROXY_UPSTREAM_WAIT_MS: how long a held request waits for the daemon.
     const toolsCache = envString('ATRIBD_PROXY_TOOLS_CACHE')
     const proxy = startAtribdHttpProxyRuntime(options.endpoint, {
       toolTimeoutMs: options.toolTimeoutMs,
       connectRetryMs: options.connectRetryMs,
       toolsCacheFile: toolsCache === 'off' ? false : toolsCache,
+      upstreamWaitMs: parseOptionalPositiveInt(
+        envString('ATRIBD_PROXY_UPSTREAM_WAIT_MS'),
+        'ATRIBD_PROXY_UPSTREAM_WAIT_MS',
+      ),
     })
     const stdio = serveStdio(() => proxy.server)
     let shuttingDown = false
