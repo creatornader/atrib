@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer as createHttpServer } from 'node:http'
-import { createServer } from 'node:net'
+import { createServer, type Socket } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { z } from 'zod'
@@ -26,6 +26,7 @@ import {
   isUpstreamConnectionError,
   parseCliOptions,
   routingHeaderMismatch,
+  startAtribdHttpProxyRuntime,
   MISSING_CONTEXT_ERROR_TEXT,
   type AtribdBackend,
   type AtribdDiagnostics,
@@ -1921,7 +1922,7 @@ describe('atribd stdio proxy startup retry', () => {
   )
 
   it(
-    'ignores a cached list that is too old or that a client would reject',
+    'ignores a cached list that is too old, future-dated, for another endpoint, or one a client would reject',
     { timeout: 30_000 },
     async () => {
       const port = await freeTcpPort()
@@ -1938,6 +1939,15 @@ describe('atribd stdio proxy startup retry', () => {
           tools: [{ name: 'bad_tool', inputSchema: 'not a schema' }],
         },
         { tools: [{ name: 'undated_tool', inputSchema: { type: 'object' } }] },
+        {
+          fetched_at: new Date(Date.now() + 2 * day).toISOString(),
+          tools: [{ name: 'future_tool', inputSchema: { type: 'object' } }],
+        },
+        {
+          endpoint: `http://127.0.0.1:${port}/other`,
+          fetched_at: new Date().toISOString(),
+          tools: [{ name: 'elsewhere_tool', inputSchema: { type: 'object' } }],
+        },
       ]
       for (const cache of caches) {
         writeFileSync(
@@ -2056,6 +2066,127 @@ describe('atribd stdio proxy startup retry', () => {
         )
       } finally {
         await client.close().catch(() => {})
+        await host?.close()
+      }
+    },
+  )
+
+  it(
+    'logs a cache answer once and sends no list_changed when the daemon has the same tools',
+    { timeout: 60_000 },
+    async () => {
+      const port = await freeTcpPort()
+      const endpoint = `http://127.0.0.1:${port}/mcp`
+      const cacheFile = join(tmp, 'proxy-tools.json')
+      const spawnLegacy = (name: string) => {
+        const transport = new LegacyStdioClientTransport({
+          command: 'node',
+          args: [BINARY, '--transport', 'stdio-http-proxy', '--endpoint', endpoint],
+          env: processEnvWith({
+            ATRIB_RECORD_FILE: recordFile,
+            ATRIBD_PROXY_TOOLS_CACHE: cacheFile,
+          }),
+          stderr: 'pipe',
+        })
+        let stderr = ''
+        transport.stderr?.on('data', (chunk: Buffer) => {
+          stderr += chunk.toString('utf8')
+        })
+        return {
+          transport,
+          client: new Client({ name, version: '0.0.0' }),
+          stderr: () => stderr,
+        }
+      }
+
+      // Leave the daemon's real tool list in the cache.
+      let host: HttpHostProcess | undefined = await startHttpHostProcess(
+        { ATRIB_AGENT: 'test-agent', ATRIB_RECORD_FILE: recordFile },
+        ['--port', String(port)],
+      )
+      const first = spawnLegacy('atribd-proxy-cache-same-first')
+      try {
+        await first.client.connect(first.transport)
+        await first.client.listTools()
+      } finally {
+        await first.client.close().catch(() => {})
+        await host.close()
+        host = undefined
+      }
+
+      const second = spawnLegacy('atribd-proxy-cache-same-second')
+      let notified = 0
+      second.client.setNotificationHandler(ToolListChangedNotificationSchema, () => {
+        notified += 1
+      })
+      try {
+        await second.client.connect(second.transport)
+        await second.client.listTools()
+        await second.client.listTools()
+        host = await startHttpHostProcess(
+          { ATRIB_AGENT: 'test-agent', ATRIB_RECORD_FILE: recordFile },
+          ['--port', String(port)],
+        )
+        await second.client.callTool({
+          name: 'recall_my_attribution_history',
+          arguments: { compact: true },
+        })
+        await delay(500)
+        expect(notified).toBe(0)
+        const answered = second
+          .stderr()
+          .match(/answered tools\/list from .* while .* is not reachable/g)
+        expect(answered).toHaveLength(1)
+        expect(second.stderr()).toContain(cacheFile)
+      } finally {
+        await second.client.close().catch(() => {})
+        await host?.close()
+      }
+    },
+  )
+
+  it(
+    'retries an attempt that times out against a daemon that never answers',
+    {
+      timeout: 60_000,
+    },
+    async () => {
+      const port = await freeTcpPort()
+      const endpoint = `http://127.0.0.1:${port}/mcp`
+      // A listener that accepts connections and never answers, as a daemon
+      // still busy loading its modules can.
+      const held = new Set<Socket>()
+      const stall = createServer((socket) => {
+        held.add(socket)
+      })
+      await new Promise<void>((resolveListen) => stall.listen(port, '127.0.0.1', resolveListen))
+      const lines: string[] = []
+      const proxy = startAtribdHttpProxyRuntime(endpoint, {
+        connectRetryMs: 30_000,
+        connectAttemptMaxMs: 300,
+        toolsCacheFile: false,
+        log: (line) => lines.push(line),
+      })
+      let host: HttpHostProcess | undefined
+      try {
+        await delay(1_000)
+        await new Promise<void>((resolveClose) => {
+          for (const socket of held) socket.destroy()
+          stall.close(() => resolveClose())
+        })
+        host = await startHttpHostProcess(
+          { ATRIB_AGENT: 'test-agent', ATRIB_RECORD_FILE: recordFile },
+          ['--port', String(port)],
+        )
+        await proxy.ready
+        expect(lines.join('\n')).toMatch(
+          /not reachable yet \(atribd: no answer from .* within 300ms\)/,
+        )
+        expect(lines.join('\n')).toMatch(/connected to .* after \d+ attempts/)
+      } finally {
+        for (const socket of held) socket.destroy()
+        stall.close()
+        await proxy.close()
         await host?.close()
       }
     },
@@ -2282,7 +2413,7 @@ describe('atribd stdio proxy shutdown and give-up paths', () => {
   )
 
   it('gives up on an endpoint that accepts and never answers', { timeout: 30_000 }, async () => {
-    const sockets = new Set<import('node:net').Socket>()
+    const sockets = new Set<Socket>()
     const server = createServer((socket) => {
       sockets.add(socket)
       socket.on('error', () => {})

@@ -333,13 +333,14 @@ Options:
   --transport <mode>             stdio, streamable-http, or stdio-http-proxy. Defaults to stdio.
   --endpoint <url>               HTTP MCP endpoint for stdio-http-proxy mode.
   --connect-retry-ms <ms>        stdio-http-proxy only: keep retrying the first connection to
-                                 the endpoint while it refuses or resets connections.
+                                 the endpoint while it refuses or resets connections, or
+                                 an attempt times out.
                                  Defaults to 300000 (5 minutes). 0 disables retry.
                                  tools/list is answered from the daemon's last tool list
                                  meanwhile, cached per endpoint under ~/.atrib/state/atribd-proxy/
-                                 (ATRIBD_PROXY_TOOLS_CACHE sets another file, or off).
+                                 (ATRIBD_PROXY_TOOLS_CACHE sets another absolute path, or off).
                                  A tool call, or tools/list with no cached list, waits up to
-                                 60 seconds for the daemon
+                                 50 seconds for the daemon
                                  (ATRIBD_PROXY_UPSTREAM_WAIT_MS sets another wait).
   --host <host>                  HTTP bind host. Defaults to 127.0.0.1.
   --port <port>                  HTTP bind port. Defaults to 8796. Use 0 for ephemeral.
@@ -449,7 +450,7 @@ async function main(): Promise<void> {
     const proxy = startAtribdHttpProxyRuntime(options.endpoint, {
       toolTimeoutMs: options.toolTimeoutMs,
       connectRetryMs: options.connectRetryMs,
-      toolsCacheFile: toolsCache === 'off' ? false : toolsCache,
+      toolsCacheFile: toolsCache?.toLowerCase() === 'off' ? false : toolsCache,
       upstreamWaitMs: parseOptionalPositiveInt(
         envString('ATRIBD_PROXY_UPSTREAM_WAIT_MS'),
         'ATRIBD_PROXY_UPSTREAM_WAIT_MS',

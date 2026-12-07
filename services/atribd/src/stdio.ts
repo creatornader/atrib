@@ -144,15 +144,22 @@ export interface AtribdHttpProxyOptions extends AtribdRuntimeOptions {
    * {@link DEFAULT_UPSTREAM_WAIT_MS}.
    */
   upstreamWaitMs?: number
+  /**
+   * Longest time one connect attempt gets before it is abandoned and retried.
+   * Defaults to 30 s. Tests lower it; hosts have no reason to.
+   * @internal
+   */
+  connectAttemptMaxMs?: number
 }
 
 /**
- * Default time a request waits for the first upstream connection. It is about
- * as long as a client usually waits for an answer, so a request held for a
- * daemon that is missing, rather than slow, gets an error it can show instead
- * of hanging for the whole retry budget.
+ * Default time a request waits for the first upstream connection. It is a
+ * little shorter than the 60 s a client usually waits for an answer, so a
+ * request held for a daemon that is missing, rather than slow, gets this
+ * proxy's error before the client's own generic timeout, instead of hanging
+ * for the whole retry budget.
  */
-export const DEFAULT_UPSTREAM_WAIT_MS = 60_000
+export const DEFAULT_UPSTREAM_WAIT_MS = 50_000
 
 /**
  * The default tool-list cache for an endpoint: one small file per endpoint
@@ -167,9 +174,12 @@ export function defaultToolsCacheFile(endpoint: string): string {
 const TOOLS_CACHE_SCHEMA = 'atribd.proxy-tools.v1'
 
 /**
- * A cached list older than this is ignored. Tool names can be retired once
- * the advertised `tools/list` TTL has passed (D164 rule W2), so a list from a
- * daemon that has not answered for weeks is not offered as current.
+ * A cached list older than this is ignored. The cap only bounds how stale an
+ * offered list can be. D164 rule W2 lets a tool name leave the daemon's list
+ * one advertised `tools/list` TTL after a release removes it, so even a recent
+ * cached list can name a tool a newer daemon dropped, or miss one it added.
+ * The daemon's own list replaces it as soon as the daemon answers, and a
+ * legacy-era client that listed the cached tools is sent `list_changed`.
  */
 const TOOLS_CACHE_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000
 
@@ -343,6 +353,7 @@ async function connectUpstreamWithRetry(
   budgetMs: number,
   log: (line: string) => void,
   closeSignal: AbortSignal,
+  maxAttemptMs: number = MAX_CONNECT_ATTEMPT_MS,
 ): Promise<UpstreamConnection> {
   const startedAt = Date.now()
   const deadline = startedAt + budgetMs
@@ -352,8 +363,8 @@ async function connectUpstreamWithRetry(
     if (closeSignal.aborted) throw closeSignal.reason
     attempts += 1
     const attemptMs = Math.min(
-      Math.max(deadline - Date.now(), MIN_CONNECT_ATTEMPT_MS),
-      MAX_CONNECT_ATTEMPT_MS,
+      Math.max(deadline - Date.now(), Math.min(MIN_CONNECT_ATTEMPT_MS, maxAttemptMs)),
+      maxAttemptMs,
     )
     const attemptTimeout = new AbortController()
     const timer = setTimeout(
@@ -375,7 +386,10 @@ async function connectUpstreamWithRetry(
       if (closeSignal.aborted) throw closeSignal.reason
       const remaining = deadline - Date.now()
       // An attempt that ran out of time is retried like a refused connection.
-      const retryable = attemptTimeout.signal.aborted || isUpstreamConnectionError(error)
+      // Compare the error itself, not only the signal: the timer can fire while
+      // a failed attempt is still closing, and an HTTP error must stay final.
+      const timedOut = attemptTimeout.signal.aborted && error === attemptTimeout.signal.reason
+      const retryable = timedOut || isUpstreamConnectionError(error)
       if (!retryable || remaining <= 0) {
         if (attempts > 1) {
           log(
@@ -430,7 +444,13 @@ export function startAtribdHttpProxyRuntime(
   const cache = cacheFile ? readToolsCache(cacheFile, endpoint, Date.now()) : undefined
   const cached = cache?.tools
   const closing = new AbortController()
-  const connecting = connectUpstreamWithRetry(endpoint, connectRetryMs, log, closing.signal)
+  const connecting = connectUpstreamWithRetry(
+    endpoint,
+    connectRetryMs,
+    log,
+    closing.signal,
+    Math.max(options.connectAttemptMaxMs ?? MAX_CONNECT_ATTEMPT_MS, 1),
+  )
   // The handlers and `ready` observe failures; this keeps an early rejection
   // from surfacing as unhandled before either is awaited.
   void connecting.catch(() => {})
@@ -491,7 +511,15 @@ export function startAtribdHttpProxyRuntime(
 
   server.setRequestHandler('tools/list', async (_request, context) => {
     if (connected) return { tools: connected.tools }
-    if (cached) {
+    if (cached && cache && cacheFile) {
+      if (!servedCache) {
+        // Say so once: a listed tool can still hang until the daemon answers.
+        const ageMinutes = Math.max(0, Math.round((Date.now() - cache.fetchedAt) / 60_000))
+        log(
+          `atribd: answered tools/list from ${cacheFile} (written ${ageMinutes} min ago) ` +
+            `while ${endpoint} is not reachable; calls wait for the daemon`,
+        )
+      }
       servedCache = true
       return { tools: cached }
     }
