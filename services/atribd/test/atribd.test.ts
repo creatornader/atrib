@@ -2131,6 +2131,8 @@ describe('atribd stdio proxy startup retry', () => {
           name: 'recall_my_attribution_history',
           arguments: { compact: true },
         })
+        // list_changed would go out when the connection lands, before the
+        // call's own answer; the pause only leaves room for a late one.
         await delay(500)
         expect(notified).toBe(0)
         const answered = second
@@ -2157,6 +2159,7 @@ describe('atribd stdio proxy startup retry', () => {
       // still busy loading its modules can.
       const held = new Set<Socket>()
       const stall = createServer((socket) => {
+        socket.on('error', () => {})
         held.add(socket)
       })
       await new Promise<void>((resolveListen) => stall.listen(port, '127.0.0.1', resolveListen))
@@ -2191,6 +2194,30 @@ describe('atribd stdio proxy startup retry', () => {
       }
     },
   )
+
+  it('logs a tool-list cache it cannot write', { timeout: 60_000 }, async () => {
+    const port = await freeTcpPort()
+    const endpoint = `http://127.0.0.1:${port}/mcp`
+    // A regular file where the cache directory should be makes the write fail.
+    const blocker = join(tmp, 'not-a-directory')
+    writeFileSync(blocker, '')
+    const host = await startHttpHostProcess(
+      { ATRIB_AGENT: 'test-agent', ATRIB_RECORD_FILE: recordFile },
+      ['--port', String(port)],
+    )
+    const lines: string[] = []
+    const proxy = startAtribdHttpProxyRuntime(endpoint, {
+      toolsCacheFile: join(blocker, 'tools.json'),
+      log: (line) => lines.push(line),
+    })
+    try {
+      await proxy.ready
+      expect(lines.join('\n')).toMatch(/could not write the tool-list cache .*not-a-directory/)
+    } finally {
+      await proxy.close()
+      await host.close()
+    }
+  })
 
   it(
     'exits non-zero with the connect error once the retry budget is spent',

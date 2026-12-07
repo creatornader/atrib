@@ -107,8 +107,11 @@ seconds, and the proxy exiting once the budget is spent.
 Set the budget with `--connect-retry-ms <ms>` or `ATRIBD_CONNECT_RETRY_MS`.
 The default is 300000 (5 minutes). `0` restores the old fail-fast behavior.
 `ATRIBD_PROXY_TOOLS_CACHE` names another cache file by absolute path, or
-`off` to keep none. `ATRIBD_PROXY_UPSTREAM_WAIT_MS` sets how long a held
-request waits (default 50000).
+`off` to keep none. A relative path is ignored with a warning and the default
+file is used. A cache file that cannot be written is logged to stderr, since
+the next busy login then fails as it did before the cache existed.
+`ATRIBD_PROXY_UPSTREAM_WAIT_MS` sets how long a held request waits (default
+50000).
 
 Direct stdio (no shared daemon) also works:
 

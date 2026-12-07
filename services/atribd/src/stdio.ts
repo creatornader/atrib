@@ -220,8 +220,18 @@ function readToolsCache(file: string, endpoint: string, now: number): ToolsCache
   }
 }
 
-/** Keeps the daemon's tool list for the next start. A cache that cannot be written is only a slower next start. */
-function writeToolsCache(file: string, endpoint: string, tools: Tool[], now: number): void {
+/**
+ * Keeps the daemon's tool list for the next start. A cache that cannot be
+ * written is only a slower next start, but it is logged: without it the next
+ * busy login fails the way it did before the cache existed.
+ */
+function writeToolsCache(
+  file: string,
+  endpoint: string,
+  tools: Tool[],
+  now: number,
+  log: (line: string) => void,
+): void {
   const temp = `${file}.${process.pid}.${randomUUID()}.tmp`
   try {
     mkdirSync(dirname(file), { recursive: true, mode: 0o700 })
@@ -233,8 +243,8 @@ function writeToolsCache(file: string, endpoint: string, tools: Tool[], now: num
     }
     writeFileSync(temp, `${JSON.stringify(body)}\n`, { mode: 0o600 })
     renameSync(temp, file)
-  } catch {
-    // Best effort.
+  } catch (error) {
+    log(`atribd: could not write the tool-list cache ${file} (${errorMessage(error)})`)
     try {
       rmSync(temp, { force: true })
     } catch {
@@ -475,7 +485,7 @@ export function startAtribdHttpProxyRuntime(
       const now = Date.now()
       const unchanged = !!cached && sameTools(cached, connection.tools)
       if (cacheFile && !(unchanged && cache && now - cache.fetchedAt < TOOLS_CACHE_REFRESH_MS)) {
-        writeToolsCache(cacheFile, endpoint, connection.tools, now)
+        writeToolsCache(cacheFile, endpoint, connection.tools, now, log)
       }
       // A client that listed the cached tools hears when the daemon's differ.
       if (servedCache && !unchanged) {

@@ -19,6 +19,7 @@
  */
 
 import { readFileSync } from 'node:fs'
+import { isAbsolute } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { serveStdio } from '@modelcontextprotocol/server/stdio'
 import {
@@ -446,11 +447,23 @@ async function main(): Promise<void> {
     // out, held requests get their error responses and the proxy exits 1.
     // ATRIBD_PROXY_TOOLS_CACHE: a file path for the tool-list cache, or `off`.
     // ATRIBD_PROXY_UPSTREAM_WAIT_MS: how long a held request waits for the daemon.
-    const toolsCache = envString('ATRIBD_PROXY_TOOLS_CACHE')
+    const toolsCache = envString('ATRIBD_PROXY_TOOLS_CACHE')?.trim() || undefined
+    let toolsCacheFile: string | false | undefined
+    if (toolsCache?.toLowerCase() === 'off') {
+      toolsCacheFile = false
+    } else if (toolsCache && !isAbsolute(toolsCache)) {
+      // A relative path would land in whatever directory the client started
+      // the proxy from, so fall back to the default file.
+      process.stderr.write(
+        `atribd: ATRIBD_PROXY_TOOLS_CACHE is not an absolute path or off; using the default cache file\n`,
+      )
+    } else {
+      toolsCacheFile = toolsCache
+    }
     const proxy = startAtribdHttpProxyRuntime(options.endpoint, {
       toolTimeoutMs: options.toolTimeoutMs,
       connectRetryMs: options.connectRetryMs,
-      toolsCacheFile: toolsCache?.toLowerCase() === 'off' ? false : toolsCache,
+      toolsCacheFile,
       upstreamWaitMs: parseOptionalPositiveInt(
         envString('ATRIBD_PROXY_UPSTREAM_WAIT_MS'),
         'ATRIBD_PROXY_UPSTREAM_WAIT_MS',
