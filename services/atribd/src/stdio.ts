@@ -195,7 +195,11 @@ function readToolsCache(file: string, endpoint: string, now: number): ToolsCache
     }
     if (value.schema !== TOOLS_CACHE_SCHEMA || value.endpoint !== endpoint) return undefined
     const fetchedAt = typeof value.fetched_at === 'string' ? Date.parse(value.fetched_at) : NaN
-    if (!Number.isFinite(fetchedAt) || now - fetchedAt > TOOLS_CACHE_MAX_AGE_MS) return undefined
+    // A date far ahead of the clock is as untrustworthy as an old one.
+    const age = now - fetchedAt
+    if (!Number.isFinite(age) || age > TOOLS_CACHE_MAX_AGE_MS || age < -TOOLS_CACHE_REFRESH_MS) {
+      return undefined
+    }
     if (!Array.isArray(value.tools) || value.tools.length === 0) return undefined
     // Check the list the way a client will, so a bad entry cannot break a
     // client's tools/list; the daemon's own answer always replaces it later.
@@ -367,6 +371,7 @@ async function connectUpstreamWithRetry(
       }
       return connection
     } catch (error) {
+      clearTimeout(timer)
       if (closeSignal.aborted) throw closeSignal.reason
       const remaining = deadline - Date.now()
       // An attempt that ran out of time is retried like a refused connection.

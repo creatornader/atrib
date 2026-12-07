@@ -338,7 +338,8 @@ Options:
                                  tools/list is answered from the daemon's last tool list
                                  meanwhile, cached per endpoint under ~/.atrib/state/atribd-proxy/
                                  (ATRIBD_PROXY_TOOLS_CACHE sets another file, or off).
-                                 A tool call waits up to 60 seconds for the daemon
+                                 A tool call, or tools/list with no cached list, waits up to
+                                 60 seconds for the daemon
                                  (ATRIBD_PROXY_UPSTREAM_WAIT_MS sets another wait).
   --host <host>                  HTTP bind host. Defaults to 127.0.0.1.
   --port <port>                  HTTP bind port. Defaults to 8796. Use 0 for ephemeral.
