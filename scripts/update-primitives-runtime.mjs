@@ -357,18 +357,32 @@ async function fetchJson(url, timeoutMs) {
   }
 }
 
+/**
+ * Whether a health body is final for the gate. A degraded atribd report with a
+ * behavioral probe rerun already scheduled is not: a probe that timed out on a
+ * busy restart is tried again, so the updater waits for that run.
+ */
+export function healthSettled(body) {
+  if (body?.status === 'starting') return false
+  return !(body?.status === 'degraded' && body?.report?.behavioral_probe_runs?.next_run_at)
+}
+
 async function waitForHealth(agent, { timeoutMs }) {
   const deadline = Date.now() + timeoutMs
   let lastError
+  let lastBody
   while (Date.now() <= deadline) {
     try {
       const body = await fetchJson(agent.health_endpoint, Math.min(1500, timeoutMs))
-      if (body?.status !== 'starting') return body
+      if (healthSettled(body)) return body
+      if (body?.status !== 'starting') lastBody = body
     } catch (error) {
       lastError = error
     }
     await delay(250)
   }
+  // A probe still failing at the deadline goes to the gate, which names it.
+  if (lastBody) return lastBody
   throw new Error(
     `${agent.label} did not return non-starting health within ${timeoutMs}ms${
       lastError instanceof Error ? `: ${lastError.message}` : ''

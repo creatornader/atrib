@@ -48,7 +48,8 @@ export async function createAtribdRuntime(
 ): Promise<AtribdRuntime> {
   const toolTimeoutMs = options.toolTimeoutMs ?? DEFAULT_TOOL_TIMEOUT_MS
   const toolsListTtlMs = options.toolsListTtlMs ?? DEFAULT_TOOLS_LIST_TTL_MS
-  const backend = await createAtribdBackend({ toolTimeoutMs })
+  // Nothing reads health over in-process stdio, so its behavioral probes stay off.
+  const backend = await createAtribdBackend({ toolTimeoutMs, behavioralProbes: false })
   const server = createAtribdModernServer({
     getBackend: async () => backend,
     toolsListTtlMs,

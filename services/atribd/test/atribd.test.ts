@@ -1302,7 +1302,48 @@ describe('atribd behavioral probes after start', () => {
     expect(probeCalls).toBe(callsAtClose)
   })
 
-  it('reports health as starting while the first probe run is pending', async () => {
+  it('closes while a probe run is in flight and keeps its pending state', async () => {
+    const backend = await createAtribdBackend({
+      primitives: [
+        ['summarize', scriptedSummarize([() => new Promise<Record<string, unknown>>(() => {})])],
+      ],
+    })
+    expect(backend.runtimeContracts().behavioral_probes['summarize']?.status).toBe('pending')
+    await backend.close()
+    // The run that was in flight ended when the clients closed, and its
+    // result was dropped rather than reported after close.
+    expect(backend.runtimeContracts().behavioral_probes['summarize']?.status).toBe('pending')
+    expect(backend.runtimeContracts().behavioral_probe_runs?.completed).toBe(0)
+  })
+
+  it('reports read probes as skipped when probes are off', async () => {
+    let calls = 0
+    const backend = await createAtribdBackend({
+      behavioralProbes: false,
+      primitives: [
+        [
+          'summarize',
+          scriptedSummarize([
+            async () => {
+              calls += 1
+              return SUMMARIZE_PROBE_PASS
+            },
+          ]),
+        ],
+      ],
+    })
+    try {
+      await delay(50)
+      expect(calls).toBe(0)
+      const contracts = backend.runtimeContracts()
+      expect(contracts.behavioral_probes['summarize']?.status).toBe('skipped')
+      expect(runtimeContractsPending(contracts)).toBe(false)
+    } finally {
+      await backend.close()
+    }
+  })
+
+  it('reports a failing gate while another probe is still pending', async () => {
     let releaseProbe!: () => void
     const probeHeld = new Promise<void>((resolveProbe) => {
       releaseProbe = resolveProbe
@@ -1322,22 +1363,25 @@ describe('atribd behavioral probes after start', () => {
     })
     const host = await bindAtribdHttpHost({ port: 0, backendFactory: async () => backend })
     try {
+      // recall is not mounted in this backend, so its failed gate is reported
+      // even while summarize's first run is pending.
       const response = await fetch(host.healthEndpoint)
-      expect(response.status).toBe(503)
+      expect(response.status).toBe(200)
       const body = (await response.json()) as {
         status?: string
         report?: { behavioral_probes?: Record<string, { status?: string }> }
       }
-      expect(body.status).toBe('starting')
+      expect(body.status).toBe('degraded')
       expect(body.report?.behavioral_probes?.['summarize']?.status).toBe('pending')
       releaseProbe()
-      const settled = (await settledHealth(host.healthEndpoint)) as {
-        status?: string
-        report?: { behavioral_probes?: Record<string, { status?: string }> }
-      }
-      // recall is not mounted in this backend, so the daemon reports degraded.
-      expect(settled.status).toBe('degraded')
-      expect(settled.report?.behavioral_probes?.['summarize']?.status).toBe('pass')
+      await vi.waitFor(async () => {
+        const settled = (await (await fetch(host.healthEndpoint)).json()) as {
+          status?: string
+          report?: { behavioral_probes?: Record<string, { status?: string }> }
+        }
+        expect(settled.status).toBe('degraded')
+        expect(settled.report?.behavioral_probes?.['summarize']?.status).toBe('pass')
+      })
     } finally {
       releaseProbe()
       await host.close()

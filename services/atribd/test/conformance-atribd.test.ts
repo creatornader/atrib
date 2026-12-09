@@ -624,6 +624,7 @@ interface HealthGateFixture {
   input: { runtime_contracts: AtribdRuntimeContracts }
   expected: {
     status: string
+    http_status?: number
     sessions_block_absent: boolean
     requests_block_present: boolean
     daemon_transport?: string
@@ -669,6 +670,9 @@ describe('atribd corpus: health-gates', () => {
           report?: Record<string, unknown> & { daemon?: { transport?: string } }
         }
         expect(payload.status).toBe(fixture.expected.status)
+        if (fixture.expected.http_status !== undefined) {
+          expect(response.status).toBe(fixture.expected.http_status)
+        }
         if (fixture.expected.sessions_block_absent) {
           expect(payload.report?.['sessions']).toBeUndefined()
         }

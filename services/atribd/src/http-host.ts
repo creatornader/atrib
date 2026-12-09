@@ -841,14 +841,16 @@ export async function bindAtribdHttpHost(
       const runtimeContracts = backend.runtimeContracts()
       // Tool calls are served while the first behavioral probe run finishes in
       // the background; until then health says starting, as it did while the
-      // probes ran before the backend was ready.
-      const status = runtimeContractsPending(runtimeContracts)
-        ? 'starting'
-        : toolCallDiagnosticsDegraded(toolCalls) ||
-            runtimeContractsDegraded(runtimeContracts) ||
-            compatibilityRegression
+      // probes ran before the backend was ready. A failing gate still wins, so
+      // a pending run never hides it.
+      const status =
+        toolCallDiagnosticsDegraded(toolCalls) ||
+        runtimeContractsDegraded(runtimeContracts) ||
+        compatibilityRegression
           ? 'degraded'
-          : 'healthy'
+          : runtimeContractsPending(runtimeContracts)
+            ? 'starting'
+            : 'healthy'
       let activeHttpConnections = 0
       for (const socket of sockets) {
         if (!socket.destroyed && socket !== req.socket) activeHttpConnections += 1

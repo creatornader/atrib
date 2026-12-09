@@ -125,15 +125,20 @@ behavioral probes (write primitives stay skipped), plus request counters.
 There is no `sessions` block; the daemon has no sessions.
 
 The behavioral probes run after the daemon starts serving, not before, so a
-slow probe never holds back tool calls. Each probe call is capped at 5
-seconds, and during a busy login one has taken over a minute. Until the first
-run finishes, each read probe reports `pending` and `/health` answers
-`starting` with HTTP 503, as it did while the probes ran before the backend
-was ready. A run with a failed probe on a mounted primitive runs again after
+slow probe never holds back tool calls. Each probe call is cancelled after 5
+seconds. During a busy login a recall call has needed over a minute, and with
+real calls arriving at the same time a cold recall index is more likely to hit
+that cap. Until the first run finishes, each read probe reports `pending` and
+`/health` answers `starting` with HTTP 503, as it did while the probes ran
+before the backend was ready; a gate that already fails still reports
+`degraded`. A run with a failed probe on a mounted primitive runs again after
 15 seconds, doubling to at most 5 minutes, until the probes pass, so a failure
-from a slow boot clears on its own instead of lasting until a restart.
-`report.behavioral_probe_runs` gives the completed runs, when the last one
-finished, and when the next one is due. The
+from a slow boot clears on its own instead of lasting until a restart. The
+daemon logs `behavioral_probes_failed` or `behavioral_probes_passed` when the
+outcome changes. `report.behavioral_probe_runs` gives the completed runs, when
+the last one finished, and when the next one is due. The updater waits for a
+due rerun before it judges the probes. The in-process stdio runtime serves no
+health and runs no probes. The
 `report.compatibility` block separately counts modern and legacy requests,
 labels the declared protocol and client when known, and reports whether the
 legacy adapter has seen a regression after modern traffic.

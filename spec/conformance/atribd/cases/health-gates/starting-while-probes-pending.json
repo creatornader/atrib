@@ -1,0 +1,47 @@
+{
+  "name": "starting-while-probes-pending",
+  "spec_section": "D148",
+  "description": "D130 as amended 2026-12-09: behavioral probes run after the backend serves. Until the first run finishes a read probe is pending, and health answers starting with HTTP 503 even though tool calls are served.",
+  "input": {
+    "runtime_contracts": {
+      "primitives": {},
+      "behavioral_probes": {
+        "recall": {
+          "status": "pending",
+          "primitive": "recall",
+          "tool_names": ["recall"],
+          "probe_kind": "read-only",
+          "mutates_log_on_call": false,
+          "reason": "the first probe run since start has not finished"
+        },
+        "emit": {
+          "status": "skipped",
+          "primitive": "emit",
+          "tool_names": ["emit"],
+          "probe_kind": "not-available",
+          "mutates_log_on_call": true,
+          "reason": "write primitive has no validate-only contract; health checks must not sign records"
+        }
+      },
+      "recall_content": {
+        "status": "pass",
+        "package": "@atrib/recall",
+        "runtime_metadata_available": true,
+        "expected_coverage_version": "coverage-v1",
+        "expected_content_index_version": "content-index-v1",
+        "version": "0.0.0",
+        "coverage_version": "coverage-v1",
+        "content_index_version": "content-index-v1"
+      },
+      "behavioral_probe_runs": {
+        "completed": 0
+      }
+    }
+  },
+  "expected": {
+    "status": "starting",
+    "http_status": 503,
+    "sessions_block_absent": true,
+    "requests_block_present": true
+  }
+}
