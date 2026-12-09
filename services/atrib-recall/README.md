@@ -243,6 +243,8 @@ Signature verification is local-only. A passing `signature_verified` proves the 
 
 **Mirror discovery priority** (per spec [§5.9](https://github.com/creatornader/atrib/blob/main/atrib-spec.md#59-local-mirror-conventions)): if `ATRIB_RECORD_FILE` is set, recall reads that single file. Otherwise recall scans `ATRIB_MIRROR_DIR` and merges every `*.jsonl` inside. The directory-scan default unifies recall across producers without recall having to know per-producer naming conventions; any producer that follows the spec convention just shows up.
 
+The walk tools (`trace`, `trace_forward`, and `recall` with `shape: "walk"`) read `ATRIB_RECORD_FILE` when it is set, otherwise every `*.jsonl` in `ATRIB_RECORDS_DIR` (default `~/.atrib/records/`). They index the mirror once per process through `@atrib/mcp`'s `loadMirrorRowIndex`: each row's hash, context_id, timestamp, `informed_by` and byte position, updated by scanning only appended bytes. A walk reads full records and `_local` sidecars from the file only for the records it visits, so a long-lived host does not reread and rehash the whole mirror on every walk.
+
 ## Installation in an MCP host
 
 ```jsonc
