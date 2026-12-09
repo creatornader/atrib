@@ -26,6 +26,8 @@ import {
   isUpstreamConnectionError,
   parseCliOptions,
   routingHeaderMismatch,
+  runtimeContractsDegraded,
+  runtimeContractsPending,
   startAtribdHttpProxyRuntime,
   MISSING_CONTEXT_ERROR_TEXT,
   type AtribdBackend,
@@ -1162,6 +1164,276 @@ describe('atribd request cancellation', () => {
   })
 })
 
+/** Health once the first behavioral probe run has finished. */
+async function settledHealth(healthEndpoint: string, timeoutMs = 20_000): Promise<unknown> {
+  const deadline = Date.now() + timeoutMs
+  for (;;) {
+    const body = (await (await fetch(healthEndpoint)).json()) as { status?: string }
+    if (body.status !== 'starting' || Date.now() > deadline) return body
+    await delay(100)
+  }
+}
+
+/** A summarize primitive whose answers the test scripts, one per call. */
+function scriptedSummarize(answers: (() => Promise<Record<string, unknown>>)[]) {
+  let calls = 0
+  return (): { mcp: McpServer } => {
+    const mcp = new McpServer({ name: 'scripted-summarize', version: '0.0.0' })
+    mcp.registerTool(
+      'summarize',
+      {
+        description: 'Scripted summarize',
+        inputSchema: {
+          context_id: z.string().optional(),
+          max_records: z.number().optional(),
+        },
+      },
+      async () => {
+        const answer = answers[Math.min(calls, answers.length - 1)]!
+        calls += 1
+        return { content: [{ type: 'text', text: JSON.stringify(await answer()) }] }
+      },
+    )
+    return { mcp }
+  }
+}
+
+const SUMMARIZE_PROBE_PASS = {
+  narrative: null,
+  records_summarized: 0,
+  warnings: ['no records matched'],
+}
+
+describe('atribd behavioral probes after start', () => {
+  it('waits for a probe call past its cap to finish before running the probe again', async () => {
+    // The primitive ignores cancellation, as recall does while it loads its
+    // content snapshot, so a rerun must not start a second copy alongside it.
+    let running = 0
+    let mostAtOnce = 0
+    const backend = await createAtribdBackend({
+      toolTimeoutMs: 50,
+      probeRetryMs: 20,
+      primitives: [
+        [
+          'summarize',
+          scriptedSummarize([
+            async () => {
+              running += 1
+              mostAtOnce = Math.max(mostAtOnce, running)
+              await delay(300)
+              running -= 1
+              return SUMMARIZE_PROBE_PASS
+            },
+            async () => {
+              running += 1
+              mostAtOnce = Math.max(mostAtOnce, running)
+              running -= 1
+              return SUMMARIZE_PROBE_PASS
+            },
+          ]),
+        ],
+      ],
+    })
+    try {
+      await vi.waitFor(() =>
+        expect(backend.runtimeContracts().behavioral_probes['summarize']?.status).toBe('fail'),
+      )
+      await vi.waitFor(
+        () =>
+          expect(backend.runtimeContracts().behavioral_probes['summarize']?.status).toBe('pass'),
+        { timeout: 2_000 },
+      )
+      expect(mostAtOnce).toBe(1)
+    } finally {
+      await backend.close()
+    }
+  })
+
+  it('serves tool calls while the first probe run is still going', async () => {
+    let releaseProbe!: () => void
+    const probeHeld = new Promise<void>((resolveProbe) => {
+      releaseProbe = resolveProbe
+    })
+    const backend = await createAtribdBackend({
+      primitives: [
+        [
+          'summarize',
+          scriptedSummarize([
+            async () => {
+              await probeHeld
+              return SUMMARIZE_PROBE_PASS
+            },
+            async () => ({ narrative: 'served', records_summarized: 2, warnings: [] }),
+          ]),
+        ],
+      ],
+    })
+    try {
+      expect(backend.runtimeContracts().behavioral_probes['summarize']?.status).toBe('pending')
+      expect(runtimeContractsPending(backend.runtimeContracts())).toBe(true)
+      expect(backend.runtimeContracts().behavioral_probe_runs?.running).toBe(true)
+      const result = await backend.callTool({
+        name: 'summarize',
+        arguments: { context_id: 'a'.repeat(32) },
+      })
+      expect((result.content as { text: string }[])[0]!.text).toContain('served')
+      releaseProbe()
+      await vi.waitFor(() =>
+        expect(backend.runtimeContracts().behavioral_probes['summarize']?.status).toBe('pass'),
+      )
+      expect(runtimeContractsPending(backend.runtimeContracts())).toBe(false)
+    } finally {
+      releaseProbe()
+      await backend.close()
+    }
+  })
+
+  it('runs a failed probe again and clears the failure once it passes', async () => {
+    const backend = await createAtribdBackend({
+      probeRetryMs: 50,
+      primitives: [
+        [
+          'summarize',
+          scriptedSummarize([
+            async () => ({ narrative: null, records_summarized: 1, warnings: [] }),
+            async () => SUMMARIZE_PROBE_PASS,
+          ]),
+        ],
+      ],
+    })
+    try {
+      await vi.waitFor(() =>
+        expect(backend.runtimeContracts().behavioral_probes['summarize']?.status).toBe('fail'),
+      )
+      const failed = backend.runtimeContracts()
+      expect(runtimeContractsDegraded(failed)).toBe(true)
+      expect(failed.behavioral_probe_runs?.completed).toBe(1)
+      expect(typeof failed.behavioral_probe_runs?.next_run_at).toBe('string')
+      await vi.waitFor(() =>
+        expect(backend.runtimeContracts().behavioral_probes['summarize']?.status).toBe('pass'),
+      )
+      const passed = backend.runtimeContracts()
+      expect(passed.behavioral_probe_runs?.completed).toBe(2)
+      // recall is not mounted here, so its failure is final and schedules nothing.
+      expect(passed.behavioral_probes['recall']?.status).toBe('fail')
+      expect(passed.behavioral_probe_runs?.next_run_at).toBeUndefined()
+    } finally {
+      await backend.close()
+    }
+  })
+
+  it('stops retrying probes once the backend closes', async () => {
+    let probeCalls = 0
+    const backend = await createAtribdBackend({
+      probeRetryMs: 20,
+      primitives: [
+        [
+          'summarize',
+          scriptedSummarize([
+            async () => {
+              probeCalls += 1
+              return { narrative: null, records_summarized: 1, warnings: [] }
+            },
+          ]),
+        ],
+      ],
+    })
+    await vi.waitFor(() =>
+      expect(backend.runtimeContracts().behavioral_probes['summarize']?.status).toBe('fail'),
+    )
+    await backend.close()
+    const callsAtClose = probeCalls
+    await delay(200)
+    expect(probeCalls).toBe(callsAtClose)
+  })
+
+  it('closes while a probe run is in flight and keeps its pending state', async () => {
+    const backend = await createAtribdBackend({
+      primitives: [
+        ['summarize', scriptedSummarize([() => new Promise<Record<string, unknown>>(() => {})])],
+      ],
+    })
+    expect(backend.runtimeContracts().behavioral_probes['summarize']?.status).toBe('pending')
+    await backend.close()
+    // The run that was in flight ended when the clients closed, and its
+    // result was dropped rather than reported after close.
+    expect(backend.runtimeContracts().behavioral_probes['summarize']?.status).toBe('pending')
+    expect(backend.runtimeContracts().behavioral_probe_runs?.completed).toBe(0)
+  })
+
+  it('reports read probes as skipped when probes are off', async () => {
+    let calls = 0
+    const backend = await createAtribdBackend({
+      behavioralProbes: false,
+      primitives: [
+        [
+          'summarize',
+          scriptedSummarize([
+            async () => {
+              calls += 1
+              return SUMMARIZE_PROBE_PASS
+            },
+          ]),
+        ],
+      ],
+    })
+    try {
+      await delay(50)
+      expect(calls).toBe(0)
+      const contracts = backend.runtimeContracts()
+      expect(contracts.behavioral_probes['summarize']?.status).toBe('skipped')
+      expect(runtimeContractsPending(contracts)).toBe(false)
+    } finally {
+      await backend.close()
+    }
+  })
+
+  it('reports a failing gate while another probe is still pending', async () => {
+    let releaseProbe!: () => void
+    const probeHeld = new Promise<void>((resolveProbe) => {
+      releaseProbe = resolveProbe
+    })
+    const backend = await createAtribdBackend({
+      primitives: [
+        [
+          'summarize',
+          scriptedSummarize([
+            async () => {
+              await probeHeld
+              return SUMMARIZE_PROBE_PASS
+            },
+          ]),
+        ],
+      ],
+    })
+    const host = await bindAtribdHttpHost({ port: 0, backendFactory: async () => backend })
+    try {
+      // recall is not mounted in this backend, so its failed gate is reported
+      // even while summarize's first run is pending.
+      const response = await fetch(host.healthEndpoint)
+      expect(response.status).toBe(200)
+      const body = (await response.json()) as {
+        status?: string
+        report?: { behavioral_probes?: Record<string, { status?: string }> }
+      }
+      expect(body.status).toBe('degraded')
+      expect(body.report?.behavioral_probes?.['summarize']?.status).toBe('pending')
+      releaseProbe()
+      await vi.waitFor(async () => {
+        const settled = (await (await fetch(host.healthEndpoint)).json()) as {
+          status?: string
+          report?: { behavioral_probes?: Record<string, { status?: string }> }
+        }
+        expect(settled.status).toBe('degraded')
+        expect(settled.report?.behavioral_probes?.['summarize']?.status).toBe('pass')
+      })
+    } finally {
+      releaseProbe()
+      await host.close()
+    }
+  })
+})
+
 describe('atribd health surface', () => {
   it('serves a minimal readiness projection without backend diagnostics', async () => {
     const host = await bindAtribdHttpHost({ port: 0, backendFactory: async () => fakeBackend() })
@@ -1446,7 +1718,7 @@ describe('atribd real primitive mounts', () => {
         ATRIB_RECORD_FILE: recordFile,
       })
       try {
-        const health = (await (await fetch(host.healthEndpoint)).json()) as {
+        const health = (await settledHealth(host.healthEndpoint)) as {
           status?: string
           report?: {
             daemon?: { tool_count?: number; mounted_primitive_count?: number }
@@ -1489,7 +1761,7 @@ describe('atribd real primitive mounts', () => {
         ATRIB_SUMMARIZE_API_KEY: 'health-probe-test-key',
       })
       try {
-        const health = (await (await fetch(host.healthEndpoint)).json()) as {
+        const health = (await settledHealth(host.healthEndpoint)) as {
           status?: string
           report?: { behavioral_probes?: Record<string, { status?: string }> }
         }

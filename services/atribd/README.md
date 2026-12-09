@@ -127,6 +127,24 @@ There is no `sessions` block; the daemon has no sessions. The
 labels the declared protocol and client when known, and reports whether the
 legacy adapter has seen a regression after modern traffic.
 
+The behavioral probes run after the daemon starts serving, not before, so a
+slow probe never holds back tool calls. A probe call that takes over 5
+seconds fails its probe but is left to finish, and the next run waits for it,
+until 2 minutes after the call was sent, rather than queueing a second heavy
+call behind it. During a busy login a recall call has needed over a minute,
+and with real calls arriving at the same time a cold recall index is more
+likely to take over 5 seconds. Until the first run finishes, each read probe reports `pending` and
+`/health` answers `starting` with HTTP 503, as it did while the probes ran
+before the backend was ready; a gate that already fails still reports
+`degraded`. A run with a failed probe on a mounted primitive runs again after
+15 seconds, doubling to at most 5 minutes, until the probes pass, so a failure
+from a slow boot clears on its own instead of lasting until a restart. The
+daemon logs `behavioral_probes_failed` or `behavioral_probes_passed` when the
+outcome changes. `report.behavioral_probe_runs` gives the completed runs,
+whether one is running, when the last one finished, and when the next one is
+due. The updater waits for a due or running rerun before it judges the probes.
+The in-process stdio runtime serves no health and runs no probes.
+
 Compatibility observations persist by profile under
 `~/.atrib/state/atribd-mcp-compat-<profile>.json`. The file contains bounded
 counts, labels, and timestamps. It never contains request bodies, arguments,

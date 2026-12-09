@@ -6936,6 +6936,8 @@ The topology report adds a `primitive-runtime-surface-contracts` gate. The gate 
 
 The fix cannot be "call every tool during health." `emit`, `atrib-annotate`, and `atrib-revise` sign records on normal calls, and health checks must not write to the signed log. The runtime needs behavioral proof where it can get it without side effects, and explicit skipped diagnostics where it cannot.
 
+**Update (2026-12-09).** In atribd ([D148](#d148-atribd-is-the-public-stateless-native-local-daemon-for-the-primitive-runtime)) the probes no longer run during backend mount. The daemon serves tool calls as soon as its primitives mount and runs the probes in the background. Until the first run finishes, read probes report `pending` and `/health` answers `starting` with HTTP 503, unless another gate already reports `degraded`. A run with a failed probe on a mounted primitive runs again after 15 seconds, doubling to at most 5 minutes, until it passes. After a busy reboot each probe call hit its 5 second cap while recall took over a minute, and the boot-time failure stayed until a restart. A call past the cap fails its probe but is left to finish, and the next run waits for it, until 2 minutes after the call was sent, rather than queueing a second heavy call behind it. The probes, the skipped write probes and the rule that a failed probe degrades health are unchanged. `report.behavioral_probe_runs` reports the runs, and the in-process stdio runtime, which serves no health, turns the probes off.
+
 **Decision.** `@atrib/primitives-runtime` health now exposes `report.primitive_runtime.behavioral_probes`, keyed by primitive name.
 
 Read-only or schema-only probes run during backend mount:

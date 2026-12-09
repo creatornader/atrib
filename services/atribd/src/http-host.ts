@@ -61,6 +61,7 @@ import {
   logDaemonEvent,
   readPackageVersion,
   runtimeContractsDegraded,
+  runtimeContractsPending,
   toolCallDiagnosticsDegraded,
   WRITE_TOOL_NAMES,
   DEFAULT_TOOL_TIMEOUT_MS,
@@ -838,17 +839,23 @@ export async function bindAtribdHttpHost(
       const backend = backendStatus.backend
       const toolCalls = backend.diagnostics()
       const runtimeContracts = backend.runtimeContracts()
+      // Tool calls are served while the first behavioral probe run finishes in
+      // the background; until then health says starting, as it did while the
+      // probes ran before the backend was ready. A failing gate still wins, so
+      // a pending run never hides it.
       const status =
         toolCallDiagnosticsDegraded(toolCalls) ||
         runtimeContractsDegraded(runtimeContracts) ||
         compatibilityRegression
           ? 'degraded'
-          : 'healthy'
+          : runtimeContractsPending(runtimeContracts)
+            ? 'starting'
+            : 'healthy'
       let activeHttpConnections = 0
       for (const socket of sockets) {
         if (!socket.destroyed && socket !== req.socket) activeHttpConnections += 1
       }
-      sendJson(res, 200, {
+      sendJson(res, status === 'starting' ? 503 : 200, {
         status,
         report: {
           daemon: {
@@ -861,6 +868,7 @@ export async function bindAtribdHttpHost(
           },
           primitive_contracts: runtimeContracts.primitives,
           behavioral_probes: runtimeContracts.behavioral_probes,
+          behavioral_probe_runs: runtimeContracts.behavioral_probe_runs,
           recall_contract: runtimeContracts.recall_content,
           profile: {
             agent: process.env.ATRIB_AGENT,
