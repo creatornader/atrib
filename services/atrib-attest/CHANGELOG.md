@@ -1,5 +1,12 @@
 # @atrib/attest
 
+## 0.8.1
+
+### Patch Changes
+
+- Updated dependencies [c111db7]
+  - @atrib/mcp@0.29.0
+
 ## 0.8.0
 
 ### Minor Changes

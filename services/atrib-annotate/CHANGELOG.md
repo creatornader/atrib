@@ -1,5 +1,11 @@
 # @atrib/annotate
 
+## 2.0.5
+
+### Patch Changes
+
+- @atrib/attest@0.8.1
+
 ## 2.0.4
 
 ### Patch Changes

@@ -1,5 +1,16 @@
 # @atrib/sdk
 
+## 8.0.5
+
+### Patch Changes
+
+- Updated dependencies [c111db7]
+  - @atrib/mcp@0.29.0
+  - @atrib/recall@6.1.2
+  - @atrib/verify@0.17.1
+  - @atrib/verify-mcp@2.0.5
+  - @atrib/emit@2.1.1
+
 ## 8.0.4
 
 ### Patch Changes
