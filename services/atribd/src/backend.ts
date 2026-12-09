@@ -146,7 +146,8 @@ export interface AtribdSurfaceContractDiagnostic {
 }
 
 export interface AtribdBehavioralProbeDiagnostic {
-  status: 'pass' | 'fail' | 'skipped'
+  /** `pending` until the first probe run after start finishes. */
+  status: 'pass' | 'fail' | 'skipped' | 'pending'
   primitive: string
   tool_names: string[]
   probe_kind: 'read-only' | 'schema-only' | 'not-available'
@@ -159,6 +160,14 @@ export interface AtribdRuntimeContracts {
   primitives: Record<string, AtribdSurfaceContractDiagnostic>
   recall_content: AtribdRuntimeContractDiagnostic
   behavioral_probes: Record<string, AtribdBehavioralProbeDiagnostic>
+  /** When the behavioral probes ran, and when a failed run is tried again. */
+  behavioral_probe_runs?: AtribdBehavioralProbeRuns
+}
+
+export interface AtribdBehavioralProbeRuns {
+  completed: number
+  last_completed_at?: string
+  next_run_at?: string
 }
 
 export interface AtribdBackend {
@@ -179,9 +188,22 @@ export interface AtribdBackendOptions {
   primitives?: readonly [string, AtribdPrimitiveFactory][]
   idempotencyStore?: WriteIdempotencyStore
   idempotencyStateFile?: string | false
+  /**
+   * First wait before behavioral probes that failed run again. It doubles on
+   * each failed run up to 5 minutes. Defaults to
+   * {@link DEFAULT_PROBE_RETRY_MS}.
+   */
+  probeRetryMs?: number
 }
 
 export const DEFAULT_TOOL_TIMEOUT_MS = 45_000
+/**
+ * Behavioral probes run after the backend is ready, not before it. A probe
+ * call is capped at 5 seconds, and during a busy login one has been seen to
+ * take over a minute, so a failed run is tried again rather than kept.
+ */
+export const DEFAULT_PROBE_RETRY_MS = 15_000
+const MAX_PROBE_RETRY_MS = 300_000
 const MCP_REQUEST_TIMEOUT_CODE = -32001
 const MCP_REQUEST_CANCELLED_CODE = -32003
 const EXPECTED_RECALL_COVERAGE_VERSION = 'coverage-v1'
@@ -882,36 +904,64 @@ function inspectPrimitiveSurfaceContracts(
   )
 }
 
-async function inspectRuntimeContracts(
+/** Probe entries before the first run: write primitives skip, read primitives wait. */
+function pendingBehavioralProbes(
   mounted: readonly MountedPrimitive[],
-  timeoutMs: number,
-): Promise<AtribdRuntimeContracts> {
+): Record<string, AtribdBehavioralProbeDiagnostic> {
+  const names = new Set(mounted.map((primitive) => primitive.name))
+  return Object.fromEntries(
+    PRIMITIVE_SPECS.map((spec): [string, AtribdBehavioralProbeDiagnostic] => {
+      if (!names.has(spec.name))
+        return [spec.name, behavioralProbeFailed(spec, 'primitive did not mount')]
+      if (spec.mutatesLogOnCall) {
+        return [
+          spec.name,
+          behavioralProbeSkipped(
+            spec,
+            'write primitive has no validate-only contract; health checks must not sign records',
+          ),
+        ]
+      }
+      return [
+        spec.name,
+        {
+          status: 'pending',
+          primitive: spec.name,
+          tool_names: [...spec.expectedTools],
+          probe_kind: 'read-only',
+          mutates_log_on_call: spec.mutatesLogOnCall,
+          reason: 'the first probe run since start has not finished',
+        },
+      ]
+    }),
+  )
+}
+
+/** The contracts that need no probe calls: mounted tool surfaces and the recall contract. */
+async function inspectStaticContracts(
+  mounted: readonly MountedPrimitive[],
+): Promise<Omit<AtribdRuntimeContracts, 'behavioral_probes'>> {
   const primitives = inspectPrimitiveSurfaceContracts(mounted)
-  const behavioralProbes = await inspectPrimitiveBehavioralProbes(mounted, timeoutMs)
   try {
     const recall = (await import('@atrib/recall')) as Record<string, unknown>
     const contractFn = recall.getAtribRecallRuntimeContract
     if (typeof contractFn !== 'function') {
       return {
         primitives,
-        behavioral_probes: behavioralProbes,
         recall_content: failedRecallContract(
           '@atrib/recall does not export getAtribRecallRuntimeContract',
         ),
       }
     }
-    return {
-      primitives,
-      behavioral_probes: behavioralProbes,
-      recall_content: validateRecallRuntimeContract(contractFn()),
-    }
+    return { primitives, recall_content: validateRecallRuntimeContract(contractFn()) }
   } catch (error) {
-    return {
-      primitives,
-      behavioral_probes: behavioralProbes,
-      recall_content: failedRecallContract(errorMessage(error)),
-    }
+    return { primitives, recall_content: failedRecallContract(errorMessage(error)) }
   }
+}
+
+/** Whether a behavioral probe has not finished its first run since start. */
+export function runtimeContractsPending(contracts: AtribdRuntimeContracts): boolean {
+  return Object.values(contracts.behavioral_probes).some((probe) => probe.status === 'pending')
 }
 
 export function runtimeContractsDegraded(contracts: AtribdRuntimeContracts): boolean {
@@ -965,7 +1015,45 @@ export async function createAtribdBackend(
           ? false
           : process.env.ATRIBD_IDEMPOTENCY_STATE_FILE || undefined),
     })
-  const runtimeContracts = await inspectRuntimeContracts(mounted, toolTimeoutMs)
+  const staticContracts = await inspectStaticContracts(mounted)
+  // Behavioral probes run in the background, so a slow probe on a busy machine
+  // does not hold back tool calls. Health reports them pending until the first
+  // run finishes. A run with a failed probe on a mounted primitive is tried
+  // again with backoff, so a failure from a slow start does not stick until
+  // the next restart.
+  let behavioralProbes = pendingBehavioralProbes(mounted)
+  const mountedNames = new Set(mounted.map((primitive) => primitive.name))
+  let probeRunsCompleted = 0
+  let probeLastCompletedAt: string | undefined
+  let probeNextRunAt: string | undefined
+  let probeRetryMs = Math.max(options.probeRetryMs ?? DEFAULT_PROBE_RETRY_MS, 1)
+  let probeTimer: ReturnType<typeof setTimeout> | undefined
+  let backendClosed = false
+  const runBehavioralProbes = async (): Promise<void> => {
+    probeTimer = undefined
+    probeNextRunAt = undefined
+    const results = await inspectPrimitiveBehavioralProbes(mounted, toolTimeoutMs)
+    if (backendClosed) return
+    behavioralProbes = results
+    probeRunsCompleted += 1
+    probeLastCompletedAt = new Date().toISOString()
+    const retry = Object.values(results).some(
+      (probe) => probe.status === 'fail' && mountedNames.has(probe.primitive),
+    )
+    if (!retry) return
+    const waitMs = probeRetryMs
+    probeRetryMs = Math.min(probeRetryMs * 2, MAX_PROBE_RETRY_MS)
+    probeNextRunAt = new Date(Date.now() + waitMs).toISOString()
+    probeTimer = setTimeout(() => void runBehavioralProbes().catch(() => {}), waitMs)
+    probeTimer.unref?.()
+  }
+  void runBehavioralProbes().catch(() => {})
+  const runtimeContracts = (): AtribdRuntimeContracts => {
+    const runs: AtribdBehavioralProbeRuns = { completed: probeRunsCompleted }
+    if (probeLastCompletedAt) runs.last_completed_at = probeLastCompletedAt
+    if (probeNextRunAt) runs.next_run_at = probeNextRunAt
+    return { ...staticContracts, behavioral_probes: behavioralProbes, behavioral_probe_runs: runs }
+  }
   let callsStarted = 0
   let callsSucceeded = 0
   let callsFailed = 0
@@ -1295,12 +1383,14 @@ export async function createAtribdBackend(
         idempotency: idempotencyStore.report(),
       }
     },
-    runtimeContracts: () => runtimeContracts,
+    runtimeContracts,
     flush: async () => {
       await idempotencyStore.flush()
       await Promise.all(mounted.map((primitive) => primitive.handle.flush?.() ?? Promise.resolve()))
     },
     close: async () => {
+      backendClosed = true
+      if (probeTimer) clearTimeout(probeTimer)
       await idempotencyStore.flush()
       await Promise.allSettled(
         mounted.map((primitive) => primitive.handle.flush?.() ?? Promise.resolve()),

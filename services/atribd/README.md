@@ -122,7 +122,18 @@ atribd
 Health lives at `<endpoint>/health` and carries the [D127](../../DECISIONS.md#d127-primitive-runtime-health-gates-recall-contract-freshness)-[D130](../../DECISIONS.md#d130-primitive-runtime-health-uses-non-mutating-behavioral-probes) gates: recall
 contract freshness, per-package tool-surface contracts, non-mutating
 behavioral probes (write primitives stay skipped), plus request counters.
-There is no `sessions` block; the daemon has no sessions. The
+There is no `sessions` block; the daemon has no sessions.
+
+The behavioral probes run after the daemon starts serving, not before, so a
+slow probe never holds back tool calls. Each probe call is capped at 5
+seconds, and during a busy login one has taken over a minute. Until the first
+run finishes, each read probe reports `pending` and `/health` answers
+`starting` with HTTP 503, as it did while the probes ran before the backend
+was ready. A run with a failed probe on a mounted primitive runs again after
+15 seconds, doubling to at most 5 minutes, until the probes pass, so a failure
+from a slow boot clears on its own instead of lasting until a restart.
+`report.behavioral_probe_runs` gives the completed runs, when the last one
+finished, and when the next one is due. The
 `report.compatibility` block separately counts modern and legacy requests,
 labels the declared protocol and client when known, and reports whether the
 legacy adapter has seen a regression after modern traffic.
