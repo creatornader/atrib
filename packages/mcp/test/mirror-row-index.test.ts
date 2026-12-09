@@ -218,16 +218,24 @@ describe('mirror row index', () => {
     expect(hashes).not.toContain(hashOf(original))
   })
 
-  it('forgets files no longer passed once no cached view uses them', () => {
+  it('keeps one cached view per file list, so two callers do not evict each other', () => {
     writeFileSync(fileA, envelope(record(1)) + '\n')
     writeFileSync(fileB, envelope(record(2)) + '\n')
-    const fileC = join(dir, 'c.jsonl')
-    writeFileSync(fileC, envelope(record(3)) + '\n')
-    loadMirrorRowIndex([{ path: fileA, source: 'a.jsonl' }])
-    loadMirrorRowIndex([{ path: fileB, source: 'b.jsonl' }])
-    const view = loadMirrorRowIndex([{ path: fileC, source: 'c.jsonl' }])
-    expect(view.newestFirst.map((row) => row.source)).toEqual(['c.jsonl'])
-    // a.jsonl's view was evicted; indexing it again still works.
-    expect(loadMirrorRowIndex([{ path: fileA, source: 'a.jsonl' }]).newestFirst).toHaveLength(1)
+    const listA = [{ path: fileA, source: 'a.jsonl' }]
+    const listB = [{ path: fileB, source: 'b.jsonl' }]
+    loadMirrorRowIndex(listA)
+    const viewB = loadMirrorRowIndex(listB)
+    for (const n of [3, 4, 5]) {
+      appendFileSync(fileA, envelope(record(n)) + '\n')
+      loadMirrorRowIndex(listA)
+    }
+    expect(loadMirrorRowIndex(listB)).toBe(viewB)
+    expect(loadMirrorRowIndex(listA).newestFirst).toHaveLength(4)
+  })
+
+  it('keeps informed_by as written, including entries that are not strings', () => {
+    const rec = record(1, { informed_by: ['sha256:' + 'd'.repeat(64), 42 as unknown as string] })
+    writeFileSync(fileA, envelope(rec) + '\n')
+    expect(load().byHash.get(hashOf(rec))!.informed_by).toEqual(rec.informed_by)
   })
 })

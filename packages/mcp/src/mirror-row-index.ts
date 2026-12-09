@@ -13,8 +13,8 @@
  *
  * Each file is indexed once. Appended bytes are scanned incrementally; a file
  * that shrinks or is replaced is indexed again. Mirrors are append-only: a row
- * edited in place is caught when it is read, because its hash no longer
- * matches, and its file is indexed again on the next call. The cache lives in
+ * edited in place is not noticed by the scan; reading it throws, because its
+ * hash no longer matches, and its file is indexed again on the next call. The cache lives in
  * memory only and is rebuilt after a restart.
  */
 
@@ -59,7 +59,8 @@ export interface MirrorRowFile {
 
 const TAIL_CHECK_BYTES = 4096
 const utf8 = new TextDecoder()
-const MAX_COMBINED_VIEWS = 2
+/** File lists whose combined view is kept; recall and summarize usually share one. */
+const MAX_FILE_LISTS = 4
 
 interface FileIndex {
   key: string
@@ -83,10 +84,15 @@ interface FileIndex {
 
 /** Keyed by `${source}\0${path}`. */
 const files = new Map<string, FileIndex>()
-const views = new Map<string, MirrorRowIndex>()
-/** Recently read rows, so one call reading a row several times parses it once. */
-const recentReads = new Map<IndexedRow, ParsedRow>()
-const RECENT_READS = 256
+interface CachedView {
+  fileKeys: string[]
+  /** Version of each file when the view was built. */
+  versions: string
+  view: MirrorRowIndex
+}
+
+/** One entry per file list, keyed by the list's file keys. */
+const views = new Map<string, CachedView>()
 const NO_REFS: readonly string[] = Object.freeze([])
 /** Never reused, so a view cached for an earlier copy of a file cannot match a later one. */
 let nextVersion = 1
@@ -97,7 +103,7 @@ interface ParsedRow {
 }
 
 class IndexedRow implements MirrorIndexedRow {
-  readonly #fileKey: string
+  readonly #file: FileIndex
   readonly #path: string
   readonly #offset: number
   readonly #length: number
@@ -108,12 +114,12 @@ class IndexedRow implements MirrorIndexedRow {
     readonly context_id: string,
     readonly timestamp: number,
     readonly informed_by: readonly string[],
-    fileKey: string,
+    file: FileIndex,
     path: string,
     offset: number,
     length: number,
   ) {
-    this.#fileKey = fileKey
+    this.#file = file
     this.#path = path
     this.#offset = offset
     this.#length = length
@@ -128,24 +134,20 @@ class IndexedRow implements MirrorIndexedRow {
   }
 
   #read(): ParsedRow {
-    const recent = recentReads.get(this)
-    if (recent) return recent
-    let parsed: ParsedRow | null = null
+    // An I/O error is thrown as is; only a row that no longer matches its
+    // hash marks the file for reindexing.
+    const bytes = readRange(this.#path, this.#offset, this.#length)
+    let parsed: ParsedRow | null
     try {
-      parsed = parseRow(utf8.decode(readRange(this.#path, this.#offset, this.#length)))
+      parsed = parseRow(utf8.decode(bytes))
     } catch {
       parsed = null
     }
     if (!parsed || hashOf(parsed.record) !== this.record_hash) {
-      // The file moved or was edited in place. Index it again on the next call.
-      dropFile(this.#fileKey)
+      // The file was edited in place. Index it again on the next call.
+      dropFile(this.#file)
       throw new Error(`atrib: mirror row in ${this.source} changed after it was indexed`)
     }
-    if (recentReads.size >= RECENT_READS) {
-      const oldest = recentReads.keys().next().value
-      if (oldest) recentReads.delete(oldest)
-    }
-    recentReads.set(this, parsed)
     return parsed
   }
 }
@@ -179,10 +181,13 @@ function hashOf(record: AtribRecord): string {
   return `sha256:${flatHex(sha256(canonicalRecord(record)))}`
 }
 
-function dropFile(key: string): void {
-  files.delete(key)
-  views.clear()
-  recentReads.clear()
+/** Forget a file's index, unless it was already replaced by a newer one. */
+function dropFile(file: FileIndex): void {
+  if (files.get(file.key) !== file) return
+  files.delete(file.key)
+  for (const [listKey, cached] of views) {
+    if (cached.fileKeys.includes(file.key)) views.delete(listKey)
+  }
 }
 
 function readRange(path: string, offset: number, length: number): Uint8Array {
@@ -242,7 +247,7 @@ function scanRows(
           Array.isArray(record.informed_by) && record.informed_by.length
             ? record.informed_by
             : NO_REFS,
-          file.key,
+          file,
           file.path,
           start + from,
           to - from,
@@ -331,14 +336,19 @@ function indexFile(path: string, source: string): FileIndex | undefined {
  * files return the same objects, so callers must not mutate them.
  */
 export function loadMirrorRowIndex(mirrorFiles: readonly MirrorRowFile[]): MirrorRowIndex {
+  const listKey = JSON.stringify(mirrorFiles.map(({ path, source }) => [source, path]))
   const indexed: FileIndex[] = []
   for (const { path, source } of mirrorFiles) {
     const file = indexFile(path, source)
     if (file) indexed.push(file)
   }
-  const viewKey = indexed.map((file) => `${file.key}\0${file.version}`).join('\n')
-  const cached = views.get(viewKey)
-  if (cached) return cached
+  const versions = indexed.map((file) => `${file.version}`).join(',')
+  const cached = views.get(listKey)
+  views.delete(listKey)
+  if (cached && cached.versions === versions) {
+    views.set(listKey, cached)
+    return cached.view
+  }
 
   const byHash = new Map<string, MirrorIndexedRow>()
   const all: MirrorIndexedRow[] = []
@@ -354,18 +364,16 @@ export function loadMirrorRowIndex(mirrorFiles: readonly MirrorRowFile[]): Mirro
   }
   all.sort((a, b) => b.timestamp - a.timestamp)
   const view = { byHash, newestFirst: all }
-  if (views.size >= MAX_COMBINED_VIEWS) views.delete(views.keys().next().value as string)
-  views.set(viewKey, view)
-  pruneFiles()
+  views.set(listKey, { fileKeys: indexed.map((file) => file.key), versions, view })
+  while (views.size > MAX_FILE_LISTS) views.delete(views.keys().next().value as string)
+  pruneFiles(indexed)
   return view
 }
 
 /** Forget files that no cached view uses, such as mirrors deleted or rotated away. */
-function pruneFiles(): void {
-  const inUse = new Set<string>()
-  for (const viewKey of views.keys()) {
-    for (const part of viewKey.split('\n')) inUse.add(part.slice(0, part.lastIndexOf('\0')))
-  }
+function pruneFiles(current: readonly FileIndex[]): void {
+  const inUse = new Set(current.map((file) => file.key))
+  for (const cached of views.values()) for (const key of cached.fileKeys) inUse.add(key)
   for (const key of files.keys()) if (!inUse.has(key)) files.delete(key)
 }
 
@@ -373,5 +381,4 @@ function pruneFiles(): void {
 export function clearMirrorRowIndex(): void {
   files.clear()
   views.clear()
-  recentReads.clear()
 }

@@ -204,6 +204,10 @@ export function compactVisited(
   includeContent: boolean,
 ): CompactVisited {
   const indexed = byHash.get(v.record_hash)
+  // Rows from the mirror row index read their sidecar from the file on each
+  // access, so read it once.
+  const local = indexed?.local
+  const sidecarSummary = summarizeSidecar(local ? { local } : undefined)
   const record = v.record
   const out: CompactVisited = {
     depth: v.depth,
@@ -217,7 +221,7 @@ export function compactVisited(
     next_informed_by: v.next_informed_by,
     next_resolved: v.next_informed_by.filter((h) => !danglingSet.has(h)),
     next_dangling: v.next_informed_by.filter((h) => danglingSet.has(h)),
-    ...(summarizeSidecar(indexed) ? { sidecar_summary: summarizeSidecar(indexed) } : {}),
+    ...(sidecarSummary ? { sidecar_summary: sidecarSummary } : {}),
   }
   if (record) {
     const informedBy = (record as typeof record & { informed_by?: string[] }).informed_by
@@ -229,11 +233,11 @@ export function compactVisited(
     if (argsHash) out.args_hash = argsHash
     if (resultHash) out.result_hash = resultHash
   }
-  if (includeContent && indexed?.local?.content !== undefined) {
-    out.local_content = indexed.local.content
+  if (includeContent && local?.content !== undefined) {
+    out.local_content = local.content
   }
-  if (includeContent && indexed?.local?.producer !== undefined) {
-    out.local_producer = indexed.local.producer
+  if (includeContent && local?.producer !== undefined) {
+    out.local_producer = local.producer
   }
   return out
 }
