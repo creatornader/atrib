@@ -128,10 +128,12 @@ labels the declared protocol and client when known, and reports whether the
 legacy adapter has seen a regression after modern traffic.
 
 The behavioral probes run after the daemon starts serving, not before, so a
-slow probe never holds back tool calls. Each probe call is cancelled after 5
-seconds. During a busy login a recall call has needed over a minute, and with
-real calls arriving at the same time a cold recall index is more likely to hit
-that cap. Until the first run finishes, each read probe reports `pending` and
+slow probe never holds back tool calls. A probe call that takes over 5
+seconds fails its probe but is left to finish, and the next run waits for it,
+until 2 minutes after the call was sent, rather than queueing a second heavy
+call behind it. During a busy login a recall call has needed over a minute,
+and with real calls arriving at the same time a cold recall index is more
+likely to take over 5 seconds. Until the first run finishes, each read probe reports `pending` and
 `/health` answers `starting` with HTTP 503, as it did while the probes ran
 before the backend was ready; a gate that already fails still reports
 `degraded`. A run with a failed probe on a mounted primitive runs again after

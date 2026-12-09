@@ -614,47 +614,62 @@ function assertArray(value: unknown, label: string): unknown[] {
   return value
 }
 
+/**
+ * How long a probe call past its cap may go on before the client gives up on
+ * it. Until then the next probe run waits for it.
+ */
+const PROBE_CALL_LIMIT_MS = 120_000
+
+/** Probe calls not yet finished, per primitive, including those past their cap. */
+const probeCallsInFlight = new WeakMap<MountedPrimitive, Set<Promise<void>>>()
+
 async function callProbeTool(
   primitive: MountedPrimitive,
   toolName: string,
   args: Record<string, unknown>,
   timeoutMs: number,
 ): Promise<Record<string, unknown>> {
-  // Cancel a probe call that runs past its cap, so a retry on a busy machine
-  // does not stack more work behind calls nobody is waiting for. The probe
-  // owns this cancellation, so it is not logged as a tool call failure.
+  // A probe call that runs past its cap fails the probe but is left to finish.
+  // A primitive may not stop when cancelled (recall's content snapshot load
+  // runs to the end), so the next run waits for the call instead of queueing
+  // a second copy behind it on a busy machine. The probe owns this timeout,
+  // so it is not logged as a tool call failure.
   const label = `${primitive.name}.${toolName}`
   const capMs = Math.min(timeoutMs, 5_000)
-  const cancel = new AbortController()
-  const timer = setTimeout(() => cancel.abort(toolTimeoutError(label, capMs)), capMs)
-  timer.unref?.()
+  // The client's limit timer is not unref'd, so a call past its cap keeps the
+  // process alive until it settles, the limit passes or close() runs.
+  const call = primitive.client.callTool(
+    { name: toolName, arguments: args },
+    { timeout: PROBE_CALL_LIMIT_MS },
+  ) as Promise<CallToolResult>
+  const settled = call.then(
+    () => undefined,
+    () => undefined,
+  )
+  let calls = probeCallsInFlight.get(primitive)
+  if (!calls) {
+    calls = new Set()
+    probeCallsInFlight.set(primitive, calls)
+  }
+  const inFlight = calls
+  inFlight.add(settled)
+  void settled.then(() => inFlight.delete(settled))
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const capped = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(() => reject(toolTimeoutError(label, capMs)), capMs)
+    timer.unref?.()
+  })
   try {
-    const result = (await untilProbeAborted(
-      primitive.client.callTool({ name: toolName, arguments: args }, { signal: cancel.signal }),
-      cancel.signal,
-    )) as CallToolResult
+    const result = await Promise.race([call, capped])
     return assertObject(parseToolJsonResult(toolName, result), toolName)
   } finally {
     clearTimeout(timer)
   }
 }
 
-/** Rejects with the abort reason, whatever error the client raises for it. */
-function untilProbeAborted<T>(work: Promise<T>, signal: AbortSignal): Promise<T> {
-  return new Promise<T>((resolveWork, rejectWork) => {
-    const onAbort = () => rejectWork(signal.reason)
-    signal.addEventListener('abort', onAbort, { once: true })
-    work.then(
-      (value) => {
-        signal.removeEventListener('abort', onAbort)
-        resolveWork(value)
-      },
-      (error: unknown) => {
-        signal.removeEventListener('abort', onAbort)
-        rejectWork(signal.aborted ? signal.reason : error)
-      },
-    )
-  })
+/** Probe calls still going on these primitives after passing their cap. */
+function probeCallsPending(mounted: readonly MountedPrimitive[]): Promise<void>[] {
+  return mounted.flatMap((primitive) => [...(probeCallsInFlight.get(primitive) ?? [])])
 }
 
 async function probeRecallBehavior(
@@ -1083,6 +1098,14 @@ export async function createAtribdBackend(
     const before = failedProbeNames(behavioralProbes)
     let results: Record<string, AtribdBehavioralProbeDiagnostic>
     try {
+      const pending = probeCallsPending(mounted)
+      if (pending.length) {
+        await Promise.allSettled(pending)
+        if (backendClosed) {
+          probeRunning = false
+          return
+        }
+      }
       results = await inspectPrimitiveBehavioralProbes(mounted, toolTimeoutMs)
     } catch (error) {
       // A run that throws outside the per-probe checks counts as failed for

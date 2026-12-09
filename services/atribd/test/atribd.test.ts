@@ -1205,6 +1205,50 @@ const SUMMARIZE_PROBE_PASS = {
 }
 
 describe('atribd behavioral probes after start', () => {
+  it('waits for a probe call past its cap to finish before running the probe again', async () => {
+    // The primitive ignores cancellation, as recall does while it loads its
+    // content snapshot, so a rerun must not start a second copy alongside it.
+    let running = 0
+    let mostAtOnce = 0
+    const backend = await createAtribdBackend({
+      toolTimeoutMs: 50,
+      probeRetryMs: 20,
+      primitives: [
+        [
+          'summarize',
+          scriptedSummarize([
+            async () => {
+              running += 1
+              mostAtOnce = Math.max(mostAtOnce, running)
+              await delay(300)
+              running -= 1
+              return SUMMARIZE_PROBE_PASS
+            },
+            async () => {
+              running += 1
+              mostAtOnce = Math.max(mostAtOnce, running)
+              running -= 1
+              return SUMMARIZE_PROBE_PASS
+            },
+          ]),
+        ],
+      ],
+    })
+    try {
+      await vi.waitFor(() =>
+        expect(backend.runtimeContracts().behavioral_probes['summarize']?.status).toBe('fail'),
+      )
+      await vi.waitFor(
+        () =>
+          expect(backend.runtimeContracts().behavioral_probes['summarize']?.status).toBe('pass'),
+        { timeout: 2_000 },
+      )
+      expect(mostAtOnce).toBe(1)
+    } finally {
+      await backend.close()
+    }
+  })
+
   it('serves tool calls while the first probe run is still going', async () => {
     let releaseProbe!: () => void
     const probeHeld = new Promise<void>((resolveProbe) => {
