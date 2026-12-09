@@ -169,4 +169,65 @@ describe('mirror row index', () => {
     writeFileSync(fileA, envelope(record(2)) + '\n')
     expect(() => row.record).toThrow(/changed after it was indexed/)
   })
+  it('does not return an old view after a file is deleted and written again', () => {
+    writeFileSync(fileA, envelope(record(1)) + '\n' + envelope(record(2)) + '\n')
+    const first = load()
+    rmSync(fileA)
+    expect(load().newestFirst).toHaveLength(0)
+    writeFileSync(
+      fileA,
+      envelope(record(5)) + '\n' + envelope(record(6)) + '\n' + envelope(record(7)) + '\n',
+    )
+    const again = load()
+    expect(again).not.toBe(first)
+    expect(again.newestFirst.map((row) => row.record_hash)).toEqual([
+      hashOf(record(7)),
+      hashOf(record(6)),
+      hashOf(record(5)),
+    ])
+  })
+
+  it('skips a row whose sidecar is not an object and keeps the rest of the file', () => {
+    writeFileSync(
+      fileA,
+      [
+        envelope(record(1)),
+        JSON.stringify({ record: record(2), _local: 7 }),
+        envelope(record(3)),
+        '',
+      ].join('\n'),
+    )
+    expect(load().newestFirst.map((row) => row.record_hash)).toEqual([
+      hashOf(record(3)),
+      hashOf(record(1)),
+    ])
+  })
+
+  it('refuses a row edited in place outside the checked tail, and indexes the file again', () => {
+    const filler = 'f'.repeat(5000)
+    const original = record(1, { content_id: 'mcp://atrib-emit/observation#a' })
+    const edited = record(1, { content_id: 'mcp://atrib-emit/observation#b' })
+    const tail = envelope(record(2), { producer: filler }) + '\n'
+    writeFileSync(fileA, envelope(original) + '\n' + tail)
+    const row = load().byHash.get(hashOf(original))!
+    // Same length, edited near the start, then grown: looks like an append.
+    writeFileSync(fileA, envelope(edited) + '\n' + tail + envelope(record(3)) + '\n')
+    expect(() => row.record).toThrow(/changed after it was indexed/)
+    const hashes = load().newestFirst.map((r) => r.record_hash)
+    expect(hashes).toContain(hashOf(edited))
+    expect(hashes).not.toContain(hashOf(original))
+  })
+
+  it('forgets files no longer passed once no cached view uses them', () => {
+    writeFileSync(fileA, envelope(record(1)) + '\n')
+    writeFileSync(fileB, envelope(record(2)) + '\n')
+    const fileC = join(dir, 'c.jsonl')
+    writeFileSync(fileC, envelope(record(3)) + '\n')
+    loadMirrorRowIndex([{ path: fileA, source: 'a.jsonl' }])
+    loadMirrorRowIndex([{ path: fileB, source: 'b.jsonl' }])
+    const view = loadMirrorRowIndex([{ path: fileC, source: 'c.jsonl' }])
+    expect(view.newestFirst.map((row) => row.source)).toEqual(['c.jsonl'])
+    // a.jsonl's view was evicted; indexing it again still works.
+    expect(loadMirrorRowIndex([{ path: fileA, source: 'a.jsonl' }]).newestFirst).toHaveLength(1)
+  })
 })

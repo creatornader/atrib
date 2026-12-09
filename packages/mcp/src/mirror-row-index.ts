@@ -11,9 +11,11 @@
  * and reads the full record and its `_local` sidecar from the file when a
  * caller asks for them.
  *
- * Each file is indexed once. Appended bytes are scanned incrementally; a
- * truncation, replacement or rewrite of a file reindexes that file. The cache
- * lives in memory only and is rebuilt after a restart.
+ * Each file is indexed once. Appended bytes are scanned incrementally; a file
+ * that shrinks or is replaced is indexed again. Mirrors are append-only: a row
+ * edited in place is caught when it is read, because its hash no longer
+ * matches, and its file is indexed again on the next call. The cache lives in
+ * memory only and is rebuilt after a restart.
  */
 
 import { closeSync, openSync, readSync, statSync } from 'node:fs'
@@ -60,6 +62,7 @@ const utf8 = new TextDecoder()
 const MAX_COMBINED_VIEWS = 2
 
 interface FileIndex {
+  key: string
   path: string
   source: string
   dev: number
@@ -78,44 +81,77 @@ interface FileIndex {
   version: number
 }
 
+/** Keyed by `${source}\0${path}`. */
 const files = new Map<string, FileIndex>()
 const views = new Map<string, MirrorRowIndex>()
-const internedContextIds = new Map<string, string>()
+/** Recently read rows, so one call reading a row several times parses it once. */
+const recentReads = new Map<IndexedRow, ParsedRow>()
+const RECENT_READS = 256
+const NO_REFS: readonly string[] = Object.freeze([])
+/** Never reused, so a view cached for an earlier copy of a file cannot match a later one. */
+let nextVersion = 1
+
+interface ParsedRow {
+  record: AtribRecord
+  local?: MirrorRowSidecar
+}
 
 class IndexedRow implements MirrorIndexedRow {
+  readonly #fileKey: string
+  readonly #path: string
+  readonly #offset: number
+  readonly #length: number
+
   constructor(
     readonly record_hash: string,
     readonly source: string,
     readonly context_id: string,
     readonly timestamp: number,
     readonly informed_by: readonly string[],
-    private readonly path: string,
-    private readonly offset: number,
-    private readonly length: number,
-  ) {}
+    fileKey: string,
+    path: string,
+    offset: number,
+    length: number,
+  ) {
+    this.#fileKey = fileKey
+    this.#path = path
+    this.#offset = offset
+    this.#length = length
+  }
 
   get record(): AtribRecord {
-    return this.read().record
+    return this.#read().record
   }
 
   get local(): MirrorRowSidecar | undefined {
-    return this.read().local
+    return this.#read().local
   }
 
-  private read(): { record: AtribRecord; local?: MirrorRowSidecar } {
-    const parsed = parseRow(utf8.decode(readRange(this.path, this.offset, this.length)))
-    if (
-      !parsed ||
-      parsed.record.context_id !== this.context_id ||
-      parsed.record.timestamp !== this.timestamp
-    ) {
+  #read(): ParsedRow {
+    const recent = recentReads.get(this)
+    if (recent) return recent
+    let parsed: ParsedRow | null = null
+    try {
+      parsed = parseRow(utf8.decode(readRange(this.#path, this.#offset, this.#length)))
+    } catch {
+      parsed = null
+    }
+    if (!parsed || hashOf(parsed.record) !== this.record_hash) {
+      // The file moved or was edited in place. Index it again on the next call.
+      dropFile(this.#fileKey)
       throw new Error(`atrib: mirror row in ${this.source} changed after it was indexed`)
     }
+    if (recentReads.size >= RECENT_READS) {
+      const oldest = recentReads.keys().next().value
+      if (oldest) recentReads.delete(oldest)
+    }
+    recentReads.set(this, parsed)
     return parsed
   }
 }
 
-function parseRow(text: string): { record: AtribRecord; local?: MirrorRowSidecar } | null {
+/** Parse one mirror line the way the old per-call loaders did; null when skipped. */
+function parseRow(text: string): ParsedRow | null {
   const trimmed = text.trim()
   if (!trimmed) return null
   let parsed: unknown
@@ -133,9 +169,20 @@ function parseRow(text: string): { record: AtribRecord; local?: MirrorRowSidecar
   if (!record.context_id || !record.signature || !record.timestamp) return null
   if (!isEnvelope) return { record }
   const sidecar = value['_local'] as MirrorRowSidecar | undefined
+  // Throws for a sidecar that is not an object; the caller skips that row.
   return sidecar
     ? { record, local: withDerivedLocalContent(record.event_type, sidecar) }
     : { record }
+}
+
+function hashOf(record: AtribRecord): string {
+  return `sha256:${flatHex(sha256(canonicalRecord(record)))}`
+}
+
+function dropFile(key: string): void {
+  files.delete(key)
+  views.clear()
+  recentReads.clear()
 }
 
 function readRange(path: string, offset: number, length: number): Uint8Array {
@@ -170,13 +217,6 @@ function flatHex(bytes: Uint8Array): string {
   return Array.from(bytes, (byte) => HEX_BYTES[byte]).join('')
 }
 
-function intern(contextId: string): string {
-  const existing = internedContextIds.get(contextId)
-  if (existing !== undefined) return existing
-  internedContextIds.set(contextId, contextId)
-  return contextId
-}
-
 /** Index the rows in `buffer`, which holds the file's bytes from `start`. */
 function scanRows(
   file: FileIndex,
@@ -188,24 +228,29 @@ function scanRows(
   let pos = 0
   const addRow = (from: number, to: number, into: IndexedRow[]) => {
     if (to <= from) return
-    const parsed = parseRow(utf8.decode(buffer.subarray(from, to)))
-    if (!parsed) return
-    const { record } = parsed
-    const informedBy = Array.isArray(record.informed_by)
-      ? record.informed_by.filter((ref): ref is string => typeof ref === 'string')
-      : []
-    into.push(
-      new IndexedRow(
-        `sha256:${flatHex(sha256(canonicalRecord(record)))}`,
-        file.source,
-        intern(record.context_id),
-        record.timestamp,
-        informedBy,
-        file.path,
-        start + from,
-        to - from,
-      ),
-    )
+    // One bad row is skipped, as the old loaders did, without losing the file.
+    try {
+      const parsed = parseRow(utf8.decode(buffer.subarray(from, to)))
+      if (!parsed) return
+      const { record } = parsed
+      into.push(
+        new IndexedRow(
+          hashOf(record),
+          file.source,
+          record.context_id,
+          record.timestamp,
+          Array.isArray(record.informed_by) && record.informed_by.length
+            ? record.informed_by
+            : NO_REFS,
+          file.key,
+          file.path,
+          start + from,
+          to - from,
+        ),
+      )
+    } catch {
+      // Malformed row; skip.
+    }
   }
   for (;;) {
     const newline = buffer.indexOf(10, pos)
@@ -219,17 +264,17 @@ function scanRows(
 
 /** Bring one file's index up to date; undefined when it cannot be read. */
 function indexFile(path: string, source: string): FileIndex | undefined {
+  const key = `${source}\0${path}`
   let stat
   try {
     stat = statSync(path)
   } catch {
-    files.delete(path)
+    files.delete(key)
     return undefined
   }
-  const cached = files.get(path)
+  const cached = files.get(key)
   if (
     cached &&
-    cached.source === source &&
     cached.dev === stat.dev &&
     cached.ino === stat.ino &&
     cached.size === stat.size &&
@@ -241,7 +286,6 @@ function indexFile(path: string, source: string): FileIndex | undefined {
   try {
     const appended =
       cached &&
-      cached.source === source &&
       cached.dev === stat.dev &&
       cached.ino === stat.ino &&
       stat.size >= cached.size &&
@@ -249,6 +293,7 @@ function indexFile(path: string, source: string): FileIndex | undefined {
     const file: FileIndex = appended
       ? cached
       : {
+          key,
           path,
           source,
           dev: stat.dev,
@@ -260,7 +305,7 @@ function indexFile(path: string, source: string): FileIndex | undefined {
           tailDigest: '',
           rows: [],
           trailing: [],
-          version: (cached?.version ?? 0) + 1,
+          version: 0,
         }
     const start = file.committed
     const scanned = scanRows(file, readRange(path, start, stat.size - start), start)
@@ -271,19 +316,19 @@ function indexFile(path: string, source: string): FileIndex | undefined {
     file.size = stat.size
     file.mtimeMs = stat.mtimeMs
     file.ctimeMs = stat.ctimeMs
-    file.version += 1
-    files.set(path, file)
+    file.version = nextVersion++
+    files.set(key, file)
     return file
   } catch {
-    files.delete(path)
+    files.delete(key)
     return undefined
   }
 }
 
 /**
  * Index the given mirror files, in order, and return every row by hash and
- * newest first. Unreadable files are skipped. Calls with unchanged files
- * return the same objects, so callers must not mutate them.
+ * newest first. Files that cannot be read are skipped. Calls with unchanged
+ * files return the same objects, so callers must not mutate them.
  */
 export function loadMirrorRowIndex(mirrorFiles: readonly MirrorRowFile[]): MirrorRowIndex {
   const indexed: FileIndex[] = []
@@ -291,8 +336,8 @@ export function loadMirrorRowIndex(mirrorFiles: readonly MirrorRowFile[]): Mirro
     const file = indexFile(path, source)
     if (file) indexed.push(file)
   }
-  const key = indexed.map((file) => `${file.path}\0${file.version}`).join('\n')
-  const cached = views.get(key)
+  const viewKey = indexed.map((file) => `${file.key}\0${file.version}`).join('\n')
+  const cached = views.get(viewKey)
   if (cached) return cached
 
   const byHash = new Map<string, MirrorIndexedRow>()
@@ -309,14 +354,24 @@ export function loadMirrorRowIndex(mirrorFiles: readonly MirrorRowFile[]): Mirro
   }
   all.sort((a, b) => b.timestamp - a.timestamp)
   const view = { byHash, newestFirst: all }
-  if (views.size >= MAX_COMBINED_VIEWS) views.clear()
-  views.set(key, view)
+  if (views.size >= MAX_COMBINED_VIEWS) views.delete(views.keys().next().value as string)
+  views.set(viewKey, view)
+  pruneFiles()
   return view
+}
+
+/** Forget files that no cached view uses, such as mirrors deleted or rotated away. */
+function pruneFiles(): void {
+  const inUse = new Set<string>()
+  for (const viewKey of views.keys()) {
+    for (const part of viewKey.split('\n')) inUse.add(part.slice(0, part.lastIndexOf('\0')))
+  }
+  for (const key of files.keys()) if (!inUse.has(key)) files.delete(key)
 }
 
 /** Drop every cached index. For tests and for hosts that must free the memory. */
 export function clearMirrorRowIndex(): void {
   files.clear()
   views.clear()
-  internedContextIds.clear()
+  recentReads.clear()
 }
