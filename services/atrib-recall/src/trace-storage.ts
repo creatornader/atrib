@@ -12,17 +12,10 @@
  * informed_by entries use), so no transformation needed at lookup time.
  */
 
-import { existsSync, readFileSync, readdirSync } from 'node:fs'
+import { existsSync, readdirSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { basename, join } from 'node:path'
-import {
-  canonicalRecord,
-  hexEncode,
-  sha256,
-  withDerivedLocalContent,
-  type AtribRecord,
-  type OnRecordSidecar,
-} from '@atrib/mcp'
+import { loadMirrorRowIndex, type AtribRecord, type OnRecordSidecar } from '@atrib/mcp'
 
 export interface IndexedRecord {
   record: AtribRecord
@@ -37,7 +30,14 @@ export interface IndexedRecord {
    * via content_id / args_hash / result_hash but does not itself contain.
    * Absent on legacy bare-record entries from older mirror writes.
    */
-  local?: SidecarPayload
+  local?: SidecarPayload | undefined
+  /**
+   * Present on rows from the mirror row index, which reads `record` and
+   * `local` from the file on each access. Hot loops read these instead.
+   */
+  context_id?: string
+  timestamp?: number
+  informed_by?: readonly string[]
 }
 
 /**
@@ -64,67 +64,20 @@ export function loadAllRecords(dir: string = RECORDS_DIR): {
   byHash: Map<string, IndexedRecord>
   newestFirst: IndexedRecord[]
 } {
-  const byHash = new Map<string, IndexedRecord>()
-  const all: IndexedRecord[] = []
-
   const paths: { path: string; source: string }[] = []
   if (RECORDS_FILE) {
     paths.push({ path: RECORDS_FILE, source: basename(RECORDS_FILE) })
   } else {
-    if (!existsSync(dir)) return { byHash, newestFirst: [] }
+    if (!existsSync(dir)) return { byHash: new Map(), newestFirst: [] }
     try {
       for (const fname of readdirSync(dir).filter((f) => f.endsWith('.jsonl'))) {
         paths.push({ path: join(dir, fname), source: fname })
       }
     } catch {
-      return { byHash, newestFirst: [] }
+      return { byHash: new Map(), newestFirst: [] }
     }
   }
-
-  for (const { path, source } of paths) {
-    try {
-      const raw = readFileSync(path, 'utf8')
-      for (const line of raw.split('\n')) {
-        const trimmed = line.trim()
-        if (!trimmed) continue
-        try {
-          const parsed = JSON.parse(trimmed) as
-            | AtribRecord
-            | { record: AtribRecord; proof?: unknown; written_at?: unknown; _local?: SidecarPayload }
-          // Normalize: envelope shape vs legacy bare record shape.
-          const isEnvelope =
-            'record' in parsed &&
-            parsed.record &&
-            (parsed.record as AtribRecord).context_id !== undefined
-          const rec: AtribRecord = isEnvelope
-            ? (parsed.record as AtribRecord)
-            : (parsed as AtribRecord)
-          if (!rec.context_id || !rec.signature || !rec.timestamp) continue
-
-          const hashHex = hexEncode(sha256(canonicalRecord(rec)))
-          const indexed: IndexedRecord = {
-            record: rec,
-            record_hash: `sha256:${hashHex}`,
-            source,
-          }
-          // Lift the `_local` sidecar onto the indexed record when present.
-          // Legacy bare-record entries have no sidecar; that's OK, consumers
-          // tolerate its absence.
-          if (isEnvelope) {
-            const sidecar = (parsed as { _local?: SidecarPayload })._local
-            if (sidecar) indexed.local = withDerivedLocalContent(rec.event_type, sidecar)
-          }
-          byHash.set(indexed.record_hash, indexed)
-          all.push(indexed)
-        } catch {
-          // Malformed line; skip.
-        }
-      }
-    } catch {
-      // File read failure; skip this file.
-    }
-  }
-
-  all.sort((a, b) => b.record.timestamp - a.record.timestamp)
-  return { byHash, newestFirst: all }
+  // Indexed once per file and updated as files grow, so a long-lived host
+  // does not reread and rehash the whole mirror on every walk.
+  return loadMirrorRowIndex(paths)
 }

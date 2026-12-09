@@ -164,9 +164,10 @@ async function handleSummarize(input: z.infer<typeof SummarizeInput>): Promise<S
     return { ...emptyOutput(warnings), model_used: llmCfg.model }
   }
 
-  // Sort ascending by timestamp + apply max_records cap.
-  selected.sort((a, b) => a.record.timestamp - b.record.timestamp)
-  const summarized = selected.slice(0, maxRecords)
+  // Sort ascending by timestamp + apply max_records cap. Index rows read
+  // their record from the mirror file on access, so read each kept row once.
+  selected.sort((a, b) => timestampOf(a) - timestampOf(b))
+  const summarized = selected.slice(0, maxRecords).map(materialize)
   const skipped = selected.length - summarized.length
   if (skipped > 0) {
     warnings.push(
@@ -217,6 +218,21 @@ async function handleSummarize(input: z.infer<typeof SummarizeInput>): Promise<S
   }
 }
 
+function timestampOf(indexed: IndexedRecord): number {
+  return indexed.timestamp ?? indexed.record.timestamp
+}
+
+/** A plain copy of a row, so later reads do not go back to the mirror file. */
+function materialize(indexed: IndexedRecord): IndexedRecord {
+  const local = indexed.local
+  return {
+    record: indexed.record,
+    record_hash: indexed.record_hash,
+    source: indexed.source,
+    ...(local ? { local } : {}),
+  }
+}
+
 function selectRecords(
   input: z.infer<typeof SummarizeInput>,
   byHash: Map<string, IndexedRecord>,
@@ -237,7 +253,7 @@ function selectRecords(
 
   if (input.context_id) {
     for (const r of newestFirst) {
-      if (r.record.context_id === input.context_id && !seen.has(r.record_hash)) {
+      if ((r.context_id ?? r.record.context_id) === input.context_id && !seen.has(r.record_hash)) {
         seen.add(r.record_hash)
         out.push(r)
       }
