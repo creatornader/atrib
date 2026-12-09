@@ -166,6 +166,8 @@ export interface AtribdRuntimeContracts {
 
 export interface AtribdBehavioralProbeRuns {
   completed: number
+  /** A run is going now; its results replace the reported ones when it ends. */
+  running: boolean
   last_completed_at?: string
   next_run_at?: string
 }
@@ -619,22 +621,40 @@ async function callProbeTool(
   timeoutMs: number,
 ): Promise<Record<string, unknown>> {
   // Cancel a probe call that runs past its cap, so a retry on a busy machine
-  // does not stack more work behind calls nobody is waiting for.
+  // does not stack more work behind calls nobody is waiting for. The probe
+  // owns this cancellation, so it is not logged as a tool call failure.
+  const label = `${primitive.name}.${toolName}`
+  const capMs = Math.min(timeoutMs, 5_000)
   const cancel = new AbortController()
+  const timer = setTimeout(() => cancel.abort(toolTimeoutError(label, capMs)), capMs)
+  timer.unref?.()
   try {
-    const result = await callWithToolTimeout(
-      `${primitive.name}.${toolName}`,
-      Math.min(timeoutMs, 5_000),
-      () =>
-        primitive.client.callTool(
-          { name: toolName, arguments: args },
-          { signal: cancel.signal },
-        ) as Promise<CallToolResult>,
-    )
+    const result = (await untilProbeAborted(
+      primitive.client.callTool({ name: toolName, arguments: args }, { signal: cancel.signal }),
+      cancel.signal,
+    )) as CallToolResult
     return assertObject(parseToolJsonResult(toolName, result), toolName)
   } finally {
-    cancel.abort(new Error(`atribd: ${primitive.name}.${toolName} probe call ended`))
+    clearTimeout(timer)
   }
+}
+
+/** Rejects with the abort reason, whatever error the client raises for it. */
+function untilProbeAborted<T>(work: Promise<T>, signal: AbortSignal): Promise<T> {
+  return new Promise<T>((resolveWork, rejectWork) => {
+    const onAbort = () => rejectWork(signal.reason)
+    signal.addEventListener('abort', onAbort, { once: true })
+    work.then(
+      (value) => {
+        signal.removeEventListener('abort', onAbort)
+        resolveWork(value)
+      },
+      (error: unknown) => {
+        signal.removeEventListener('abort', onAbort)
+        rejectWork(signal.aborted ? signal.reason : error)
+      },
+    )
+  })
 }
 
 async function probeRecallBehavior(
@@ -1055,9 +1075,11 @@ export async function createAtribdBackend(
     Object.values(probes)
       .filter((probe) => probe.status === 'fail' && mountedNames.has(probe.primitive))
       .map((probe) => probe.primitive)
+  let probeRunning = false
   const runBehavioralProbes = async (): Promise<void> => {
     probeTimer = undefined
     probeNextRunAt = undefined
+    probeRunning = true
     const before = failedProbeNames(behavioralProbes)
     let results: Record<string, AtribdBehavioralProbeDiagnostic>
     try {
@@ -1077,6 +1099,7 @@ export async function createAtribdBackend(
         }),
       )
     }
+    probeRunning = false
     if (backendClosed) return
     behavioralProbes = results
     probeRunsCompleted += 1
@@ -1102,7 +1125,10 @@ export async function createAtribdBackend(
   }
   if (probesEnabled) probeRun = runBehavioralProbes().catch(() => {})
   const runtimeContracts = (): AtribdRuntimeContracts => {
-    const runs: AtribdBehavioralProbeRuns = { completed: probeRunsCompleted }
+    const runs: AtribdBehavioralProbeRuns = {
+      completed: probeRunsCompleted,
+      running: probeRunning,
+    }
     if (probeLastCompletedAt) runs.last_completed_at = probeLastCompletedAt
     if (probeNextRunAt) runs.next_run_at = probeNextRunAt
     return { ...staticContracts, behavioral_probes: behavioralProbes, behavioral_probe_runs: runs }

@@ -122,7 +122,10 @@ atribd
 Health lives at `<endpoint>/health` and carries the [D127](../../DECISIONS.md#d127-primitive-runtime-health-gates-recall-contract-freshness)-[D130](../../DECISIONS.md#d130-primitive-runtime-health-uses-non-mutating-behavioral-probes) gates: recall
 contract freshness, per-package tool-surface contracts, non-mutating
 behavioral probes (write primitives stay skipped), plus request counters.
-There is no `sessions` block; the daemon has no sessions.
+There is no `sessions` block; the daemon has no sessions. The
+`report.compatibility` block separately counts modern and legacy requests,
+labels the declared protocol and client when known, and reports whether the
+legacy adapter has seen a regression after modern traffic.
 
 The behavioral probes run after the daemon starts serving, not before, so a
 slow probe never holds back tool calls. Each probe call is cancelled after 5
@@ -135,13 +138,10 @@ before the backend was ready; a gate that already fails still reports
 15 seconds, doubling to at most 5 minutes, until the probes pass, so a failure
 from a slow boot clears on its own instead of lasting until a restart. The
 daemon logs `behavioral_probes_failed` or `behavioral_probes_passed` when the
-outcome changes. `report.behavioral_probe_runs` gives the completed runs, when
-the last one finished, and when the next one is due. The updater waits for a
-due rerun before it judges the probes. The in-process stdio runtime serves no
-health and runs no probes. The
-`report.compatibility` block separately counts modern and legacy requests,
-labels the declared protocol and client when known, and reports whether the
-legacy adapter has seen a regression after modern traffic.
+outcome changes. `report.behavioral_probe_runs` gives the completed runs,
+whether one is running, when the last one finished, and when the next one is
+due. The updater waits for a due or running rerun before it judges the probes.
+The in-process stdio runtime serves no health and runs no probes.
 
 Compatibility observations persist by profile under
 `~/.atrib/state/atribd-mcp-compat-<profile>.json`. The file contains bounded

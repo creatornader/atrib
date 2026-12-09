@@ -1227,6 +1227,7 @@ describe('atribd behavioral probes after start', () => {
     try {
       expect(backend.runtimeContracts().behavioral_probes['summarize']?.status).toBe('pending')
       expect(runtimeContractsPending(backend.runtimeContracts())).toBe(true)
+      expect(backend.runtimeContracts().behavioral_probe_runs?.running).toBe(true)
       const result = await backend.callTool({
         name: 'summarize',
         arguments: { context_id: 'a'.repeat(32) },
