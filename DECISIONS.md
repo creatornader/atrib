@@ -10736,10 +10736,14 @@ framing, and a tighter certificate check.
    does not ask. `ATRIB_MACHINE_SIGNER_UID` names the holder's service account
    when it is neither root nor the caller.
 2. Five operations: `public-key`; `load-statement`, the machine statement with
-   the person chain, checked against the anchor the holder pins, where a
-   revocation counts only as a signed machine revocation in that chain; `run-key`, the certificate for a run's key; `sign-run`, one record's
-   signature under that key; and `cosign`, the machine's entry on a machine
-   statement that already carries the person's.
+   the statements the person walk needs, checked against the anchor the
+   holder pins, where a revocation counts only as a signed off-log machine
+   revocation among them, and a newer statement needs a higher counter;
+   `run-key`, the certificate for a run's key, refused in the statement's
+   last ten minutes; `sign-run`, one record's signature under that key; and
+   `cosign`, the machine's entry on a machine statement that already carries
+   the person's. A run key ends no later than the statement's window or its
+   scope's `expires_at`.
 3. A run is a namespace and a session id. The holder computes the run's
    context as the first 32 hex digits of SHA-256 over `namespace:session_id`
    and never takes a raw `context_id`, so a caller cannot ask for a key in a

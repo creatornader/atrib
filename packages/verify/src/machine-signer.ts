@@ -142,8 +142,10 @@ export interface MachineSigner {
   /** Ask the holder for its key; rejects unless it is the pinned key. */
   publicKey(): Promise<string>
   /**
-   * Hand the holder the machine statement and the person chain. A revocation
-   * reaches the holder only as a signed machine revocation in `chain`.
+   * Hand the holder the machine statement and the other statements the
+   * §1.13.7 walk needs: the person chain, and any off-log machine revocation
+   * with what it references. A revocation reaches the holder only as a
+   * signed statement in `chain`.
    */
   loadStatement(statement: Statement, chain: ReadonlyArray<Statement>): Promise<void>
   /** The §1.11 certificate for this run's key, minted by the holder if needed. */
