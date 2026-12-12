@@ -63,6 +63,8 @@ Without an API key, the tool returns a warnings-only response per the [§5.8](ht
 
 Same as `@atrib/trace`: every `*.jsonl` mirror under `~/.atrib/records/` (override via `ATRIB_RECORDS_DIR`). Tolerates both legacy bare-record and current envelope shapes.
 
+The mirror is indexed once per process through `@atrib/mcp`'s `loadMirrorRowIndex`, which keeps each row's hash, context_id, timestamp, `informed_by` and byte position and scans only bytes appended since the last call. A call reads the full record and `_local` sidecar from the file only for the records it summarizes. In a process that also runs `@atrib/recall`, the two share the index when they load the same `@atrib/mcp` copy and read the same files (recall's walks read `ATRIB_RECORD_FILE` when it is set; summarize does not).
+
 Summarize reads `_local.content` first, then derives the same content shape from legacy wrapper or OpenInference sidecar fields when needed. OpenInference content can add span kind/name, tool/agent/model, prompt identifiers and templates, input/output, usage, cost, score, metadata, and topics to the synthesis prompt. Those fields stay local sidecar payload per [D108](../../DECISIONS.md#d108-observability-span-trees-are-intake-local-sidecars-are-cognitive-payload); they are not promoted to signed protocol fields.
 
 When a record lacks usable local content (legacy entry), the prompt includes a marker telling the LLM the input is impoverished, only event_type + cryptographic metadata is available, so the synthesis can be honest about gaps. The output reports `records_with_sidecar` and `records_without_sidecar` counts so callers know how rich the input was.

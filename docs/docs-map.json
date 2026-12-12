@@ -1,6 +1,7 @@
 {
   "version": 1,
   "mode": "fail",
+  "docs": ["**/*.md", "docs/site/*.mdx"],
   "ignore": [
     "node_modules/**",
     "**/node_modules/**",
@@ -297,6 +298,83 @@
     {
       "doc": "docs/stateless-mcp-attribution-guide.md",
       "covers": ["packages/mcp/src/**", "packages/mcp-wrap/src/**", "services/atribd/src/**"],
+      "mode": "warn"
+    },
+    {
+      "doc": "docs/site/index.mdx",
+      "covers": ["atrib-spec.md"],
+      "mode": "warn"
+    },
+    {
+      "doc": "docs/site/quick-start.mdx",
+      "covers": [
+        "packages/mcp/src/index.ts",
+        "packages/mcp/src/middleware.ts",
+        "packages/cli/src/**"
+      ],
+      "mode": "warn"
+    },
+    {
+      "doc": "docs/site/record.mdx",
+      "covers": [
+        "atrib-spec.md",
+        "packages/mcp/src/signing.ts",
+        "packages/mcp/src/types.ts",
+        "services/log-node/src/server.ts",
+        "services/log-node/fly.toml"
+      ],
+      "mode": "warn"
+    },
+    {
+      "doc": "docs/site/verify.mdx",
+      "covers": [
+        "packages/verify/src/verify-record.ts",
+        "packages/verify/src/handoff.ts",
+        "packages/verify/src/anchor-plurality.ts",
+        "packages/mcp/src/signing.ts",
+        "services/log-node/src/server.ts"
+      ],
+      "mode": "warn"
+    },
+    {
+      "doc": "docs/site/attest-recall.mdx",
+      "covers": [
+        "services/atrib-attest/src/**",
+        "services/atrib-recall/src/**",
+        "packages/sdk/src/attest.ts",
+        "packages/sdk/src/index.ts",
+        "packages/sdk/src/recall.ts",
+        "packages/sdk/src/client.ts"
+      ],
+      "mode": "warn"
+    },
+    {
+      "doc": "docs/site/frameworks.mdx",
+      "covers": [
+        "packages/agent/src/adapters/**",
+        "packages/agent/src/index.ts",
+        "packages/mcp-wrap/src/config.ts",
+        "packages/mcp/src/proxy.ts",
+        "packages/mcp-wrap/src/wrap.ts",
+        "packages/agent/src/middleware.ts",
+        "packages/agent/src/policy.ts",
+        "packages/mcp-wrap/src/main.ts",
+        "packages/mcp-wrap/src/keys.ts",
+        "packages/mcp/src/middleware.ts",
+        "packages/mcp/src/content-id.ts"
+      ],
+      "mode": "warn"
+    },
+    {
+      "doc": "docs/site/stateless-mcp.mdx",
+      "covers": [
+        "docs/extensions/dev.atrib-attribution/**",
+        "docs/stateless-mcp-attribution-guide.md",
+        "packages/mcp/src/extension-attribution.ts",
+        "services/atribd/src/idempotency.ts",
+        "packages/mcp/src/middleware.ts",
+        "packages/mcp-wrap/src/config.ts"
+      ],
       "mode": "warn"
     }
   ]

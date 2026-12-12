@@ -117,7 +117,7 @@ export function traceBackward(
   // record itself must already live within it. Reject explicitly rather than
   // silently returning an empty walk; the caller likely wants to know they
   // pointed trace at the wrong record for the requested scope.
-  if (contextId && startIdx.record.context_id !== contextId) {
+  if (contextId && contextIdOf(startIdx) !== contextId) {
     return {
       start_hash: startHash,
       direction: 'backward',
@@ -163,16 +163,14 @@ export function traceBackward(
     // keeps per-arm trace results clean when ATRIB_CONTEXT_ID is set per
     // D072 (cross-arm informed_by edges, if any leaked, do not pollute
     // the walk).
-    if (contextId && idx.record.context_id !== contextId) {
+    if (contextId && contextIdOf(idx) !== contextId) {
       dangling.add(current.hash)
       continue
     }
 
     let v = visited.get(current.hash)
     if (!v) {
-      const informedByEntries = Array.isArray(idx.record.informed_by)
-        ? idx.record.informed_by
-        : []
+      const informedByEntries = [...informedByOf(idx)]
       v = {
         depth: current.depth,
         record_hash: current.hash,
@@ -210,6 +208,18 @@ export function traceBackward(
   }
 }
 
+/** context_id without reading the row when the index carries it. */
+function contextIdOf(indexed: IndexedRecord): string {
+  return indexed.context_id ?? indexed.record.context_id
+}
+
+/** informed_by without reading the row when the index carries it. */
+function informedByOf(indexed: IndexedRecord): readonly string[] {
+  if (indexed.informed_by) return indexed.informed_by
+  const { informed_by } = indexed.record
+  return Array.isArray(informed_by) ? informed_by : []
+}
+
 /**
  * Build a reverse informed_by index: for each record_hash R, the list of
  * record_hashes that cite R in their informed_by field. O(total
@@ -222,8 +232,9 @@ export function buildReverseInformedByIndex(
   index: Map<string, IndexedRecord>,
 ): Map<string, string[]> {
   const reverse = new Map<string, string[]>()
-  for (const { record, record_hash } of index.values()) {
-    const ib = Array.isArray(record.informed_by) ? record.informed_by : []
+  for (const indexed of index.values()) {
+    const { record_hash } = indexed
+    const ib = informedByOf(indexed)
     for (const upstream of ib) {
       if (typeof upstream !== 'string') continue
       const existing = reverse.get(upstream)
@@ -282,7 +293,7 @@ export function traceForward(
     }
   }
 
-  if (contextId && startIdx.record.context_id !== contextId) {
+  if (contextId && contextIdOf(startIdx) !== contextId) {
     return {
       start_hash: startHash,
       direction: 'forward',
@@ -328,7 +339,7 @@ export function traceForward(
       continue
     }
 
-    if (contextId && idx.record.context_id !== contextId) {
+    if (contextId && contextIdOf(idx) !== contextId) {
       dangling.add(current.hash)
       continue
     }

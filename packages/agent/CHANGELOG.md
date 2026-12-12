@@ -1,5 +1,13 @@
 # @atrib/agent
 
+## 0.6.5
+
+### Patch Changes
+
+- Updated dependencies [c111db7]
+  - @atrib/mcp@0.29.0
+  - @atrib/verify@0.17.1
+
 ## 0.6.4
 
 ### Patch Changes

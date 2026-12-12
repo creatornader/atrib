@@ -6,6 +6,7 @@ import assert from 'node:assert/strict'
 import {
   RUNTIME_MODES,
   endpointProbeSettled,
+  healthSettled,
   normalizePrimitiveLaunchAgent,
   parseArgs,
   selectTargetLaunchAgents,
@@ -465,5 +466,28 @@ assert.equal(
   }),
   true,
 )
+
+// atribd behavioral probes run after start and retry on failure: the updater
+// waits through starting and through a degraded report whose rerun is due.
+assert.equal(healthSettled({ status: 'starting' }), false)
+assert.equal(
+  healthSettled({
+    status: 'degraded',
+    report: { behavioral_probe_runs: { completed: 1, next_run_at: '2026-12-09T00:00:15Z' } },
+  }),
+  false,
+)
+assert.equal(
+  healthSettled({ status: 'degraded', report: { behavioral_probe_runs: { completed: 3 } } }),
+  true,
+)
+assert.equal(
+  healthSettled({
+    status: 'degraded',
+    report: { behavioral_probe_runs: { completed: 1, running: true } },
+  }),
+  false,
+)
+assert.equal(healthSettled({ status: 'healthy', report: {} }), true)
 
 process.stdout.write('primitives runtime update checks ok\n')

@@ -1,5 +1,33 @@
 # @atrib/daemon
 
+## 0.5.8
+
+### Patch Changes
+
+- c111db7: Walks, traces and summaries no longer reread and rehash the whole local mirror on every call. `@atrib/mcp` adds `loadMirrorRowIndex` and `clearMirrorRowIndex`, an in-memory index of each mirror row's hash, context_id, timestamp, `informed_by` and byte position that scans only appended bytes and reads full rows on demand. `@atrib/recall`'s walk tools and `@atrib/summarize` use it, so one process indexes the mirror once. On a 372 MB mirror this takes atribd's startup probes from four full loads (about 12 s with the daemon blocked) to one, and later walks and summaries from about 3 s to milliseconds (tens of milliseconds right after a new record), for about 90 MB of heap. A row that cannot be parsed is still skipped on its own.
+- Updated dependencies [c111db7]
+  - @atrib/mcp@0.29.0
+  - @atrib/recall@6.1.2
+  - @atrib/summarize@0.6.4
+  - @atrib/verify@0.17.1
+  - @atrib/attest@0.8.1
+
+## 0.5.7
+
+### Patch Changes
+
+- 8241d76: The daemon serves tool calls before its behavioral health probes finish, and a probe run that fails runs again with backoff (15 seconds doubling to 5 minutes) until it passes. A slow boot no longer delays the first tool call by the probes' run time, and no longer leaves `/health` degraded until a restart. While the first run is pending, read probes report `pending` and `/health` answers `starting` (503) unless another gate already reports `degraded`. A probe call past its 5 second cap fails the probe but is left to finish, and the next run waits for it (until 2 minutes after the call was sent) rather than queueing a second call behind it. The report adds `behavioral_probe_runs`, and the daemon logs when the probe outcome changes.
+
+  `AtribdBehavioralProbeDiagnostic.status` gains the value `'pending'`; code that switches over every status needs a case for it. New backend options `probeRetryMs` and `behavioralProbes` (the in-process stdio runtime turns probes off); new exports `runtimeContractsPending`, `DEFAULT_PROBE_RETRY_MS` and the `AtribdBehavioralProbeRuns` type.
+
+## 0.5.6
+
+### Patch Changes
+
+- d34c59e: The stdio proxy waits up to 5 minutes for the daemon (was 30 seconds) and answers `tools/list` from the daemon's last tool list while it waits, so a client started during a busy login no longer fails. It sends `notifications/tools/list_changed` when the daemon's list differs. One connect attempt now gets at most 30 seconds, and an attempt that times out is retried like a refused one. A request held for the daemon gets an error after 50 seconds while retrying goes on; `ATRIBD_PROXY_UPSTREAM_WAIT_MS` sets another wait. A cached list is ignored when it is for another endpoint, older than 30 days, or dated more than a day ahead of the clock, and the proxy logs to stderr the first time it answers from the cache.
+
+  Library callers of `startAtribdHttpProxyRuntime` and `createAtribdHttpProxyRuntime` now write the tool-list cache under `~/.atrib/state/atribd-proxy/` unless they pass `toolsCacheFile: false`. New options `toolsCacheFile` and `upstreamWaitMs`; new exports `defaultToolsCacheFile` and `DEFAULT_UPSTREAM_WAIT_MS`. The environment variable `ATRIBD_PROXY_TOOLS_CACHE` sets the cache file by absolute path, or `off` (any case); a relative path is ignored with a warning. A cache that cannot be written is logged to stderr.
+
 ## 0.5.5
 
 ### Patch Changes

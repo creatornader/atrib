@@ -143,6 +143,13 @@ export { ATRIB_CONTEXT_ID_ENV, buildSubagentProducerEnv, chainTailEnvName } from
 export type { BuildSubagentProducerEnvOptions } from './subagent.js'
 export { genesisChainRoot, chainRoot, resolveChainRoot } from './chain-root.js'
 export { readMirrorTail, inheritChainContext, recordHashExistsInMirror } from './mirror.js'
+export { loadMirrorRowIndex, clearMirrorRowIndex } from './mirror-row-index.js'
+export type {
+  MirrorIndexedRow,
+  MirrorRowFile,
+  MirrorRowIndex,
+  MirrorRowSidecar,
+} from './mirror-row-index.js'
 export type { ChainContext } from './mirror.js'
 export type { MirrorInheritanceScope } from './mirror.js'
 export {

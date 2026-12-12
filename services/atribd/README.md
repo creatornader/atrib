@@ -54,21 +54,64 @@ atribd --transport stdio-http-proxy --endpoint http://127.0.0.1:8796/mcp
 ```
 
 A client can spawn the proxy before the daemon is up, for example at login
-before launchd starts it. The proxy then answers the client's `initialize`
-itself and keeps retrying the endpoint with capped backoff (250ms doubling to
-2s). `tools/list` and `tools/call` wait for the connection instead of failing,
-and a call the client cancels while it waits is dropped rather than sent later.
-Only connection-level failures are retried: a refused, reset, or failed fetch.
-An HTTP error or a protocol mismatch fails at once. Progress goes to stderr.
-Each attempt is bounded too, so a daemon that accepts a connection and never
-answers cannot hold the proxy open: one attempt gets the rest of the budget,
-and at least 5 seconds. When the budget runs out, held requests get a JSON-RPC
-error and the proxy exits non-zero with the last connect error. If the client
-closes stdin or the proxy gets SIGTERM while retrying, it stops and exits 0.
-A client's own startup timeout can still be shorter than the budget; the proxy
-cannot extend it.
+before launchd starts it. A busy login can also keep the daemon from answering
+for minutes: on one Mac, three daemons that start in under a second on a quiet
+machine took 90 to 110 seconds after a reboot. The proxy therefore answers the
+client's `initialize` itself and keeps retrying the endpoint with capped
+backoff (250ms doubling to 2s).
+
+Meanwhile `tools/list` is answered from the daemon's last tool list. The proxy
+keeps it after each connection in
+`~/.atrib/state/atribd-proxy/tools-<endpoint hash>.json`: the daemon's tool
+definitions as `tools/list` returned them, the endpoint, and the time the
+file was last written, and nothing from tool calls. An unchanged list is
+rewritten at most once a day, so that time can be up to a day older than the
+last connection. A list for another endpoint, one older than 30 days, one
+dated more than a day ahead of the clock, or one a client would reject is
+ignored. A client's own request timeout is usually shorter than a busy login,
+so a client that lists tools at start no longer fails on it.
+
+A cached list can come from an older daemon version and name a tool the
+current daemon no longer has, or miss a new one. When the daemon's list turns
+out different, the proxy sends `notifications/tools/list_changed`. A client on
+the legacy protocol gets it on stdio. A modern-era client hears it only
+through a `subscriptions/listen` stream, and otherwise refreshes when the
+list's `ttlMs` of 0 runs out, if it honors `ttlMs`. The first time the proxy
+answers from the cache it logs a line to stderr naming the file and its age.
+If a stale list causes trouble, delete the file or set
+`ATRIBD_PROXY_TOOLS_CACHE=off`.
+
+With no cached list yet, `tools/list` waits for the connection, and a client's
+own startup timeout can still be shorter than the budget. `tools/call` waits
+for the connection instead of failing, and a call the client cancels while it
+waits is dropped rather than sent later. A request held this way gets a
+JSON-RPC error after 50 seconds while the proxy keeps retrying, so a later
+request can still succeed. That is a little shorter than a client's usual
+60-second request timeout, so the client reports the proxy's error rather
+than its own.
+
+Only connection-level failures are retried: a refused, reset, or failed fetch,
+or an attempt that got no answer. An HTTP error or a protocol mismatch fails at
+once. Progress goes to stderr. Each attempt is bounded, so a daemon that
+accepts a connection and never answers cannot hold the proxy: one attempt gets
+at most 30 seconds, and at least 5 seconds even near the end of the budget.
+When the budget runs out, held requests get a JSON-RPC error and the proxy
+exits non-zero with the last connect error. If the client closes stdin or the
+proxy gets SIGTERM while retrying, it stops and exits 0.
+
+Because the proxy answers `initialize` and, with a cache, `tools/list` itself,
+a client sees the server as running even when no daemon is installed or
+launchd never starts it. The first sign is a tool call that fails after 50
+seconds, and the proxy exiting once the budget is spent.
+
 Set the budget with `--connect-retry-ms <ms>` or `ATRIBD_CONNECT_RETRY_MS`.
-The default is 30000. `0` restores the old fail-fast behavior.
+The default is 300000 (5 minutes). `0` restores the old fail-fast behavior.
+`ATRIBD_PROXY_TOOLS_CACHE` names another cache file by absolute path, or
+`off` to keep none. A relative path is ignored with a warning and the default
+file is used. A cache file that cannot be written is logged to stderr, since
+the next busy login then fails as it did before the cache existed.
+`ATRIBD_PROXY_UPSTREAM_WAIT_MS` sets how long a held request waits (default
+50000).
 
 Direct stdio (no shared daemon) also works:
 
@@ -83,6 +126,24 @@ There is no `sessions` block; the daemon has no sessions. The
 `report.compatibility` block separately counts modern and legacy requests,
 labels the declared protocol and client when known, and reports whether the
 legacy adapter has seen a regression after modern traffic.
+
+The behavioral probes run after the daemon starts serving, not before, so a
+slow probe never holds back tool calls. A probe call that takes over 5
+seconds fails its probe but is left to finish, and the next run waits for it,
+until 2 minutes after the call was sent, rather than queueing a second heavy
+call behind it. During a busy login a recall call has needed over a minute,
+and with real calls arriving at the same time a cold recall index is more
+likely to take over 5 seconds. Until the first run finishes, each read probe reports `pending` and
+`/health` answers `starting` with HTTP 503, as it did while the probes ran
+before the backend was ready; a gate that already fails still reports
+`degraded`. A run with a failed probe on a mounted primitive runs again after
+15 seconds, doubling to at most 5 minutes, until the probes pass, so a failure
+from a slow boot clears on its own instead of lasting until a restart. The
+daemon logs `behavioral_probes_failed` or `behavioral_probes_passed` when the
+outcome changes. `report.behavioral_probe_runs` gives the completed runs,
+whether one is running, when the last one finished, and when the next one is
+due. The updater waits for a due or running rerun before it judges the probes.
+The in-process stdio runtime serves no health and runs no probes.
 
 Compatibility observations persist by profile under
 `~/.atrib/state/atribd-mcp-compat-<profile>.json`. The file contains bounded

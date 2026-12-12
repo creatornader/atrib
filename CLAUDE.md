@@ -58,6 +58,7 @@ atrib/
   PRIOR-ART.md
   METRICS.md
   docs/ # Guides, runsheets, research notes, ADR drafts, the MCP extension and the payments profile
+  docs/site/ # The docs.atrib.dev pages (MDX plus meta.json), built by atrib-web; atrib-spec.md stays the authority
   docs/evidence-profiles/ # §5.5.7 (D137) docs for the thirteen atrib-maintained evidence-envelope profiles
   scripts/
     check-doc-sync.mjs # `pnpm doc-sync` checks

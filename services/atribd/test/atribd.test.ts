@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer as createHttpServer } from 'node:http'
-import { createServer } from 'node:net'
+import { createServer, type Socket } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { z } from 'zod'
@@ -14,6 +14,8 @@ import {
 } from '@modelcontextprotocol/client'
 import { StdioClientTransport as ModernStdioClientTransport } from '@modelcontextprotocol/client/stdio'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
+import { StdioClientTransport as LegacyStdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
+import { ToolListChangedNotificationSchema } from '@modelcontextprotocol/sdk/types.js'
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js'
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import {
@@ -24,6 +26,9 @@ import {
   isUpstreamConnectionError,
   parseCliOptions,
   routingHeaderMismatch,
+  runtimeContractsDegraded,
+  runtimeContractsPending,
+  startAtribdHttpProxyRuntime,
   MISSING_CONTEXT_ERROR_TEXT,
   type AtribdBackend,
   type AtribdDiagnostics,
@@ -83,6 +88,8 @@ function processEnvWith(env: NodeJS.ProcessEnv): Record<string, string> {
     if (typeof value === 'string') merged[key] = value
   }
   merged.ATRIB_LOG_ENDPOINT = env.ATRIB_LOG_ENDPOINT ?? TEST_LOG_ENDPOINT
+  // A proxy under test keeps no tool-list cache in the real home unless a test asks for one.
+  merged.ATRIBD_PROXY_TOOLS_CACHE = env.ATRIBD_PROXY_TOOLS_CACHE ?? 'off'
   return merged
 }
 
@@ -1157,6 +1164,276 @@ describe('atribd request cancellation', () => {
   })
 })
 
+/** Health once the first behavioral probe run has finished. */
+async function settledHealth(healthEndpoint: string, timeoutMs = 20_000): Promise<unknown> {
+  const deadline = Date.now() + timeoutMs
+  for (;;) {
+    const body = (await (await fetch(healthEndpoint)).json()) as { status?: string }
+    if (body.status !== 'starting' || Date.now() > deadline) return body
+    await delay(100)
+  }
+}
+
+/** A summarize primitive whose answers the test scripts, one per call. */
+function scriptedSummarize(answers: (() => Promise<Record<string, unknown>>)[]) {
+  let calls = 0
+  return (): { mcp: McpServer } => {
+    const mcp = new McpServer({ name: 'scripted-summarize', version: '0.0.0' })
+    mcp.registerTool(
+      'summarize',
+      {
+        description: 'Scripted summarize',
+        inputSchema: {
+          context_id: z.string().optional(),
+          max_records: z.number().optional(),
+        },
+      },
+      async () => {
+        const answer = answers[Math.min(calls, answers.length - 1)]!
+        calls += 1
+        return { content: [{ type: 'text', text: JSON.stringify(await answer()) }] }
+      },
+    )
+    return { mcp }
+  }
+}
+
+const SUMMARIZE_PROBE_PASS = {
+  narrative: null,
+  records_summarized: 0,
+  warnings: ['no records matched'],
+}
+
+describe('atribd behavioral probes after start', () => {
+  it('waits for a probe call past its cap to finish before running the probe again', async () => {
+    // The primitive ignores cancellation, as recall does while it loads its
+    // content snapshot, so a rerun must not start a second copy alongside it.
+    let running = 0
+    let mostAtOnce = 0
+    const backend = await createAtribdBackend({
+      toolTimeoutMs: 50,
+      probeRetryMs: 20,
+      primitives: [
+        [
+          'summarize',
+          scriptedSummarize([
+            async () => {
+              running += 1
+              mostAtOnce = Math.max(mostAtOnce, running)
+              await delay(300)
+              running -= 1
+              return SUMMARIZE_PROBE_PASS
+            },
+            async () => {
+              running += 1
+              mostAtOnce = Math.max(mostAtOnce, running)
+              running -= 1
+              return SUMMARIZE_PROBE_PASS
+            },
+          ]),
+        ],
+      ],
+    })
+    try {
+      await vi.waitFor(() =>
+        expect(backend.runtimeContracts().behavioral_probes['summarize']?.status).toBe('fail'),
+      )
+      await vi.waitFor(
+        () =>
+          expect(backend.runtimeContracts().behavioral_probes['summarize']?.status).toBe('pass'),
+        { timeout: 2_000 },
+      )
+      expect(mostAtOnce).toBe(1)
+    } finally {
+      await backend.close()
+    }
+  })
+
+  it('serves tool calls while the first probe run is still going', async () => {
+    let releaseProbe!: () => void
+    const probeHeld = new Promise<void>((resolveProbe) => {
+      releaseProbe = resolveProbe
+    })
+    const backend = await createAtribdBackend({
+      primitives: [
+        [
+          'summarize',
+          scriptedSummarize([
+            async () => {
+              await probeHeld
+              return SUMMARIZE_PROBE_PASS
+            },
+            async () => ({ narrative: 'served', records_summarized: 2, warnings: [] }),
+          ]),
+        ],
+      ],
+    })
+    try {
+      expect(backend.runtimeContracts().behavioral_probes['summarize']?.status).toBe('pending')
+      expect(runtimeContractsPending(backend.runtimeContracts())).toBe(true)
+      expect(backend.runtimeContracts().behavioral_probe_runs?.running).toBe(true)
+      const result = await backend.callTool({
+        name: 'summarize',
+        arguments: { context_id: 'a'.repeat(32) },
+      })
+      expect((result.content as { text: string }[])[0]!.text).toContain('served')
+      releaseProbe()
+      await vi.waitFor(() =>
+        expect(backend.runtimeContracts().behavioral_probes['summarize']?.status).toBe('pass'),
+      )
+      expect(runtimeContractsPending(backend.runtimeContracts())).toBe(false)
+    } finally {
+      releaseProbe()
+      await backend.close()
+    }
+  })
+
+  it('runs a failed probe again and clears the failure once it passes', async () => {
+    const backend = await createAtribdBackend({
+      probeRetryMs: 50,
+      primitives: [
+        [
+          'summarize',
+          scriptedSummarize([
+            async () => ({ narrative: null, records_summarized: 1, warnings: [] }),
+            async () => SUMMARIZE_PROBE_PASS,
+          ]),
+        ],
+      ],
+    })
+    try {
+      await vi.waitFor(() =>
+        expect(backend.runtimeContracts().behavioral_probes['summarize']?.status).toBe('fail'),
+      )
+      const failed = backend.runtimeContracts()
+      expect(runtimeContractsDegraded(failed)).toBe(true)
+      expect(failed.behavioral_probe_runs?.completed).toBe(1)
+      expect(typeof failed.behavioral_probe_runs?.next_run_at).toBe('string')
+      await vi.waitFor(() =>
+        expect(backend.runtimeContracts().behavioral_probes['summarize']?.status).toBe('pass'),
+      )
+      const passed = backend.runtimeContracts()
+      expect(passed.behavioral_probe_runs?.completed).toBe(2)
+      // recall is not mounted here, so its failure is final and schedules nothing.
+      expect(passed.behavioral_probes['recall']?.status).toBe('fail')
+      expect(passed.behavioral_probe_runs?.next_run_at).toBeUndefined()
+    } finally {
+      await backend.close()
+    }
+  })
+
+  it('stops retrying probes once the backend closes', async () => {
+    let probeCalls = 0
+    const backend = await createAtribdBackend({
+      probeRetryMs: 20,
+      primitives: [
+        [
+          'summarize',
+          scriptedSummarize([
+            async () => {
+              probeCalls += 1
+              return { narrative: null, records_summarized: 1, warnings: [] }
+            },
+          ]),
+        ],
+      ],
+    })
+    await vi.waitFor(() =>
+      expect(backend.runtimeContracts().behavioral_probes['summarize']?.status).toBe('fail'),
+    )
+    await backend.close()
+    const callsAtClose = probeCalls
+    await delay(200)
+    expect(probeCalls).toBe(callsAtClose)
+  })
+
+  it('closes while a probe run is in flight and keeps its pending state', async () => {
+    const backend = await createAtribdBackend({
+      primitives: [
+        ['summarize', scriptedSummarize([() => new Promise<Record<string, unknown>>(() => {})])],
+      ],
+    })
+    expect(backend.runtimeContracts().behavioral_probes['summarize']?.status).toBe('pending')
+    await backend.close()
+    // The run that was in flight ended when the clients closed, and its
+    // result was dropped rather than reported after close.
+    expect(backend.runtimeContracts().behavioral_probes['summarize']?.status).toBe('pending')
+    expect(backend.runtimeContracts().behavioral_probe_runs?.completed).toBe(0)
+  })
+
+  it('reports read probes as skipped when probes are off', async () => {
+    let calls = 0
+    const backend = await createAtribdBackend({
+      behavioralProbes: false,
+      primitives: [
+        [
+          'summarize',
+          scriptedSummarize([
+            async () => {
+              calls += 1
+              return SUMMARIZE_PROBE_PASS
+            },
+          ]),
+        ],
+      ],
+    })
+    try {
+      await delay(50)
+      expect(calls).toBe(0)
+      const contracts = backend.runtimeContracts()
+      expect(contracts.behavioral_probes['summarize']?.status).toBe('skipped')
+      expect(runtimeContractsPending(contracts)).toBe(false)
+    } finally {
+      await backend.close()
+    }
+  })
+
+  it('reports a failing gate while another probe is still pending', async () => {
+    let releaseProbe!: () => void
+    const probeHeld = new Promise<void>((resolveProbe) => {
+      releaseProbe = resolveProbe
+    })
+    const backend = await createAtribdBackend({
+      primitives: [
+        [
+          'summarize',
+          scriptedSummarize([
+            async () => {
+              await probeHeld
+              return SUMMARIZE_PROBE_PASS
+            },
+          ]),
+        ],
+      ],
+    })
+    const host = await bindAtribdHttpHost({ port: 0, backendFactory: async () => backend })
+    try {
+      // recall is not mounted in this backend, so its failed gate is reported
+      // even while summarize's first run is pending.
+      const response = await fetch(host.healthEndpoint)
+      expect(response.status).toBe(200)
+      const body = (await response.json()) as {
+        status?: string
+        report?: { behavioral_probes?: Record<string, { status?: string }> }
+      }
+      expect(body.status).toBe('degraded')
+      expect(body.report?.behavioral_probes?.['summarize']?.status).toBe('pending')
+      releaseProbe()
+      await vi.waitFor(async () => {
+        const settled = (await (await fetch(host.healthEndpoint)).json()) as {
+          status?: string
+          report?: { behavioral_probes?: Record<string, { status?: string }> }
+        }
+        expect(settled.status).toBe('degraded')
+        expect(settled.report?.behavioral_probes?.['summarize']?.status).toBe('pass')
+      })
+    } finally {
+      releaseProbe()
+      await host.close()
+    }
+  })
+})
+
 describe('atribd health surface', () => {
   it('serves a minimal readiness projection without backend diagnostics', async () => {
     const host = await bindAtribdHttpHost({ port: 0, backendFactory: async () => fakeBackend() })
@@ -1441,7 +1718,7 @@ describe('atribd real primitive mounts', () => {
         ATRIB_RECORD_FILE: recordFile,
       })
       try {
-        const health = (await (await fetch(host.healthEndpoint)).json()) as {
+        const health = (await settledHealth(host.healthEndpoint)) as {
           status?: string
           report?: {
             daemon?: { tool_count?: number; mounted_primitive_count?: number }
@@ -1484,7 +1761,7 @@ describe('atribd real primitive mounts', () => {
         ATRIB_SUMMARIZE_API_KEY: 'health-probe-test-key',
       })
       try {
-        const health = (await (await fetch(host.healthEndpoint)).json()) as {
+        const health = (await settledHealth(host.healthEndpoint)) as {
           status?: string
           report?: { behavioral_probes?: Record<string, { status?: string }> }
         }
@@ -1836,6 +2113,385 @@ describe('atribd stdio proxy startup retry', () => {
   )
 
   it(
+    'answers tools/list from the last tool list while the daemon is down, then calls through',
+    { timeout: 90_000 },
+    async () => {
+      const port = await freeTcpPort()
+      const endpoint = `http://127.0.0.1:${port}/mcp`
+      const cacheFile = join(tmp, 'proxy-tools.json')
+      const spawnClient = async (name: string) => {
+        const transport = new ModernStdioClientTransport({
+          command: 'node',
+          args: [BINARY, '--transport', 'stdio-http-proxy', '--endpoint', endpoint],
+          env: processEnvWith({
+            ATRIB_RECORD_FILE: recordFile,
+            ATRIBD_PROXY_TOOLS_CACHE: cacheFile,
+          }),
+          stderr: 'pipe',
+        })
+        const client = new ModernClient(
+          { name, version: '0.0.0' },
+          { versionNegotiation: { mode: { pin: '2026-07-28' } } },
+        )
+        await client.connect(transport)
+        return client
+      }
+
+      // A first start with the daemon up leaves its tool list behind.
+      let host: HttpHostProcess | undefined = await startHttpHostProcess(
+        { ATRIB_AGENT: 'test-agent', ATRIB_RECORD_FILE: recordFile },
+        ['--port', String(port)],
+      )
+      const first = await spawnClient('atribd-proxy-cache-first')
+      try {
+        await first.listTools()
+      } finally {
+        await first.close().catch(() => {})
+        await host.close()
+        host = undefined
+      }
+      const kept = JSON.parse(readFileSync(cacheFile, 'utf8')) as {
+        endpoint: string
+        fetched_at: string
+        tools: { name: string }[]
+      }
+      expect(kept.endpoint).toBe(endpoint)
+      expect(Date.now() - Date.parse(kept.fetched_at)).toBeLessThan(60_000)
+      expect(kept.tools.map((tool) => tool.name).sort()).toEqual(EXPECTED_TOOL_NAMES)
+
+      // The next start, with the daemon down, lists the tools at once.
+      const second = await spawnClient('atribd-proxy-cache-second')
+      try {
+        const startedAt = Date.now()
+        const listed = await second.listTools()
+        expect(Date.now() - startedAt).toBeLessThan(5_000)
+        expect(listed.tools.map((tool) => tool.name).sort()).toEqual(EXPECTED_TOOL_NAMES)
+        // A call waits for the daemon and goes through once it is up.
+        const call = second.callTool({
+          name: 'recall_my_attribution_history',
+          arguments: { compact: true },
+        })
+        await delay(1_000)
+        host = await startHttpHostProcess(
+          { ATRIB_AGENT: 'test-agent', ATRIB_RECORD_FILE: recordFile },
+          ['--port', String(port)],
+        )
+        const result = await call
+        const payload = JSON.parse(
+          (result as { content: { text: string }[] }).content[0]!.text,
+        ) as {
+          total: number
+        }
+        expect(payload.total).toBe(0)
+        // The same list from the daemon is not written again.
+        const after = JSON.parse(readFileSync(cacheFile, 'utf8')) as { fetched_at: string }
+        expect(after.fetched_at).toBe(kept.fetched_at)
+      } finally {
+        await second.close().catch(() => {})
+        await host?.close()
+      }
+    },
+  )
+
+  it(
+    'ignores a cached list that is too old, future-dated, for another endpoint, or one a client would reject',
+    { timeout: 30_000 },
+    async () => {
+      const port = await freeTcpPort()
+      const endpoint = `http://127.0.0.1:${port}/mcp`
+      const cacheFile = join(tmp, 'proxy-tools.json')
+      const day = 24 * 60 * 60 * 1000
+      const caches = [
+        {
+          fetched_at: new Date(Date.now() - 40 * day).toISOString(),
+          tools: [{ name: 'old_tool', inputSchema: { type: 'object' } }],
+        },
+        {
+          fetched_at: new Date().toISOString(),
+          tools: [{ name: 'bad_tool', inputSchema: 'not a schema' }],
+        },
+        { tools: [{ name: 'undated_tool', inputSchema: { type: 'object' } }] },
+        {
+          fetched_at: new Date(Date.now() + 2 * day).toISOString(),
+          tools: [{ name: 'future_tool', inputSchema: { type: 'object' } }],
+        },
+        {
+          endpoint: `http://127.0.0.1:${port}/other`,
+          fetched_at: new Date().toISOString(),
+          tools: [{ name: 'elsewhere_tool', inputSchema: { type: 'object' } }],
+        },
+      ]
+      for (const cache of caches) {
+        writeFileSync(
+          cacheFile,
+          JSON.stringify({ schema: 'atribd.proxy-tools.v1', endpoint, ...cache }),
+        )
+        const transport = new LegacyStdioClientTransport({
+          command: 'node',
+          args: [BINARY, '--transport', 'stdio-http-proxy', '--endpoint', endpoint],
+          env: processEnvWith({
+            ATRIB_RECORD_FILE: recordFile,
+            ATRIBD_PROXY_TOOLS_CACHE: cacheFile,
+            ATRIBD_PROXY_UPSTREAM_WAIT_MS: '500',
+          }),
+          stderr: 'pipe',
+        })
+        const client = new Client({ name: 'atribd-proxy-cache-ignored', version: '0.0.0' })
+        try {
+          await client.connect(transport)
+          // With no usable cache, tools/list waits for the daemon and errors.
+          await expect(client.listTools()).rejects.toThrow(/has not answered/)
+        } finally {
+          await client.close().catch(() => {})
+        }
+      }
+    },
+  )
+
+  it(
+    'answers a held call with an error after the wait and connects once the daemon is up',
+    { timeout: 60_000 },
+    async () => {
+      const port = await freeTcpPort()
+      const endpoint = `http://127.0.0.1:${port}/mcp`
+      const transport = new LegacyStdioClientTransport({
+        command: 'node',
+        args: [BINARY, '--transport', 'stdio-http-proxy', '--endpoint', endpoint],
+        env: processEnvWith({
+          ATRIB_RECORD_FILE: recordFile,
+          ATRIBD_PROXY_UPSTREAM_WAIT_MS: '500',
+        }),
+        stderr: 'pipe',
+      })
+      const client = new Client({ name: 'atribd-proxy-held-call', version: '0.0.0' })
+      let host: HttpHostProcess | undefined
+      try {
+        await client.connect(transport)
+        const call = { name: 'recall_my_attribution_history', arguments: { compact: true } }
+        await expect(client.callTool(call)).rejects.toThrow(/still retrying/)
+        host = await startHttpHostProcess(
+          { ATRIB_AGENT: 'test-agent', ATRIB_RECORD_FILE: recordFile },
+          ['--port', String(port)],
+        )
+        // Retrying went on, so a later call reaches the daemon.
+        let result: unknown
+        for (let tries = 0; tries < 20 && result === undefined; tries++) {
+          result = await client.callTool(call).catch(async () => {
+            await delay(250)
+            return undefined
+          })
+        }
+        const payload = JSON.parse(
+          (result as { content: { text: string }[] }).content[0]!.text,
+        ) as {
+          total: number
+        }
+        expect(payload.total).toBe(0)
+      } finally {
+        await client.close().catch(() => {})
+        await host?.close()
+      }
+    },
+  )
+
+  it(
+    "tells a legacy client when the daemon's tools differ from the cached list it served",
+    { timeout: 60_000 },
+    async () => {
+      const port = await freeTcpPort()
+      const endpoint = `http://127.0.0.1:${port}/mcp`
+      const cacheFile = join(tmp, 'proxy-tools.json')
+      writeFileSync(
+        cacheFile,
+        JSON.stringify({
+          schema: 'atribd.proxy-tools.v1',
+          endpoint,
+          fetched_at: new Date().toISOString(),
+          tools: [{ name: 'old_tool', inputSchema: { type: 'object' } }],
+        }),
+      )
+      // Claude Desktop negotiates the legacy era with this proxy, where the
+      // server pushes list_changed on stdio.
+      const transport = new LegacyStdioClientTransport({
+        command: 'node',
+        args: [BINARY, '--transport', 'stdio-http-proxy', '--endpoint', endpoint],
+        env: processEnvWith({ ATRIB_RECORD_FILE: recordFile, ATRIBD_PROXY_TOOLS_CACHE: cacheFile }),
+        stderr: 'pipe',
+      })
+      const client = new Client({ name: 'atribd-proxy-cache-changed', version: '0.0.0' })
+      let host: HttpHostProcess | undefined
+      try {
+        let changed!: () => void
+        const heard = new Promise<void>((resolveHeard) => {
+          changed = resolveHeard
+        })
+        client.setNotificationHandler(ToolListChangedNotificationSchema, () => changed())
+        await client.connect(transport)
+        expect((await client.listTools()).tools.map((tool) => tool.name)).toEqual(['old_tool'])
+        host = await startHttpHostProcess(
+          { ATRIB_AGENT: 'test-agent', ATRIB_RECORD_FILE: recordFile },
+          ['--port', String(port)],
+        )
+        await heard
+        expect((await client.listTools()).tools.map((tool) => tool.name).sort()).toEqual(
+          EXPECTED_TOOL_NAMES,
+        )
+      } finally {
+        await client.close().catch(() => {})
+        await host?.close()
+      }
+    },
+  )
+
+  it(
+    'logs a cache answer once and sends no list_changed when the daemon has the same tools',
+    { timeout: 60_000 },
+    async () => {
+      const port = await freeTcpPort()
+      const endpoint = `http://127.0.0.1:${port}/mcp`
+      const cacheFile = join(tmp, 'proxy-tools.json')
+      const spawnLegacy = (name: string) => {
+        const transport = new LegacyStdioClientTransport({
+          command: 'node',
+          args: [BINARY, '--transport', 'stdio-http-proxy', '--endpoint', endpoint],
+          env: processEnvWith({
+            ATRIB_RECORD_FILE: recordFile,
+            ATRIBD_PROXY_TOOLS_CACHE: cacheFile,
+          }),
+          stderr: 'pipe',
+        })
+        let stderr = ''
+        transport.stderr?.on('data', (chunk: Buffer) => {
+          stderr += chunk.toString('utf8')
+        })
+        return {
+          transport,
+          client: new Client({ name, version: '0.0.0' }),
+          stderr: () => stderr,
+        }
+      }
+
+      // Leave the daemon's real tool list in the cache.
+      let host: HttpHostProcess | undefined = await startHttpHostProcess(
+        { ATRIB_AGENT: 'test-agent', ATRIB_RECORD_FILE: recordFile },
+        ['--port', String(port)],
+      )
+      const first = spawnLegacy('atribd-proxy-cache-same-first')
+      try {
+        await first.client.connect(first.transport)
+        await first.client.listTools()
+      } finally {
+        await first.client.close().catch(() => {})
+        await host.close()
+        host = undefined
+      }
+
+      const second = spawnLegacy('atribd-proxy-cache-same-second')
+      let notified = 0
+      second.client.setNotificationHandler(ToolListChangedNotificationSchema, () => {
+        notified += 1
+      })
+      try {
+        await second.client.connect(second.transport)
+        await second.client.listTools()
+        await second.client.listTools()
+        host = await startHttpHostProcess(
+          { ATRIB_AGENT: 'test-agent', ATRIB_RECORD_FILE: recordFile },
+          ['--port', String(port)],
+        )
+        await second.client.callTool({
+          name: 'recall_my_attribution_history',
+          arguments: { compact: true },
+        })
+        // list_changed would go out when the connection lands, before the
+        // call's own answer; the pause only leaves room for a late one.
+        await delay(500)
+        expect(notified).toBe(0)
+        const answered = second
+          .stderr()
+          .match(/answered tools\/list from .* while .* is not reachable/g)
+        expect(answered).toHaveLength(1)
+        expect(second.stderr()).toContain(cacheFile)
+      } finally {
+        await second.client.close().catch(() => {})
+        await host?.close()
+      }
+    },
+  )
+
+  it(
+    'retries an attempt that times out against a daemon that never answers',
+    {
+      timeout: 60_000,
+    },
+    async () => {
+      const port = await freeTcpPort()
+      const endpoint = `http://127.0.0.1:${port}/mcp`
+      // A listener that accepts connections and never answers, as a daemon
+      // still busy loading its modules can.
+      const held = new Set<Socket>()
+      const stall = createServer((socket) => {
+        socket.on('error', () => {})
+        held.add(socket)
+      })
+      await new Promise<void>((resolveListen) => stall.listen(port, '127.0.0.1', resolveListen))
+      const lines: string[] = []
+      const proxy = startAtribdHttpProxyRuntime(endpoint, {
+        connectRetryMs: 30_000,
+        connectAttemptMaxMs: 300,
+        toolsCacheFile: false,
+        log: (line) => lines.push(line),
+      })
+      let host: HttpHostProcess | undefined
+      try {
+        await delay(1_000)
+        await new Promise<void>((resolveClose) => {
+          for (const socket of held) socket.destroy()
+          stall.close(() => resolveClose())
+        })
+        host = await startHttpHostProcess(
+          { ATRIB_AGENT: 'test-agent', ATRIB_RECORD_FILE: recordFile },
+          ['--port', String(port)],
+        )
+        await proxy.ready
+        expect(lines.join('\n')).toMatch(
+          /not reachable yet \(atribd: no answer from .* within 300ms\)/,
+        )
+        expect(lines.join('\n')).toMatch(/connected to .* after \d+ attempts/)
+      } finally {
+        for (const socket of held) socket.destroy()
+        stall.close()
+        await proxy.close()
+        await host?.close()
+      }
+    },
+  )
+
+  it('logs a tool-list cache it cannot write', { timeout: 60_000 }, async () => {
+    const port = await freeTcpPort()
+    const endpoint = `http://127.0.0.1:${port}/mcp`
+    // A regular file where the cache directory should be makes the write fail.
+    const blocker = join(tmp, 'not-a-directory')
+    writeFileSync(blocker, '')
+    const host = await startHttpHostProcess(
+      { ATRIB_AGENT: 'test-agent', ATRIB_RECORD_FILE: recordFile },
+      ['--port', String(port)],
+    )
+    const lines: string[] = []
+    const proxy = startAtribdHttpProxyRuntime(endpoint, {
+      toolsCacheFile: join(blocker, 'tools.json'),
+      log: (line) => lines.push(line),
+    })
+    try {
+      await proxy.ready
+      expect(lines.join('\n')).toMatch(/could not write the tool-list cache .*not-a-directory/)
+    } finally {
+      await proxy.close()
+      await host.close()
+    }
+  })
+
+  it(
     'exits non-zero with the connect error once the retry budget is spent',
     { timeout: 30_000 },
     async () => {
@@ -2056,7 +2712,7 @@ describe('atribd stdio proxy shutdown and give-up paths', () => {
   )
 
   it('gives up on an endpoint that accepts and never answers', { timeout: 30_000 }, async () => {
-    const sockets = new Set<import('node:net').Socket>()
+    const sockets = new Set<Socket>()
     const server = createServer((socket) => {
       sockets.add(socket)
       socket.on('error', () => {})
@@ -2430,7 +3086,7 @@ describe('atribd CLI options', () => {
 
   it('parses the proxy connect retry budget from the flag and env', () => {
     expect(parseCliOptions([]).connectRetryMs).toBe(DEFAULT_CONNECT_RETRY_MS)
-    expect(DEFAULT_CONNECT_RETRY_MS).toBe(30_000)
+    expect(DEFAULT_CONNECT_RETRY_MS).toBe(300_000)
     expect(parseCliOptions(['--connect-retry-ms', '0']).connectRetryMs).toBe(0)
     expect(parseCliOptions(['--connect-retry-ms', '5000']).connectRetryMs).toBe(5000)
     expect(() => parseCliOptions(['--connect-retry-ms', '-1'])).toThrow(/non-negative integer/)

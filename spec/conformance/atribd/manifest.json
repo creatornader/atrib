@@ -76,7 +76,9 @@
       "cases": [
         "cases/health-gates/healthy-report.json",
         "cases/health-gates/degraded-recall-contract.json",
-        "cases/health-gates/degraded-behavioral-probe.json"
+        "cases/health-gates/degraded-behavioral-probe.json",
+        "cases/health-gates/starting-while-probes-pending.json",
+        "cases/health-gates/degraded-over-pending.json"
       ]
     },
     {

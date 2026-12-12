@@ -19,6 +19,7 @@
  */
 
 import { readFileSync } from 'node:fs'
+import { isAbsolute } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { serveStdio } from '@modelcontextprotocol/server/stdio'
 import {
@@ -69,6 +70,7 @@ export {
   callWithToolTimeout,
   readPackageVersion,
   runtimeContractsDegraded,
+  runtimeContractsPending,
   toolCallDiagnosticsDegraded,
   writeSerializationKey,
   ContextWriteLocks,
@@ -77,6 +79,7 @@ export {
   PRIMITIVE_SPECS,
   WRITE_TOOL_NAMES,
   DEFAULT_TOOL_TIMEOUT_MS,
+  DEFAULT_PROBE_RETRY_MS,
   type AtribdBackend,
   type AtribdBackendOptions,
   type AtribdCallOptions,
@@ -86,6 +89,7 @@ export {
   type AtribdDiagnostics,
   type AtribdToolCallDiagnostic,
   type AtribdRuntimeContracts,
+  type AtribdBehavioralProbeRuns,
   type AtribdRuntimeContractDiagnostic,
   type AtribdSurfaceContractDiagnostic,
   type AtribdBehavioralProbeDiagnostic,
@@ -131,6 +135,8 @@ export {
   startAtribdHttpProxyRuntime,
   isUpstreamConnectionError,
   DEFAULT_CONNECT_RETRY_MS,
+  DEFAULT_UPSTREAM_WAIT_MS,
+  defaultToolsCacheFile,
   type AtribdRuntime,
   type AtribdRuntimeOptions,
   type AtribdHttpProxyOptions,
@@ -331,8 +337,15 @@ Options:
   --transport <mode>             stdio, streamable-http, or stdio-http-proxy. Defaults to stdio.
   --endpoint <url>               HTTP MCP endpoint for stdio-http-proxy mode.
   --connect-retry-ms <ms>        stdio-http-proxy only: keep retrying the first connection to
-                                 the endpoint while it refuses or resets connections.
-                                 Defaults to 30000. 0 disables retry.
+                                 the endpoint while it refuses or resets connections, or
+                                 an attempt times out.
+                                 Defaults to 300000 (5 minutes). 0 disables retry.
+                                 tools/list is answered from the daemon's last tool list
+                                 meanwhile, cached per endpoint under ~/.atrib/state/atribd-proxy/
+                                 (ATRIBD_PROXY_TOOLS_CACHE sets another absolute path, or off).
+                                 A tool call, or tools/list with no cached list, waits up to
+                                 50 seconds for the daemon
+                                 (ATRIBD_PROXY_UPSTREAM_WAIT_MS sets another wait).
   --host <host>                  HTTP bind host. Defaults to 127.0.0.1.
   --port <port>                  HTTP bind port. Defaults to 8796. Use 0 for ephemeral.
   --path <path>                  HTTP MCP path. Defaults to /mcp.
@@ -430,13 +443,34 @@ async function main(): Promise<void> {
 
   if (options.transport === 'stdio-http-proxy') {
     // Serve stdio before the upstream connects. The proxy answers the
-    // client's initialize itself and holds tools/list and tools/call until
-    // the daemon is reachable, so a client spawned before the daemon neither
-    // times out on initialize nor loses a request. If the retry budget runs
+    // client's initialize itself, answers tools/list from the daemon's last
+    // tool list when it has one, and holds tools/call (and an uncached
+    // tools/list) until the daemon is reachable, so a client spawned before
+    // the daemon neither times out on its start nor loses a request. If the retry budget runs
     // out, held requests get their error responses and the proxy exits 1.
+    // ATRIBD_PROXY_TOOLS_CACHE: a file path for the tool-list cache, or `off`.
+    // ATRIBD_PROXY_UPSTREAM_WAIT_MS: how long a held request waits for the daemon.
+    const toolsCache = envString('ATRIBD_PROXY_TOOLS_CACHE')?.trim() || undefined
+    let toolsCacheFile: string | false | undefined
+    if (toolsCache?.toLowerCase() === 'off') {
+      toolsCacheFile = false
+    } else if (toolsCache && !isAbsolute(toolsCache)) {
+      // A relative path would land in whatever directory the client started
+      // the proxy from, so fall back to the default file.
+      process.stderr.write(
+        `atribd: ATRIBD_PROXY_TOOLS_CACHE is not an absolute path or off; using the default cache file\n`,
+      )
+    } else {
+      toolsCacheFile = toolsCache
+    }
     const proxy = startAtribdHttpProxyRuntime(options.endpoint, {
       toolTimeoutMs: options.toolTimeoutMs,
       connectRetryMs: options.connectRetryMs,
+      toolsCacheFile,
+      upstreamWaitMs: parseOptionalPositiveInt(
+        envString('ATRIBD_PROXY_UPSTREAM_WAIT_MS'),
+        'ATRIBD_PROXY_UPSTREAM_WAIT_MS',
+      ),
     })
     const stdio = serveStdio(() => proxy.server)
     let shuttingDown = false

@@ -98,6 +98,16 @@ function fixedHealthProbeCollisionRecord(): string {
   })}\n`
 }
 
+/** Health once the daemon's first background probe run has finished. */
+async function settledHealth(healthEndpoint: string, timeoutMs = 20_000): Promise<unknown> {
+  const deadline = Date.now() + timeoutMs
+  for (;;) {
+    const body = (await (await fetch(healthEndpoint)).json()) as { status?: string }
+    if (body.status !== 'starting' || Date.now() > deadline) return body
+    await delay(100)
+  }
+}
+
 function delay(ms: number): Promise<void> {
   return new Promise((resolveDelay) => setTimeout(resolveDelay, ms))
 }
@@ -652,7 +662,7 @@ describe('atrib-primitives MCP runtime', () => {
         ATRIB_REQUIRE_EXPLICIT_CONTEXT_ID: '1',
       })
       try {
-        const health = (await (await fetch(host.healthEndpoint)).json()) as {
+        const health = (await settledHealth(host.healthEndpoint)) as {
           status?: string
           report?: {
             daemon?: {
@@ -754,7 +764,7 @@ describe('atrib-primitives MCP runtime', () => {
         ATRIB_SUMMARIZE_API_KEY: 'health-probe-test-key',
       })
       try {
-        const health = (await (await fetch(host.healthEndpoint)).json()) as {
+        const health = (await settledHealth(host.healthEndpoint)) as {
           status?: string
           report?: { behavioral_probes?: Record<string, { status?: string }> }
         }
@@ -824,7 +834,7 @@ describe('atrib-primitives MCP runtime', () => {
     try {
       expect(new URL(host.endpoint).pathname).toBe('/nested/mcp')
       expect(new URL(host.healthEndpoint).pathname).toBe('/nested/mcp/health')
-      const health = (await (await fetch(host.healthEndpoint)).json()) as { status?: string }
+      const health = (await settledHealth(host.healthEndpoint)) as { status?: string }
       expect(health.status).toBe('healthy')
     } finally {
       await host.close()
