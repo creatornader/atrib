@@ -360,7 +360,7 @@ export function createMachineSigner(options: MachineSignerOptions): MachineSigne
       // §1.11.4 step 3: the record's time must fall in the certificate's window.
       if (
         (typeof cert.not_before === 'number' && record.timestamp < cert.not_before) ||
-        record.timestamp >= certificateEnd(cert)
+        record.timestamp > certificateEnd(cert)
       ) {
         throw new Error('atrib: record timestamp is outside the run certificate’s window')
       }

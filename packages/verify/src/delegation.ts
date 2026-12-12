@@ -368,8 +368,9 @@ export function delegationCertShapeError(cert: unknown): string | null {
  * Certificate validity AS DELEGATION EVIDENCE per §1.11.2: `cert_type`
  * is v1 and the members are exactly §1.11.1's ('cert_type_invalid' or
  * 'cert_fields_invalid', returned alone, D197), both keys well-formed
- * per §1.4.1, `run_pubkey !== principal_key` (a self-certificate is rejected with 'self_certificate' even when its
- * signature verifies), and the principal signature verifies. Returns the
+ * per §1.4.1, `run_pubkey !== principal_key` (a self-certificate is
+ * rejected with 'self_certificate' even when its signature verifies),
+ * and the principal signature verifies. Returns the
  * error list (empty = valid). Never throws.
  *
  * The §1.11.2 depth rule ('delegation_depth_exceeded') needs the full
