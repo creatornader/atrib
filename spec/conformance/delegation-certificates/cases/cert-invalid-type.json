@@ -1,0 +1,22 @@
+{
+  "name": "cert-invalid-type",
+  "spec_section": "1.11",
+  "description": "A certificate whose cert_type is not atrib/delegation-cert/v1, correctly signed by the principal. The signature verifies, but verifiers MUST reject the certificate as delegation evidence with error cert_type_invalid (D197).",
+  "input": {
+    "certificate": {
+      "cert_type": "atrib/delegation-cert/v2",
+      "not_after": 1767229200000,
+      "principal_key": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w",
+      "run_pubkey": "gTl3Dqh9F19Wo1Rmw0x-zMuNipG07jeiXfYPW4_Js5Q",
+      "signature": "qgaR6dMUHtzPdCn-Gxc2mdnsRDfpbK3spG-doDhlWzalSYf5ubbaCY42wAh2Ywne6dUg6F1UnAd2zq1E_UY-BQ"
+    }
+  },
+  "expected": {
+    "cert_hash": "sha256:78a2df2a4aeb747dd7db5796127f1523dc773adca9045b1dde69ec7315678fc8",
+    "principal_signature_verifies": true,
+    "cert_valid": false,
+    "errors": [
+      "cert_type_invalid"
+    ]
+  }
+}

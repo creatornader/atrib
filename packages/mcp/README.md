@@ -266,6 +266,8 @@ atrib(server, {
 
 The middleware copies the certificate to `sidecar.delegation_cert`. It does not add `delegation_cert_hash` or any other field to the record. Mirror persistence remains best-effort under [§5.8](https://github.com/creatornader/atrib/blob/main/atrib-spec.md#58-degradation-contract), so a sidecar write failure cannot block the tool call.
 
+To check a certificate before passing it, call `await delegationCertErrors(certificate)`; an empty list means the certificate is valid on its own. Since [D197](https://github.com/creatornader/atrib/blob/main/DECISIONS.md#d197-a-machine-key-holder-answers-typed-operations-on-its-own-socket) it first refuses any object whose `cert_type` is not `atrib/delegation-cert/v1` (`cert_type_invalid`) or whose members are not exactly the [§1.11.1](https://github.com/creatornader/atrib/blob/main/atrib-spec.md#1111-certificate-format) set (`cert_fields_invalid`), so a record-shaped object no longer reads as a certificate. `delegationCertShapeError(certificate)` runs only those two checks.
+
 ### Parent-child threading
 
 Per [D115](https://github.com/creatornader/atrib/blob/main/DECISIONS.md#d115-agent-to-subagent-handoff-uses-a-three-signal-producer-bundle), a parent producer that has already signed the spawn record for a child should pass the same-session subagent env bundle:

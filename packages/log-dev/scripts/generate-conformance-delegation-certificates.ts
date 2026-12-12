@@ -12,8 +12,8 @@
  *      (cert_type < context_id < not_after < not_before < principal_key
  *      < run_pubkey < scope < signature), absence-not-null for every
  *      optional field, real Ed25519 principal signatures over the JCS
- *      signing input, cert_hash over the signed bytes, self-certificate
- *      and wrong-signer rejection.
+ *      signing input, cert_hash over the signed bytes, self-certificate,
+ *      wrong-signer, wrong cert_type and record-shaped (D197) rejection.
  *   B. Verifier walk (record -> run key -> certificate -> principal):
  *      valid depth-1 resolution, expired window, scope mismatch as a
  *      signal (never invalidation, §6.7.3 posture), wrong principal
@@ -309,6 +309,69 @@ async function main(): Promise<void> {
       principal_signature_verifies: false,
       cert_valid: false,
       errors: ['principal_signature_invalid'],
+    },
+  })
+
+  // ── Case: cert-invalid-type ───────────────────────────────────────
+  // Correctly signed by the principal, but cert_type is not the v1
+  // literal. §1.11.2 (D197) accepts a certificate only with the
+  // cert_type §1.11.1 requires.
+  const certWrongType = await signCertificate(
+    {
+      cert_type: 'atrib/delegation-cert/v2',
+      not_after: CERT_NOT_AFTER,
+      principal_key: principalKey,
+      run_pubkey: runKey,
+    },
+    PRINCIPAL_SEED,
+  )
+  writeCase('cert-invalid-type', {
+    name: 'cert-invalid-type',
+    spec_section: '1.11',
+    description:
+      'A certificate whose cert_type is not atrib/delegation-cert/v1, correctly signed by the principal. The signature verifies, but verifiers MUST reject the certificate as delegation evidence with error cert_type_invalid (D197).',
+    input: { certificate: certWrongType },
+    expected: {
+      cert_hash: certHash(certWrongType),
+      principal_signature_verifies: true,
+      cert_valid: false,
+      errors: ['cert_type_invalid'],
+    },
+  })
+
+  // ── Case: cert-invalid-record-shaped ──────────────────────────────
+  // A record and a certificate are signed over the same kind of bytes
+  // (JCS without signature). A record-shaped object that also carries
+  // the certificate members, signed by the principal as if it were a
+  // record, verifies under principal_key. §1.11.2 (D197) accepts only
+  // exactly the §1.11.1 members, so it is rejected.
+  const certRecordShaped = (await signCertificate(
+    {
+      cert_type: 'atrib/delegation-cert/v1',
+      chain_root: 'sha256:' + 'c'.repeat(64),
+      content_id: 'sha256:' + 'd'.repeat(64),
+      context_id: 'e'.repeat(32),
+      creator_key: principalKey,
+      event_type: 'https://atrib.dev/v1/types/observation',
+      not_after: CERT_NOT_AFTER,
+      principal_key: principalKey,
+      run_pubkey: runKey,
+      spec_version: 'atrib/1.0',
+      timestamp: REFERENCE_TIME_MS,
+    } as unknown as UnsignedCertificate,
+    PRINCIPAL_SEED,
+  )) as DelegationCertificate
+  writeCase('cert-invalid-record-shaped', {
+    name: 'cert-invalid-record-shaped',
+    spec_section: '1.11',
+    description:
+      "A record-shaped object carrying the certificate members as well as record fields, signed by the principal. Its signature verifies over JCS without signature, as a record's would, but verifiers MUST reject it as delegation evidence with error cert_fields_invalid, since a certificate carries exactly the §1.11.1 members (D197).",
+    input: { certificate: certRecordShaped },
+    expected: {
+      cert_hash: certHash(certRecordShaped),
+      principal_signature_verifies: true,
+      cert_valid: false,
+      errors: ['cert_fields_invalid'],
     },
   })
 
@@ -1179,6 +1242,8 @@ async function main(): Promise<void> {
     'cert-canonical-minimal',
     'cert-invalid-self',
     'cert-invalid-wrong-signer',
+    'cert-invalid-type',
+    'cert-invalid-record-shaped',
     'walk-valid',
     'walk-expired',
     'walk-scope-mismatch',
@@ -1209,7 +1274,7 @@ async function main(): Promise<void> {
       rogue_pubkey: rogueKey,
     },
     note:
-      'Six case families: certificate canonical form + signing (4), verifier walk (6), ' +
+      'Six case families: certificate canonical form + signing (6), verifier walk (6), ' +
       'depth-0 byte-identity against spec/conformance/1.4/signing-vectors.json (1), ' +
       'delegation_cert_hash genesis lex-slotting (1), run-key revocation extending ' +
       'spec/conformance/1.9/ (2), D067 multi-producer cert_bound: null posture (1). ' +
