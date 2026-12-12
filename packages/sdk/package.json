@@ -38,7 +38,7 @@
   "dependencies": {
     "@atrib/emit": "workspace:*",
     "@atrib/mcp": "workspace:*",
-    "@modelcontextprotocol/client": "^2.4.0"
+    "@modelcontextprotocol/client": "^2.5.0"
   },
   "peerDependencies": {
     "@atrib/recall": "workspace:*",
@@ -60,10 +60,10 @@
     "@atrib/recall": "workspace:*",
     "@atrib/verify": "workspace:*",
     "@atrib/verify-mcp": "workspace:*",
-    "@modelcontextprotocol/sdk": "^1.32.1",
-    "@types/node": "^26.6.5",
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "@types/node": "^26.6.11",
     "typescript": "^6.0.3",
-    "vitest": "^5.0.5"
+    "vitest": "^5.1.2"
   },
   "repository": {
     "type": "git",
