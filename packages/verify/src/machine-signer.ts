@@ -386,17 +386,16 @@ export function createMachineSigner(options: MachineSignerOptions): MachineSigne
       if (signature === null || signature.length !== 64) {
         throw new Error('atrib: machine signer returned a signature that is not 64 bytes')
       }
-      let verified = false
-      try {
-        verified = await ed.verifyAsync(
+      const verified = await ed
+        .verifyAsync(
           signature,
           canonicalSigningInput(unsigned),
           base64urlDecode(record.creator_key),
-          { zip215: false },
+          {
+            zip215: false,
+          },
         )
-      } catch {
-        verified = false
-      }
+        .catch(() => false)
       if (!verified) {
         throw new Error('atrib: machine signer returned a signature that does not verify')
       }
