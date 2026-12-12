@@ -289,6 +289,25 @@ describe('createMachineSigner (D197)', () => {
     expect(requests.map((r) => r['op'])).toEqual(['run-key'])
   })
 
+  it('asks again inside the holder’s ten-minute live margin', async () => {
+    let clock = NOW
+    const s = createMachineSigner({ socketPath, machineKey: machineX, now: () => clock })
+    await s.runKey(NS, SESSION)
+    clock = NOW + 48 * 3600_000 - 5 * 60_000
+    holder.cert = (c) => ({ ...c, not_after: clock + 48 * 3600_000 })
+    await s.signRun(NS, SESSION, unsignedRecord({ timestamp: clock }))
+    expect(requests.map((r) => r['op'])).toEqual(['run-key', 'run-key', 'sign-run'])
+  })
+
+  it('refuses a record timed outside the certificate window, or not a finite number', async () => {
+    holder.cert = (c) => ({ ...c, not_before: NOW + 60_000 })
+    const s = signer()
+    await expect(s.signRun(NS, SESSION, unsignedRecord())).rejects.toThrow(/certificate’s window/)
+    await expect(
+      signer().signRun(NS, SESSION, unsignedRecord({ timestamp: Number.NaN })),
+    ).rejects.toThrow(/five minutes/)
+  })
+
   it('asks again once the cached certificate has ended', async () => {
     let clock = NOW
     const s = createMachineSigner({ socketPath, machineKey: machineX, now: () => clock })
@@ -303,13 +322,25 @@ describe('createMachineSigner (D197)', () => {
   it('refuses a genesis delegation_cert_hash that is not the run certificate’s', async () => {
     const s = signer()
     const cert = await s.runKey(NS, SESSION)
+    const genesisRoot =
+      'sha256:' + createHash('sha256').update(runContextId(NS, SESSION)).digest('hex')
     await expect(
-      s.signRun(NS, SESSION, unsignedRecord({ delegation_cert_hash: 'sha256:' + '0'.repeat(64) })),
-    ).rejects.toThrow(/delegation_cert_hash/)
+      s.signRun(
+        NS,
+        SESSION,
+        unsignedRecord({
+          chain_root: genesisRoot,
+          delegation_cert_hash: 'sha256:' + '0'.repeat(64),
+        }),
+      ),
+    ).rejects.toThrow(/not the run certificate/)
+    await expect(
+      s.signRun(NS, SESSION, unsignedRecord({ delegation_cert_hash: delegationCertHash(cert) })),
+    ).rejects.toThrow(/only a genesis record/)
     const signed = await s.signRun(
       NS,
       SESSION,
-      unsignedRecord({ delegation_cert_hash: delegationCertHash(cert) }),
+      unsignedRecord({ chain_root: genesisRoot, delegation_cert_hash: delegationCertHash(cert) }),
     )
     expect(signed.signature).not.toBe('')
   })

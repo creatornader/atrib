@@ -103,6 +103,8 @@ const KEY_REVOCATION_TYPES: ReadonlySet<string> = new Set([
 ])
 /** The holder signs only records timestamped within this of its own time (§1.13.12). */
 const MAX_SKEW_MS = 5 * 60 * 1000
+/** The holder stops treating a run key as live this long before it ends (§1.13.12). */
+const LIVE_MARGIN_MS = 10 * 60 * 1000
 
 /** A refusal from the holder. `retryable` is true when the holder was not ready or rate-limited. */
 export class MachineSignerRefusal extends Error {
@@ -193,7 +195,12 @@ export function machineSignerFromEnv(
     }
   }
   const rawTimeout = env[ATRIB_MACHINE_SIGNER_TIMEOUT_MS_ENV]
-  const timeoutMs = rawTimeout ? Number(rawTimeout) : DEFAULT_TIMEOUT_MS
+  const timeoutMs =
+    rawTimeout === undefined || rawTimeout === ''
+      ? DEFAULT_TIMEOUT_MS
+      : /^\d+$/.test(rawTimeout)
+        ? Number(rawTimeout)
+        : Number.NaN
   if (!Number.isFinite(timeoutMs) || timeoutMs <= 0) {
     throw new Error(`atrib: ${ATRIB_MACHINE_SIGNER_TIMEOUT_MS_ENV} must be a positive number`)
   }
@@ -269,7 +276,8 @@ export function createMachineSigner(options: MachineSignerOptions): MachineSigne
     contextId: string,
   ): Promise<DelegationCertificate> => {
     const cached = certified.get(contextId)
-    if (cached !== undefined && certificateEnd(cached) > now()) return cached
+    // Past the holder's live margin it has minted the next key, so ask again.
+    if (cached !== undefined && certificateEnd(cached) - LIVE_MARGIN_MS > now()) return cached
     return runKeyFor(namespace, sessionId, contextId)
   }
 
@@ -336,10 +344,7 @@ export function createMachineSigner(options: MachineSignerOptions): MachineSigne
       if (KEY_REVOCATION_TYPES.has(record.event_type)) {
         throw new Error('atrib: the machine signer does not sign key_revocation records')
       }
-      if (
-        typeof record.timestamp !== 'number' ||
-        Math.abs(record.timestamp - now()) > MAX_SKEW_MS
-      ) {
+      if (!Number.isFinite(record.timestamp) || Math.abs(record.timestamp - now()) > MAX_SKEW_MS) {
         throw new Error('atrib: record timestamp is not within five minutes of now')
       }
       if (record.context_id !== contextId) {
@@ -352,9 +357,23 @@ export function createMachineSigner(options: MachineSignerOptions): MachineSigne
       if (record.creator_key !== cert.run_pubkey) {
         throw new Error('atrib: record creator_key is not the run key the holder certified')
       }
+      // §1.11.4 step 3: the record's time must fall in the certificate's window.
+      if (
+        (typeof cert.not_before === 'number' && record.timestamp < cert.not_before) ||
+        record.timestamp >= certificateEnd(cert)
+      ) {
+        throw new Error('atrib: record timestamp is outside the run certificate’s window')
+      }
       const certHash = fields['delegation_cert_hash']
-      if (certHash !== undefined && certHash !== delegationCertHash(cert)) {
-        throw new Error('atrib: record delegation_cert_hash is not the run certificate’s hash')
+      if (certHash !== undefined) {
+        // §1.11.3: only the context's genesis record carries the hash.
+        const genesisRoot = `sha256:${hex(sha256(encoder.encode(contextId)))}`
+        if (record.chain_root !== genesisRoot) {
+          throw new Error('atrib: only a genesis record carries delegation_cert_hash')
+        }
+        if (certHash !== delegationCertHash(cert)) {
+          throw new Error('atrib: record delegation_cert_hash is not the run certificate’s hash')
+        }
       }
       const unsigned = { ...record, signature: '' }
       const response = await ask({
