@@ -219,6 +219,23 @@ describe('emitInProcess with a delegation certificate', () => {
           const sig = await ed.signAsync(delegationCertSigningInput(unsigned), seed(9))
           return { ...rest, signature: base64urlEncode(sig) }
         })(),
+        // §1.11.2 (D197): a certificate without every required member fails the shape check first.
+        'cert_fields_invalid',
+      ],
+      [
+        'signed with a not_after that is not a number',
+        await (async () => {
+          const { signature: _s, ...rest } = good
+          const odd = { ...rest, not_after: 'soon' }
+          const { delegationCertSigningInput } = await import('@atrib/mcp')
+          const sig = await ed.signAsync(
+            delegationCertSigningInput(
+              odd as unknown as Parameters<typeof delegationCertSigningInput>[0],
+            ),
+            seed(9),
+          )
+          return { ...odd, signature: base64urlEncode(sig) }
+        })(),
         'malformed window or scope',
       ],
     ]
