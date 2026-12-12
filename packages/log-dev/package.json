@@ -33,14 +33,14 @@
   "dependencies": {
     "@atrib/directory": "workspace:*",
     "@atrib/mcp": "workspace:*",
-    "@noble/ed25519": "^3.2.0",
-    "@noble/hashes": "^2.4.0",
-    "@noble/secp256k1": "^3.2.0"
+    "@noble/ed25519": "^3.3.0",
+    "@noble/hashes": "^2.5.0",
+    "@noble/secp256k1": "^3.3.0"
   },
   "devDependencies": {
     "@noble/curves": "1.9.7",
-    "@types/node": "^26.6.5",
+    "@types/node": "^26.6.11",
     "typescript": "^6.0.3",
-    "vitest": "^5.0.5"
+    "vitest": "^5.1.2"
   }
 }
