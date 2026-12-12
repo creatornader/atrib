@@ -215,12 +215,14 @@ export function delegationCertShapeError(cert: unknown): string | null {
 }
 
 /**
- * Validity of a certificate AS DELEGATION EVIDENCE per §1.11.2: both keys
+ * Validity of a certificate AS DELEGATION EVIDENCE per §1.11.2: `cert_type`
+ * is v1 and the members are exactly §1.11.1's (D197), both keys
  * well-formed per §1.4.1, `run_pubkey !== principal_key`, and the
  * signature verifies under `principal_key`. Returns the error list
  * (empty = valid). Never throws; malformed input degrades to errors.
  *
- * Error identifiers: 'principal_key_malformed', 'run_pubkey_malformed',
+ * Error identifiers: 'cert_type_invalid' or 'cert_fields_invalid'
+ * (returned alone), 'principal_key_malformed', 'run_pubkey_malformed',
  * 'self_certificate', 'principal_signature_invalid'. An invalid
  * certificate never invalidates any record (the record falls back to
  * depth 0); this check exists so producers can validate at startup per

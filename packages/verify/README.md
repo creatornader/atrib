@@ -741,17 +741,15 @@ The client side of the [§1.13.12 machine-key signer interface](https://github.c
 ```ts
 const signer = machineSignerFromEnv() // ATRIB_MACHINE_SIGNER_SOCK, ATRIB_MACHINE_SIGNER_PUBKEY
 if (signer) {
-  const cert = await signer.runKey('atrib-work-log', sessionId) // §1.11 certificate for the run key
-  const signed = await signer.signRun('atrib-work-log', sessionId, {
-    ...unsignedRecord, // context_id must be runContextId('atrib-work-log', sessionId)
+  const cert = await signer.runKey('example-agent', sessionId) // §1.11 certificate for the run key
+  const signed = await signer.signRun('example-agent', sessionId, {
+    ...unsignedRecord, // context_id must be runContextId('example-agent', sessionId)
     creator_key: cert.run_pubkey,
   })
 }
 ```
 
-`runContextId` is the first 32 hex digits of SHA-256 over `namespace:session_id`; the holder computes the same and never takes a raw `context_id`. Every answer is checked against the pinned machine key: `public-key` must answer it; a certificate must be valid under [§1.11.2](../../atrib-spec.md#1112-signing-certificate-hash-and-depth), name it as principal and the run's context, and not have ended; a `signRun` signature must verify under the record's `creator_key`, which must be the run key the holder certified; a `cosign` answer must keep the payload and every entry sent, add one entry with the pinned key's exact protected header, and be valid on its own. Before asking, `signRun` refuses a record with a member outside the [§1.2.1](../../atrib-spec.md#121-field-definitions) table, a transaction, or another context. A refusal throws `MachineSignerRefusal`, whose `retryable` says whether the holder was only not ready or rate-limited. A request is bounded by `ATRIB_MACHINE_SIGNER_TIMEOUT_MS`, 10000 by default. The client accepts a socket owned by root, by `ATRIB_MACHINE_SIGNER_UID`, or by the caller, and refuses a symbolic link, a socket another account owns, and one in a directory another account owns or a group or other users can write. The holder is host software and not part of this package; its rules are tested here only through a test holder.
-
-Since [D197](../../DECISIONS.md#d197-a-machine-key-holder-answers-typed-operations-on-its-own-socket), `delegationCertErrors` also requires `cert_type` to be `atrib/delegation-cert/v1` and the certificate to carry exactly the [§1.11.1](../../atrib-spec.md#1111-certificate-format) members (`cert_type_invalid`, `cert_fields_invalid`, checked first), exposed alone as `delegationCertShapeError`: a record-shaped object signed by a record-signing key no longer reads as a certificate.
+`runContextId` is the first 32 hex digits of SHA-256 over `namespace:session_id`; the holder computes the same and never takes a raw `context_id`. Every answer is checked against the pinned machine key: `public-key` must answer it; a certificate must be valid under [§1.11.2](../../atrib-spec.md#1112-signing-certificate-hash-and-depth), name it as principal and the run's context, and not have ended; a `signRun` signature must verify under the record's `creator_key`, which must be the run key the holder certified (with no open certificate for the run, `signRun` asks `run-key` first); a `cosign` answer must keep the payload and every entry sent, add one entry with the pinned key's exact protected header, and be valid on its own. Before asking, `signRun` refuses a record with a member outside the [§1.2.1](../../atrib-spec.md#121-field-definitions) table, a transaction or `key_revocation`, a timestamp more than five minutes from now, another context or run key, or a genesis `delegation_cert_hash` that is not the run certificate's; whether the event type is in the statement's scope is the holder's to check. A refusal throws `MachineSignerRefusal`, whose `retryable` says whether the holder was only not ready or rate-limited. A request is bounded by `ATRIB_MACHINE_SIGNER_TIMEOUT_MS`, 10000 by default. The client accepts a socket owned by root, by `ATRIB_MACHINE_SIGNER_UID`, or by the caller, and refuses a symbolic link, a socket another account owns, and one in a directory another account owns or a group or other users can write. The holder is host software and not part of this package; its rules are tested here only through a test holder.
 
 ### `calculate(options): Promise<RecommendationDocument>`
 
@@ -812,6 +810,7 @@ The reference directory currently returns a membership proof for its latest epoc
 
 For advanced use (custom calculators, alternative signing flows), the package also exports:
 
+- `delegationCertErrors(cert)` / `delegationCertShapeError(cert)`: [§1.11.2](https://github.com/creatornader/atrib/blob/main/atrib-spec.md#1112-signing-certificate-hash-and-depth) certificate validity. Since [D197](https://github.com/creatornader/atrib/blob/main/DECISIONS.md#d197-a-machine-key-holder-answers-typed-operations-on-its-own-socket) the first check is the shape: `cert_type` must be `atrib/delegation-cert/v1` (`cert_type_invalid`) and the members exactly the [§1.11.1](https://github.com/creatornader/atrib/blob/main/atrib-spec.md#1111-certificate-format) set (`cert_fields_invalid`), so a record-shaped object no longer reads as a certificate. `delegationCertShapeError` runs only that check
 - `calculate(graph, policy, sessionPolicyRecord)`: the pure [§4.6](https://github.com/creatornader/atrib/blob/main/atrib-spec.md#46-the-calculation-algorithm) calculation function
 - `DEFAULT_POLICY`: the spec [§4.3](https://github.com/creatornader/atrib/blob/main/atrib-spec.md#43-the-default-policy) default policy document
 - `isValidPolicy(doc)`: schema check for `PolicyDocument`

@@ -357,7 +357,8 @@ function canonicalBytes(value: unknown): Uint8Array | null {
  * socket the caller owns is accepted: the statements are not secret, and
  * the pinned key and the person's press are the checks. Another account
  * must not be able to plant it, so the socket must be the caller's or
- * root's, in a directory the caller or root owns.
+ * root's, not a symbolic link, in a directory the caller or root owns and
+ * no group or other user can write (`checkHolderSocket`).
  */
 function callerOrRoot(): number[] {
   return typeof process.getuid === 'function' ? [process.getuid(), 0] : [0]

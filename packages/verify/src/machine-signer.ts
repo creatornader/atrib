@@ -45,7 +45,11 @@ import {
   type AtribRecord,
 } from '@atrib/mcp'
 import { sha256 } from '@noble/hashes/sha2.js'
-import { delegationCertErrors, type DelegationCertificate } from './delegation.js'
+import {
+  delegationCertErrors,
+  delegationCertHash,
+  type DelegationCertificate,
+} from './delegation.js'
 import {
   MACHINE_STATEMENT_TYPE,
   STATEMENT_ALG,
@@ -69,7 +73,7 @@ const encoder = new TextEncoder()
 const decoder = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true })
 
 /** The members a record may carry in a `sign-run` request (§1.2.1, less `signers`). */
-export const SIGN_RUN_RECORD_FIELDS: ReadonlySet<string> = new Set([
+export const SIGN_RUN_RECORD_FIELDS: readonly string[] = Object.freeze([
   'args_hash',
   'args_salt',
   'chain_root',
@@ -90,8 +94,15 @@ export const SIGN_RUN_RECORD_FIELDS: ReadonlySet<string> = new Set([
   'timestamp_granularity',
   'tool_name',
 ])
+const SIGN_RUN_FIELD_SET: ReadonlySet<string> = new Set(SIGN_RUN_RECORD_FIELDS)
 
 const TRANSACTION_TYPE = 'https://atrib.dev/v1/types/transaction'
+const KEY_REVOCATION_TYPES: ReadonlySet<string> = new Set([
+  'key_revocation',
+  'https://atrib.dev/v1/types/key_revocation',
+])
+/** The holder signs only records timestamped within this of its own time (§1.13.12). */
+const MAX_SKEW_MS = 5 * 60 * 1000
 
 /** A refusal from the holder. `retryable` is true when the holder was not ready or rate-limited. */
 export class MachineSignerRefusal extends Error {
@@ -134,7 +145,12 @@ export interface MachineSigner {
   /**
    * Sign one record under the run's live key. The record's `signature` is
    * ignored and its `creator_key` must be the run key the holder certified.
-   * Returns the signed record.
+   * Without a certificate for the run whose window is open, asks `run-key`
+   * first. Before sending, checks the holder's rules it can see: record
+   * members only, no transaction or `key_revocation`, a timestamp within five
+   * minutes, the run's context and key, and a genesis `delegation_cert_hash`
+   * that names the run's certificate. The statement's scope is the holder's
+   * to check. Returns the signed record.
    */
   signRun<T extends AtribRecord>(namespace: string, sessionId: string, record: T): Promise<T>
   /** Add the machine's entry to a machine statement that carries the person's. */
@@ -171,7 +187,7 @@ export function machineSignerFromEnv(
   const rawUid = env[ATRIB_MACHINE_SIGNER_UID_ENV]
   let holderUid: number | undefined
   if (rawUid !== undefined && rawUid !== '') {
-    holderUid = Number(rawUid)
+    holderUid = /^\d+$/.test(rawUid) ? Number(rawUid) : Number.NaN
     if (!Number.isSafeInteger(holderUid) || holderUid < 0) {
       throw new Error(`atrib: ${ATRIB_MACHINE_SIGNER_UID_ENV} must be a non-negative integer`)
     }
@@ -237,9 +253,34 @@ export function createMachineSigner(options: MachineSignerOptions): MachineSigne
     if (errors.length > 0) return fail(`that is invalid (${errors.join(', ')})`)
     if (cert.principal_key !== pinned) return fail('by another key than the pinned machine key')
     if (cert.context_id !== contextId) return fail('for another context than the run’s')
-    if (typeof cert.not_after !== 'number' || cert.not_after <= now()) {
-      return fail('whose window has ended')
+    if (certificateEnd(cert) <= now()) return fail('whose window has ended')
+    // The holder sets not_before at most five minutes before its own time;
+    // one far ahead of ours is not a certificate this run can use now.
+    if (typeof cert.not_before === 'number' && cert.not_before > now() + MAX_SKEW_MS) {
+      return fail('whose window has not begun')
     }
+    return cert
+  }
+
+  /** The cached certificate for a run while its window is open, else a fresh one. */
+  const certificateFor = async (
+    namespace: string,
+    sessionId: string,
+    contextId: string,
+  ): Promise<DelegationCertificate> => {
+    const cached = certified.get(contextId)
+    if (cached !== undefined && certificateEnd(cached) > now()) return cached
+    return runKeyFor(namespace, sessionId, contextId)
+  }
+
+  const runKeyFor = async (
+    namespace: string,
+    sessionId: string,
+    contextId: string,
+  ): Promise<DelegationCertificate> => {
+    const response = await ask({ op: 'run-key', namespace, session_id: sessionId })
+    const cert = await checkCertificate(response['certificate'], contextId)
+    certified.set(contextId, cert)
     return cert
   }
 
@@ -274,11 +315,7 @@ export function createMachineSigner(options: MachineSignerOptions): MachineSigne
     },
 
     async runKey(namespace: string, sessionId: string): Promise<DelegationCertificate> {
-      const contextId = runContextId(namespace, sessionId)
-      const response = await ask({ op: 'run-key', namespace, session_id: sessionId })
-      const cert = await checkCertificate(response['certificate'], contextId)
-      certified.set(contextId, cert)
-      return cert
+      return runKeyFor(namespace, sessionId, runContextId(namespace, sessionId))
     },
 
     async signRun<T extends AtribRecord>(
@@ -289,19 +326,35 @@ export function createMachineSigner(options: MachineSignerOptions): MachineSigne
       const contextId = runContextId(namespace, sessionId)
       const fields = record as unknown as Record<string, unknown>
       for (const key of Object.keys(fields)) {
-        if (!SIGN_RUN_RECORD_FIELDS.has(key)) {
+        if (!SIGN_RUN_FIELD_SET.has(key)) {
           throw new Error(`atrib: the machine signer signs only record fields; ${key} is not one`)
         }
       }
       if (record.event_type === TRANSACTION_TYPE) {
         throw new Error('atrib: the machine signer does not sign transaction records')
       }
+      if (KEY_REVOCATION_TYPES.has(record.event_type)) {
+        throw new Error('atrib: the machine signer does not sign key_revocation records')
+      }
+      if (
+        typeof record.timestamp !== 'number' ||
+        Math.abs(record.timestamp - now()) > MAX_SKEW_MS
+      ) {
+        throw new Error('atrib: record timestamp is not within five minutes of now')
+      }
       if (record.context_id !== contextId) {
         throw new Error('atrib: record context_id is not the run’s context')
       }
-      const cert = certified.get(contextId)
-      if (cert !== undefined && record.creator_key !== cert.run_pubkey) {
+      // Always against a certificate this client checked: a cold call asks
+      // for the run's certificate first, so the signature below is checked
+      // under the key the holder certified, not under any key the caller names.
+      const cert = await certificateFor(namespace, sessionId, contextId)
+      if (record.creator_key !== cert.run_pubkey) {
         throw new Error('atrib: record creator_key is not the run key the holder certified')
+      }
+      const certHash = fields['delegation_cert_hash']
+      if (certHash !== undefined && certHash !== delegationCertHash(cert)) {
+        throw new Error('atrib: record delegation_cert_hash is not the run certificate’s hash')
       }
       const unsigned = { ...record, signature: '' }
       const response = await ask({
@@ -383,6 +436,13 @@ async function machineClaims(statement: unknown): Promise<Record<string, unknown
   } catch {
     return null
   }
+}
+
+/** §1.11.1: a certificate ends at the earlier of `not_after` and `scope.expires_at`. */
+function certificateEnd(cert: DelegationCertificate): number {
+  const notAfter = typeof cert.not_after === 'number' ? cert.not_after : Number.NEGATIVE_INFINITY
+  const expiresAt = cert.scope?.expires_at
+  return typeof expiresAt === 'number' ? Math.min(notAfter, expiresAt) : notAfter
 }
 
 function machineKeyOf(claims: Record<string, unknown>): unknown {

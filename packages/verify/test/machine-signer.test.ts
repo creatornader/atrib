@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createServer, type Server, type Socket } from 'node:net'
-import { chmodSync, mkdtempSync, rmSync, symlinkSync } from 'node:fs'
+import { chmodSync, chownSync, mkdtempSync, rmSync, symlinkSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -14,7 +14,11 @@ import {
   type MachineStatementClaims,
   type Statement,
 } from '../src/person-machine.js'
-import { delegationCertSigningInput, type DelegationCertificate } from '../src/delegation.js'
+import {
+  delegationCertHash,
+  delegationCertSigningInput,
+  type DelegationCertificate,
+} from '../src/delegation.js'
 import {
   MachineSignerRefusal,
   createMachineSigner,
@@ -28,7 +32,7 @@ const otherSeed = new Uint8Array(32).fill(0x43)
 const runSeed = new Uint8Array(32).fill(0x44)
 const x = async (seed: Uint8Array) => base64urlEncode(await ed.getPublicKeyAsync(seed))
 const NOW = Date.UTC(2026, 11, 12)
-const NS = 'atrib-work-log'
+const NS = 'example-agent'
 const SESSION = 'claude:5f0c7d2e-1111-4222-8333-944455556666'
 
 let dir: string
@@ -225,6 +229,12 @@ describe('createMachineSigner (D197)', () => {
 
     holder.cert = (c) => ({ ...c, not_after: NOW - 1 })
     await expect(signer().runKey(NS, SESSION)).rejects.toThrow(/window has ended/)
+
+    holder.cert = (c) => ({ ...c, scope: { expires_at: NOW - 1 } })
+    await expect(signer().runKey(NS, SESSION)).rejects.toThrow(/window has ended/)
+
+    holder.cert = (c) => ({ ...c, not_before: NOW + 3600_000 })
+    await expect(signer().runKey(NS, SESSION)).rejects.toThrow(/not begun/)
   })
 
   it('signs a run record and checks the signature under the run key', async () => {
@@ -256,7 +266,52 @@ describe('createMachineSigner (D197)', () => {
     await expect(
       s.signRun(NS, SESSION, unsignedRecord({ context_id: 'b'.repeat(32) })),
     ).rejects.toThrow(/context/)
+    for (const event_type of ['key_revocation', 'https://atrib.dev/v1/types/key_revocation']) {
+      await expect(s.signRun(NS, SESSION, unsignedRecord({ event_type }))).rejects.toThrow(
+        /key_revocation/,
+      )
+    }
+    await expect(
+      s.signRun(NS, SESSION, unsignedRecord({ timestamp: NOW - 10 * 60_000 })),
+    ).rejects.toThrow(/five minutes/)
     expect(requests).toHaveLength(0)
+  })
+
+  it('asks for the run’s certificate first when it holds none, and checks the key against it', async () => {
+    const signed = await signer().signRun(NS, SESSION, unsignedRecord())
+    expect(signed.signature).not.toBe('')
+    expect(requests.map((r) => r['op'])).toEqual(['run-key', 'sign-run'])
+
+    requests = []
+    await expect(
+      signer().signRun(NS, SESSION, unsignedRecord({ creator_key: await x(otherSeed) })),
+    ).rejects.toThrow(/not the run key/)
+    expect(requests.map((r) => r['op'])).toEqual(['run-key'])
+  })
+
+  it('asks again once the cached certificate has ended', async () => {
+    let clock = NOW
+    const s = createMachineSigner({ socketPath, machineKey: machineX, now: () => clock })
+    holder.cert = (c) => ({ ...c, not_after: NOW + 60_000 })
+    await s.runKey(NS, SESSION)
+    clock = NOW + 120_000
+    holder.cert = (c) => ({ ...c, not_after: NOW + 48 * 3600_000 })
+    await s.signRun(NS, SESSION, unsignedRecord({ timestamp: clock }))
+    expect(requests.map((r) => r['op'])).toEqual(['run-key', 'run-key', 'sign-run'])
+  })
+
+  it('refuses a genesis delegation_cert_hash that is not the run certificate’s', async () => {
+    const s = signer()
+    const cert = await s.runKey(NS, SESSION)
+    await expect(
+      s.signRun(NS, SESSION, unsignedRecord({ delegation_cert_hash: 'sha256:' + '0'.repeat(64) })),
+    ).rejects.toThrow(/delegation_cert_hash/)
+    const signed = await s.signRun(
+      NS,
+      SESSION,
+      unsignedRecord({ delegation_cert_hash: delegationCertHash(cert) }),
+    )
+    expect(signed.signature).not.toBe('')
   })
 
   it('refuses a record by a key other than the certified run key', async () => {
@@ -285,6 +340,29 @@ describe('createMachineSigner (D197)', () => {
     ).rejects.toThrow(/another machine key/)
     holder.cosigned = (s) => ({ ...s, payload: s.payload + 'A' })
     await expect(signer().cosign(await machineStatementByPerson())).rejects.toThrow(/other claims/)
+  })
+
+  it('refuses a co-signed answer that changed the person’s entry or added another key’s', async () => {
+    holder.cosigned = (s) => ({
+      payload: s.payload,
+      signatures: [
+        { ...s.signatures[0]!, signature: s.signatures[1]!.signature },
+        s.signatures[1]!,
+      ],
+    })
+    await expect(signer().cosign(await machineStatementByPerson())).rejects.toThrow(
+      /changed an entry/,
+    )
+    const statement = await machineStatementByPerson()
+    const claims = JSON.parse(
+      Buffer.from(statement.payload, 'base64url').toString('utf-8'),
+    ) as MachineStatementClaims
+    const byOther = await signStatement(claims, [personSeed, otherSeed])
+    holder.cosigned = (s) => ({
+      payload: s.payload,
+      signatures: [s.signatures[0]!, byOther.signatures[1]!],
+    })
+    await expect(signer().cosign(statement)).rejects.toThrow(/not the pinned machine key/)
   })
 
   it('loads a valid statement for the pinned key and refuses one for another', async () => {
@@ -316,6 +394,21 @@ describe('createMachineSigner (D197)', () => {
     const s = createMachineSigner({ socketPath: link, machineKey: machineX })
     await expect(s.publicKey()).rejects.toThrow(/symbolic link/)
   })
+
+  it.runIf(process.getuid?.() === 0)(
+    'refuses a socket another account owns unless it is the named holder uid',
+    async () => {
+      chownSync(socketPath, 4242, 4242)
+      await expect(signer().publicKey()).rejects.toThrow(/belongs to another account/)
+      const named = createMachineSigner({ socketPath, machineKey: machineX, holderUid: 4242 })
+      await expect(named.publicKey()).resolves.toBe(machineX)
+    },
+  )
+
+  it('refuses a socket in a directory a group or other users can write', async () => {
+    chmodSync(dir, 0o770)
+    await expect(signer().publicKey()).rejects.toThrow(/writable by group or others/)
+  })
 })
 
 describe('machineSignerFromEnv', () => {
@@ -341,5 +434,14 @@ describe('machineSignerFromEnv', () => {
         ATRIB_MACHINE_SIGNER_UID: '-1',
       }),
     ).toThrow(/non-negative/)
+    for (const uid of [' ', '1e3', '0x10']) {
+      expect(() =>
+        machineSignerFromEnv({
+          ATRIB_MACHINE_SIGNER_SOCK: socketPath,
+          ATRIB_MACHINE_SIGNER_PUBKEY: machineX,
+          ATRIB_MACHINE_SIGNER_UID: uid,
+        }),
+      ).toThrow(/non-negative/)
+    }
   })
 })

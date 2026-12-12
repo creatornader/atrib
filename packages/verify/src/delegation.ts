@@ -172,7 +172,7 @@ export interface DelegationOutcome {
   revoked: boolean | null
   /**
    * Rejection errors for a covering-but-invalid certificate:
-   * 'principal_key_malformed', 'run_pubkey_malformed', 'self_certificate',
+   * 'cert_type_invalid', 'cert_fields_invalid', 'principal_key_malformed', 'run_pubkey_malformed', 'self_certificate',
    * 'principal_signature_invalid', 'delegation_depth_exceeded'.
    */
   errors: string[]
@@ -364,8 +364,9 @@ export function delegationCertShapeError(cert: unknown): string | null {
 }
 
 /**
- * Certificate validity AS DELEGATION EVIDENCE per §1.11.2: both keys
- * well-formed per §1.4.1, `run_pubkey !== principal_key` (a
+ * Certificate validity AS DELEGATION EVIDENCE per §1.11.2: `cert_type`
+ * is v1 and the members are exactly §1.11.1's ('cert_type_invalid' or
+ * 'cert_fields_invalid', returned alone, D197), both keys well-formed per §1.4.1, `run_pubkey !== principal_key` (a
  * self-certificate is rejected with 'self_certificate' even when its
  * signature verifies), and the principal signature verifies. Returns the
  * error list (empty = valid). Never throws.
