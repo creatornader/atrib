@@ -36,7 +36,8 @@
     ".github/PULL_REQUEST_TEMPLATE.md",
     "AGENTS.md",
     "services/log/README.md",
-    "packages/integration/test/fixtures/*/README.md"
+    "packages/integration/test/fixtures/*/README.md",
+    "docs/orchestration-cost-policy.md"
   ],
   "entries": [
     {
@@ -84,6 +85,18 @@
     {
       "doc": "CLAUDE.md",
       "section": "Repository structure",
+      "covers": [
+        "packages/*/package.json",
+        "services/*/package.json",
+        "apps/*/package.json",
+        "scripts/*.mjs",
+        "spec/conformance/*/manifest.json",
+        ".github/scripts/**"
+      ],
+      "mode": "warn"
+    },
+    {
+      "doc": "docs/repository-map.md",
       "covers": [
         "packages/*/package.json",
         "services/*/package.json",

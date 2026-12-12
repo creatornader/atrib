@@ -1332,6 +1332,31 @@ function checkDocSyncTriggersRowCount() {
   ok(check, `DOC-SYNC-TRIGGERS.md has ${rows} rows, CLAUDE.md agrees`)
 }
 
+// ─── Check: hub doc size ──────────────────────────────────────────────────
+//
+// Every agent session in this repo loads CLAUDE.md, including subagents and
+// sessions that attach several repositories at once. It grew past twice its
+// stated limit once, so the limit is now checked. 40,000 is where Claude
+// Code warns that a large CLAUDE.md will slow sessions; it counts string
+// length, so this does too. Long notes belong in
+// docs/repository-map.md, DECISIONS.md, or the doc the note describes.
+
+const CLAUDE_MD_MAX_CHARS = 40000
+
+function checkClaudeMdSize() {
+  const check = 'claude-md-size'
+  const chars = read('CLAUDE.md').length
+  if (chars > CLAUDE_MD_MAX_CHARS) {
+    fail(
+      check,
+      `CLAUDE.md is ${chars} characters, over the ${CLAUDE_MD_MAX_CHARS} limit; move long notes to docs/repository-map.md or the doc they describe`,
+      { chars, max: CLAUDE_MD_MAX_CHARS },
+    )
+    return
+  }
+  ok(check, `CLAUDE.md is ${chars} characters, under the ${CLAUDE_MD_MAX_CHARS} limit`)
+}
+
 // Every framework adapter that @atrib/agent exports from src/adapters/ has a
 // row in both adapter tables: the README's "Framework support" and the
 // package README's unified adapter table.
@@ -1415,6 +1440,7 @@ const checks = [
   checkPaymentProtocolCount,
   checkEvidenceProfileCount,
   checkDocSyncTriggersRowCount,
+  checkClaudeMdSize,
   checkFrameworkAdapterTables,
   checkCliSubcommandSections,
   checkPublicBoundaryWording,
