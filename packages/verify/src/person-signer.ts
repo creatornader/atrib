@@ -33,9 +33,6 @@
  *                                   included. Default 120000.
  */
 
-import { connect } from 'node:net'
-import { lstatSync, statSync } from 'node:fs'
-import { dirname } from 'node:path'
 import * as ed from '@noble/ed25519'
 import canonicalize from 'canonicalize'
 import { base64urlDecode, base64urlEncode } from '@atrib/mcp'
@@ -55,6 +52,7 @@ import {
   type MachineStatementClaims,
   type Statement,
 } from './person-machine.js'
+import { checkHolderSocket, isRecord, requestHolder } from './signer-socket.js'
 
 export const ATRIB_PERSON_SIGNER_SOCK_ENV = 'ATRIB_PERSON_SIGNER_SOCK'
 export const ATRIB_PERSON_SIGNER_PUBKEY_ENV = 'ATRIB_PERSON_SIGNER_PUBKEY'
@@ -63,7 +61,6 @@ export const ATRIB_PERSON_SIGNER_TIMEOUT_MS_ENV = 'ATRIB_PERSON_SIGNER_TIMEOUT_M
 const DEFAULT_TIMEOUT_MS = 120_000
 /** setTimeout's largest delay; a larger one fires at once. */
 const MAX_TIMEOUT_MS = 2 ** 31 - 1
-const MAX_RESPONSE_BYTES = 64 * 1024
 const COMMITMENT_PATTERN = /^sha256:[0-9a-f]{64}$/
 const encoder = new TextEncoder()
 const decoder = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true })
@@ -140,8 +137,8 @@ export function createPersonSigner(options: PersonSignerOptions): PersonSigner {
   const socketPath = options.socketPath
 
   const ask = async (body: Record<string, unknown>): Promise<Record<string, unknown>> => {
-    checkSocketOwnership(socketPath)
-    const response = await request(socketPath, { v: 1, ...body }, timeoutMs)
+    checkHolderSocket(socketPath, 'person signer', callerOrRoot())
+    const response = await requestHolder(socketPath, { v: 1, ...body }, timeoutMs, 'person signer')
     if (response['ok'] !== true) {
       const reason =
         typeof response['error'] === 'string' ? response['error'] : 'malformed response'
@@ -344,10 +341,6 @@ function machineClaimsWellFormed(claims: Record<string, unknown>): boolean {
   )
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-}
-
 /** Decode canonical unpadded base64url, or null. */
 function canonicalBytes(value: unknown): Uint8Array | null {
   if (typeof value !== 'string' || !/^[A-Za-z0-9_-]*$/.test(value)) return null
@@ -364,85 +357,8 @@ function canonicalBytes(value: unknown): Uint8Array | null {
  * socket the caller owns is accepted: the statements are not secret, and
  * the pinned key and the person's press are the checks. Another account
  * must not be able to plant it, so the socket must be the caller's or
- * root's, not a symbolic link, in a directory the caller or root owns and
- * no group or other user can write. Only that directory is checked, not its
- * ancestors.
+ * root's, in a directory the caller or root owns.
  */
-function checkSocketOwnership(socketPath: string): void {
-  let sock: ReturnType<typeof lstatSync>
-  let dir: ReturnType<typeof statSync>
-  try {
-    sock = lstatSync(socketPath)
-    dir = statSync(dirname(socketPath))
-  } catch (error) {
-    throw new Error(`atrib: person signer socket: ${(error as Error).message}`, { cause: error })
-  }
-  if (sock.isSymbolicLink()) {
-    throw new Error('atrib: person signer socket is a symbolic link')
-  }
-  const uid = typeof process.getuid === 'function' ? process.getuid() : null
-  if (uid !== null && sock.uid !== uid && sock.uid !== 0) {
-    throw new Error('atrib: person signer socket belongs to another account')
-  }
-  if (uid !== null && dir.uid !== uid && dir.uid !== 0) {
-    throw new Error('atrib: person signer socket directory belongs to another account')
-  }
-  if ((dir.mode & 0o022) !== 0) {
-    throw new Error('atrib: person signer socket directory is writable by group or others')
-  }
-}
-
-function request(
-  socketPath: string,
-  body: unknown,
-  timeoutMs: number,
-): Promise<Record<string, unknown>> {
-  return new Promise((resolve, reject) => {
-    const socket = connect({ path: socketPath })
-    const streamDecoder = new TextDecoder()
-    let text = ''
-    let size = 0
-    let settled = false
-    const finish = (error: Error | null, value?: Record<string, unknown>): void => {
-      if (settled) return
-      settled = true
-      clearTimeout(timer)
-      socket.destroy()
-      if (error) reject(error)
-      else resolve(value as Record<string, unknown>)
-    }
-    const timer = setTimeout(
-      () => finish(new Error(`atrib: person signer timed out after ${timeoutMs}ms`)),
-      timeoutMs,
-    )
-    socket.on('connect', () => {
-      socket.write(`${JSON.stringify(body)}\n`)
-    })
-    socket.on('data', (chunk: Uint8Array) => {
-      size += chunk.length
-      if (size > MAX_RESPONSE_BYTES) {
-        finish(new Error('atrib: person signer response too large'))
-        return
-      }
-      text += streamDecoder.decode(chunk, { stream: true })
-      const newline = text.indexOf('\n')
-      if (newline === -1) return
-      try {
-        const parsed: unknown = JSON.parse(text.slice(0, newline))
-        if (!isRecord(parsed) || parsed['v'] !== 1) {
-          finish(new Error('atrib: person signer response is not a v1 object'))
-          return
-        }
-        finish(null, parsed)
-      } catch {
-        finish(new Error('atrib: person signer response is not JSON'))
-      }
-    })
-    socket.on('error', (error: Error) =>
-      finish(new Error(`atrib: person signer socket: ${error.message}`)),
-    )
-    socket.on('end', () =>
-      finish(new Error('atrib: person signer closed the connection without answering')),
-    )
-  })
+function callerOrRoot(): number[] {
+  return typeof process.getuid === 'function' ? [process.getuid(), 0] : [0]
 }

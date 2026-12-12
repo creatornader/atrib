@@ -174,6 +174,25 @@ describe('issueDelegationCertificate (§1.11.1 / §1.11.2)', () => {
 })
 
 describe('delegationCertErrors (§1.11.2 evidence validity)', () => {
+  for (const name of ['cert-invalid-type', 'cert-invalid-record-shaped']) {
+    it(`${name}: rejects a certificate whose shape is not §1.11.1's (D197)`, async () => {
+      const c = loadCase(name)
+      const cert = c.input['certificate'] as DelegationCertificate
+      expect(await delegationCertErrors(cert)).toEqual(c.expected['errors'])
+    })
+  }
+
+  it('rejects a certificate missing a required member (D197)', async () => {
+    const issued = await issueDelegationCertificate(PRINCIPAL_SEED, {
+      run_pubkey: base64urlEncode(await getPublicKey(RUN_SEED)),
+      not_after: Date.UTC(2026, 0, 2),
+    })
+    const { not_after: _, ...withoutWindow } = issued
+    expect(await delegationCertErrors(withoutWindow as unknown as DelegationCertificate)).toEqual([
+      'cert_fields_invalid',
+    ])
+  })
+
   it('flags malformed principal and run keys with dedicated errors', async () => {
     const runKey = base64urlEncode(await getPublicKey(RUN_SEED))
     const principalKey = base64urlEncode(await getPublicKey(PRINCIPAL_SEED))
@@ -294,17 +313,10 @@ describe('withDelegationCertHash (§1.11.3 genesis stamp, §5.8 degradation)', (
   it('never throws, even on garbage input (§5.8)', () => {
     const c = loadCase('genesis-field-canonical-form')
     const certificate = c.input.certificate as DelegationCertificate
+    expect(() => withDelegationCertHash(null as unknown as AtribRecord, certificate)).not.toThrow()
+    expect(() => withDelegationCertHash({} as AtribRecord, certificate)).not.toThrow()
     expect(() =>
-      withDelegationCertHash(null as unknown as AtribRecord, certificate),
-    ).not.toThrow()
-    expect(() =>
-      withDelegationCertHash({} as AtribRecord, certificate),
-    ).not.toThrow()
-    expect(() =>
-      withDelegationCertHash(
-        { context_id: 42 } as unknown as AtribRecord,
-        certificate,
-      ),
+      withDelegationCertHash({ context_id: 42 } as unknown as AtribRecord, certificate),
     ).not.toThrow()
   })
 })

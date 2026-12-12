@@ -343,6 +343,26 @@ function isWellFormedKey(value: unknown): boolean {
   }
 }
 
+const CERT_TYPE_V1 = 'atrib/delegation-cert/v1'
+const CERT_REQUIRED_FIELDS = ['cert_type', 'not_after', 'principal_key', 'run_pubkey', 'signature']
+const CERT_FIELDS = new Set([...CERT_REQUIRED_FIELDS, 'context_id', 'not_before', 'scope'])
+
+/**
+ * §1.11.2 (D197): a certificate carries the `cert_type` §1.11.1 requires
+ * and exactly the §1.11.1 members. A record and a certificate are signed
+ * over the same kind of bytes, so without this check a record-shaped
+ * object carrying `principal_key`, `run_pubkey`, `not_after` and `scope`
+ * would read as a certificate. Returns the one shape error, or null.
+ */
+export function delegationCertShapeError(cert: unknown): string | null {
+  if (typeof cert !== 'object' || cert === null || Array.isArray(cert)) return 'cert_fields_invalid'
+  const fields = cert as Record<string, unknown>
+  if (fields['cert_type'] !== CERT_TYPE_V1) return 'cert_type_invalid'
+  for (const key of Object.keys(fields)) if (!CERT_FIELDS.has(key)) return 'cert_fields_invalid'
+  for (const key of CERT_REQUIRED_FIELDS) if (!(key in fields)) return 'cert_fields_invalid'
+  return null
+}
+
 /**
  * Certificate validity AS DELEGATION EVIDENCE per §1.11.2: both keys
  * well-formed per §1.4.1, `run_pubkey !== principal_key` (a
@@ -355,6 +375,8 @@ function isWellFormedKey(value: unknown): boolean {
  */
 export async function delegationCertErrors(cert: DelegationCertificate): Promise<string[]> {
   const errors: string[] = []
+  const shapeError = delegationCertShapeError(cert)
+  if (shapeError !== null) return [shapeError]
   if (!isWellFormedKey(cert.principal_key)) errors.push('principal_key_malformed')
   if (!isWellFormedKey(cert.run_pubkey)) errors.push('run_pubkey_malformed')
   if (errors.length > 0) return errors

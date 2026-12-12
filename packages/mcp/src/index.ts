@@ -433,6 +433,7 @@ export {
   buildRunKeyRevocationRecord,
   canonicalDelegationCert,
   delegationCertErrors,
+  delegationCertShapeError,
   delegationCertHash,
   delegationCertSigningInput,
   issueDelegationCertificate,

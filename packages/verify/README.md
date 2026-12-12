@@ -734,6 +734,25 @@ if (signer) {
 
 Every answer is checked against the pinned person key: one signature entry with the exact protected header for that key and type, a signature that verifies, a JCS payload, the requested type and `person_key`, and for a join well-formed claims (known fields, two different JWK-form keys, a safe counter, a non-empty window, a valid name) and `machineStatementMatchesJoin`; a revocation must be valid on its own. `personSignerFromEnv` returns `null` when `ATRIB_PERSON_SIGNER_SOCK` is unset and throws when the pinned key is missing. A request is bounded by `ATRIB_PERSON_SIGNER_TIMEOUT_MS`, 120000 by default, since an answer waits on the person. The client accepts a socket the calling user owns, and refuses a symbolic link, a socket another account owns, and one in a directory owned by an account other than the caller or root, or that a group or other users can write (create it in a `0700` directory). Only the socket's own directory is checked, not its ancestors. Choosing the pinned key, the current key of the chain at the anchor you pin, is the caller's job. The holder is host software and not part of this package; its rules have no reference implementation or test here yet.
 
+### `createMachineSigner(options)`, `machineSignerFromEnv(env)` and `runContextId(namespace, sessionId)`
+
+The client side of the [§1.13.12 machine-key signer interface](https://github.com/creatornader/atrib/blob/main/atrib-spec.md#11312-machine-key-signer-interface) ([D197](https://github.com/creatornader/atrib/blob/main/DECISIONS.md#d197-a-machine-key-holder-answers-typed-operations-on-its-own-socket)). A holder keeps the machine key, and each run's seed, out of reach of the processes that sign records. It certifies a run key for a run named by a namespace and a session id, signs that run's records, and adds the machine's entry to a machine statement the person signed.
+
+```ts
+const signer = machineSignerFromEnv() // ATRIB_MACHINE_SIGNER_SOCK, ATRIB_MACHINE_SIGNER_PUBKEY
+if (signer) {
+  const cert = await signer.runKey('atrib-work-log', sessionId) // §1.11 certificate for the run key
+  const signed = await signer.signRun('atrib-work-log', sessionId, {
+    ...unsignedRecord, // context_id must be runContextId('atrib-work-log', sessionId)
+    creator_key: cert.run_pubkey,
+  })
+}
+```
+
+`runContextId` is the first 32 hex digits of SHA-256 over `namespace:session_id`; the holder computes the same and never takes a raw `context_id`. Every answer is checked against the pinned machine key: `public-key` must answer it; a certificate must be valid under [§1.11.2](../../atrib-spec.md#1112-signing-certificate-hash-and-depth), name it as principal and the run's context, and not have ended; a `signRun` signature must verify under the record's `creator_key`, which must be the run key the holder certified; a `cosign` answer must keep the payload and every entry sent, add one entry with the pinned key's exact protected header, and be valid on its own. Before asking, `signRun` refuses a record with a member outside the [§1.2.1](../../atrib-spec.md#121-field-definitions) table, a transaction, or another context. A refusal throws `MachineSignerRefusal`, whose `retryable` says whether the holder was only not ready or rate-limited. A request is bounded by `ATRIB_MACHINE_SIGNER_TIMEOUT_MS`, 10000 by default. The client accepts a socket owned by root, by `ATRIB_MACHINE_SIGNER_UID`, or by the caller, and refuses a symbolic link, a socket another account owns, and one in a directory another account owns or a group or other users can write. The holder is host software and not part of this package; its rules are tested here only through a test holder.
+
+Since [D197](../../DECISIONS.md#d197-a-machine-key-holder-answers-typed-operations-on-its-own-socket), `delegationCertErrors` also requires `cert_type` to be `atrib/delegation-cert/v1` and the certificate to carry exactly the [§1.11.1](../../atrib-spec.md#1111-certificate-format) members (`cert_type_invalid`, `cert_fields_invalid`, checked first), exposed alone as `delegationCertShapeError`: a record-shaped object signed by a record-signing key no longer reads as a certificate.
+
 ### `calculate(options): Promise<RecommendationDocument>`
 
 Post-hoc calculation when no agent SDK was present. Always returns a fully-shaped document, unsigned with a warning if the merchant key is missing.

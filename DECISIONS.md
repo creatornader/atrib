@@ -7679,6 +7679,8 @@ This is deliberately certification, not the per-conversation key _derivation_ de
 
 Full design document: [docs/adr-draft-p045-delegation-certificates.md](docs/adr-draft-p045-delegation-certificates.md).
 
+**v2 note (2026-12-12, [D197](#d197-a-machine-key-holder-answers-typed-operations-on-its-own-socket)).** A certificate is valid as delegation evidence only with the `cert_type` [§1.11.1](atrib-spec.md#1111-certificate-format) requires and exactly its members (errors `cert_type_invalid` and `cert_fields_invalid`, checked first). Records and certificates are signed over the same kind of bytes, so before this a record-shaped object carrying the certificate members, signed by a key that signs records, read as a certificate by that key. The corpus gains the two negative cases.
+
 ## D141: `dev.atrib/attribution` first-class MCP extension (SEP-2133)
 
 **Date:** 2026-07-06
@@ -10696,6 +10698,116 @@ framing ([§1.13.11](atrib-spec.md#11311-person-key-signer-interface)).
   [D193](#d193-person-and-machine-statements-name-the-key-behind-a-delegation-principal),
   [D195](#d195-approval-keys-and-freeze-statements), which left this
   interface to a later revision.
+
+---
+
+## D197: A machine-key holder answers typed operations on its own socket
+
+**Date:** 2026-12-12
+
+**Status:** Accepted
+
+**Extends:** [D190](#d190-a-local-signer-socket-is-a-final-key-source),
+[D193](#d193-person-and-machine-statements-name-the-key-behind-a-delegation-principal)
+and [D196](#d196-a-person-key-holder-answers-on-its-own-socket). Amends
+[D140](#d140-delegation-certificates-principal-keys-certify-ephemeral-run-keys)
+([§1.11.2](atrib-spec.md#1112-signing-certificate-hash-and-depth)).
+
+**Context.** A machine key ([§1.13.4](atrib-spec.md#1134-machine-statement))
+certifies the run keys that sign a machine's records. Kept in a file the
+machine's agents can read, it lets any of them certify a key it holds for any
+context, window and scope, and sign outside every rule a host means to keep.
+The [D190](#d190-a-local-signer-socket-is-a-final-key-source) signer socket
+signs only records, and the [D196](#d196-a-person-key-holder-answers-on-its-own-socket)
+holder signs only statements a person presses for; neither certifies run keys.
+Putting a machine key behind [D190](#d190-a-local-signer-socket-is-a-final-key-source)'s `sign` would be worse than the file: a
+record and a [§1.11](atrib-spec.md#111-delegation-certificates) certificate are
+signed over the same kind of bytes, JCS of the object without `signature`, and
+the verifier checked neither `cert_type` nor a certificate's exact members, so
+a plain `sign` of a record-shaped object carrying `principal_key`,
+`run_pubkey`, `not_after` and `scope` would hand the caller a certificate.
+
+**Decision.** A machine-key holder on its own settings
+([§1.13.12](atrib-spec.md#11312-machine-key-signer-interface)), reusing [D190](#d190-a-local-signer-socket-is-a-final-key-source)'s
+framing, and a tighter certificate check.
+
+1. `ATRIB_MACHINE_SIGNER_SOCK` names the socket and
+   `ATRIB_MACHINE_SIGNER_PUBKEY` the pinned machine key, without which a client
+   does not ask. `ATRIB_MACHINE_SIGNER_UID` names the holder's service account
+   when it is neither root nor the caller.
+2. Five operations: `public-key`; `load-statement`, the machine statement with
+   the person chain and revocations, checked against the anchor the holder
+   pins; `run-key`, the certificate for a run's key; `sign-run`, one record's
+   signature under that key; and `cosign`, the machine's entry on a machine
+   statement that already carries the person's.
+3. A run is a namespace and a session id. The holder computes the run's
+   context as the first 32 hex digits of SHA-256 over `namespace:session_id`
+   and never takes a raw `context_id`, so a caller cannot ask for a key in a
+   context another producer derives otherwise. It keeps one live run key per
+   run, with a window of at most 48 hours, `scope.event_types` from the loaded
+   statement, and the seed in its own keeping.
+4. `sign-run` signs only a record of a run it holds, with [D190](#d190-a-local-signer-socket-is-a-final-key-source)'s checks, the
+   run's context and live key, an `event_type` within scope and never a
+   transaction or `key_revocation`, and only members of the
+   [§1.2.1](atrib-spec.md#121-field-definitions) table.
+5. The machine key answers no [D190](#d190-a-local-signer-socket-is-a-final-key-source) `sign`, and a holder that also serves [D190](#d190-a-local-signer-socket-is-a-final-key-source)
+   identities refuses it in their sign lists.
+6. `cosign` signs only a statement naming its own key and the pinned person
+   key, no wider than the statement it holds or, holding none, its configured
+   bound, with a counter above the highest it co-signed or equal with the same
+   claims, kept across restarts.
+7. A refusal says whether it is retryable (not ready, rate-limited) or final
+   (a rule broken).
+8. [§1.11.2](atrib-spec.md#1112-signing-certificate-hash-and-depth): a
+   certificate is valid only with `cert_type` exactly
+   `atrib/delegation-cert/v1` and exactly the
+   [§1.11.1](atrib-spec.md#1111-certificate-format) members (errors
+   `cert_type_invalid`, `cert_fields_invalid`), checked first. The corpus gains
+   a wrong-type and a record-shaped case.
+9. `@atrib/verify` ships the client as `createMachineSigner`,
+   `machineSignerFromEnv` and `runContextId`, with no new dependency. The
+   person signer client moves onto the same socket helpers.
+
+**Alternatives considered.**
+
+- _A `certify` operation: the holder signs a certificate over a key the caller
+  holds._ Rejected. It hands an agent a certified key for any run it names;
+  with that key it signs outside the holder, dates records as it likes and
+  leaves no line in the holder's log.
+- _Put the machine key behind [D190](#d190-a-local-signer-socket-is-a-final-key-source)'s `sign` and keep the run seeds in the
+  caller's files._ Rejected for the forgery above, which the field check alone
+  does not fully close: a signer that signs a well-formed certificate as a
+  record cannot be stopped by any check on the verifier's side.
+- _Take a raw `context_id` in `run-key`._ Rejected. Any caller could then get
+  a run key in another producer's context.
+- _Check only `cert_type`._ Rejected. A forged object can carry `cert_type`
+  too; only the exact member set separates a certificate from a record.
+
+**Consequences.**
+
+- A process that reaches the socket can still have the holder certify and sign
+  for any run, so the socket's permissions decide who signs, and the holder
+  cannot tell which process asked. What it adds over a key file: no process
+  certifies a key it holds itself, chooses a run's context, window or scope,
+  or signs outside the loaded statement, and a revoked or expired key stops
+  signing.
+- Certificates that carried extra members or another `cert_type` no longer
+  count as delegation evidence; the records they covered fall back to depth 0,
+  as for any invalid certificate. No issuer in this repository wrote such
+  certificates.
+- No holder exists in this repository, so the holder's rules have no reference
+  implementation; the client's checks are tested against a test holder.
+  Re-keying a machine into a holder, and an operation for a holder to retire
+  its own key, are later work.
+
+**Cross-references.**
+
+- [§1.11.2](atrib-spec.md#1112-signing-certificate-hash-and-depth),
+  [§1.13.12](atrib-spec.md#11312-machine-key-signer-interface).
+- [D140](#d140-delegation-certificates-principal-keys-certify-ephemeral-run-keys),
+  [D190](#d190-a-local-signer-socket-is-a-final-key-source),
+  [D193](#d193-person-and-machine-statements-name-the-key-behind-a-delegation-principal),
+  [D196](#d196-a-person-key-holder-answers-on-its-own-socket).
 
 ---
 
