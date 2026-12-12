@@ -10736,8 +10736,8 @@ framing, and a tighter certificate check.
    does not ask. `ATRIB_MACHINE_SIGNER_UID` names the holder's service account
    when it is neither root nor the caller.
 2. Five operations: `public-key`; `load-statement`, the machine statement with
-   the person chain and revocations, checked against the anchor the holder
-   pins; `run-key`, the certificate for a run's key; `sign-run`, one record's
+   the person chain, checked against the anchor the holder pins, where a
+   revocation counts only as a signed machine revocation in that chain; `run-key`, the certificate for a run's key; `sign-run`, one record's
    signature under that key; and `cosign`, the machine's entry on a machine
    statement that already carries the person's.
 3. A run is a namespace and a session id. The holder computes the run's
@@ -10748,8 +10748,9 @@ framing, and a tighter certificate check.
    statement, and the seed in its own keeping.
 4. `sign-run` signs only a record of a run it holds, with [D190](#d190-a-local-signer-socket-is-a-final-key-source)'s checks, the
    run's context and live key, an `event_type` within scope and never a
-   transaction or `key_revocation`, and only members of the
-   [§1.2.1](atrib-spec.md#121-field-definitions) table.
+   transaction or `key_revocation`, and only record members: the
+   [§1.2.1](atrib-spec.md#121-field-definitions) table, `annotates` and
+   `revises`.
 5. The machine key answers no [D190](#d190-a-local-signer-socket-is-a-final-key-source) `sign`, and a holder that also serves [D190](#d190-a-local-signer-socket-is-a-final-key-source)
    identities refuses it in their sign lists.
 6. `cosign` signs only a statement naming its own key and the pinned person

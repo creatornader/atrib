@@ -251,6 +251,19 @@ describe('createMachineSigner (D197)', () => {
     expect((requests[1]!['record'] as AtribRecord).signature).toBe('')
   })
 
+  it('signs annotations and revisions, whose reference members are record members', async () => {
+    const s = signer()
+    await s.runKey(NS, SESSION)
+    const target = `sha256:${'c'.repeat(64)}`
+    for (const extra of [
+      { event_type: 'https://atrib.dev/v1/types/annotation', annotates: target },
+      { event_type: 'https://atrib.dev/v1/types/revision', revises: target },
+    ]) {
+      const signed = await s.signRun(NS, SESSION, unsignedRecord(extra))
+      expect(signed.signature).not.toBe('')
+    }
+  })
+
   it('refuses certificate members, transactions and another context before asking', async () => {
     const s = signer()
     await expect(
@@ -400,6 +413,7 @@ describe('createMachineSigner (D197)', () => {
     const both = await signer().cosign(await machineStatementByPerson())
     await signer().loadStatement(both, [])
     expect(requests.at(-1)!['op']).toBe('load-statement')
+    expect(requests.at(-1)).not.toHaveProperty('revocations')
     await expect(
       signer().loadStatement(await machineStatementByPerson(await x(otherSeed)), []),
     ).rejects.toThrow(/another machine key/)

@@ -11,7 +11,7 @@
  *
  *   public-key      {"v":1,"op":"public-key"}
  *                   -> {"v":1,"ok":true,"machine_key":"<x>"}
- *   load-statement  {"v":1,"op":"load-statement","statement":S,"chain":[...],"revocations":[...]}
+ *   load-statement  {"v":1,"op":"load-statement","statement":S,"chain":[...]}
  *                   -> {"v":1,"ok":true}
  *   run-key         {"v":1,"op":"run-key","namespace":"<ns>","session_id":"<id>"}
  *                   -> {"v":1,"ok":true,"certificate":C}
@@ -72,8 +72,12 @@ const MAX_SESSION_ID_LENGTH = 256
 const encoder = new TextEncoder()
 const decoder = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true })
 
-/** The members a record may carry in a `sign-run` request (§1.2.1, less `signers`). */
+/**
+ * The members a record may carry in a `sign-run` request: the §1.2.1 table,
+ * `annotates` (§1.2.7) and `revises` (§1.2.9), less `signers`.
+ */
 export const SIGN_RUN_RECORD_FIELDS: readonly string[] = Object.freeze([
+  'annotates',
   'args_hash',
   'args_salt',
   'chain_root',
@@ -87,6 +91,7 @@ export const SIGN_RUN_RECORD_FIELDS: readonly string[] = Object.freeze([
   'provenance_token',
   'result_hash',
   'result_salt',
+  'revises',
   'session_token',
   'signature',
   'spec_version',
@@ -136,12 +141,11 @@ export interface MachineSigner {
   readonly machineKey: string
   /** Ask the holder for its key; rejects unless it is the pinned key. */
   publicKey(): Promise<string>
-  /** Hand the holder the machine statement, the person chain and any revocations. */
-  loadStatement(
-    statement: Statement,
-    chain: ReadonlyArray<Statement>,
-    revocations?: ReadonlyArray<unknown>,
-  ): Promise<void>
+  /**
+   * Hand the holder the machine statement and the person chain. A revocation
+   * reaches the holder only as a signed machine revocation in `chain`.
+   */
+  loadStatement(statement: Statement, chain: ReadonlyArray<Statement>): Promise<void>
   /** The §1.11 certificate for this run's key, minted by the holder if needed. */
   runKey(namespace: string, sessionId: string): Promise<DelegationCertificate>
   /**
@@ -305,11 +309,7 @@ export function createMachineSigner(options: MachineSignerOptions): MachineSigne
       return pinned
     },
 
-    async loadStatement(
-      statement: Statement,
-      chain: ReadonlyArray<Statement>,
-      revocations: ReadonlyArray<unknown> = [],
-    ): Promise<void> {
+    async loadStatement(statement: Statement, chain: ReadonlyArray<Statement>): Promise<void> {
       const claims = await machineClaims(statement)
       if (claims === null) throw new Error('atrib: statement to load is not a machine statement')
       if (machineKeyOf(claims) !== pinned) {
@@ -319,7 +319,7 @@ export function createMachineSigner(options: MachineSignerOptions): MachineSigne
       if (errors.length > 0) {
         throw new Error(`atrib: statement to load is invalid: ${errors.join(', ')}`)
       }
-      await ask({ op: 'load-statement', statement, chain, revocations })
+      await ask({ op: 'load-statement', statement, chain })
     },
 
     async runKey(namespace: string, sessionId: string): Promise<DelegationCertificate> {
