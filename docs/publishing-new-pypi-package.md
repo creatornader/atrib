@@ -105,7 +105,7 @@ always `atrib` either way.
 
 ## Doc-sync duties
 
-A new Python distribution touches: `CLAUDE.md` (a one-line repository structure entry +
-the Monorepo section's non-workspace note), `docs/repository-map.md` (full tree note), `README.md` (packages table
+A new Python distribution touches: `CLAUDE.md` (the Monorepo section's non-workspace
+note), `docs/repository-map.md` (tree entry and Workspace packages note), `README.md` (packages table
 mention), and this runsheet's assumptions. Run `pnpm doc-sync` and fix
 whatever fires in the same commit.

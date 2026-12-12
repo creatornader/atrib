@@ -83,19 +83,6 @@
       "mode": "warn"
     },
     {
-      "doc": "CLAUDE.md",
-      "section": "Repository structure",
-      "covers": [
-        "packages/*/package.json",
-        "services/*/package.json",
-        "apps/*/package.json",
-        "scripts/*.mjs",
-        "spec/conformance/*/manifest.json",
-        ".github/scripts/**"
-      ],
-      "mode": "warn"
-    },
-    {
       "doc": "docs/repository-map.md",
       "covers": [
         "packages/*/package.json",
@@ -103,25 +90,31 @@
         "apps/*/package.json",
         "scripts/*.mjs",
         "spec/conformance/*/manifest.json",
-        ".github/scripts/**"
-      ],
-      "mode": "warn"
-    },
-    {
-      "doc": "CLAUDE.md",
-      "section": "Monorepo",
-      "covers": [
-        "packages/*/package.json",
-        "services/*/package.json",
-        "apps/*/package.json",
+        ".github/scripts/**",
         "pnpm-workspace.yaml"
       ],
       "mode": "warn"
     },
     {
       "doc": "CLAUDE.md",
+      "section": "Monorepo",
+      "covers": ["pnpm-workspace.yaml", "turbo.json"],
+      "mode": "warn"
+    },
+    {
+      "doc": "CLAUDE.md",
       "section": "Dependencies",
-      "covers": ["packages/mcp/package.json", "packages/agent/package.json"],
+      "covers": [
+        "packages/mcp/package.json",
+        "packages/agent/package.json",
+        "scripts/check-code-conventions.mjs"
+      ],
+      "mode": "warn"
+    },
+    {
+      "doc": "CLAUDE.md",
+      "section": "Code style",
+      "covers": ["scripts/check-code-conventions.mjs", "eslint.config.js", "tsconfig.base.json"],
       "mode": "warn"
     },
     {

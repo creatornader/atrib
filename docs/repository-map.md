@@ -1,9 +1,9 @@
 # Repository map
 
 The full annotated tree of this repository. [`CLAUDE.md`](../CLAUDE.md#repository-structure)
-keeps a one-line entry per directory and file so every agent session loads less;
-this file keeps the longer notes. Update both when a directory is added, moved or
-removed.
+points here instead of keeping its own tree, so every agent session loads less.
+Update this file when a directory is added, moved or removed; `pnpm doc-sync`
+fails when a workspace package directory is missing from the tree.
 
 ```
 atrib/
@@ -12,7 +12,7 @@ atrib/
     scripts/check-log-smoke.mjs # Shared public log smoke checker for deploy and scheduled workflows. Checks response shape plus TTFB/total latency budgets for pubkey, stats, recent, feed, explorer shell, and public website/explorer asset parity.
   README.md                    # Public-facing project description (developer entry point)
   STATUS.md                    # Implementation status: deployed services, published/deprecated package census, protocol surface implemented vs spec-defined-only. README carries the summary; this file is the enumeration.
-  CLAUDE.md                    # The hub doc: conventions, invariants, and a one-line version of this tree
+  CLAUDE.md                    # The hub doc: conventions, invariants and rules; points here for the tree
   DESIGN.md                    # Product design system source of truth: current state, target state, tokens, components, surface backlog
   atrib-spec.md                # The single source of truth for the protocol
   DECISIONS.md                 # Architectural decision log and the Pending decisions section. Each entry is the summary; this map does not repeat them.
@@ -36,7 +36,7 @@ atrib/
   docs/traces-integration-research.md # Research doc (2026-07-14, not an ADR): agent-trace landscape across harnesses, the four objects called "trace", overlap and difference with the D121/D122 runtime-log layer, dogfood trace-surface inventory, and decision candidates (session-transcript RuntimeLogSource adapter recommended; transcript recall corpus held for its own ADR).
   docs/recall-vector-layer-research.md # Research doc (2026-07-14, not an ADR): what the deferred recall "Layer 2" vector sidecar would take (local-first embedding provider, fingerprint-plus-model-keyed flat sidecar, RRF fusion, lexical-only completeness claims, memory-substrate eval gate) and the strategic boundaries (cache-never-evidence invariant, signed corpus vs transcript corpus, zero-native-dependency posture).
   docs/payments-profile.md      # The atrib Payments Profile (D147): payment-related completion detection hooks, SDK detection contract, policy format, calculation algorithm, settlement documents, settlement verification, and AP2 / VI evidence checks, relocated from the core spec. Versions independently as payments-profile vMAJOR.MINOR.PATCH; every vacated core section keeps a stable tombstone anchor. Canonical source for the six-case detection enumeration.
-  docs/repository-map.md       # THIS FILE: the full annotated tree; CLAUDE.md keeps a one-line version
+  docs/repository-map.md       # THIS FILE: the full annotated tree and the workspace package groups
   docs/orchestration-cost-policy.md # Full text of the orchestration cost policy that CLAUDE.md summarizes
   scripts/
     prove-local-substrate-process-health.mjs # D120 process-health proof. Builds on the fixture corpus by starting/probing a real local-substrate host, exercising startup-spawn, long-lived-agent, and watcher-WAL requests over HTTP, and checking stale-child/orphan/fallback gates before default dogfood config changes.
@@ -48,6 +48,7 @@ atrib/
     check-release-publish-readiness.mjs # Release preflight. Verifies every Changesets-publishable workspace package already exists on npm, while first-publish-pending packages stay in `.changeset/config.json` ignore.
     check-mcp-v2-owned-surfaces.mjs # MCP v2 source and publish-archive inventory gate. Uses pnpm pack so workspace dependencies match the publish-ready manifest.
     check-mcp-v2-packed-runtime.mjs # Fresh-installs every published MCP v2 surface and its atrib dependency closure from local pnpm archives. Checks stdio and daemon HTTP negotiation, tool execution, invalid-input rejection, recovery, signed mirrors, and wrapper configuration with the installed client and isolated local endpoints.
+    check-code-conventions.mjs   # Run by `pnpm lint`: every workspace tsconfig resolves to strict with no strict-family flag turned off, no package.json names a listed alternative Ed25519 or JCS library, @atrib/agent neither depends on nor imports at runtime a listed agent framework, and every agent adapter has a test. Its tests are check-code-conventions.test.mjs.
     check-doc-sync.mjs           # `pnpm doc-sync`: count and enumeration drift between canonical sources and docs, adapter tables, CLI README sections, inline links, and the CLAUDE.md size limit.
     docs-map.mjs                 # Docs map check, shared byte for byte with atrib's other repos. Reads docs/docs-map.json (which doc sections describe which code), fails on a stale map, and on a pull request flags sections whose code changed while they did not. See "Docs map" below.
   metrics/                     # Dated JSON snapshots from `pnpm --filter @atrib/log-node metrics` and `pnpm metrics:npm-downloads` (npm + PyPI download counts per package, current/deprecated tagged)
@@ -175,3 +176,20 @@ atrib/
       atribd/                  # D148 daemon conformance corpus, seven case families: stateless-transport, routing-headers, context-resolution, record-byte-parity, health-gates, degradation, concurrent-writer-serialization. Consumed by services/atribd reference tests.
       attest-recall/           # D164 rename conformance corpus, six case families: byte-identity (legacy name vs attest verb, plus a pre-rename historical record), ref-mapping (adversarial ref vectors), read-equivalence (legacy read tool vs recall shape, JSON-identical), alias-window (tools/list union, ttlMs bound, Mcp-Name consistency, mcp-wrap pass-through), persisted-labels (mixed producer labels + mixed D084 calls.jsonl accepted forever), frozen-constants (mcp://atrib-emit, six event-type URIs, content_id derivation). Consumed by @atrib/attest, @atrib/recall, atribd, and @atrib/mcp-wrap tests.
 ```
+
+## Workspace packages
+
+This is a TypeScript monorepo with **thirty-four workspace packages**:
+
+- **Eleven public SDK and integration packages** (`@atrib/mcp`, `@atrib/agent`, `@atrib/action-gate`, `@atrib/verify`, `@atrib/cli`, `@atrib/mcp-wrap`, `@atrib/directory`, `@atrib/openinference`, `@atrib/memory-tool`, `@atrib/runtime-log`, `@atrib/sdk`)
+- **Eight cognitive-primitive MCP packages** (`@atrib/attest` (write-verb home) and `@atrib/recall` (read-verb home), plus the legacy `@atrib/emit`, `@atrib/annotate`, `@atrib/revise`, `@atrib/trace`, `@atrib/summarize`, `@atrib/verify-mcp`, of which all but summarize are re-export shims per [D164](../DECISIONS.md#d164-attestrecall-verb-rename-and-primitive-surface-collapse)) - published to npm with binaries
+- **Two private test/example packages** (`@atrib/log-dev`, `@atrib/integration`)
+- **Five private deployable-service packages** (`@atrib/log-node`, `@atrib/graph-node`, `@atrib/directory-node`, `@atrib/archive-node`, `@atrib/witness-node`)
+- **One public local-daemon package** (`atribd`, npm name @atrib/daemon)
+- **One private local-runtime package** (`@atrib/primitives-runtime`)
+- **Two private product-surface packages** (`@atrib/dashboard`, `@atrib/operating-graph`)
+- **Four private Cloudflare example packages** (`@atrib/cloudflare-live-proof`, `@atrib/cloudflare-live-client-proof`, `@atrib/cloudflare-approval-trace`, `@atrib/cloudflare-oauth-evidence-infra`)
+
+Plus a Rust crate (`atrib-directory-bridge`, source-only; built artifacts ship inside `@atrib/directory`) and the `atrib` Python distribution (`python/`, not a pnpm workspace member). Five deployable services are not on npm: `services/log-node`, `services/graph-node`, `services/directory-node`, `services/archive-node`, and `services/witness-node`. The first four are production deployments; witness-node remains reference software until an independent operator deploys it.
+
+Each TypeScript library package under `packages/` has `src/index.ts` (the public API surface), `test/`, a developer-facing `README.md`, `package.json` and `tsconfig.json`; packages with several host integrations, such as `@atrib/agent`, keep them in `src/adapters/`.
