@@ -1,5 +1,12 @@
 # @atrib/summarize
 
+## 0.6.5
+
+### Patch Changes
+
+- Updated dependencies [f457994]
+  - @atrib/mcp@0.30.0
+
 ## 0.6.4
 
 ### Patch Changes
