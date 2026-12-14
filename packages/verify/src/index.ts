@@ -327,6 +327,7 @@ export {
   checkDelegationScope,
   checkCostPolicy,
   delegationCertErrors,
+  delegationCertShapeError,
   delegationCertHash,
   delegationCertSignatureVerifies,
   delegationCertSigningInput,
@@ -421,6 +422,22 @@ export {
   personSignerFromEnv,
 } from './person-signer.js'
 export type { PersonSigner, PersonSignerOptions, PersonTakeAwayClaims } from './person-signer.js'
+
+// Machine-key signer client (D197, §1.13.12): ask a machine-key holder for
+// run-key certificates, run signatures and statement co-signatures, and
+// check each answer against the pinned machine key.
+export {
+  ATRIB_MACHINE_SIGNER_PUBKEY_ENV,
+  ATRIB_MACHINE_SIGNER_SOCK_ENV,
+  ATRIB_MACHINE_SIGNER_TIMEOUT_MS_ENV,
+  ATRIB_MACHINE_SIGNER_UID_ENV,
+  MachineSignerRefusal,
+  SIGN_RUN_RECORD_FIELDS,
+  createMachineSigner,
+  machineSignerFromEnv,
+  runContextId,
+} from './machine-signer.js'
+export type { MachineSigner, MachineSignerOptions } from './machine-signer.js'
 
 // Anchor plurality (D138, §2.11.7-§2.11.13): anchor_plurality annotation over
 // §2.11.3 log_proofs plus the unchanged §2.11.4 hard conditions.

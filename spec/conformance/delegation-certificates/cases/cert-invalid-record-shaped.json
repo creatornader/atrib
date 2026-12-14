@@ -1,0 +1,29 @@
+{
+  "name": "cert-invalid-record-shaped",
+  "spec_section": "1.11",
+  "description": "A record-shaped object carrying the certificate members as well as record fields, signed by the principal. Its signature verifies over JCS without signature, as a record's would, but verifiers MUST reject it as delegation evidence with error cert_fields_invalid, since a certificate carries exactly the §1.11.1 members (D197).",
+  "input": {
+    "certificate": {
+      "cert_type": "atrib/delegation-cert/v1",
+      "chain_root": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "content_id": "sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+      "context_id": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+      "creator_key": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w",
+      "event_type": "https://atrib.dev/v1/types/observation",
+      "not_after": 1767229200000,
+      "principal_key": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w",
+      "run_pubkey": "gTl3Dqh9F19Wo1Rmw0x-zMuNipG07jeiXfYPW4_Js5Q",
+      "spec_version": "atrib/1.0",
+      "timestamp": 1767225600000,
+      "signature": "OWUJmFi1epcPB6d13FZmoQ9SISOocgKP0IXFVX6_JzRA6MQg_dyBW-e6CKoV9jVlSk3JrEUrgWsreu5LuAm8Aw"
+    }
+  },
+  "expected": {
+    "cert_hash": "sha256:1ee9f4a086045b1fb173ad33095bd7703387ee8641378b6453c4fb2011591b2a",
+    "principal_signature_verifies": true,
+    "cert_valid": false,
+    "errors": [
+      "cert_fields_invalid"
+    ]
+  }
+}

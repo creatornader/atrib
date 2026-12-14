@@ -170,6 +170,27 @@ describe('spec §1.11 conformance: delegation certificates', () => {
     expect(errors).toEqual(expected.errors)
   })
 
+  for (const name of ['cert-invalid-type', 'cert-invalid-record-shaped']) {
+    it(`${name}: signature verifies, certificate shape rejected (D197)`, async () => {
+      const c = loadCase(name)
+      const cert = c.input.certificate as DelegationCertificate
+      const expected = c.expected as {
+        cert_hash: string
+        principal_signature_verifies: boolean
+        cert_valid: boolean
+        errors: string[]
+      }
+
+      expect(delegationCertHash(cert)).toBe(expected.cert_hash)
+      expect(await delegationCertSignatureVerifies(cert)).toBe(
+        expected.principal_signature_verifies,
+      )
+      const errors = await delegationCertErrors(cert)
+      expect(errors.length === 0).toBe(expected.cert_valid)
+      expect(errors).toEqual(expected.errors)
+    })
+  }
+
   // Shared runner for the walk cases: record signature is checked with the
   // UNCHANGED §1.4.3 procedure, then the delegation outcome is compared
   // deep-equal against the corpus contract.
