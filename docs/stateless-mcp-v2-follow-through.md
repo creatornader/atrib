@@ -132,7 +132,7 @@ Acceptance:
 - A deliberately reintroduced direct legacy transport causes the gate to fail.
 - Registry-artifact inspection covers every publishable MCP package.
 - The packed-runtime gate checks tool behavior as well as negotiation and
-  listing. Its scope and command are indexed in [CLAUDE.md](../CLAUDE.md).
+  listing. Its scope and command are indexed in [the repository map](repository-map.md).
 
 ### Tranche 0B: Observe the compatibility window
 

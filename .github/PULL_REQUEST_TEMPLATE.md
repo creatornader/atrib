@@ -11,6 +11,7 @@ Which section(s) of `atrib-spec.md` does this relate to?
 - [ ] All existing tests pass (`pnpm -r test`)
 - [ ] New tests added for changed behavior
 - [ ] Typecheck passes (`pnpm -r typecheck`)
+- [ ] Lint passes (`pnpm lint`)
 
 ## Docs
 

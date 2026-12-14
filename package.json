@@ -18,7 +18,7 @@
     "build": "turbo build",
     "test": "turbo test --concurrency=1",
     "typecheck": "turbo typecheck",
-    "lint": "eslint . --max-warnings 809",
+    "lint": "eslint . --max-warnings 809 && node scripts/check-code-conventions.mjs && node --test scripts/check-code-conventions.test.mjs",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "doc-sync": "node scripts/check-doc-sync.mjs && node scripts/docs-map.mjs && node --test scripts/docs-map.test.mjs && node packages/integration/scripts/check-demo-record-surfaces.mjs && node scripts/check-local-substrate-coordinator-fixtures.mjs && node scripts/check-local-substrate-topology-report.mjs && node scripts/check-local-substrate-default-trial-measurement.mjs && node scripts/check-primitives-runtime-update.mjs && node scripts/check-mcp-v2-owned-surfaces.mjs && node scripts/check-mcp-v2-owned-surfaces.test.mjs && node scripts/check-mcp-compatibility-alerts.test.mjs && node scripts/check-atribd-availability.test.mjs && node scripts/monitor-atribd-mcp.test.mjs",

@@ -61,4 +61,18 @@ export default tseslint.config(
       'require-yield': 'warn',
     },
   },
+  {
+    // Workspace src trees hold the spec's exact shapes, so `any` is an error
+    // there, tests kept inside src included. A deliberate escape needs an
+    // eslint-disable comment that says why. Elsewhere it stays a warning.
+    files: [
+      'packages/*/src/**/*.{ts,tsx,mts,cts}',
+      'packages/integration/examples/cloudflare-agents/*/src/**/*.{ts,tsx,mts,cts}',
+      'services/*/src/**/*.{ts,tsx,mts,cts}',
+      'apps/*/src/**/*.{ts,tsx,mts,cts}',
+    ],
+    rules: {
+      '@typescript-eslint/no-explicit-any': 'error',
+    },
+  },
 )

@@ -66,7 +66,7 @@ Open a [GitHub Issue](https://github.com/creatornader/atrib/issues/new?template=
 
 1. Fork the repo and create a branch from `main`
 2. Write tests first. Every normative MUST in the spec needs a corresponding test
-3. Run `pnpm -r build && pnpm -r typecheck && pnpm -r test` before submitting
+3. Run `pnpm -r build && pnpm -r typecheck && pnpm -r test && pnpm lint` before submitting
 4. Reference the spec section your change relates to (e.g., "per [§2.6.1](atrib-spec.md#261-submit-entry) Step 4")
 
 ### Adding a Framework Adapter
@@ -83,7 +83,7 @@ New MCP framework adapters follow an established pattern (see `CLAUDE.md` for th
 
 ## Code Style
 
-- TypeScript strict mode, no `any` types
+- TypeScript strict mode, no `any` types; `pnpm lint` checks that workspace tsconfigs are strict and that workspace `src` files have no `any`
 - Observational middleware defaults to pass-through under the spec's degradation contract ([§5.8](atrib-spec.md#58-degradation-contract)): catch attribution failures, log with `atrib:` prefix, and preserve the primary call.
 - Tests use Vitest 5
 - Execution preconditions and refusal behavior belong to a separately specified host policy.
