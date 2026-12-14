@@ -1,5 +1,13 @@
 # @atrib/verify-mcp
 
+## 2.0.6
+
+### Patch Changes
+
+- Updated dependencies [f457994]
+  - @atrib/verify@0.18.0
+  - @atrib/recall@6.1.3
+
 ## 2.0.5
 
 ### Patch Changes
