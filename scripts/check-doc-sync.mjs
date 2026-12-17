@@ -1391,11 +1391,11 @@ function checkDocSyncTriggersRowCount() {
 // ─── Check: hub doc size ──────────────────────────────────────────────────
 //
 // Every agent session in this repo loads CLAUDE.md, including subagents and
-// sessions that attach several repositories at once. It grew past twice its
-// stated limit once, so the limit is now checked. Claude Code warns at
-// 40,000 characters that a large CLAUDE.md will slow sessions; the December
-// 2026 cut left about 24,500 (atrib #790), so the limit sits just above that
-// and the file cannot grow back unnoticed. It counts string length, as Claude
+// sessions that attach several repositories at once. It once grew past twice
+// an earlier unchecked limit, so the limit is now checked. Claude Code warns
+// at 40,000 characters that a large CLAUDE.md will slow sessions; the December
+// 2026 cut left about 24,500 (#790), so the limit sits just above that and
+// the file cannot grow back unnoticed. It counts string length, as Claude
 // Code does. Long notes belong in docs/repository-map.md, DECISIONS.md, or
 // the doc the note describes; raise the limit only with a reason.
 
