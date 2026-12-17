@@ -4,10 +4,12 @@ name: Release PyPI
 # names a version PyPI does not have yet, the way release.yml publishes the
 # npm packages. Changesets does not manage Python versions, so a release is
 # a commit that bumps `project.version` and `atrib.__version__` together;
-# merging it to main publishes it. Any push to main that changes python/
-# starts this workflow, so the fix for a failed release gate releases too;
-# a version PyPI already has is skipped. A dispatch from main runs the same
-# check; a dispatch from any other branch fails. See
+# merging it to main publishes it. Every push to main starts this
+# workflow, so the fix for a failed release gate releases too, wherever it
+# lands; a version PyPI already has is skipped in seconds. A dispatch from
+# main runs the same check; a dispatch from any other branch fails. A run
+# whose python/ no longer matches main's publishes nothing: the run for the
+# newer push releases it. See
 # docs/publishing-new-pypi-package.md for the full runsheet.
 #
 # Trusted publishing (OIDC, no long-lived tokens). Configure on PyPI:
@@ -25,9 +27,6 @@ name: Release PyPI
 on:
   push:
     branches: [main]
-    paths:
-      - 'python/**'
-      - '.github/workflows/release-pypi.yml'
   workflow_dispatch:
 
 # One release run at a time per branch. A running release is never
@@ -70,11 +69,12 @@ jobs:
 
       - id: pypi
         run: |
-          # A re-run of an old run would build an older tree than main holds.
-          head=$(git ls-remote origin refs/heads/main | cut -f1)
-          if [ "$head" != "$GITHUB_SHA" ]; then
+          # Build only what main holds now. When main's python/ has moved
+          # on, the run for that newer push releases it.
+          git fetch --no-tags --depth=1 origin main
+          if [ "$(git rev-parse HEAD:python)" != "$(git rev-parse FETCH_HEAD:python)" ]; then
             echo "publish=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::main has moved past $GITHUB_SHA; a newer run, or a dispatch from main, releases it."
+            echo "::notice::main's python/ changed after $GITHUB_SHA; the run for that change releases it."
             exit 0
           fi
           version=$(python3 -c "import tomllib; print(tomllib.load(open('python/pyproject.toml','rb'))['project']['version'])")
@@ -170,8 +170,24 @@ jobs:
     runs-on: ubuntu-latest
     environment: pypi
     permissions:
+      contents: read
       id-token: write
     steps:
+      # Checked again here: "Re-run failed jobs" reuses the check job's
+      # answer, and must not publish a python/ that main has since changed.
+      - uses: actions/checkout@v7
+        with:
+          token: ${{ github.token }}
+
+      - name: python/ still matches main
+        id: same
+        run: |
+          git fetch --no-tags --depth=1 origin main
+          if [ "$(git rev-parse HEAD:python)" != "$(git rev-parse FETCH_HEAD:python)" ]; then
+            echo "stale=true" >> "$GITHUB_OUTPUT"
+            echo "::warning::main's python/ changed after this run was tested, so it publishes nothing; the run for that change releases it, or dispatch release-pypi from main."
+          fi
+
       - name: Download distributions
         uses: actions/download-artifact@v8
         with:
@@ -179,6 +195,7 @@ jobs:
           path: dist/
 
       - name: Publish to PyPI (trusted publishing)
+        if: steps.same.outputs.stale != 'true'
         uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
         with:
           packages-dir: dist/

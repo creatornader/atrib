@@ -89,10 +89,12 @@ exist yet ("pending publisher"), which is the preferred path:
 
 Later releases go through
 [`.github/workflows/release-pypi.yml`](../.github/workflows/release-pypi.yml),
-which runs on every push to main that changes anything under `python/` and
-publishes only when PyPI does not have that version yet (PyPI answering 404
-for it; any answer other than 404 or 200 fails the run). It builds only
-main's current commit: a re-run of an older run publishes nothing. It uses `pypa/gh-action-pypi-publish` with
+which runs on every push to main and publishes only when PyPI does not have
+that version yet (PyPI answering 404 for it; any answer other than 404 or
+200 fails the run). A run whose `python/` no longer matches main's publishes
+nothing, so a re-run of an older run cannot release an older tree; the run
+for the newer push releases it. A squash commit carrying `[skip ci]`
+starts no run, so its release waits for the next push or a dispatch. It uses `pypa/gh-action-pypi-publish` with
 OIDC (no long-lived tokens), gates on the same preflight (pytest + mypy +
 cross-impl harness + doc-sync + a version-consistency check), and mirrors
 `release.yml`'s posture (build once, publish the exact artifacts that were
