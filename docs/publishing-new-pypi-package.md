@@ -8,7 +8,7 @@ run through CI trusted publishing) with the PyPI-specific mechanics spelled
 out.
 
 This runsheet has been executed once: the `atrib` distribution was seeded on
-PyPI and is published (0.1.x). The steps below remain the template for any
+PyPI and has had releases since (see [Release history](#release-history)). The steps below remain the template for any
 future PyPI distribution; the gate still applies: do not publish until the
 conformance suites, the cross-implementation determinism harness, and this
 runsheet's preflight all pass.
@@ -88,14 +88,51 @@ exist yet ("pending publisher"), which is the preferred path:
 ## Later releases (CI, trusted publishing)
 
 Later releases go through
-[`.github/workflows/release-pypi.yml`](../.github/workflows/release-pypi.yml)
-(manual dispatch from main), which uses `pypa/gh-action-pypi-publish` with
+[`.github/workflows/release-pypi.yml`](../.github/workflows/release-pypi.yml),
+which runs on every push to main and publishes only when PyPI does not have
+that version yet (PyPI answering 404 for it; any answer other than 404 or
+200 fails the run). A run whose `python/` no longer matches main's publishes
+nothing, so a re-run of an older run cannot release an older tree; the run
+for the newer push releases it. A squash commit carrying `[skip ci]`
+starts no run, so its release waits for the next push or a dispatch. It uses `pypa/gh-action-pypi-publish` with
 OIDC (no long-lived tokens), gates on the same preflight (pytest + mypy +
 cross-impl harness + doc-sync + a version-consistency check), and mirrors
 `release.yml`'s posture (build once, publish the exact artifacts that were
 tested; the publish job binds to the `pypi` environment). Changesets does
-not manage Python versions; bump `project.version` and `atrib.__version__`
-together in the release commit, then dispatch the workflow.
+not manage Python versions, so a release is a commit that bumps
+`project.version` and `atrib.__version__` together; merging it to main
+publishes it, the way `release.yml` publishes the npm packages. A dispatch
+from main runs the same check, which retries a release whose run failed and
+does nothing for a version PyPI already has; a dispatch from another branch
+fails. One release run goes at a time.
+
+Trusted publishing checks the repository, workflow and environment, not
+the branch, so the `pypi` environment's deployment branches should be
+limited to `main`; then a copy of this workflow on another branch cannot
+publish. If that environment requires a reviewer, merging a bump publishes
+once the reviewer approves the run.
+
+`python-sdk.yml`'s `pypi-drift` job ([`scripts/check-pypi-drift.mjs`](../scripts/check-pypi-drift.mjs))
+keeps the two honest. It fails a change to any file under `python/src`, or
+to `pyproject.toml` apart from its version line, while `pyproject.toml`
+still names a version PyPI already has, so the package can never drift under
+a released number again, as it did under 0.2.0 from July to December 2026.
+On main (a push, or its weekly scheduled run) it warns when a bumped version
+is still missing from PyPI two days later, which means the release run
+failed, never started, or waits for an approval. It skips itself when PyPI
+cannot be reached within 30 seconds, and for a version that is not plain
+`X.Y.Z`.
+
+## Release history
+
+- **0.3.0** (December 2026, the first release published on merge): the signer socket client
+  (`atrib.signer_socket`, [D190](../DECISIONS.md#d190-a-local-signer-socket-is-a-final-key-source)), which `resolve_key` prefers when
+  `ATRIB_SIGNER_SOCK` is set, so a producer can sign without holding the
+  seed. Admission validation now matches record verification: a five-minute
+  future-skew window instead of ten, `content_id` required only for
+  `tool_call`, `transaction`, `directory_anchor` and `session_checkpoint`,
+  and a transaction may carry the creator's signature in `signers` alone.
+- **0.2.0** (July 29, 2026) and **0.1.0, 0.1.1**: earlier releases.
 
 ## Naming
 

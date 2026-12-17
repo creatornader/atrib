@@ -37,7 +37,7 @@ function makeKeyFile(): string {
   return path
 }
 
-describe('atrib publish-claim (T11)', () => {
+describe('atrib-id publish-claim (T11)', () => {
   it('dry-run prints a well-formed self_attested IdentityClaim', () => {
     const keyFile = makeKeyFile()
     try {
@@ -104,7 +104,7 @@ describe('atrib publish-claim (T11)', () => {
   })
 })
 
-describe('atrib revoke (T11)', () => {
+describe('atrib-id revoke (T11)', () => {
   it('dry-run prints a well-formed §1.9.1 key_revocation record', () => {
     const keyFile = makeKeyFile()
     const successor = Buffer.alloc(32, 7).toString('base64url')

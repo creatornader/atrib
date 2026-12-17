@@ -13,6 +13,10 @@ implementation, verified against the shared conformance corpora in
 1.2.3 multi-producer chain composition, 2.6.1 submission validation) and a
 cross-implementation determinism harness.
 
+This package is atrib protocol's Python SDK. The atrib app (the shared work
+log, rousr and the Mac companion) is not on PyPI; install it with
+`curl -fsSL https://atrib.dev/install.sh | sh`.
+
 ## Install
 
 ```bash
