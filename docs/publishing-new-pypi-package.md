@@ -9,7 +9,7 @@ out.
 
 This runsheet has been executed once: the `atrib` distribution was seeded on
 PyPI and has had releases since (0.1.0, 0.1.1, 0.2.0; 0.3.0 is prepared in
-`python/` and waits for the dispatch, see [Release history](#release-history)). The steps below remain the template for any
+`python/` and publishes when it reaches main, see [Release history](#release-history)). The steps below remain the template for any
 future PyPI distribution; the gate still applies: do not publish until the
 conformance suites, the cross-implementation determinism harness, and this
 runsheet's preflight all pass.
@@ -89,14 +89,19 @@ exist yet ("pending publisher"), which is the preferred path:
 ## Later releases (CI, trusted publishing)
 
 Later releases go through
-[`.github/workflows/release-pypi.yml`](../.github/workflows/release-pypi.yml)
-(manual dispatch from main), which uses `pypa/gh-action-pypi-publish` with
+[`.github/workflows/release-pypi.yml`](../.github/workflows/release-pypi.yml),
+which runs on every push to main that changes `python/pyproject.toml` and
+publishes only when PyPI does not have that version yet (PyPI answering 404
+for it; any answer other than 404 or 200 fails the run). It uses `pypa/gh-action-pypi-publish` with
 OIDC (no long-lived tokens), gates on the same preflight (pytest + mypy +
 cross-impl harness + doc-sync + a version-consistency check), and mirrors
 `release.yml`'s posture (build once, publish the exact artifacts that were
 tested; the publish job binds to the `pypi` environment). Changesets does
-not manage Python versions; bump `project.version` and `atrib.__version__`
-together in the release commit, then dispatch the workflow.
+not manage Python versions, so a release is a commit that bumps
+`project.version` and `atrib.__version__` together; merging it to main
+publishes it, the way `release.yml` publishes the npm packages. A dispatch
+from main runs the same check, which retries a release whose run failed and
+does nothing for a version PyPI already has. One release run goes at a time.
 
 `python-sdk.yml`'s `pypi-drift` job ([`scripts/check-pypi-drift.mjs`](../scripts/check-pypi-drift.mjs))
 keeps the two honest. It fails a change to any file under `python/src`, or
@@ -104,7 +109,8 @@ to `pyproject.toml` apart from its version line, while `pyproject.toml`
 still names a version PyPI already has, so the package can never drift under
 a released number again, as it did under 0.2.0 from July to December 2026.
 On main (a push, or its weekly scheduled run) it warns when a bumped version
-has waited more than a week for the dispatch. It skips itself when PyPI
+is still missing from PyPI a week later, which means the release run
+failed. It skips itself when PyPI
 cannot be reached within 30 seconds, and for a version that is not plain
 `X.Y.Z`.
 

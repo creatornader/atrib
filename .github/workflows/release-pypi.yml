@@ -1,9 +1,12 @@
 name: Release PyPI
 
-# Publishes the `atrib` Python distribution (python/) to PyPI. Manual
-# dispatch only: Changesets does not manage Python versions. Bump
-# `project.version` and `atrib.__version__` together in the release
-# commit, then dispatch this workflow from main. See
+# Publishes the `atrib` Python distribution (python/) to PyPI when main
+# names a version PyPI does not have yet, the way release.yml publishes the
+# npm packages. Changesets does not manage Python versions, so a release is
+# a commit that bumps `project.version` and `atrib.__version__` together;
+# merging it to main publishes it. A push that changes python/pyproject.toml
+# starts this workflow; a version PyPI already has is skipped. A dispatch
+# from main runs the same check, for a release whose run failed. See
 # docs/publishing-new-pypi-package.md for the full runsheet.
 #
 # Trusted publishing (OIDC, no long-lived tokens). Configure on PyPI:
@@ -19,7 +22,16 @@ name: Release PyPI
 # pyproject/atrib.__version__ consistency check.
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - 'python/pyproject.toml'
   workflow_dispatch:
+
+# One release run at a time, and never cancel one that is publishing.
+concurrency:
+  group: release-pypi
+  cancel-in-progress: false
 
 # Default to read-only at the workflow level; the publish job grants only
 # the OIDC token write it needs.
@@ -31,8 +43,38 @@ env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
 
 jobs:
+  # Publish only a version PyPI lacks. PyPI answering 404 for the version
+  # means publish; 200 means it is out already; anything else fails the run
+  # rather than guess.
+  check:
+    name: Is this version on PyPI?
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      publish: ${{ steps.pypi.outputs.publish }}
+      version: ${{ steps.pypi.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          token: ${{ github.token }}
+
+      - id: pypi
+        run: |
+          version=$(python3 -c "import tomllib; print(tomllib.load(open('python/pyproject.toml','rb'))['project']['version'])")
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          code=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 30 --retry 3 --retry-all-errors \
+            "https://pypi.org/pypi/atrib/$version/json")
+          case "$code" in
+            404) echo "publish=true" >> "$GITHUB_OUTPUT"; echo "atrib $version is not on PyPI yet; releasing it." ;;
+            200) echo "publish=false" >> "$GITHUB_OUTPUT"; echo "::notice::atrib $version is already on PyPI; nothing to release." ;;
+            *) echo "::error::PyPI answered $code for atrib $version; not guessing whether to release."; exit 1 ;;
+          esac
+
   test-and-build:
     name: Gate and build
+    needs: check
+    if: needs.check.outputs.publish == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7

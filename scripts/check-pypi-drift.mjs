@@ -12,8 +12,8 @@
 //   fails: the package changed without a version bump.
 // - Not published: passes. On main (a push, or the weekly schedule), it warns
 //   when the commit that set the version is more than seven days old, so a
-//   bumped version cannot sit unpublished. The release itself is a dispatch
-//   of release-pypi.yml.
+//   bumped version cannot sit unpublished. release-pypi.yml publishes a
+//   new version when it reaches main, so this warning means that run failed.
 // - PyPI unreachable or slower than 30 seconds: warns and passes, so an
 //   outage never blocks a PR.
 // - A version that is not plain X.Y.Z: warns and passes; PyPI stores other
@@ -142,7 +142,7 @@ export async function main({ repo, env = process.env, log = out } = {}) {
       if (age !== null && age > STALE_DAYS) {
         warn(
           `python/pyproject.toml has named ${DIST} ${version} for ${Math.floor(age)} days and PyPI still lacks it. ` +
-            'Dispatch release-pypi.yml, or say why it waits.',
+            'release-pypi.yml publishes a new version when it reaches main, so its run failed or was skipped: check it, then dispatch it from main.',
         )
       }
     }
