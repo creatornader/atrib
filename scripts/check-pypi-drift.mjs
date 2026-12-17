@@ -105,7 +105,7 @@ function versionAgeDays(repo, version) {
       'log',
       '-1',
       '--format=%ct',
-      `-G^version = "${version.replace(/\./g, '\\.')}"`,
+      `-G^version = "${version.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&')}"`,
       '--',
       'python/pyproject.toml',
     ],
