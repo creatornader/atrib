@@ -168,7 +168,7 @@ describe('named identity profile', () => {
   })
 })
 
-describe('atrib identity CLI', () => {
+describe('atrib-id identity CLI', () => {
   it('creates and then recovers one named profile while issuing fresh runs', async () => {
     const directory = mkdtempSync(join(tmpdir(), 'atrib-identity-cli-'))
     const profileDirectory = join(directory, 'profiles')

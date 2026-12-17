@@ -87,7 +87,7 @@ export interface SeedKey {
  * The agent name (defaults to 'claude-code', override with ATRIB_AGENT)
  * picks the agent-scoped Keychain service first, falling back to the
  * generic 'atrib-creator' service. This matches the wrapper exactly: a
- * Keychain entry created via `atrib keygen --keychain --service
+ * Keychain entry created via `atrib-id keygen --keychain --service
  * atrib-creator-claude-code` resolves identically here and in the wrapper.
  */
 export async function resolveKey(): Promise<ResolvedKey | null> {

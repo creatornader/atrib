@@ -18,6 +18,7 @@ on:
       - 'services/atrib-emit/**'
       - 'spec/conformance/**'
       - '.github/workflows/python-sdk.yml'
+      - 'scripts/check-pypi-drift.mjs'
   pull_request:
 
 # Default to read-only GITHUB_TOKEN; jobs that need more (release.yml does)
@@ -84,3 +85,25 @@ jobs:
             echo '::error::cross-impl determinism tests were skipped in CI'
             exit 1
           fi
+
+  # python/ must never hold unreleased code under a version PyPI already
+  # has: 0.2.0 sat on PyPI from July 29 while main changed under the same
+  # number. Fails on that; on a push to main, warns when a bumped version
+  # has waited more than a week for release-pypi.yml. Skips when PyPI
+  # cannot be reached.
+  pypi-drift:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          token: ${{ github.token }}
+          # The stale-version warning dates the bump from git history.
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+
+      - run: node --test scripts/check-pypi-drift.test.mjs
+
+      - run: node scripts/check-pypi-drift.mjs

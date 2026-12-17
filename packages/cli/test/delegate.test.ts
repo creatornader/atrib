@@ -56,7 +56,7 @@ function envValue(stdout: string, name: string): string {
   return line.slice(prefix.length)
 }
 
-describe('atrib delegate', () => {
+describe('atrib-id delegate', () => {
   it('issues a scoped §1.11 certificate for a new run key', async () => {
     const fixture = createFixture({
       tool_names: ['search', 'read_file'],

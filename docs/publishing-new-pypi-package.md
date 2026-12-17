@@ -8,7 +8,7 @@ run through CI trusted publishing) with the PyPI-specific mechanics spelled
 out.
 
 This runsheet has been executed once: the `atrib` distribution was seeded on
-PyPI and is published (0.1.x). The steps below remain the template for any
+PyPI and has had several releases since (0.1.x, 0.2.0, 0.3.0). The steps below remain the template for any
 future PyPI distribution; the gate still applies: do not publish until the
 conformance suites, the cross-implementation determinism harness, and this
 runsheet's preflight all pass.
@@ -96,6 +96,14 @@ cross-impl harness + doc-sync + a version-consistency check), and mirrors
 tested; the publish job binds to the `pypi` environment). Changesets does
 not manage Python versions; bump `project.version` and `atrib.__version__`
 together in the release commit, then dispatch the workflow.
+
+`python-sdk.yml`'s `pypi-drift` job ([`scripts/check-pypi-drift.mjs`](../scripts/check-pypi-drift.mjs))
+keeps the two honest. It fails a change to `python/src` while
+`pyproject.toml` still names a version PyPI already has, so the source can
+never drift under a released number again, as it did under 0.2.0 from July
+to December 2026. On a push to main it warns when a bumped version has
+waited more than a week for the dispatch. It skips itself when PyPI cannot
+be reached.
 
 ## Naming
 
