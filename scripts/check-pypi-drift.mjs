@@ -11,9 +11,10 @@
 //   and its dependencies become the release's metadata). Any difference
 //   fails: the package changed without a version bump.
 // - Not published: passes. On main (a push, or the weekly schedule), it warns
-//   when the commit that set the version is more than seven days old, so a
+//   when the commit that set the version is more than two days old, so a
 //   bumped version cannot sit unpublished. release-pypi.yml publishes a
-//   new version when it reaches main, so this warning means that run failed.
+//   new version when it reaches main, so this warning means that run
+//   failed, never started, or waits for an approval.
 // - PyPI unreachable or slower than 30 seconds: warns and passes, so an
 //   outage never blocks a PR.
 // - A version that is not plain X.Y.Z: warns and passes; PyPI stores other
@@ -29,7 +30,7 @@ import { join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const DIST = 'atrib'
-const STALE_DAYS = 7
+const STALE_DAYS = 2
 const TIMEOUT_MS = 30_000
 
 const out = (line) => process.stdout.write(`${line}\n`)

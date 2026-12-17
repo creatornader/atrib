@@ -96,8 +96,9 @@ jobs:
   # python/ must never hold unreleased code under a version PyPI already
   # has: 0.2.0 sat on PyPI from July 29 while main changed under the same
   # number. Fails on that; on main (a push or the weekly run), warns when a
-  # bumped version is still not on PyPI a week later, which means
-  # release-pypi.yml failed. Skips when PyPI cannot be reached.
+  # bumped version is still not on PyPI two days later, which means
+  # release-pypi.yml failed or waits for an approval. Skips when PyPI
+  # cannot be reached.
   pypi-drift:
     runs-on: ubuntu-latest
     timeout-minutes: 5

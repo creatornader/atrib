@@ -4,9 +4,10 @@ name: Release PyPI
 # names a version PyPI does not have yet, the way release.yml publishes the
 # npm packages. Changesets does not manage Python versions, so a release is
 # a commit that bumps `project.version` and `atrib.__version__` together;
-# merging it to main publishes it. A push that changes python/pyproject.toml
-# starts this workflow; a version PyPI already has is skipped. A dispatch
-# from main runs the same check, for a release whose run failed. See
+# merging it to main publishes it. Any push to main that changes python/
+# starts this workflow, so the fix for a failed release gate releases too;
+# a version PyPI already has is skipped. A dispatch from main runs the same
+# check; a dispatch from any other branch fails. See
 # docs/publishing-new-pypi-package.md for the full runsheet.
 #
 # Trusted publishing (OIDC, no long-lived tokens). Configure on PyPI:
@@ -25,12 +26,15 @@ on:
   push:
     branches: [main]
     paths:
-      - 'python/pyproject.toml'
+      - 'python/**'
+      - '.github/workflows/release-pypi.yml'
   workflow_dispatch:
 
-# One release run at a time, and never cancel one that is publishing.
+# One release run at a time per branch. A running release is never
+# cancelled; a newer run replaces one still waiting, and reads its own
+# version.
 concurrency:
-  group: release-pypi
+  group: release-pypi-${{ github.ref }}
   cancel-in-progress: false
 
 # Default to read-only at the workflow level; the publish job grants only
@@ -43,28 +47,42 @@ env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
 
 jobs:
-  # Publish only a version PyPI lacks. PyPI answering 404 for the version
-  # means publish; 200 means it is out already; anything else fails the run
-  # rather than guess.
+  # Publish only from main's current commit, and only a version PyPI lacks.
+  # PyPI answering 404 for the version means publish; 200 means it is out
+  # already; anything else fails the run rather than guess.
   check:
     name: Is this version on PyPI?
-    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
       publish: ${{ steps.pypi.outputs.publish }}
-      version: ${{ steps.pypi.outputs.version }}
     steps:
+      - name: Releases come from main only
+        run: |
+          if [ "$GITHUB_REF" != refs/heads/main ]; then
+            echo "::error::release-pypi publishes from main only; dispatch it from main."
+            exit 1
+          fi
+
       - uses: actions/checkout@v7
         with:
           token: ${{ github.token }}
 
       - id: pypi
         run: |
+          # A re-run of an old run would build an older tree than main holds.
+          head=$(git ls-remote origin refs/heads/main | cut -f1)
+          if [ "$head" != "$GITHUB_SHA" ]; then
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::main has moved past $GITHUB_SHA; a newer run, or a dispatch from main, releases it."
+            exit 0
+          fi
           version=$(python3 -c "import tomllib; print(tomllib.load(open('python/pyproject.toml','rb'))['project']['version'])")
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-          code=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 30 --retry 3 --retry-all-errors \
-            "https://pypi.org/pypi/atrib/$version/json")
+          # curl writes the body to a file: with -o /dev/null it cannot
+          # retry a 5xx. A failure with no HTTP answer still reaches the
+          # case below.
+          code=$(curl -sS -o "$RUNNER_TEMP/pypi-version.json" -w '%{http_code}' --max-time 30 --retry 3 \
+            --retry-all-errors "https://pypi.org/pypi/atrib/$version/json") || code="no answer (curl exit $?)"
           case "$code" in
             404) echo "publish=true" >> "$GITHUB_OUTPUT"; echo "atrib $version is not on PyPI yet; releasing it." ;;
             200) echo "publish=false" >> "$GITHUB_OUTPUT"; echo "::notice::atrib $version is already on PyPI; nothing to release." ;;
