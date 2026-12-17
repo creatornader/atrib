@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { readVersion, listPy, diffTrees } from './check-pypi-drift.mjs'
+import { readVersion, listFiles, packageFiles, diffTrees } from './check-pypi-drift.mjs'
 
 test('readVersion reads project.version, not another table', () => {
   const pyproject = [
@@ -28,17 +28,37 @@ test('readVersion refuses a file without project.version', () => {
   assert.throws(() => readVersion('[project]\nname = "atrib"\n'), /no project\.version/)
 })
 
-test('listPy hashes .py files only and skips __pycache__', () => {
+test('listFiles hashes every file and skips __pycache__ and .pyc', () => {
   const root = mkdtempSync(join(tmpdir(), 'pypi-drift-test-'))
   try {
     mkdirSync(join(root, 'atrib', '__pycache__'), { recursive: true })
     writeFileSync(join(root, 'atrib', '__init__.py'), 'x = 1\n')
     writeFileSync(join(root, 'atrib', 'py.typed'), '')
+    writeFileSync(join(root, 'atrib', 'old.pyc'), 'bytecode')
     writeFileSync(join(root, 'atrib', '__pycache__', 'a.py'), 'stale\n')
-    const files = listPy(root)
-    assert.deepEqual([...files.keys()], [join('atrib', '__init__.py')])
+    const files = listFiles(root)
+    assert.deepEqual([...files.keys()], [join('atrib', '__init__.py'), join('atrib', 'py.typed')])
   } finally {
     rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('packageFiles compares pyproject.toml apart from its version', () => {
+  const make = (version, deps) => {
+    const root = mkdtempSync(join(tmpdir(), 'pypi-drift-test-'))
+    mkdirSync(join(root, 'src', 'atrib'), { recursive: true })
+    writeFileSync(join(root, 'src', 'atrib', '__init__.py'), 'x = 1\n')
+    writeFileSync(join(root, 'pyproject.toml'), `[project]\nname = "atrib"\nversion = "${version}"\ndependencies = [${deps}]\n`)
+    return root
+  }
+  const a = make('0.2.0', '"httpx"')
+  const b = make('0.3.0', '"httpx"')
+  const c = make('0.2.0', '"httpx", "pynacl"')
+  try {
+    assert.deepEqual(diffTrees(packageFiles(a), packageFiles(b)), [])
+    assert.deepEqual(diffTrees(packageFiles(a), packageFiles(c)), ['changed pyproject.toml (apart from version)'])
+  } finally {
+    for (const root of [a, b, c]) rmSync(root, { recursive: true, force: true })
   }
 })
 

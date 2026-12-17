@@ -19,7 +19,12 @@ on:
       - 'spec/conformance/**'
       - '.github/workflows/python-sdk.yml'
       - 'scripts/check-pypi-drift.mjs'
+      - 'scripts/check-pypi-drift.test.mjs'
   pull_request:
+  # Weekly, for the pypi-drift job only: a bumped version that waits for
+  # release-pypi.yml warns even when nothing under python/ changes.
+  schedule:
+    - cron: '0 14 * * 1'
 
 # Default to read-only GITHUB_TOKEN; jobs that need more (release.yml does)
 # specify their own permissions block.
@@ -36,6 +41,7 @@ env:
 
 jobs:
   test:
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -88,11 +94,12 @@ jobs:
 
   # python/ must never hold unreleased code under a version PyPI already
   # has: 0.2.0 sat on PyPI from July 29 while main changed under the same
-  # number. Fails on that; on a push to main, warns when a bumped version
+  # number. Fails on that; on main (a push or the weekly run), warns when a bumped version
   # has waited more than a week for release-pypi.yml. Skips when PyPI
   # cannot be reached.
   pypi-drift:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v7
         with:

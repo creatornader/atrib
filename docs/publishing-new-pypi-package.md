@@ -8,7 +8,8 @@ run through CI trusted publishing) with the PyPI-specific mechanics spelled
 out.
 
 This runsheet has been executed once: the `atrib` distribution was seeded on
-PyPI and has had several releases since (0.1.x, 0.2.0, 0.3.0). The steps below remain the template for any
+PyPI and has had releases since (0.1.0, 0.1.1, 0.2.0; 0.3.0 is prepared in
+`python/` and waits for the dispatch, see [Release history](#release-history)). The steps below remain the template for any
 future PyPI distribution; the gate still applies: do not publish until the
 conformance suites, the cross-implementation determinism harness, and this
 runsheet's preflight all pass.
@@ -98,12 +99,25 @@ not manage Python versions; bump `project.version` and `atrib.__version__`
 together in the release commit, then dispatch the workflow.
 
 `python-sdk.yml`'s `pypi-drift` job ([`scripts/check-pypi-drift.mjs`](../scripts/check-pypi-drift.mjs))
-keeps the two honest. It fails a change to `python/src` while
-`pyproject.toml` still names a version PyPI already has, so the source can
-never drift under a released number again, as it did under 0.2.0 from July
-to December 2026. On a push to main it warns when a bumped version has
-waited more than a week for the dispatch. It skips itself when PyPI cannot
-be reached.
+keeps the two honest. It fails a change to any file under `python/src`, or
+to `pyproject.toml` apart from its version line, while `pyproject.toml`
+still names a version PyPI already has, so the package can never drift under
+a released number again, as it did under 0.2.0 from July to December 2026.
+On main (a push, or its weekly scheduled run) it warns when a bumped version
+has waited more than a week for the dispatch. It skips itself when PyPI
+cannot be reached within 30 seconds, and for a version that is not plain
+`X.Y.Z`.
+
+## Release history
+
+- **0.3.0** (prepared December 2026): the signer socket client
+  (`atrib.signer_socket`, [D190](../DECISIONS.md#d190-a-local-signer-socket-is-a-final-key-source)), which `resolve_key` prefers when
+  `ATRIB_SIGNER_SOCK` is set, so a producer can sign without holding the
+  seed. Admission validation now matches record verification: a five-minute
+  future-skew window instead of ten, `content_id` required only for
+  `tool_call`, `transaction`, `directory_anchor` and `session_checkpoint`,
+  and a transaction may carry the creator's signature in `signers` alone.
+- **0.2.0** (July 29, 2026) and **0.1.0, 0.1.1**: earlier releases.
 
 ## Naming
 

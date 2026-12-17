@@ -5,14 +5,19 @@
 //
 // Reads `project.version` from python/pyproject.toml and asks PyPI for it.
 //
-// - Published: downloads that version's sdist and compares its `.py` files
-//   under `src/` with python/src. Any difference fails: the source changed
-//   without a version bump.
-// - Not published: passes. On a push to main (GITHUB_EVENT_NAME=push and
-//   GITHUB_REF=refs/heads/main), it warns when the commit that set the
-//   version is more than seven days old, so a bumped version cannot sit
-//   unpublished. The release itself is a dispatch of release-pypi.yml.
-// - PyPI unreachable: warns and passes, so an outage never blocks a PR.
+// - Published: downloads that version's sdist and compares every file under
+//   its `src/` with python/src, and its pyproject.toml, apart from the
+//   version line, with python/pyproject.toml (the build copies it verbatim,
+//   and its dependencies become the release's metadata). Any difference
+//   fails: the package changed without a version bump.
+// - Not published: passes. On main (a push, or the weekly schedule), it warns
+//   when the commit that set the version is more than seven days old, so a
+//   bumped version cannot sit unpublished. The release itself is a dispatch
+//   of release-pypi.yml.
+// - PyPI unreachable or slower than 30 seconds: warns and passes, so an
+//   outage never blocks a PR.
+// - A version that is not plain X.Y.Z: warns and passes; PyPI stores other
+//   forms under a normalized name this script does not compute.
 //
 // Exit 0 on pass or skip, 1 on drift, 2 on a usage error.
 
@@ -25,6 +30,7 @@ import { fileURLToPath } from 'node:url'
 
 const DIST = 'atrib'
 const STALE_DAYS = 7
+const TIMEOUT_MS = 30_000
 
 const out = (line) => process.stdout.write(`${line}\n`)
 
@@ -35,20 +41,34 @@ export function readVersion(pyproject) {
   return match[1]
 }
 
-export function listPy(root) {
+const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex')
+
+// Every file under root but bytecode and egg-info, by path relative to root.
+export function listFiles(root) {
   const out = new Map()
   const walk = (dir) => {
     for (const name of readdirSync(dir).sort()) {
-      if (name === '__pycache__') continue
+      // Build and editable-install leftovers never ship in the sdist.
+      if (name === '__pycache__' || name.endsWith('.pyc') || name.endsWith('.egg-info')) continue
       const path = join(dir, name)
       if (statSync(path).isDirectory()) walk(path)
-      else if (name.endsWith('.py')) {
-        out.set(relative(root, path), createHash('sha256').update(readFileSync(path)).digest('hex'))
-      }
+      else out.set(relative(root, path), sha256(readFileSync(path)))
     }
   }
   walk(root)
   return out
+}
+
+// pyproject.toml without its project.version line, which differs by design.
+export function pyprojectWithoutVersion(text) {
+  return text.replace(/^version\s*=.*\n?/m, '')
+}
+
+// The package as the check compares it: src/ files, and pyproject.toml.
+export function packageFiles(dir) {
+  const files = new Map([...listFiles(join(dir, 'src'))].map(([file, hash]) => [join('src', file), hash]))
+  files.set('pyproject.toml (apart from version)', sha256(pyprojectWithoutVersion(readFileSync(join(dir, 'pyproject.toml'), 'utf8'))))
+  return files
 }
 
 export function diffTrees(published, local) {
@@ -68,14 +88,17 @@ function warn(message) {
 }
 
 async function fetchJson(url) {
-  const res = await fetch(url, { headers: { accept: 'application/json' } })
+  const res = await fetch(url, { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(TIMEOUT_MS) })
   if (res.status === 404) return null
   if (!res.ok) throw new Error(`${url} answered ${res.status}`)
   return res.json()
 }
 
 function versionAgeDays(repo, version) {
-  // The newest commit whose pyproject.toml diff added this version line.
+  // A shallow clone's boundary commit matches -G and would date it wrongly.
+  const shallow = execFileSync('git', ['rev-parse', '--is-shallow-repository'], { cwd: repo, encoding: 'utf8' })
+  if (shallow.trim() === 'true') return null
+  // The newest commit whose pyproject.toml diff touched this version line.
   const out = execFileSync(
     'git',
     [
@@ -94,6 +117,10 @@ function versionAgeDays(repo, version) {
 
 export async function main({ repo, env = process.env, log = out } = {}) {
   const version = readVersion(readFileSync(join(repo, 'python/pyproject.toml'), 'utf8'))
+  if (!/^\d+\.\d+\.\d+$/.test(version)) {
+    warn(`${DIST} ${version} is not a plain X.Y.Z version, so the drift check is skipped.`)
+    return 0
+  }
   let release
   try {
     release = await fetchJson(`https://pypi.org/pypi/${DIST}/${version}/json`)
@@ -104,12 +131,13 @@ export async function main({ repo, env = process.env, log = out } = {}) {
 
   if (release === null) {
     log(`${DIST} ${version} is not on PyPI yet; nothing to compare.`)
-    if (env.GITHUB_EVENT_NAME === 'push' && env.GITHUB_REF === 'refs/heads/main') {
+    const onMain = ['push', 'schedule'].includes(env.GITHUB_EVENT_NAME) && env.GITHUB_REF === 'refs/heads/main'
+    if (onMain) {
       let age = null
       try {
         age = versionAgeDays(repo, version)
       } catch {
-        // A shallow checkout cannot date the bump; say nothing.
+        // Without git history the bump cannot be dated; say nothing.
       }
       if (age !== null && age > STALE_DAYS) {
         warn(
@@ -131,7 +159,7 @@ export async function main({ repo, env = process.env, log = out } = {}) {
   try {
     let bytes
     try {
-      const res = await fetch(sdist.url)
+      const res = await fetch(sdist.url, { signal: AbortSignal.timeout(TIMEOUT_MS) })
       if (!res.ok) throw new Error(`${sdist.url} answered ${res.status}`)
       bytes = Buffer.from(await res.arrayBuffer())
     } catch (error) {
@@ -140,7 +168,7 @@ export async function main({ repo, env = process.env, log = out } = {}) {
       )
       return 0
     }
-    const digest = createHash('sha256').update(bytes).digest('hex')
+    const digest = sha256(bytes)
     if (sdist.digests?.sha256 && sdist.digests.sha256 !== digest) {
       throw new Error(`atrib: the ${sdist.filename} download does not match PyPI's sha256`)
     }
@@ -148,18 +176,18 @@ export async function main({ repo, env = process.env, log = out } = {}) {
     writeFileSync(archive, bytes)
     execFileSync('tar', ['-xzf', archive, '-C', work])
     const top = readdirSync(work).find((name) => name !== sdist.filename)
-    const published = listPy(join(work, top, 'src'))
-    const local = listPy(join(repo, 'python/src'))
+    const published = packageFiles(join(work, top))
+    const local = packageFiles(join(repo, 'python'))
     const changes = diffTrees(published, local)
     if (changes.length === 0) {
-      log(`python/src matches ${DIST} ${version} on PyPI.`)
+      log(`python/ matches ${DIST} ${version} on PyPI.`)
       return 0
     }
-    log(`python/src differs from ${DIST} ${version}, which PyPI already has:`)
+    log(`python/ differs from ${DIST} ${version}, which PyPI already has:`)
     for (const line of changes) log(`  ${line}`)
     log('Bump project.version in python/pyproject.toml and atrib.__version__ together.')
     out(
-      `::error::python/src changed without a version bump (${DIST} ${version} is already on PyPI)`,
+      `::error::python/ changed without a version bump (${DIST} ${version} is already on PyPI)`,
     )
     return 1
   } finally {
