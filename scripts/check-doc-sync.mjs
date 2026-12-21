@@ -749,8 +749,8 @@ function checkConformanceCorpusConsistency() {
 // services/atribd/src/backend.ts (each spec's expectedTools list; the same
 // enumeration drives the daemon's D129 surface contracts).
 //
-// Targets: CLAUDE.md and README.md "<n> physical MCP tools" claims plus
-// skills/atrib/SKILL.md's "<word> physical MCP tools" claims.
+// Targets: CLAUDE.md and README.md "<n> physical MCP tools" claims. The
+// skill's tool names are held by skill-allowed-tools below.
 
 function checkDaemonToolSurfaceCount() {
   const check = 'daemon-tool-surface-count'
@@ -798,17 +798,6 @@ function checkDaemonToolSurfaceCount() {
         })
         mismatches++
       }
-    }
-  }
-  const skill = read('skills/atrib/SKILL.md').replace(/\s+/g, ' ')
-  for (const m of skill.matchAll(/\b([a-z-]+) physical MCP tools\b/gi)) {
-    if (m[1].toLowerCase() !== expectedWord) {
-      fail(
-        check,
-        `skills/atrib/SKILL.md claims "${m[0]}" but PRIMITIVE_SPECS enumerates ${toolCount}`,
-        { claimed: m[1], expected: expectedWord },
-      )
-      mismatches++
     }
   }
   if (mismatches === 0) {
@@ -1415,6 +1404,101 @@ function checkClaudeMdSize() {
   ok(check, `CLAUDE.md is ${chars} characters, under the ${CLAUDE_MD_MAX_CHARS} limit`)
 }
 
+// ─── Check: the atrib skill ───────────────────────────────────────────────
+//
+// skills/atrib/SKILL.md loads whenever a session in this repo invokes it, and
+// before its December 2026 cut it had grown to 67,000 characters, most of it
+// restating the code, the spec and STATUS.md. Three checks hold what a script
+// can: its size, its allowed-tools against atribd's own tools, and a single
+// version, in the frontmatter.
+
+const SKILL_PATH = 'skills/atrib/SKILL.md'
+const SKILL_MAX_CHARS = 16000
+
+function skillParts() {
+  const text = read(SKILL_PATH)
+  const m = text.match(/^---\n([\s\S]*?)\n---\n([\s\S]*)$/)
+  if (!m) return null
+  return { text, frontmatter: m[1], body: m[2] }
+}
+
+function checkSkillSize() {
+  const check = 'skill-size'
+  const chars = read(SKILL_PATH).length
+  if (chars > SKILL_MAX_CHARS) {
+    fail(
+      check,
+      `${SKILL_PATH} is ${chars} characters, over the ${SKILL_MAX_CHARS} limit; keep only when-to-act guidance and point to the code, spec or STATUS.md for the rest`,
+      { chars, max: SKILL_MAX_CHARS },
+    )
+    return
+  }
+  ok(check, `${SKILL_PATH} is ${chars} characters, under the ${SKILL_MAX_CHARS} limit`)
+}
+
+// Every MCP entry in allowed-tools is mcp__atribd__<tool> with <tool> in
+// atribd's PRIMITIVE_SPECS. It cannot see what any machine has installed.
+function checkSkillAllowedTools() {
+  const check = 'skill-allowed-tools'
+  const parts = skillParts()
+  if (!parts) {
+    fail(check, `${SKILL_PATH} has no frontmatter block`)
+    return
+  }
+  const block = parts.frontmatter.match(/^allowed-tools:\n((?:[ \t]+- .*\n?)+)/m)
+  if (!block) {
+    fail(check, `${SKILL_PATH} frontmatter has no allowed-tools list`)
+    return
+  }
+  const entries = [...block[1].matchAll(/- (\S+)/g)].map((m) => m[1])
+  const source = read('services/atribd/src/backend.ts')
+  const specs = source.match(/const PRIMITIVE_SPECS: readonly PrimitiveSpec\[\] = \[([\s\S]*?)\n\]/)
+  if (!specs) {
+    fail(check, 'PRIMITIVE_SPECS block not found in services/atribd/src/backend.ts')
+    return
+  }
+  const tools = new Set()
+  for (const m of specs[1].matchAll(/expectedTools: \[([^\]]*)\]/g)) {
+    for (const t of m[1].matchAll(/'([a-z_-]+)'/g)) tools.add(t[1])
+  }
+  const bad = entries.filter((e) => {
+    if (!e.startsWith('mcp__')) return false
+    const m = e.match(/^mcp__atribd__([a-z_-]+)$/)
+    return !m || !tools.has(m[1])
+  })
+  if (bad.length) {
+    fail(check, `${SKILL_PATH} allowed-tools names tools atribd does not serve: ${bad.join(', ')}`, {
+      bad,
+    })
+    return
+  }
+  const mcp = entries.filter((e) => e.startsWith('mcp__')).length
+  ok(check, `${SKILL_PATH} allowed-tools: ${mcp} atribd tools, all in PRIMITIVE_SPECS`)
+}
+
+// The version appears once, in the frontmatter, so the body cannot drift
+// from it.
+function checkSkillVersion() {
+  const check = 'skill-version'
+  const parts = skillParts()
+  if (!parts) {
+    fail(check, `${SKILL_PATH} has no frontmatter block`)
+    return
+  }
+  if (!/^version: \d+\.\d+\.\d+$/m.test(parts.frontmatter)) {
+    fail(check, `${SKILL_PATH} frontmatter has no version: X.Y.Z line`)
+    return
+  }
+  const stray = [...parts.body.matchAll(/\bv?\d+\.\d+\.\d+\b/g)].map((m) => m[0])
+  if (stray.length) {
+    fail(check, `${SKILL_PATH} body states a version (${stray.join(', ')}); keep it only in the frontmatter`, {
+      stray,
+    })
+    return
+  }
+  ok(check, `${SKILL_PATH} states its version once, in the frontmatter`)
+}
+
 // Every framework adapter that @atrib/agent exports from src/adapters/ has a
 // row in both adapter tables: the README's "Framework support" and the
 // package README's unified adapter table.
@@ -1499,6 +1583,9 @@ const checks = [
   checkEvidenceProfileCount,
   checkDocSyncTriggersRowCount,
   checkClaudeMdSize,
+  checkSkillSize,
+  checkSkillAllowedTools,
+  checkSkillVersion,
   checkFrameworkAdapterTables,
   checkCliSubcommandSections,
   checkPublicBoundaryWording,
