@@ -1416,10 +1416,22 @@ const SKILL_PATH = 'skills/atrib/SKILL.md'
 const SKILL_MAX_CHARS = 16000
 
 function skillParts() {
-  const text = read(SKILL_PATH)
+  const text = read(SKILL_PATH).replace(/\r\n/g, '\n')
   const m = text.match(/^---\n([\s\S]*?)\n---\n([\s\S]*)$/)
   if (!m) return null
   return { text, frontmatter: m[1], body: m[2] }
+}
+
+// atribd's tool names, parsed as daemon-tool-surface-count parses them.
+function atribdToolNames() {
+  const source = read('services/atribd/src/backend.ts')
+  const specs = source.match(/const PRIMITIVE_SPECS: readonly PrimitiveSpec\[\] = \[([\s\S]*?)\n\]/)
+  if (!specs) return null
+  const tools = new Set()
+  for (const m of specs[1].matchAll(/expectedTools: \[([^\]]*)\]/g)) {
+    for (const t of m[1].matchAll(/'([a-z_-]+)'/g)) tools.add(t[1])
+  }
+  return tools
 }
 
 function checkSkillSize() {
@@ -1436,8 +1448,9 @@ function checkSkillSize() {
   ok(check, `${SKILL_PATH} is ${chars} characters, under the ${SKILL_MAX_CHARS} limit`)
 }
 
-// Every MCP entry in allowed-tools is mcp__atribd__<tool> with <tool> in
-// atribd's PRIMITIVE_SPECS. It cannot see what any machine has installed.
+// allowed-tools names exactly atribd's tools as mcp__atribd__<tool>: every
+// MCP entry is one of them and none is missing. It cannot see what any
+// machine has installed.
 function checkSkillAllowedTools() {
   const check = 'skill-allowed-tools'
   const parts = skillParts()
@@ -1445,37 +1458,41 @@ function checkSkillAllowedTools() {
     fail(check, `${SKILL_PATH} has no frontmatter block`)
     return
   }
-  const block = parts.frontmatter.match(/^allowed-tools:\n((?:[ \t]+- .*\n?)+)/m)
+  // The list runs from the key to the next top-level key.
+  const block = parts.frontmatter.match(/^allowed-tools:[ \t]*\n([\s\S]*?)(?=^\S|(?![\s\S]))/m)
   if (!block) {
     fail(check, `${SKILL_PATH} frontmatter has no allowed-tools list`)
     return
   }
-  const entries = [...block[1].matchAll(/- (\S+)/g)].map((m) => m[1])
-  const source = read('services/atribd/src/backend.ts')
-  const specs = source.match(/const PRIMITIVE_SPECS: readonly PrimitiveSpec\[\] = \[([\s\S]*?)\n\]/)
-  if (!specs) {
+  const entries = [...block[1].matchAll(/^[ \t]*-[ \t]+(.+?)[ \t]*$/gm)].map((m) =>
+    m[1].replace(/^(['"])(.*)\1$/, '$2'),
+  )
+  const tools = atribdToolNames()
+  if (!tools) {
     fail(check, 'PRIMITIVE_SPECS block not found in services/atribd/src/backend.ts')
     return
   }
-  const tools = new Set()
-  for (const m of specs[1].matchAll(/expectedTools: \[([^\]]*)\]/g)) {
-    for (const t of m[1].matchAll(/'([a-z_-]+)'/g)) tools.add(t[1])
-  }
-  const bad = entries.filter((e) => {
-    if (!e.startsWith('mcp__')) return false
+  const mcp = entries.filter((e) => e.startsWith('mcp__'))
+  const bad = mcp.filter((e) => {
     const m = e.match(/^mcp__atribd__([a-z_-]+)$/)
     return !m || !tools.has(m[1])
   })
-  if (bad.length) {
+  const missing = [...tools].filter((t) => !mcp.includes(`mcp__atribd__${t}`))
+  if (bad.length || missing.length) {
     fail(
       check,
-      `${SKILL_PATH} allowed-tools names tools atribd does not serve: ${bad.join(', ')}`,
-      { bad },
+      [
+        bad.length ? `names tools atribd does not serve: ${bad.join(', ')}` : '',
+        missing.length ? `misses atribd tools: ${missing.join(', ')}` : '',
+      ]
+        .filter(Boolean)
+        .map((m) => `${SKILL_PATH} allowed-tools ${m}`)
+        .join('; '),
+      { bad, missing },
     )
     return
   }
-  const mcp = entries.filter((e) => e.startsWith('mcp__')).length
-  ok(check, `${SKILL_PATH} allowed-tools: ${mcp} atribd tools, all in PRIMITIVE_SPECS`)
+  ok(check, `${SKILL_PATH} allowed-tools names all ${tools.size} atribd tools and no others`)
 }
 
 // The version appears once, in the frontmatter, so the body cannot drift
@@ -1491,11 +1508,16 @@ function checkSkillVersion() {
     fail(check, `${SKILL_PATH} frontmatter has no version: X.Y.Z line`)
     return
   }
-  const stray = [...parts.body.matchAll(/\bv?\d+\.\d+\.\d+\b/g)].map((m) => m[0])
+  // A second statement of the version: "v1.2.3", or "version 1.2.3", anywhere
+  // but the frontmatter's version line. Spec sections and addresses pass.
+  const rest = parts.text.replace(/^version: .*$/m, '')
+  const stray = [...rest.matchAll(/\bv\d+\.\d+\.\d+\b|\bversion:?\s+\d+\.\d+\.\d+\b/gi)].map(
+    (m) => m[0],
+  )
   if (stray.length) {
     fail(
       check,
-      `${SKILL_PATH} body states a version (${stray.join(', ')}); keep it only in the frontmatter`,
+      `${SKILL_PATH} states a version outside the frontmatter version line (${stray.join(', ')}); keep it only there`,
       { stray },
     )
     return

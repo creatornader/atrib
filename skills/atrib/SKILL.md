@@ -32,14 +32,14 @@ allowed-tools:
 
 This skill is for developers who run the `atribd` daemon, or a host that serves the same tools. It says when to use atrib's two verbs. The tool schemas say how: read them for arguments, shapes and filters.
 
-If your host serves these tools and you do not use them during consequential work, the substrate is fine but the practice is broken. Before relying on them, run `atrib-attest-cli doctor --json` (exits 0 when the key, log and local mirror are all usable). See [STATUS.md](../../STATUS.md) for what is implemented.
+If your host serves these tools and you do not use them during consequential work, the substrate is fine but the practice is broken. Before relying on them, run `atrib-attest-cli doctor --json` (exits 0 when the key, log and local mirror are all usable for in-process signing); for the daemon itself, check its `/health` endpoint. See [STATUS.md](../../STATUS.md) for what is implemented.
 
 ## The two verbs
 
 - **`attest`:** you notice or conclude something (no `ref`), a past record matters more than it looked (`ref.kind: "annotates"`), or you now hold a position incompatible with a past claim (`ref.kind: "revises"`).
 - **`recall`:** you want prior records (`shape`), their declared lineage (`shape: "walk"` with a `direction`), where a revised position stands now (`shape: "state"`), or to check handoff evidence before linking to it (the `verification` parameter).
 
-The legacy tool names (`emit`, `atrib-annotate`, `atrib-revise`, the `recall_*` family, `trace`, `trace_forward`, `atrib-verify`) are permanent aliases that sign byte-identical records ([D164](../../DECISIONS.md#d164-attestrecall-verb-rename-and-primitive-surface-collapse)). `summarize` has no `recall` shape: read the records and synthesize yourself.
+The legacy tool names (`emit`, `atrib-annotate`, `atrib-revise`, the `recall_*` family, `trace`, `trace_forward`, `atrib-verify`) are permanent aliases: the write aliases sign byte-identical records and the read aliases return identical results ([D164](../../DECISIONS.md#d164-attestrecall-verb-rename-and-primitive-surface-collapse)). `summarize` has no `recall` shape: read the records and synthesize yourself.
 
 ## When to reach for each verb
 
@@ -48,7 +48,7 @@ The legacy tool names (`emit`, `atrib-annotate`, `atrib-revise`, the `recall_*` 
 - Making a consequential decision: an architecture choice, a plan revision, an action that matters across time.
 - Making a claim you will be expected to defend, cite or revise later.
 - Noticing something a future session would want to find again.
-- Beginning work that builds on prior sessions. In a fresh context that continues earlier work, pass `provenance_token`, derived from the upstream record with `deriveProvenanceToken(record)` in `@atrib/sdk`.
+- Beginning work that builds on prior sessions. In a fresh context that continues earlier work, pass `provenance_token`: base64url, without padding, of the first 16 bytes of the upstream record's hash (`deriveProvenanceToken(record)` in `@atrib/sdk` computes it).
 - Stating confidence or uncertainty that should be findable later.
 
 **`attest`, `ref.kind: "annotates"` (mark):**
@@ -64,14 +64,15 @@ The legacy tool names (`emit`, `atrib-annotate`, `atrib-revise`, the `recall_*` 
 **`recall` with a `shape` (look up):**
 
 - Before any consequential decision: have I done this before, and what shaped it?
+- Before you annotate or revise: shape `annotations` shows whether an existing annotation already covers it, and shape `revisions` whether the position was revised since you saw it.
 - Planning between tool calls, resuming a long context, or asking what earlier sessions thought about a topic. A host that surfaces records before a tool call only shows what overlaps that one call; everything else is yours to pull.
-- A critical-path audit where missing evidence would change the answer: use shape `content` with `evidence_mode: "require_complete"`. If the result says `evidence_status: "incomplete"` or `fallback_required: true`, do not use it. Sign an observation naming the gap, then rerun without `max_records`.
+- A critical-path audit where missing evidence would change the answer: use shape `content` with `evidence_mode: "require_complete"`. Use the result only when `evidence_status` is `"complete"`. Otherwise sign an observation naming the gap, then rerun without `max_records`. If the response has no `runtime.content_index_version` or `coverage.index`, the running process is older than the content index ([D126](../../DECISIONS.md#d126-content-recall-uses-a-durable-index-behind-complete-evidence-coverage)); record that before relying on it.
 
 **`recall`, `shape: "walk"` with a `direction` (lineage):** "how did we get here?" walks `informed_by` backward; "what built on this?" walks forward. Use it to debug a wrong conclusion across sessions, or to show the reasoning behind a claim.
 
-**`recall`, `shape: "state"` (where it stands now):** two or more heads in a lineage are a `conflict`, and the projector never picks a winner. Report the conflict and leave both heads visible; choosing is the caller's policy ([D174](../../DECISIONS.md#d174-current-state-is-a-policy-bound-revision-projection)). If one head is your own position and you have changed it, revise that head and give the reason.
+**`recall`, `shape: "state"` (where it stands now):** two or more heads in a lineage are a `conflict`, and the projector never picks a winner. Report the conflict and leave both heads visible; choosing is the caller's policy ([D174](../../DECISIONS.md#d174-current-state-is-a-policy-bound-revision-projection)). If one head is your own position and you have changed it, revise that head and give the reason; the lineage still reads `conflict`.
 
-If a host surfaces prior records before a tool call, read them: revise, annotate, or proceed if they are only a lexical match.
+If a host surfaces prior records before a tool call, read them: revise, annotate, or proceed if they are only a lexical match. A surfaced hash prefix and summary are not the record; resolve the full hash before you cite or target it.
 
 ### When not to invoke either verb
 
@@ -137,7 +138,8 @@ The prior record stays immutable; the revision adds a REVISES edge that supersed
 ### Precise `informed_by` from a recall
 
 ```typescript
-const past = await recall({ shape: 'history', limit: 25 })
+// myKey is your own creator_key, so the result holds only your records.
+const past = await recall({ shape: 'history', filters: { creator_key: myKey }, limit: 25 })
 // 25 came back; only two changed the approach.
 const decisive = [past.records[3].record_hash, past.records[12].record_hash]
 
@@ -152,14 +154,14 @@ await attest({
 
 ## Reading what recall returns
 
-- **Recall returns every signer in the local mirror.** Pass `filters.creator_key`, or check `creator_key` on each record, before you call a record yours.
-- **`signature_verified: true` is local.** It proves the named key signed those bytes, not that the record is in the log. To confirm inclusion, fetch `https://log.atrib.dev/v1/lookup/<hash>` and verify the proof.
-- **A `bounded` content search that finds nothing has not shown the record is absent.** It searched only the newest window; check `evidence_status` and `truncated_corpus`.
-- **`include_revised: true` hides superseded records**, despite its name.
+- **Recall returns every signer in the local mirror.** `filters.creator_key` narrows shapes `history` and `orphans`; shape `state` takes `trusted_creator_keys`; other shapes ignore it and most do not return the signer. When it matters whose record it is, read it through `history` or a directional walk, which show `creator_key`, before you call it yours. Records from the public `fill(42)` test seed are fixtures.
+- **`signature_verified: true` is local.** It proves the named key signed those bytes, not that the record is in the log. To confirm inclusion, fetch `https://log.atrib.dev/v1/proof/<64-hex>` (the hash without its `sha256:` prefix) and verify the proof.
+- **A content search that finds nothing has not shown the record is absent** unless `evidence_status` is `"complete"`. A `bounded` search may have read only the newest window.
+- **`include_revised: true` hides superseded records**, despite its name. It is a `history` filter.
 
 ### What a signature proves
 
-A valid signature proves that a key signed this account. It does not prove that the action happened or that the content is true, and a shared `context_id`, chronology or `informed_by` link does not establish that one record caused another. When you rely on someone else's record, treat it as their signed account and decide what you need on top of it, such as a counterparty signature, log inclusion or source evidence ([D189](../../DECISIONS.md#d189-source-bound-evidence-separates-signed-accounts-from-receiver-reliance)). When you cite your own records, lead with the verifiable facts and qualify the interpretation.
+A valid signature proves that a key signed this account. It does not prove that the action happened or that the content is true, and a shared `context_id`, chronology or `informed_by` link does not establish that one record caused another. A key is not a vetted identity: directory claims, capability envelopes and cross-attestation tighten it, and none is universal. When you rely on someone else's record, treat it as their signed account and decide what you need on top of it, such as a counterparty signature, log inclusion or source evidence ([D189](../../DECISIONS.md#d189-source-bound-evidence-separates-signed-accounts-from-receiver-reliance)). When you cite your own records, lead with the verifiable facts and qualify the interpretation.
 
 ## Building on another agent's work
 
@@ -172,7 +174,7 @@ When work moves between agents ([D142](../../DECISIONS.md#d142-orchestration-top
 
 ## Diagnostics
 
-- **Repairing from a diagnostic record.** Start from the diagnostic or outcome record, not a broad session dump: `recall` with `shape: "walk"`, `direction: "backward"`, `start: <its hash>` and a bounded `depth`. Its failed cases are the repair target; the traced ancestor is the behavior being corrected. Cite only the hashes that informed the fix.
+- **Repairing from a diagnostic record.** Start from the diagnostic or outcome record, not a broad session dump: `recall` with `shape: "walk"`, `direction: "backward"`, `start: <its hash>`, a bounded `depth` and `include_content: true`. Its failed cases are the repair target; the traced ancestor is the behavior being corrected. Cite only the hashes that informed the fix.
 - **A past record contradicts what you are about to claim.** Revise it, with the past hash in `informed_by`. Don't silently override.
 - **Recall returned 25 records.** Find the one to three that changed your next action and declare only those. `informed_by` is only useful if it is precise.
 
