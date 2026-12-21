@@ -1460,7 +1460,7 @@ function checkCliSubcommandSections() {
     return
   }
   const fromHelp = new Set(
-    [...help[1].matchAll(/^ {2}atrib ((?:identity )?[a-z][a-z-]*)/gm)].map((m) => m[1]).filter((c) => c !== 'help'),
+    [...help[1].matchAll(/^ {2}atrib-id ((?:identity )?[a-z][a-z-]*)/gm)].map((m) => m[1]).filter((c) => c !== 'help'),
   )
   const readme = read('packages/cli/README.md')
   const fromReadme = new Set([...readme.matchAll(/^### `((?:identity )?[a-z][a-z-]*)/gm)].map((m) => m[1]))

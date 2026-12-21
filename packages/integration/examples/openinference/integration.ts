@@ -72,7 +72,7 @@ async function main() {
   const privateKeyB64 = process.env.ATRIB_PRIVATE_KEY
   if (!privateKeyB64) {
     throw new Error(
-      'ATRIB_PRIVATE_KEY not set. Generate one via `atrib keygen` (see @atrib/cli) or set a 32-byte base64url-encoded seed in the env.',
+      'ATRIB_PRIVATE_KEY not set. Generate one via `atrib-id keygen` (from @atrib/cli) or set a 32-byte base64url-encoded seed in the env.',
     )
   }
   const privateKey = base64urlDecode(privateKeyB64)

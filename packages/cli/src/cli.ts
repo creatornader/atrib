@@ -48,7 +48,7 @@ import {
 } from './identity.js'
 import type { IdentityKeySource, IdentityProfile, PrincipalKind } from './identity.js'
 
-// The version is package.json's, so `atrib --version` cannot drift from the
+// The version is package.json's, so `atrib-id --version` cannot drift from the
 // published release. npm always ships package.json beside dist/.
 const VERSION = (
   JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as {
@@ -56,35 +56,35 @@ const VERSION = (
   }
 ).version
 
-const HELP = `atrib CLI v${VERSION}
+const HELP = `atrib-id v${VERSION}
 
 Usage:
-  atrib keygen [--keychain] [--service NAME]
+  atrib-id keygen [--keychain] [--service NAME]
       Generate an Ed25519 keypair. Without --keychain, prints both keys to
       stdout in env-var format. With --keychain (macOS only), the seed is
       stored in the Keychain and only the public key is printed.
 
-  atrib export-pubkey --keychain [--service NAME]
+  atrib-id export-pubkey --keychain [--service NAME]
       Read a seed from Keychain and print the derived public key only.
 
-  atrib delete-key --keychain [--service NAME]
+  atrib-id delete-key --keychain [--service NAME]
       Remove a Keychain entry.
 
-  atrib delegate [--keychain [--service NAME] | --key-file PATH] --scope PATH --ttl SECONDS [--context HEX] [--not-before UNIX_MS]
+  atrib-id delegate [--keychain [--service NAME] | --key-file PATH] --scope PATH --ttl SECONDS [--context HEX] [--not-before UNIX_MS]
       Generate an ephemeral run key and issue a §1.11 delegation certificate
       signed by the principal key. The principal defaults to the macOS
       Keychain service "atrib-creator"; --key-file is the fallback. Prints
       ATRIB_KEY with the run seed and ATRIB_DELEGATION_CERT with the base64url-
       encoded certificate JSON for injection into the delegated process.
 
-  atrib revoke {--keychain [--service NAME] | --key-file PATH} --reason {rotation|retirement|compromise} [--successor PUBKEY] [--log URL] [--context-id HEX] [--dry-run]
+  atrib-id revoke {--keychain [--service NAME] | --key-file PATH} --reason {rotation|retirement|compromise} [--successor PUBKEY] [--log URL] [--context-id HEX] [--dry-run]
       Submit a §1.9 key_revocation record signed by the key being retired.
       --reason rotation requires --successor (the new active key).
       The retired key remains valid for any record with log_index < the
       revocation's log_index; later records signed by it are flagged
       'revoked_after_revocation' by §1.9.3-aware verifiers.
 
-  atrib publish-claim {--keychain [--service NAME] | --key-file PATH} [options]
+  atrib-id publish-claim {--keychain [--service NAME] | --key-file PATH} [options]
       Publish an IdentityClaim (§6.1) to a directory, optionally with a
       §6.7 capability envelope (D051). Reads the signing seed from
       Keychain or a base64url-encoded file. Subject options:
@@ -105,7 +105,7 @@ Usage:
           --directory URL          Default: https://directory.atrib.dev/v6
           --dry-run                Print the signed claim without POSTing
 
-  atrib identity init --principal NAME --workspace NAME --agent NAME [options]
+  atrib-id identity init --principal NAME --workspace NAME --agent NAME [options]
       Create or recover a named principal, workspace, and agent profile, then
       issue a fresh context-bound run key and §1.11 certificate. The principal
       seed stays in Keychain. The output carries a signed identity claim plus
@@ -121,12 +121,12 @@ Usage:
           --directory URL          Default: https://directory.atrib.dev/v6
           --profile-dir PATH       Override local profile directory
 
-  atrib identity show [--profile NAME] [--profile-dir PATH]
+  atrib-id identity show [--profile NAME] [--profile-dir PATH]
       Print the named identity, role chain, signed-claim state, and local key
       match. The profile file contains no private key.
 
-  atrib help                  Show this help message
-  atrib --version             Show version
+  atrib-id help               Show this help message
+  atrib-id --version          Show version
 
 Defaults:
   --service defaults to "atrib-creator". Use a custom name when running
@@ -257,7 +257,7 @@ async function runKeygen(flags: Flags): Promise<void> {
   console.log(`ATRIB_PUBLIC_KEY=${keys.publicKey}`)
   console.log(`# Seed stored in macOS Keychain (service=${service}, account=${account})`)
   console.log(
-    `# Retrieve with: atrib export-pubkey --keychain${flags.service ? ` --service ${service}` : ''}`,
+    `# Retrieve with: atrib-id export-pubkey --keychain${flags.service ? ` --service ${service}` : ''}`,
   )
 }
 
@@ -1041,7 +1041,7 @@ async function main(): Promise<void> {
   }
 
   console.error(`Unknown command: ${command}`)
-  console.error('Run "atrib help" for usage.')
+  console.error('Run "atrib-id help" for usage.')
   process.exitCode = 1
 }
 

@@ -116,7 +116,7 @@ export async function resolveKey(agent: string): Promise<ResolvedKey> {
   throw new Error(
     `[mcp-wrap] No ATRIB creator key available. Set ATRIB_PRIVATE_KEY (env), ` +
       `ATRIB_KEY_FILE (path to a 0600-mode seed file), or run ` +
-      `\`atrib keygen --keychain --service atrib-creator-${agent}\` to store one in macOS Keychain.`,
+      `\`atrib-id keygen --keychain --service atrib-creator-${agent}\` to store one in macOS Keychain.`,
   )
 }
 
