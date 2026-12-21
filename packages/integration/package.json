@@ -145,7 +145,7 @@
     "@proof.com/x401-node": "0.3.3",
     "@types/node": "^26.6.5",
     "ai": "7.0.138",
-    "browser-use": "0.8.0",
+    "browser-use": "0.9.0",
     "jose": "6.2.12",
     "llamaindex": "0.12.1",
     "mem0ai": "3.3.1",
