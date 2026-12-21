@@ -1467,9 +1467,11 @@ function checkSkillAllowedTools() {
     return !m || !tools.has(m[1])
   })
   if (bad.length) {
-    fail(check, `${SKILL_PATH} allowed-tools names tools atribd does not serve: ${bad.join(', ')}`, {
-      bad,
-    })
+    fail(
+      check,
+      `${SKILL_PATH} allowed-tools names tools atribd does not serve: ${bad.join(', ')}`,
+      { bad },
+    )
     return
   }
   const mcp = entries.filter((e) => e.startsWith('mcp__')).length
@@ -1491,9 +1493,11 @@ function checkSkillVersion() {
   }
   const stray = [...parts.body.matchAll(/\bv?\d+\.\d+\.\d+\b/g)].map((m) => m[0])
   if (stray.length) {
-    fail(check, `${SKILL_PATH} body states a version (${stray.join(', ')}); keep it only in the frontmatter`, {
-      stray,
-    })
+    fail(
+      check,
+      `${SKILL_PATH} body states a version (${stray.join(', ')}); keep it only in the frontmatter`,
+      { stray },
+    )
     return
   }
   ok(check, `${SKILL_PATH} states its version once, in the frontmatter`)

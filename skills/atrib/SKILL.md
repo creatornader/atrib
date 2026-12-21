@@ -36,9 +36,9 @@ If your host serves these tools and you do not use them during consequential wor
 
 ## The two verbs
 
-| Verb | Use it when |
-| --- | --- |
-| `attest` | You notice or conclude something (no `ref`), a past record matters more than it looked (`ref.kind: "annotates"`), or you now hold a position incompatible with a past claim (`ref.kind: "revises"`). |
+| Verb     | Use it when                                                                                                                                                                                                                              |
+| -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `attest` | You notice or conclude something (no `ref`), a past record matters more than it looked (`ref.kind: "annotates"`), or you now hold a position incompatible with a past claim (`ref.kind: "revises"`).                                     |
 | `recall` | You want prior records (`shape`), their declared lineage (`shape: "walk"` with a `direction`), where a revised position stands now (`shape: "state"`), or to check handoff evidence before linking to it (the `verification` parameter). |
 
 The legacy tool names (`emit`, `atrib-annotate`, `atrib-revise`, the `recall_*` family, `trace`, `trace_forward`, `atrib-verify`) are permanent aliases that sign byte-identical records ([D164](../../DECISIONS.md#d164-attestrecall-verb-rename-and-primitive-surface-collapse)). `summarize` has no `recall` shape: read the records and synthesize yourself.
