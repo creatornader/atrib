@@ -357,13 +357,15 @@ queue per effective atrib-log anchor). Never raises.
   returns a proof or refuses the record (400, 413, 422). A later queue resends
   what is left, one attempt each, for up to 14 days. The files match the
   TypeScript outbox, so Python and TypeScript processes that share a mirror
-  directory resend each other's records. `AtribClient` uses
+  directory and use the same log URL (the default, a bare origin or the full
+  `/v1/entries` URL) resend each other's records. `AtribClient` uses
   `.atrib-submission-outbox-v1/` beside its write mirror. It resends only
-  once it writes in process.
+  once it writes in process. A resend runs in the background, so a short script
+  must call `flush()` for one to finish.
 - `DEFAULT_LOG_ENDPOINT`: `https://log.atrib.dev/v1/entries`.
-- `normalize_log_endpoint(endpoint) -> str`: appends `/v1/entries` to a
-  bare origin, mirroring the TS helper. A URL that has a path is used as
-  given.
+- `normalize_log_endpoint(endpoint) -> str`: the `/v1/entries` URL for a bare
+  origin, a `/v1` base or a path prefix. A URL that ends in `/entries` is used
+  as given.
 
 ### Keys ([§5.6](https://github.com/creatornader/atrib/blob/main/atrib-spec.md#56-key-management))
 
@@ -546,7 +548,7 @@ checked = verify_handoff_claims(claims, trusted_creator_keys=[agent_key])
 
 `verify_record` checks the signature and annotates provenance, `informed_by`, posture, the capability envelope and cross-attestation. A capability mismatch or a missing second signer is a signal. Neither one makes a record invalid. Gate transaction authority on `is_trusted_cross_attested`. The top-level `atrib.verify_record` is still the plain signature check.
 
-`verify_handoff_claims` accepts or rejects each claimed record and says why. Pass `require_log_inclusion=True` with `log_public_key` to require a proof signed by a log you trust. Without the key, a proof only shows that it agrees with itself. As in TypeScript, a claim proof whose checkpoint carries more than one signature line fails the log key check.
+`verify_handoff_claims` accepts or rejects each claimed record and says why. Pass `require_log_inclusion=True` with `log_public_key` to require a proof signed by a log you trust. Without the key, a proof only shows that it agrees with itself. Pass `trusted_creator_keys` to `handoff_claims_from_evidence_packet` as well. Otherwise a packet can carry its own list for a claim. As in TypeScript, a claim proof whose checkpoint carries more than one signature line fails the log key check.
 
 `verify_operator_checkpoint` and `verify_checkpoint_witness_threshold` check checkpoint notes and witness cosignatures. `verify_inclusion` and `verify_consistency` check Merkle proofs.
 
@@ -592,7 +594,8 @@ Receiver side:
   `reliance` says whether every dimension the policy requires is supported.
   Bad statements come back as rejected or unresolved. Input that cannot be
   evaluated raises `TypeError`, `EvidenceSchemaError` or
-  `EvidenceResourceLimitError`.
+  `EvidenceResourceLimitError`. A record with a lone UTF-16 surrogate raises
+  `ValueError`, because it has no canonical form.
 - `EvidenceSourceVerifier(verify, compare_cursors=None,
   single_destination_per_delivery=False)`: the adapter you supply for each
   source method you approve. A method with no adapter stays unresolved. The
@@ -747,6 +750,21 @@ reproducing JS precision loss would corrupt caller data, and a commitment
 only one implementation can reproduce is worse than an error. Keep attest
 `content` within I-JSON. The rejection contract is pinned in
 `tests/test_port_parity.py`.
+
+## Where the verifier is stricter than TypeScript
+
+`atrib.verify` follows the spec where `@atrib/verify` is looser:
+
+- A transaction record gets all eight
+  [§1.4.3](https://github.com/creatornader/atrib/blob/main/atrib-spec.md#143-verification-procedure)
+  steps. TypeScript stops after the creator's signature.
+- One key has several base64url spellings, because the last character has
+  unused bits. Cross-attestation and revocation compare decoded bytes, so a
+  key written two ways counts once and cannot miss its revocation. A
+  delegation certificate must use the canonical spelling.
+- OpenSSL checks signatures without clearing the cofactor. A signature
+  crafted with a torsion component verifies in TypeScript and fails here.
+  Ordinary signatures verify the same in both.
 
 ## Tests
 

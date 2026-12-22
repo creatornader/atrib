@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import base64
 import re
+from typing import overload
 
 _BASE64URL_RE = re.compile(r"[A-Za-z0-9_-]*")
 
@@ -27,6 +28,22 @@ def base64url_decode(value: str) -> bytes:
     if _BASE64URL_RE.fullmatch(value) is None or len(value) % 4 == 1:
         raise ValueError("atrib: invalid base64url input")
     return base64.urlsafe_b64decode(value + "=" * (-len(value) % 4))
+
+
+@overload
+def canonical_key(key: str) -> str: ...
+@overload
+def canonical_key(key: object) -> object: ...
+def canonical_key(key: object) -> object:
+    """The canonical spelling of a base64url key. The last character of a
+    32-byte key has unused bits, so a revoked key could otherwise be
+    respelled to miss its own revocation. Anything else comes back as is."""
+    if not isinstance(key, str):
+        return key
+    try:
+        return base64url_encode(base64url_decode(key))
+    except ValueError:
+        return key
 
 
 def hex_encode(data: bytes) -> str:

@@ -48,7 +48,7 @@ from .mcp_client import (
 from .attribution import AttributionReceiptBlock, AttributionReceiptVerification
 from .records import build_and_sign_emit_record
 from .state_projection import LoadedRecord, load_state_records, project_accepted_state
-from .submission import SubmissionQueue
+from .submission import SubmissionQueue, reset_after_fork
 from .submission_outbox import SubmissionOutbox, resolve_submission_outbox
 from .types import (
     EVENT_TYPE_ANNOTATION_URI,
@@ -319,7 +319,8 @@ class AtribClient:
         # talks to the daemon never opens the outbox or contacts a log.
         self._anchor_endpoints = anchor_plan.endpoints
         self._queues: list[SubmissionQueue] = []
-        self._queues_lock = threading.Lock()
+        self._reset_after_fork()
+        reset_after_fork(self)
         self._outbox_option = submission_outbox
         self._mirror_write = (
             Path(mirror_write_path)
@@ -881,6 +882,9 @@ class AtribClient:
                 queue.submit(record)
             except Exception as exc:  # noqa: BLE001 — degradation contract
                 warnings.append(f"atrib: log submission enqueue failed: {exc}")
+
+    def _reset_after_fork(self) -> None:
+        self._queues_lock = threading.Lock()
 
     def _submission_queues(self) -> list[SubmissionQueue]:
         with self._queues_lock:

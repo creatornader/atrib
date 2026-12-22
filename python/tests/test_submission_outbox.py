@@ -47,7 +47,9 @@ class FakeLog:
         self.calls: list[tuple[urllib.request.Request, float]] = []
         self.reply: Callable[[], Reply] = lambda: OK
 
-    def __call__(self, request: urllib.request.Request, *, timeout: float) -> _Response:
+    def __call__(
+        self, request: urllib.request.Request, *, timeout: float, context: object = None
+    ) -> _Response:
         self.calls.append((request, timeout))
         status, body = self.reply()
         if status >= 300:

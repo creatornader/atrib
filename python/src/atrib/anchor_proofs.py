@@ -19,11 +19,9 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Literal
 
-from cryptography.exceptions import InvalidSignature
-from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
-
 from typing_extensions import TypeGuard
 
+from ._ed25519 import ed25519_ok
 from .anchors import ANCHOR_CLAIM_PREFIX, ANCHOR_TYPES
 from .canon import jcs
 from .encoding import base64url_decode
@@ -171,7 +169,7 @@ def _rekor_status(
     artifact = _b64decode(body["artifact_b64"])
     if artifact != (ANCHOR_CLAIM_PREFIX + record_hash).encode("utf-8"):
         return "invalid", None
-    if not _ed25519_ok(
+    if not ed25519_ok(
         base64url_decode(body["signature_b64url"]),
         artifact,
         base64url_decode(body["public_key_b64url"]),
@@ -184,7 +182,7 @@ def _rekor_status(
     set_input = jcs(
         {"entry_body_b64": body_b64, "integrated_time_ms": time_ms, "log_index": log_index}
     )
-    if not _ed25519_ok(_b64decode(set_b64), set_input, _b64decode(material["pubkey_b64"])):
+    if not ed25519_ok(_b64decode(set_b64), set_input, _b64decode(material["pubkey_b64"])):
         return "invalid", None
     return "verified", time_ms
 
@@ -223,14 +221,6 @@ def _b64decode(value: object) -> bytes:
     return base64.b64decode(text + "=" * (-len(text) % 4))
 
 
-def _ed25519_ok(signature: bytes, message: bytes, public_key: bytes) -> bool:
-    try:
-        Ed25519PublicKey.from_public_bytes(public_key).verify(signature, message)
-        return True
-    except (InvalidSignature, ValueError):
-        return False
-
-
 def _verify_checkpoint(checkpoint: str, material: Mapping[str, object]) -> _Checkpoint | None:
     """Check a §2.4.3 signed note against a pinned origin and key."""
     lines = checkpoint.split("\n")
@@ -248,7 +238,7 @@ def _verify_checkpoint(checkpoint: str, material: Mapping[str, object]) -> _Chec
     if note_signature[:4] != sha256(origin.encode("utf-8") + b"\n\x01" + public_key)[:4]:
         return None
     body = f"{origin}\n{size}\n{root_b64}\n".encode()
-    if not _ed25519_ok(note_signature[4:], body, public_key):
+    if not ed25519_ok(note_signature[4:], body, public_key):
         return None
     return _Checkpoint(tree_size=int(size), root=_b64decode(root_b64))
 

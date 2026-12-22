@@ -23,8 +23,10 @@ from collections.abc import Collection, Iterable, Mapping, Sequence
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from typing_extensions import NotRequired, TypedDict
 
+from ._ed25519 import ed25519_ok
 from ._js_parity import (
     MISSING,
+    canonical_base64url,
     includes,
     is_number,
     is_record,
@@ -37,7 +39,7 @@ from ._js_parity import (
 )
 from .canon import canonical_record, canonical_signing_input
 from .chain import genesis_chain_root
-from .encoding import base64url_decode, base64url_encode, hex_encode
+from .encoding import base64url_decode, base64url_encode, canonical_key, hex_encode
 from .hashes import sha256
 from .person_machine import (
     MACHINE_STATEMENT_TYPE,
@@ -45,7 +47,7 @@ from .person_machine import (
     statement_hash,
     statement_view,
 )
-from .signing import _verify_ed25519, get_public_key, sign_record, verify_record
+from .signing import get_public_key, sign_record, verify_record
 from .types import SPEC_VERSION, AtribRecord
 
 #: §1.11.1 literal version discriminator.
@@ -243,7 +245,7 @@ def delegation_cert_signature_verifies(cert: Mapping[str, object]) -> bool:
     if not isinstance(principal, str) or not isinstance(signature, str):
         return False
     try:
-        return _verify_ed25519(
+        return ed25519_ok(
             base64url_decode(signature),
             delegation_cert_signing_input(cert),
             base64url_decode(principal),
@@ -253,12 +255,11 @@ def delegation_cert_signature_verifies(cert: Mapping[str, object]) -> bool:
 
 
 def _is_well_formed_key(value: object) -> bool:
-    if not isinstance(value, str):
-        return False
-    try:
-        return len(base64url_decode(value)) == 32
-    except ValueError:
-        return False
+    """A 32-byte key in its one canonical base64url spelling. TypeScript also
+    takes spellings with stray trailing bits. Refusing them here lets every
+    rule below compare keys as strings."""
+    data = canonical_base64url(value)
+    return data is not None and len(data) == 32
 
 
 def delegation_cert_shape_error(cert: object) -> str | None:
@@ -712,9 +713,9 @@ def _walk(
     chosen = candidate(*selected)
     keys = {creator_key, chosen["principal_key"]}
     revoked: bool | None = False
-    if any(key in revoked_keys for key in keys):
+    if any(canonical_key(key) in keys for key in revoked_keys):
         revoked = True
-    elif any(key in unresolved_keys for key in keys):
+    elif any(canonical_key(key) in keys for key in unresolved_keys):
         revoked = None
     return {
         "depth": 1,

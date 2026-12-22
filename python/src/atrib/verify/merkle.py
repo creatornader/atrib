@@ -114,7 +114,7 @@ def verify_inclusion(
         if computed is None:
             return False
         return _constant_time_equal(computed, expected_root)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, AttributeError):
         return False
 
 
@@ -165,5 +165,5 @@ def verify_consistency(
             and _constant_time_equal(sr, second_root)
             and sn == 0
         )
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, AttributeError):
         return False

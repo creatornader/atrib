@@ -17,10 +17,10 @@ from dataclasses import dataclass, field
 
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
+from .._ed25519 import ed25519_ok
 from ..encoding import base64url_decode
 from ..hashes import sha256
 from ..signing import get_public_key
-from ._common import ed25519_ok
 from .merkle import merkle_hash_from_leaf_hashes
 
 _MAX_SAFE_INTEGER = 2**53 - 1

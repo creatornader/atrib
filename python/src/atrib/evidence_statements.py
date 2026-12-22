@@ -536,7 +536,7 @@ class _Evaluator:
                 return _dim("rejected", "opening_mismatch")
         except EvidenceResourceLimitError:
             return _dim("unresolved", "resource_limit")
-        except (ValueError, TypeError):
+        except (ValueError, TypeError, RecursionError):
             return _dim("rejected", "schema_invalid")
         return _dim("supported", None, [record_hash])
 

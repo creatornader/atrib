@@ -49,7 +49,7 @@ from atrib import (
     verify_record,
 )
 from atrib.encoding import base64url_decode
-from atrib.signing import _verify_ed25519
+from atrib._ed25519 import ed25519_ok
 from atrib.canon import canonical_signing_input
 
 PERSON_SEED, MACHINE_SEED = bytes([0x31]) * 32, bytes([0x32]) * 32
@@ -552,7 +552,7 @@ def test_a_certificate_that_does_not_fit_is_refused(
 )
 def test_a_run_record_is_signed_by_the_run_key(machine: MachineHolder, changes: Answer) -> None:
     signed = machine_signer(machine).sign_run(NS, SESSION, run_record(**changes, signature="old"))
-    assert _verify_ed25519(
+    assert ed25519_ok(
         base64url_decode(signed["signature"]),
         canonical_signing_input(signed),
         get_public_key(RUN_SEED),

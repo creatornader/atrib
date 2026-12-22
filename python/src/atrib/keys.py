@@ -33,7 +33,8 @@ class ResolvedKey:
 
 def _decode_seed(value: str) -> bytes | None:
     try:
-        seed = base64url_decode(value.strip())
+        # Padding is allowed here: Python's urlsafe_b64encode writes it.
+        seed = base64url_decode(value.strip().rstrip("="))
     except ValueError:
         return None
     return seed if len(seed) == 32 else None

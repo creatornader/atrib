@@ -20,11 +20,12 @@ from typing import TypedDict, cast
 
 from typing_extensions import NotRequired
 
+from .._ed25519 import ed25519_ok
 from ..canon import canonical_record, jcs
 from ..encoding import base64url_decode
 from ..hashes import sha256
 from ..log_entry import serialize_entry
-from ._common import TRANSACTION, ed25519_ok
+from ._common import TRANSACTION
 from .merkle import leaf_hash, verify_inclusion
 from .record import RecordVerificationResult, verify_record
 
@@ -238,6 +239,12 @@ def _hash_material(value: object, record: Mapping[str, object], salt_key: str) -
         return None
 
 
+def _matches(computed: str | None, committed: object) -> bool:
+    """None means the material could not be hashed, so a null commitment
+    must not match it."""
+    return computed is not None and computed == committed
+
+
 def _verify_body(
     claim: Mapping[str, object],
     record: Mapping[str, object],
@@ -264,12 +271,14 @@ def _verify_body(
         "result_hash_ok": None,
     }
     if args_present and args_material is not _MISSING:
-        ok = _hash_material(args_material, record, "args_salt") == record["args_hash"]
+        ok = _matches(_hash_material(args_material, record, "args_salt"), record["args_hash"])
         body["args_hash_ok"] = ok
         if not ok:
             reasons.append("body_hash_mismatch")
     if result_present and result_material is not _MISSING:
-        ok = _hash_material(result_material, record, "result_salt") == record["result_hash"]
+        ok = _matches(
+            _hash_material(result_material, record, "result_salt"), record["result_hash"]
+        )
         body["result_hash_ok"] = ok
         if not ok:
             reasons.append("body_hash_mismatch")

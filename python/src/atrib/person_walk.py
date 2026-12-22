@@ -22,6 +22,7 @@ from typing_extensions import NotRequired, TypedDict
 
 from ._js_parity import MISSING, is_record, is_safe_integer, less_equal
 from .delegation import _safe_cert_hash, evaluate_delegation, trusted_time_basis
+from .encoding import canonical_key
 from .person_machine import (
     APPROVAL_KEY_REVOCATION_TYPE,
     APPROVAL_KEY_STATEMENT_TYPE,
@@ -699,8 +700,12 @@ def _revocation(
     record_index = _index(record_log_index)
     accepted: list[tuple[float, str, bool]] = []
     unresolved = False
+    machine_name = canonical_key(machine_key)
     for item in revocations:
-        if not is_record(item) or item.get("revoked_key") != machine_key:
+        if not is_record(item):
+            continue
+        revoked_key = item.get("revoked_key")
+        if not isinstance(revoked_key, str) or canonical_key(revoked_key) != machine_name:
             continue
         index = _index(item.get("log_index"))
         ordered = record_index is not None and index is not None

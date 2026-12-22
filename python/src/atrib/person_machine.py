@@ -36,6 +36,7 @@ from cryptography.hazmat.primitives.asymmetric.utils import encode_dss_signature
 from cryptography.hazmat.primitives.hashes import SHA256
 from typing_extensions import NotRequired, TypedDict, TypeGuard
 
+from ._ed25519 import ed25519_ok
 from ._js_parity import (
     MISSING,
     canonical_base64url,
@@ -51,7 +52,7 @@ from ._js_parity import (
 from .canon import jcs
 from .encoding import base64url_encode, hex_encode
 from .hashes import sha256
-from .signing import _verify_ed25519, get_public_key
+from .signing import get_public_key
 
 PERSON_STATEMENT_TYPE = "atrib/person-statement/v1"
 PERSON_ROTATION_TYPE = "atrib/person-rotation/v1"
@@ -664,7 +665,7 @@ def entry_verifies(d: DecodedStatement, index: int, x: object) -> bool:
     public_key = canonical_base64url(x)
     if parts is None or public_key is None:
         return False
-    return _verify_ed25519(parts[0], parts[1], public_key)
+    return ed25519_ok(parts[0], parts[1], public_key)
 
 
 def _es256_verify(key: P256Jwk, signature: bytes, data: bytes) -> bool:

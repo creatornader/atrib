@@ -41,6 +41,7 @@ import time
 from collections.abc import Callable, Mapping, Sequence
 from typing import cast
 
+from ._ed25519 import ed25519_ok
 from ._holder_socket import (
     caller_uids,
     check_holder_socket,
@@ -72,7 +73,6 @@ from .person_machine import (
     statement_header,
 )
 from .signer_socket import SignerSocketError
-from .signing import _verify_ed25519
 from .types import EVENT_TYPE_TRANSACTION_URI, AtribRecord
 
 ATRIB_MACHINE_SIGNER_SOCK_ENV = "ATRIB_MACHINE_SIGNER_SOCK"
@@ -274,7 +274,7 @@ class MachineSigner:
                 "atrib: machine signer returned a signature that is not 64 bytes"
             )
         run_key = canonical_base64url(cert["run_pubkey"])
-        if run_key is None or not _verify_ed25519(signature, signing_input, run_key):
+        if run_key is None or not ed25519_ok(signature, signing_input, run_key):
             raise SignerSocketError(
                 "atrib: machine signer returned a signature that does not verify"
             )

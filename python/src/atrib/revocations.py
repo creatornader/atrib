@@ -20,6 +20,7 @@ from typing_extensions import NotRequired, TypedDict
 
 from ._js_parity import is_safe_integer
 from .delegation import EVENT_TYPE_KEY_REVOCATION_URI
+from .encoding import canonical_key
 
 _REASONS = ("rotation", "retirement", "compromise")
 
@@ -60,6 +61,7 @@ def build_revocation_registry(
         reason = record.get("revocation_reason")
         if not isinstance(reason, str) or reason not in _REASONS:
             continue
+        revoked_key = canonical_key(revoked_key)
         existing = registry.get(revoked_key)
         if existing is not None and existing["log_index"] <= log_index:
             continue
@@ -89,7 +91,7 @@ def apply_revocation(
     unchanged. The revocation record itself keeps its state."""
     if not creator_key or log_index is None:
         return verification_state
-    entry = registry.get(creator_key)
+    entry = registry.get(canonical_key(creator_key)) or registry.get(creator_key)
     if entry is None or log_index <= entry["log_index"]:
         return verification_state
     return "revoked_after_revocation"
