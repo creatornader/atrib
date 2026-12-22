@@ -40,14 +40,17 @@ mcp__atrib-summarize__summarize({
 
 OpenAI-compatible HTTP. Defaults to NVIDIA NIM with `qwen/qwen3.5-397b-a17b`. Override via env or per-call `model` input:
 
-| Env var                       | Default                               |
-| ----------------------------- | ------------------------------------- |
-| `ATRIB_SUMMARIZE_API_KEY`     | fallback to provider env/cache        |
-| `ATRIB_SUMMARIZE_BASE_URL`    | `https://integrate.api.nvidia.com/v1` |
-| `ATRIB_SUMMARIZE_MODEL`       | `qwen/qwen3.5-397b-a17b`              |
-| `ATRIB_SUMMARIZE_MAX_TOKENS`  | `4000`                                |
-| `ATRIB_SUMMARIZE_TEMPERATURE` | `0.3`                                 |
-| `ATRIB_SUMMARIZE_TIMEOUT_MS`  | `120000`                              |
+| Env var                           | Default                               |
+| --------------------------------- | ------------------------------------- |
+| `ATRIB_SUMMARIZE_API_KEY`         | fallback to the key command           |
+| `ATRIB_SUMMARIZE_API_KEY_COMMAND` | fallback to provider env/cache        |
+| `ATRIB_SUMMARIZE_BASE_URL`        | `https://integrate.api.nvidia.com/v1` |
+| `ATRIB_SUMMARIZE_MODEL`           | `qwen/qwen3.5-397b-a17b`              |
+| `ATRIB_SUMMARIZE_MAX_TOKENS`      | `4000`                                |
+| `ATRIB_SUMMARIZE_TEMPERATURE`     | `0.3`                                 |
+| `ATRIB_SUMMARIZE_TIMEOUT_MS`      | `120000`                              |
+
+`ATRIB_SUMMARIZE_API_KEY_COMMAND` reads the key from a keychain or password manager, so it does not have to sit in a file or in the host config. Set it to a shell command that prints the key, such as `security find-generic-password -s my-nvidia-key -w` on macOS or `op read op://Private/NVIDIA/credential` with 1Password. It runs on each call with no input and a 4 second limit. The daemon health check in `atribd` and `atrib-primitives` can run it too, so use a command that does not wait for someone to approve it. It must print only the key. If it fails, prints nothing or prints more than one line, the tool returns a warning and does not try the provider env or cache.
 
 Provider env/cache fallback:
 
@@ -96,8 +99,8 @@ Add to your MCP host config:
 
 From a monorepo checkout, use `"command": "node"` with
 `"args": ["/path/to/atrib-summarize/dist/main.js"]` instead. The API key can
-live in the host env or in the cache file above. Do not write secret values
-into shared MCP config.
+come from the key command, the host env or the cache file above. Do not write
+secret values into shared MCP config.
 
 ## Relationship to the attest/recall rename ([D164](../../DECISIONS.md#d164-attestrecall-verb-rename-and-primitive-surface-collapse))
 
