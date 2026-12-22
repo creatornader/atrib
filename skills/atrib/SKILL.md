@@ -167,9 +167,26 @@ A valid signature proves that a key signed this account. It does not prove that 
 
 **Verify first, then link only accepted hashes.** When a later action depends on records from another signer, a harness, a merchant or an archive, call `recall` with the `verification` parameter and the trust policy the situation needs. Only hashes in `accepted_record_hashes` go into your `informed_by`. `{ status: "verifier_unavailable" }` is not acceptance.
 
-When work moves between agents ([D142](../../DECISIONS.md#d142-orchestration-topology-baton-pass-and-join-records-as-attest-conventions) holds the content shapes and role terms):
+When work moves between agents ([D142](../../DECISIONS.md#d142-orchestration-topology-baton-pass-and-join-records-as-attest-conventions) holds the join's content shape and the role terms):
 
-- **Sign the baton at handoff**, from the sender's key, with the continuation packet's hash. The receiver's first signed act names the baton record in `informed_by`.
+- **Sign the baton at handoff**, from the sender's key, in this shape. The receiver's first signed act names the baton record in `informed_by`.
+
+  ```typescript
+  await attest({
+    content: {
+      what: 'Handing <work> to <receiver role> for <phase>.',
+      baton: {
+        // successor-session, relay-executor, loop-layer or subagent; never a product name
+        target_harness_role: 'relay-executor',
+        packet_hash: 'sha256:<64-hex>', // hash of the continuation packet
+        reason: 'mechanical self-contained package with executable acceptance gates',
+      },
+      topics: ['baton-pass'],
+    },
+    informed_by: [/* the records whose work the packet hands over */],
+  })
+  ```
+
 - **A join's `informed_by` lists exactly the accepted hashes.** Rejected results are routing facts in content, never influence claims.
 
 ## Diagnostics
