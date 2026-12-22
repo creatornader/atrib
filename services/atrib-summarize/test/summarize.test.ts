@@ -288,6 +288,8 @@ describe('LLM config resolution', () => {
     const out = await handleSummarize({ context_id: 'a'.repeat(32) })
 
     expect(out.warnings).toHaveLength(1)
+    // The atribd and atrib-primitives health checks look for this phrase.
+    expect(out.warnings[0]).toContain('no LLM API key resolved')
     expect(out.warnings[0]).toContain('line breaks')
     expect(JSON.stringify(out)).not.toContain('leaked')
     expect(fetchSpy).not.toHaveBeenCalled()
@@ -304,7 +306,7 @@ describe('LLM config resolution', () => {
 
     expect(out.narrative).toBeNull()
     expect(out.warnings).toEqual([
-      'ATRIB_SUMMARIZE_API_KEY_COMMAND failed, timed out or printed no key; cannot synthesize',
+      'no LLM API key resolved: ATRIB_SUMMARIZE_API_KEY_COMMAND failed, timed out or printed no key; cannot synthesize',
     ])
   })
 })

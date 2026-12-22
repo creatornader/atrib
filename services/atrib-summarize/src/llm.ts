@@ -105,6 +105,10 @@ function runKeyCommand(command: string): Promise<string> {
  *
  * A key command that fails does not fall back to the provider key, so a
  * stale cache file cannot hide a broken command.
+ *
+ * Every warning here starts with "no LLM API key resolved". The atribd and
+ * atrib-primitives health checks accept that phrase, so a missing or bad key
+ * does not mark the daemon degraded.
  */
 export async function resolveLlmConfig(
   modelOverride?: string,
@@ -117,7 +121,7 @@ export async function resolveLlmConfig(
     apiKey = await runKeyCommand(command)
     if (!apiKey) {
       warnings.push(
-        'ATRIB_SUMMARIZE_API_KEY_COMMAND failed, timed out or printed no key; cannot synthesize',
+        'no LLM API key resolved: ATRIB_SUMMARIZE_API_KEY_COMMAND failed, timed out or printed no key; cannot synthesize',
       )
       return null
     }
@@ -133,7 +137,7 @@ export async function resolveLlmConfig(
   // would end up in the error text, and from there in the warnings.
   if (!/^[\x21-\x7e]+$/.test(apiKey)) {
     warnings.push(
-      'the LLM API key holds spaces, line breaks or non-ASCII characters; cannot synthesize',
+      'no LLM API key resolved: the key holds spaces, line breaks or non-ASCII characters; cannot synthesize',
     )
     return null
   }
