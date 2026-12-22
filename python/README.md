@@ -181,7 +181,7 @@ posture dict `{"effective_anchor_count", "used_default_set", "warned"}`
 
 ```python
 client.recall(
-    shape="history",          # 'history' | 'session_chain' | 'state'
+    shape="history",          # 'history' | 'session_chain' | 'state' | 'verify'
     context_id=None,          # session_chain defaults from the client
     event_type=None,          # short name or URI (normalized)
     creator_key=None,
@@ -197,9 +197,11 @@ client.recall(
 )
 ```
 
+The `verify` shape takes its own keywords. See [Verification](#verification-555).
+
 The daemon path sends reads to the primitives runtime. If the daemon is
 unreachable in `"prefer"` mode, the local fallback serves `history`,
-`session_chain` and `state`; any other shape degrades to `via="none"` with a
+`session_chain`, `state` and `verify`; any other shape degrades to `via="none"` with a
 warning.
 
 `state` returns the current heads of signed revision lineages
@@ -530,6 +532,28 @@ is frozen). Envelopes live outside signed bytes. Conformance:
 - `jcs_sha256(value)` / `raw_sha256(text)`: the two [§5.5.7](https://github.com/creatornader/atrib/blob/main/atrib-spec.md#557-universal-evidence-envelope) payload hash
   rules.
 
+### Verification ([§5.5.5](https://github.com/creatornader/atrib/blob/main/atrib-spec.md#555-handoff-claim-verification))
+
+`atrib.verify` is a port of the core of `@atrib/verify`. It checks evidence with keys you supply. It asks no operator.
+
+```python
+from atrib.verify import verify_record, verify_handoff_claims, handoff_claims_from_evidence_packet
+
+result = verify_record(record, trusted_creator_keys=[agent_key, shop_key])
+claims = handoff_claims_from_evidence_packet(packet)
+checked = verify_handoff_claims(claims, trusted_creator_keys=[agent_key])
+```
+
+`verify_record` checks the signature and annotates provenance, `informed_by`, posture, the capability envelope and cross-attestation. A capability mismatch or a missing second signer is a signal. Neither one makes a record invalid. Gate transaction authority on `is_trusted_cross_attested`. The top-level `atrib.verify_record` is still the plain signature check.
+
+`verify_handoff_claims` accepts or rejects each claimed record and says why. Pass `require_log_inclusion=True` with `log_public_key` to require a proof signed by a log you trust. Without the key, a proof only shows that it agrees with itself. As in TypeScript, a claim proof whose checkpoint carries more than one signature line fails the log key check.
+
+`verify_operator_checkpoint` and `verify_checkpoint_witness_threshold` check checkpoint notes and witness cosignatures. `verify_inclusion` and `verify_consistency` check Merkle proofs.
+
+`client.recall(shape="verify", packet=packet)` uses the daemon when it is there and runs the same checks in process when it is not.
+
+This port does not run AP2 or Verifiable Intent evidence, authorization evidence (OAuth, AAuth, x401), evidence envelope projection, delegation, directory identity lookups or anchor plurality. Its results carry no field for them.
+
 ### Encoding
 
 - `base64url_encode(data)` / `base64url_decode(value)`: RFC 4648 §5, no
@@ -555,7 +579,7 @@ is frozen). Envelopes live outside signed bytes. Conformance:
 
 The SDK is daemon-first over native MCP 2026-07-28 and falls back to the
 in-process record layer in `"prefer"` mode. The local recall fallback covers
-`history`, `session_chain` and `state`. Anchor plurality
+`history`, `session_chain`, `state` and `verify`. Anchor plurality
 ([D138](https://github.com/creatornader/atrib/blob/main/DECISIONS.md#d138-anchor-plurality-as-the-default-trust-posture))
 fans out to every usable atrib-log anchor; registered non-atrib-log
 anchor types count toward the posture but have no Python transport yet

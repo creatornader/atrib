@@ -57,6 +57,7 @@ from .types import (
     is_valid_event_type_uri,
     normalize_event_type,
 )
+from .verify.recall import handle_atrib_verify
 
 _CONTEXT_ID_RE = re.compile(r"^[0-9a-f]{32}\Z")
 _SHA256_REF_RE = re.compile(r"^sha256:[0-9a-f]{64}\Z")
@@ -584,15 +585,46 @@ class AtribClient:
         until_ms: int | None = None,
         verify_signatures: bool = True,
         root_record_hashes: list[str] | None = None,
-        trusted_creator_keys: list[str] | None = None,
-        allowed_context_ids: list[str] | None = None,
         include_content: bool | None = None,
         head_limit: int | None = None,
+        packet: object = None,
+        records: list[object] | None = None,
+        claims: list[object] | None = None,
+        required_record_hashes: list[str] | None = None,
+        trusted_creator_keys: list[str] | None = None,
+        allowed_context_ids: list[str] | None = None,
+        require_body: bool | None = None,
+        require_body_commitment: bool | None = None,
+        require_log_inclusion: bool | None = None,
+        log_public_key_b64: str | None = None,
+        now_ms: float | None = None,
+        max_age_ms: float | None = None,
     ) -> RecallOutcome:
         """Single read verb over the local mirror (in-process shapes:
-        'history', 'session_chain', 'state'). Unknown shapes degrade with a
-        warning outcome. 'state' takes its own policy arguments and defaults
-        ``limit`` to 100 cells; the other shapes default it to 10 records."""
+        'history', 'session_chain', 'state', 'verify'). Unknown shapes
+        degrade with a warning outcome. 'state' takes its own policy
+        arguments and defaults ``limit`` to 100 cells; the other mirror
+        shapes default it to 10 records. 'verify' checks handoff evidence
+        and reads only the keywords from ``packet`` on."""
+        if shape == "verify":
+            given: dict[str, object] = {
+                "packet": packet,
+                "records": records,
+                "claims": claims,
+                "required_record_hashes": required_record_hashes,
+                "trusted_creator_keys": trusted_creator_keys,
+                "allowed_context_ids": allowed_context_ids,
+                "require_body": require_body,
+                "require_body_commitment": require_body_commitment,
+                "require_log_inclusion": require_log_inclusion,
+                "log_public_key_b64": log_public_key_b64,
+                "now_ms": now_ms,
+                "max_age_ms": max_age_ms,
+            }
+            return self._recall_verify(
+                {key: value for key, value in given.items() if value is not None},
+                context_id,
+            )
         warnings: list[str] = []
         daemon_args: dict[str, object] = {"shape": shape}
         if shape != "state":
@@ -677,7 +709,7 @@ class AtribClient:
 
         from .signing import verify_record  # local import avoids cycle at module load
 
-        records: list[dict[str, object]] = []
+        matches: list[dict[str, object]] = []
         seen = 0
         for line in reversed(read_mirror(self._mirror_read) + read_mirror(self._mirror_write)):
             record = line.record
@@ -710,15 +742,15 @@ class AtribClient:
                 entry["signature_verified"] = signature_verified
             if line.sidecar is not None and "content" in line.sidecar:
                 entry["local_content"] = line.sidecar["content"]
-            records.append(entry)
+            matches.append(entry)
             seen += 1
             if limit is not None and seen >= limit:
                 break
 
         data: dict[str, object] = {
             "total": seen,
-            "returned": len(records),
-            "records": records,
+            "returned": len(matches),
+            "records": matches,
         }
         return RecallOutcome(shape=shape, via="in-process", data=data, warnings=warnings)
 
@@ -736,6 +768,41 @@ class AtribClient:
             root = Path(directory) if directory is not None else Path.home() / ".atrib" / "records"
             paths = sorted(root.glob("*.jsonl"))
         return load_state_records(paths)
+
+    def _recall_verify(
+        self, args: dict[str, object], context_id: str | None
+    ) -> RecallOutcome:
+        """The 'verify' shape: the daemon's ``atrib-verify`` tool, else the
+        in-process verifier. Never raises."""
+        warnings: list[str] = []
+        if self._daemon is not None:
+            try:
+                outcome = self._daemon.call_tool(
+                    "atrib-verify",
+                    args,
+                    context_id=context_id or self._default_context_id(),
+                )
+                return RecallOutcome(
+                    shape="verify",
+                    via="daemon",
+                    data=outcome.value,
+                    warnings=warnings,
+                    transport=outcome.transport,
+                    attribution_receipt=outcome.attribution_receipt,
+                    attribution_verification=outcome.attribution_verification,
+                )
+            except (McpTransportError, McpProtocolError) as exc:
+                warnings.append(f"atrib: daemon recall (atrib-verify) failed: {exc}")
+                if self._daemon_mode == "require":
+                    return RecallOutcome(
+                        shape="verify", via="none", data=None, warnings=warnings
+                    )
+        try:
+            data = handle_atrib_verify(args)
+        except Exception as exc:  # §5.8: a read never breaks the caller
+            warnings.append(f"atrib: in-process recall (verify) failed: {exc}")
+            return RecallOutcome(shape="verify", via="none", data=None, warnings=warnings)
+        return RecallOutcome(shape="verify", via="in-process", data=data, warnings=warnings)
 
     def flush(self, deadline_s: float = 30.0) -> None:
         """Bounded wait for pending log submissions on every anchor leg
