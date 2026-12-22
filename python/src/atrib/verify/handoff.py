@@ -21,9 +21,10 @@ from typing import TypedDict, cast
 from typing_extensions import NotRequired
 
 from ..canon import canonical_record, jcs
+from ..encoding import base64url_decode
 from ..hashes import sha256
 from ..log_entry import serialize_entry
-from ._common import TRANSACTION, ed25519_ok, strict_base64url_decode
+from ._common import TRANSACTION, ed25519_ok
 from .merkle import leaf_hash, verify_inclusion
 from .record import RecordVerificationResult, verify_record
 
@@ -231,7 +232,7 @@ def _hash_material(value: object, record: Mapping[str, object], salt_key: str) -
             salt = record[salt_key]
             if not isinstance(salt, str):
                 return None
-            encoded = strict_base64url_decode(salt) + encoded
+            encoded = base64url_decode(salt) + encoded
         return f"sha256:{sha256(encoded).hex()}"
     except Exception:  # unhashable material never matches
         return None

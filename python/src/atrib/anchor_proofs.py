@@ -26,7 +26,7 @@ from typing_extensions import TypeGuard
 
 from .anchors import ANCHOR_CLAIM_PREFIX, ANCHOR_TYPES
 from .canon import jcs
-from .commitment import strict_base64url_decode
+from .encoding import base64url_decode
 from .hashes import sha256
 
 AnchorElementStatus = Literal["verified", "pending", "invalid", "malformed", "unknown"]
@@ -172,9 +172,9 @@ def _rekor_status(
     if artifact != (ANCHOR_CLAIM_PREFIX + record_hash).encode("utf-8"):
         return "invalid", None
     if not _ed25519_ok(
-        strict_base64url_decode(body["signature_b64url"]),
+        base64url_decode(body["signature_b64url"]),
         artifact,
-        strict_base64url_decode(body["public_key_b64url"]),
+        base64url_decode(body["public_key_b64url"]),
     ):
         return "invalid", None
     parsed = _verify_checkpoint(checkpoint, material)

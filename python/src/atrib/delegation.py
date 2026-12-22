@@ -25,7 +25,6 @@ from typing_extensions import NotRequired, TypedDict
 
 from ._js_parity import (
     MISSING,
-    decode_base64url,
     includes,
     is_number,
     is_record,
@@ -38,7 +37,7 @@ from ._js_parity import (
 )
 from .canon import canonical_record, canonical_signing_input
 from .chain import genesis_chain_root
-from .encoding import base64url_encode, hex_encode
+from .encoding import base64url_decode, base64url_encode, hex_encode
 from .hashes import sha256
 from .person_machine import (
     MACHINE_STATEMENT_TYPE,
@@ -245,9 +244,9 @@ def delegation_cert_signature_verifies(cert: Mapping[str, object]) -> bool:
         return False
     try:
         return _verify_ed25519(
-            decode_base64url(signature),
+            base64url_decode(signature),
             delegation_cert_signing_input(cert),
-            decode_base64url(principal),
+            base64url_decode(principal),
         )
     except (ValueError, TypeError, RecursionError):
         return False
@@ -257,7 +256,7 @@ def _is_well_formed_key(value: object) -> bool:
     if not isinstance(value, str):
         return False
     try:
-        return len(decode_base64url(value)) == 32
+        return len(base64url_decode(value)) == 32
     except ValueError:
         return False
 

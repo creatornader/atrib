@@ -552,7 +552,8 @@ checked = verify_handoff_claims(claims, trusted_creator_keys=[agent_key])
 
 `client.recall(shape="verify", packet=packet)` uses the daemon when it is there and runs the same checks in process when it is not.
 
-This port does not run AP2 or Verifiable Intent evidence, authorization evidence (OAuth, AAuth, x401), evidence envelope projection, delegation, directory identity lookups or anchor plurality. Its results carry no field for them.
+This port does not run AP2 or Verifiable Intent evidence, authorization evidence (OAuth, AAuth, x401), evidence envelope projection, directory identity lookups or anchor plurality. Its results carry no field for them. It does not run the delegation or person walks either. Call `evaluate_delegation` and `evaluate_person` yourself.
+
 ### Source-bound evidence ([D189](https://github.com/creatornader/atrib/blob/main/DECISIONS.md#d189-source-bound-evidence-separates-signed-accounts-from-receiver-reliance), [§1.12](https://github.com/creatornader/atrib/blob/main/atrib-spec.md#112-source-bound-evidence-statements))
 
 An evidence statement is a signed record plus a private body that the
@@ -602,6 +603,7 @@ Receiver side:
 
 The receiver reads JSON numbers as doubles, as TypeScript does. The producer
 helpers still refuse integers beyond 2^53-1.
+
 ### Delegation certificates ([§1.11](https://github.com/creatornader/atrib/blob/main/atrib-spec.md#111-delegation-certificates))
 
 A principal key certifies a short-lived run key, and the run key signs the
@@ -696,7 +698,8 @@ checked against the pinned public key. `person_signer_from_env()` and
 ### Encoding
 
 - `base64url_encode(data)` / `base64url_decode(value)`: RFC 4648 §5, no
-  padding; decode raises `ValueError` on malformed input.
+  padding; decode raises `ValueError` on padding, whitespace or any other
+  character outside the alphabet.
 - `hex_encode(data)` / `hex_decode(value)`: lowercase hex.
 
 ## Contracts honored

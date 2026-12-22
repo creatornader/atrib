@@ -10,7 +10,6 @@ characters outside its alphabet. Each helper closes one of those gaps.
 
 from __future__ import annotations
 
-import base64
 import json
 import math
 import re
@@ -19,7 +18,7 @@ from typing import Final
 from typing_extensions import TypeGuard
 
 from .canon import jcs
-from .encoding import base64url_encode
+from .encoding import base64url_decode, base64url_encode
 
 MAX_SAFE_INTEGER = 2**53 - 1
 
@@ -33,7 +32,6 @@ class _Missing:
 
 MISSING: Final = _Missing()
 
-_B64U_RE = re.compile(r"[A-Za-z0-9_-]*")
 _DECIMAL_RE = re.compile(r"[+-]?(?:[0-9]+\.?[0-9]*|\.[0-9]+)(?:[eE][+-]?[0-9]+)?")
 
 
@@ -152,20 +150,12 @@ def less_equal(a: object, b: object) -> bool:
     return to_number(a) <= to_number(b)
 
 
-def decode_base64url(value: str) -> bytes:
-    """``base64urlDecode``: rejects characters outside the alphabet and
-    impossible lengths, ignores trailing bits. Raises ValueError."""
-    if _B64U_RE.fullmatch(value) is None or len(value) % 4 == 1:
-        raise ValueError("atrib: invalid base64url input")
-    return base64.urlsafe_b64decode(value + "=" * (-len(value) % 4))
-
-
 def canonical_base64url(value: object) -> bytes | None:
     """Bytes of an unpadded base64url string that re-encodes to itself, or None."""
     if not isinstance(value, str):
         return None
     try:
-        data = decode_base64url(value)
+        data = base64url_decode(value)
     except ValueError:
         return None
     return data if base64url_encode(data) == value else None

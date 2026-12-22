@@ -21,14 +21,13 @@ from typing import TypedDict
 from typing_extensions import NotRequired
 
 from ..canon import canonical_cross_attestation_input, canonical_record
-from ..encoding import base64url_encode
+from ..encoding import base64url_decode, base64url_encode
 from ..hashes import sha256
 from ..signing import verify_record as verify_record_signature
 from ._common import (
     SHA256_REF_RE,
     TRANSACTION,
     ed25519_ok,
-    strict_base64url_decode,
 )
 
 _TOOL_CALL = "https://atrib.dev/v1/types/tool_call"
@@ -170,7 +169,7 @@ def verify_record(
 
 def _is_base64url(value: str) -> bool:
     try:
-        strict_base64url_decode(value)
+        base64url_decode(value)
         return True
     except ValueError:
         return False
@@ -216,8 +215,8 @@ def _verify_entry(entry: object, message: bytes) -> str | None:
     if not isinstance(creator_key, str) or not isinstance(signature, str):
         return None
     try:
-        public_key = strict_base64url_decode(creator_key)
-        decoded = strict_base64url_decode(signature)
+        public_key = base64url_decode(creator_key)
+        decoded = base64url_decode(signature)
     except ValueError:
         return None
     return creator_key if ed25519_ok(decoded, message, public_key) else None

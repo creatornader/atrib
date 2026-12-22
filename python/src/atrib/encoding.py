@@ -7,7 +7,9 @@ Byte-for-byte parity with ``@atrib/mcp``'s base64url.ts / hash.ts encoders.
 from __future__ import annotations
 
 import base64
-import binascii
+import re
+
+_BASE64URL_RE = re.compile(r"[A-Za-z0-9_-]*")
 
 
 def base64url_encode(data: bytes) -> str:
@@ -16,12 +18,15 @@ def base64url_encode(data: bytes) -> str:
 
 
 def base64url_decode(value: str) -> bytes:
-    """Decode unpadded base64url. Raises ValueError on malformed input."""
-    padding = -len(value) % 4
-    try:
-        return base64.urlsafe_b64decode(value + "=" * padding)
-    except (binascii.Error, ValueError) as exc:
-        raise ValueError(f"atrib: invalid base64url input: {exc}") from exc
+    """Decode unpadded base64url. Raises ValueError on malformed input.
+
+    Rejects padding, whitespace, any other character and impossible lengths,
+    as the TypeScript decoder does. The stdlib decoder skips them, which let
+    a signature with extra characters verify.
+    """
+    if _BASE64URL_RE.fullmatch(value) is None or len(value) % 4 == 1:
+        raise ValueError("atrib: invalid base64url input")
+    return base64.urlsafe_b64decode(value + "=" * (-len(value) % 4))
 
 
 def hex_encode(data: bytes) -> str:

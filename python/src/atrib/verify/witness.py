@@ -17,9 +17,10 @@ from dataclasses import dataclass, field
 
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
+from ..encoding import base64url_decode
 from ..hashes import sha256
 from ..signing import get_public_key
-from ._common import ed25519_ok, strict_base64url_decode
+from ._common import ed25519_ok
 from .merkle import merkle_hash_from_leaf_hashes
 
 _MAX_SAFE_INTEGER = 2**53 - 1
@@ -325,7 +326,7 @@ def _normalize_public_key(value: bytes | str) -> bytes:
         return value
     if re.fullmatch(r"[A-Za-z0-9_-]{43}", value) is None:
         raise ValueError("checkpoint public key must be canonical unpadded base64url")
-    return strict_base64url_decode(value)
+    return base64url_decode(value)
 
 
 def _decode_base64(value: str, length: int | None = None, label: str = "base64 value") -> bytes:
