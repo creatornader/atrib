@@ -602,6 +602,96 @@ Receiver side:
 
 The receiver reads JSON numbers as doubles, as TypeScript does. The producer
 helpers still refuse integers beyond 2^53-1.
+### Delegation certificates ([§1.11](https://github.com/creatornader/atrib/blob/main/atrib-spec.md#111-delegation-certificates))
+
+A principal key certifies a short-lived run key, and the run key signs the
+records.
+
+```python
+import secrets
+
+from atrib import (
+    base64url_encode, evaluate_delegation, get_public_key, issue_delegation_certificate,
+)
+
+run_seed = secrets.token_bytes(32)
+cert = issue_delegation_certificate(
+    principal_seed,
+    run_pubkey=base64url_encode(get_public_key(run_seed)),
+    not_after=1_800_000_000_000,        # milliseconds
+    scope={"tool_names": ["search"]},   # optional
+)
+outcome = evaluate_delegation(record, genesis, [cert])
+outcome["principal_key"], outcome["cert_valid"], outcome["scope_check"], outcome["errors"]
+```
+
+- `with_delegation_cert_hash(record, cert)`: the unsigned genesis record with
+  the certificate's hash added.
+- `evaluate_delegation(record, genesis, certificates, ...)`: the
+  [§1.11.4](https://github.com/creatornader/atrib/blob/main/atrib-spec.md#1114-verifier-walk)
+  walk. Offline. Problems are reported in the outcome.
+- `delegation_cert_errors(cert)` / `delegation_cert_hash(cert)`: the checks on
+  one certificate, and its hash.
+- `build_run_key_revocation_record(...)`, `evaluate_revoker_authorization(...)`
+  and `resolve_delegation_revocations(...)`: write a revocation, check who may
+  sign it, and collect the ones that count.
+- `build_revocation_registry(...)` / `apply_revocation(...)`: apply revocations
+  to a record's verification state by log index.
+
+### Person and machine statements ([§1.13](https://github.com/creatornader/atrib/blob/main/atrib-spec.md#113-person-and-machine-statements))
+
+Statements say which person a machine key belongs to, and which device keys may
+approve for that person. Each one is a JWS object
+([D194](https://github.com/creatornader/atrib/blob/main/DECISIONS.md#d194-identity-statements-are-jws-objects-with-jwk-keys)).
+
+```python
+from atrib import (
+    PERSON_STATEMENT_TYPE, ed25519_jwk, evaluate_person, sign_statement, statement_errors,
+)
+
+statement = sign_statement(
+    {
+        "statement_type": PERSON_STATEMENT_TYPE,
+        "person_key": ed25519_jwk(person_public_key),
+        "recovery_key": ed25519_jwk(recovery_public_key),
+        "counter": 0,
+    },
+    [person_seed, recovery_seed],
+)
+assert statement_errors(statement) == []
+
+person = evaluate_person(record, genesis, [cert], statements, anchors=[pinned_hash])
+```
+
+- `sign_statement(claims, seeds)`: adds one Ed25519 signature per seed. ES256
+  and passkey signatures are made on the device that holds the key.
+- `statement_errors(statement)`: every problem with one statement, or `[]`.
+  Never raises. `statement_hash`, `statement_view` and `statement_challenge`
+  read one statement.
+- `evaluate_person(...)`: the
+  [§1.13.7](https://github.com/creatornader/atrib/blob/main/atrib-spec.md#1137-person-walk)
+  walk from a record to its machine and person. `None` when no statement
+  applies. Pass `anchors` to trust only a person chain you already know.
+- `evaluate_approval_keys(statements, anchors=...)`: the
+  [§1.13.10](https://github.com/creatornader/atrib/blob/main/atrib-spec.md#11310-approval-walk)
+  walk. Reports each approval key of each person chain, and whether the person
+  is frozen.
+- `join_commitment(...)`, `join_code(...)` and `normalize_join_code(...)`: the
+  short code two devices compare before a machine joins
+  ([§1.13.6](https://github.com/creatornader/atrib/blob/main/atrib-spec.md#1136-join-code)).
+
+`PersonSigner` and `MachineSigner` ask a separate process that holds the key,
+over a Unix socket
+([§1.13.11](https://github.com/creatornader/atrib/blob/main/atrib-spec.md#11311-person-key-signer-interface),
+[§1.13.12](https://github.com/creatornader/atrib/blob/main/atrib-spec.md#11312-machine-key-signer-interface)).
+Calls block until the holder answers or the timeout passes. Each answer is
+checked against the pinned public key. `person_signer_from_env()` and
+`machine_signer_from_env()` read the socket and key from
+`ATRIB_PERSON_SIGNER_SOCK`, `ATRIB_PERSON_SIGNER_PUBKEY`,
+`ATRIB_MACHINE_SIGNER_SOCK` and `ATRIB_MACHINE_SIGNER_PUBKEY`, and return
+`None` when the socket is not set. A call that fails raises
+`SignerSocketError`. A holder that says no to a machine request raises
+`MachineSignerRefusal`, with `reason` and `retryable`.
 
 ### Encoding
 
