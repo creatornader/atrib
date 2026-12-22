@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
+import { exec } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
@@ -72,14 +73,70 @@ function providerApiKey(baseUrl: string): string {
   )
 }
 
+const KEY_COMMAND_TIMEOUT_MS = 10_000
+
+/**
+ * Run ATRIB_SUMMARIZE_API_KEY_COMMAND in a shell and return its trimmed
+ * stdout, or '' when it fails, times out or prints nothing. Its output and
+ * the error are never reported, because either can hold the key.
+ */
+function runKeyCommand(command: string): Promise<string> {
+  return new Promise((resolve) => {
+    const child = exec(
+      command,
+      {
+        encoding: 'utf8',
+        timeout: KEY_COMMAND_TIMEOUT_MS,
+        killSignal: 'SIGKILL',
+        maxBuffer: 64 * 1024,
+        windowsHide: true,
+      },
+      (error, stdout) => resolve(error ? '' : stdout.trim()),
+    )
+    // A command that prompts gets end-of-file instead of waiting.
+    child.stdin?.on('error', () => {})
+    child.stdin?.end()
+  })
+}
+
 /**
  * Resolve LLM config from env with documented defaults. Caller-supplied
  * model override (from the MCP tool input) wins over env.
+ *
+ * A key command that fails does not fall back to the provider key, so a
+ * stale cache file cannot hide a broken command.
  */
-export function resolveLlmConfig(modelOverride?: string): LlmConfig | null {
+export async function resolveLlmConfig(
+  modelOverride?: string,
+  warnings: string[] = [],
+): Promise<LlmConfig | null> {
   const baseUrl = process.env['ATRIB_SUMMARIZE_BASE_URL'] ?? 'https://integrate.api.nvidia.com/v1'
-  const apiKey = firstSecret(process.env['ATRIB_SUMMARIZE_API_KEY'], providerApiKey(baseUrl))
-  if (!apiKey) return null
+  let apiKey = firstSecret(process.env['ATRIB_SUMMARIZE_API_KEY'])
+  const command = process.env['ATRIB_SUMMARIZE_API_KEY_COMMAND']?.trim()
+  if (!apiKey && command) {
+    apiKey = await runKeyCommand(command)
+    if (!apiKey) {
+      warnings.push(
+        'ATRIB_SUMMARIZE_API_KEY_COMMAND failed, timed out or printed no key; cannot synthesize',
+      )
+      return null
+    }
+  }
+  if (!apiKey) apiKey = providerApiKey(baseUrl)
+  if (!apiKey) {
+    warnings.push(
+      'no LLM API key resolved (set ATRIB_SUMMARIZE_API_KEY, ATRIB_SUMMARIZE_API_KEY_COMMAND, NVIDIA_API_KEY, or ~/.atrib/secrets/nvidia-api-key); cannot synthesize',
+    )
+    return null
+  }
+  // fetch quotes a header value it rejects, so a key with a line break in it
+  // would end up in the error text, and from there in the warnings.
+  if (!/^[\x21-\x7e]+$/.test(apiKey)) {
+    warnings.push(
+      'the LLM API key holds spaces, line breaks or non-ASCII characters; cannot synthesize',
+    )
+    return null
+  }
   return {
     baseUrl,
     model: modelOverride ?? process.env['ATRIB_SUMMARIZE_MODEL'] ?? 'qwen/qwen3.5-397b-a17b',

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest'
@@ -16,6 +16,7 @@ const ENV_KEYS = [
   'ATRIB_AGENT',
   'ATRIB_ACTIVE_SESSION_PROFILE',
   'ATRIB_SUMMARIZE_API_KEY',
+  'ATRIB_SUMMARIZE_API_KEY_COMMAND',
   'ATRIB_SUMMARIZE_BASE_URL',
   'ATRIB_SUMMARIZE_MODEL',
   'CLAUDE_CODE_SESSION_ID',
@@ -191,7 +192,7 @@ describe('handleSummarize, input + degradation paths (no LLM call)', () => {
 })
 
 describe('LLM config resolution', () => {
-  it('reads the NVIDIA cache when env is absent', () => {
+  it('reads the NVIDIA cache when env is absent', async () => {
     const home = mkdtempSync(join(tmpdir(), 'atrib-summarize-home-'))
     try {
       process.env['HOME'] = home
@@ -199,7 +200,7 @@ describe('LLM config resolution', () => {
       mkdirSync(secretsDir, { recursive: true })
       writeFileSync(join(secretsDir, 'nvidia-api-key'), 'cached-nvidia-key')
 
-      const cfg = resolveLlmConfig()
+      const cfg = await resolveLlmConfig()
 
       expect(cfg?.apiKey).toBe('cached-nvidia-key')
       expect(cfg?.baseUrl).toBe('https://integrate.api.nvidia.com/v1')
@@ -208,7 +209,7 @@ describe('LLM config resolution', () => {
     }
   })
 
-  it('uses the Cloudflare cache when the base URL is Cloudflare', () => {
+  it('uses the Cloudflare cache when the base URL is Cloudflare', async () => {
     const home = mkdtempSync(join(tmpdir(), 'atrib-summarize-home-'))
     try {
       process.env['HOME'] = home
@@ -218,7 +219,7 @@ describe('LLM config resolution', () => {
       mkdirSync(secretsDir, { recursive: true })
       writeFileSync(join(secretsDir, 'cloudflare-api-key'), 'cached-cf-key')
 
-      const cfg = resolveLlmConfig('@cf/moonshotai/kimi-k2.6')
+      const cfg = await resolveLlmConfig('@cf/moonshotai/kimi-k2.6')
 
       expect(cfg?.apiKey).toBe('cached-cf-key')
       expect(cfg?.model).toBe('@cf/moonshotai/kimi-k2.6')
@@ -227,7 +228,7 @@ describe('LLM config resolution', () => {
     }
   })
 
-  it('does not select Cloudflare from a URL substring', () => {
+  it('does not select Cloudflare from a URL substring', async () => {
     const home = mkdtempSync(join(tmpdir(), 'atrib-summarize-home-'))
     try {
       process.env['HOME'] = home
@@ -237,12 +238,74 @@ describe('LLM config resolution', () => {
       writeFileSync(join(secretsDir, 'cloudflare-api-key'), 'cached-cf-key')
       writeFileSync(join(secretsDir, 'nvidia-api-key'), 'cached-nvidia-key')
 
-      const cfg = resolveLlmConfig()
+      const cfg = await resolveLlmConfig()
 
       expect(cfg?.apiKey).toBe('cached-nvidia-key')
     } finally {
       rmSync(home, { recursive: true, force: true })
     }
+  })
+
+  // `node` stands in for a keychain or password manager CLI.
+  const node = (code: string) => `"${process.execPath}" -e "${code}"`
+  const cacheNvidiaKey = () => {
+    const secretsDir = join(testHome!, '.atrib', 'secrets')
+    mkdirSync(secretsDir, { recursive: true })
+    writeFileSync(join(secretsDir, 'nvidia-api-key'), 'cached-nvidia-key')
+  }
+
+  it('reads the key from the key command before the provider env and cache', async () => {
+    cacheNvidiaKey()
+    process.env['NVIDIA_API_KEY'] = 'env-nvidia-key'
+    process.env['ATRIB_SUMMARIZE_API_KEY_COMMAND'] = node("console.log('command-key')")
+
+    expect((await resolveLlmConfig())?.apiKey).toBe('command-key')
+  })
+
+  it('does not run the key command when ATRIB_SUMMARIZE_API_KEY is set', async () => {
+    const marker = join(testHome!, 'ran')
+    process.env['ATRIB_SUMMARIZE_API_KEY'] = 'direct-key'
+    process.env['ATRIB_SUMMARIZE_API_KEY_COMMAND'] = `echo x > "${marker}"`
+
+    expect((await resolveLlmConfig())?.apiKey).toBe('direct-key')
+    expect(existsSync(marker)).toBe(false)
+  })
+
+  it('gives the key command no input to wait on', async () => {
+    process.env['ATRIB_SUMMARIZE_API_KEY_COMMAND'] = node(
+      "process.stdin.resume().on('end', () => console.log('after-eof'))",
+    )
+
+    expect((await resolveLlmConfig())?.apiKey).toBe('after-eof')
+  })
+
+  it('refuses a key with a line break without repeating it', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch')
+    process.env['ATRIB_SUMMARIZE_API_KEY_COMMAND'] = node(
+      "console.log('leaked-one'); console.log('leaked-two')",
+    )
+
+    const out = await handleSummarize({ context_id: 'a'.repeat(32) })
+
+    expect(out.warnings).toHaveLength(1)
+    expect(out.warnings[0]).toContain('line breaks')
+    expect(JSON.stringify(out)).not.toContain('leaked')
+    expect(fetchSpy).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['fails', "console.log('leaked-out'); console.error('leaked-err'); process.exit(1)"],
+    ['prints nothing', ''],
+  ])('warns without the output or a fallback when the key command %s', async (_name, code) => {
+    cacheNvidiaKey()
+    process.env['ATRIB_SUMMARIZE_API_KEY_COMMAND'] = node(code)
+
+    const out = await handleSummarize({ context_id: 'a'.repeat(32) })
+
+    expect(out.narrative).toBeNull()
+    expect(out.warnings).toEqual([
+      'ATRIB_SUMMARIZE_API_KEY_COMMAND failed, timed out or printed no key; cannot synthesize',
+    ])
   })
 })
 
