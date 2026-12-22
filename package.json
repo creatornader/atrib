@@ -36,6 +36,8 @@
     "test:changesets-release-contract": "node scripts/check-changesets-release-contract.test.mjs",
     "security:archive-dependencies": "node scripts/check-archive-dependencies.mjs",
     "test:archive-dependencies": "node scripts/check-archive-dependencies.test.mjs",
+    "check:pypi-drift": "node scripts/check-pypi-drift.mjs",
+    "test:pypi-drift": "node --test scripts/check-pypi-drift.test.mjs",
     "release": "node scripts/check-release-publish-readiness.mjs && pnpm -r build && node scripts/check-mcp-v2-owned-surfaces.mjs --require-built --packed && pnpm mcp-v2:packed-runtime && changeset publish"
   },
   "devDependencies": {

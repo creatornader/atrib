@@ -1,9 +1,15 @@
 name: Release PyPI
 
-# Publishes the `atrib` Python distribution (python/) to PyPI. Manual
-# dispatch only: Changesets does not manage Python versions. Bump
-# `project.version` and `atrib.__version__` together in the release
-# commit, then dispatch this workflow from main. See
+# Publishes the `atrib` Python distribution (python/) to PyPI when main
+# names a version PyPI does not have yet, the way release.yml publishes the
+# npm packages. Changesets does not manage Python versions, so a release is
+# a commit that bumps `project.version` and `atrib.__version__` together;
+# merging it to main publishes it. Every push to main starts this
+# workflow, so the fix for a failed release gate releases too, wherever it
+# lands; a version PyPI already has is skipped in seconds. A dispatch from
+# main runs the same check; a dispatch from any other branch fails. A run
+# whose python/ no longer matches main's publishes nothing: the run for the
+# newer push releases it. See
 # docs/publishing-new-pypi-package.md for the full runsheet.
 #
 # Trusted publishing (OIDC, no long-lived tokens). Configure on PyPI:
@@ -19,7 +25,16 @@ name: Release PyPI
 # pyproject/atrib.__version__ consistency check.
 
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
+
+# One release run at a time per branch. A running release is never
+# cancelled; a newer run replaces one still waiting, and reads its own
+# version.
+concurrency:
+  group: release-pypi-${{ github.ref }}
+  cancel-in-progress: false
 
 # Default to read-only at the workflow level; the publish job grants only
 # the OIDC token write it needs.
@@ -31,8 +46,56 @@ env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
 
 jobs:
+  # Publish only when this commit's python/ matches main's tip, and only a
+  # version PyPI lacks. The gates also read spec/conformance, packages/sdk
+  # and the doc-sync script at this commit; python-sdk.yml checks python/
+  # against those on every PR, so a newer main there is not re-checked here.
+  # PyPI answering 404 for the version means publish; 200 means it is out
+  # already; anything else fails the run rather than guess.
+  check:
+    name: Is this version on PyPI?
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      publish: ${{ steps.pypi.outputs.publish }}
+    steps:
+      - name: Releases come from main only
+        run: |
+          if [ "$GITHUB_REF" != refs/heads/main ]; then
+            echo "::error::release-pypi publishes from main only; dispatch it from main."
+            exit 1
+          fi
+
+      - uses: actions/checkout@v7
+        with:
+          token: ${{ github.token }}
+
+      - id: pypi
+        run: |
+          # Build only what main holds now. When main's python/ has moved
+          # on, the run for that newer push releases it.
+          git fetch --no-tags --depth=1 origin main
+          if [ "$(git rev-parse HEAD:python)" != "$(git rev-parse FETCH_HEAD:python)" ]; then
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::main's python/ changed after $GITHUB_SHA; the next push's run, or a dispatch from main, releases it."
+            exit 0
+          fi
+          version=$(python3 -c "import tomllib; print(tomllib.load(open('python/pyproject.toml','rb'))['project']['version'])")
+          # curl writes the body to a file: with -o /dev/null it cannot
+          # retry a 5xx. A failure with no HTTP answer still reaches the
+          # case below.
+          code=$(curl -sS -o "$RUNNER_TEMP/pypi-version.json" -w '%{http_code}' --max-time 30 --retry 3 \
+            --retry-all-errors "https://pypi.org/pypi/atrib/$version/json") || code="no answer (curl exit $?)"
+          case "$code" in
+            404) echo "publish=true" >> "$GITHUB_OUTPUT"; echo "atrib $version is not on PyPI yet; releasing it." ;;
+            200) echo "publish=false" >> "$GITHUB_OUTPUT"; echo "::notice::atrib $version is already on PyPI; nothing to release." ;;
+            *) echo "::error::PyPI answered $code for atrib $version; not guessing whether to release."; exit 1 ;;
+          esac
+
   test-and-build:
     name: Gate and build
+    needs: check
+    if: needs.check.outputs.publish == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -110,8 +173,24 @@ jobs:
     runs-on: ubuntu-latest
     environment: pypi
     permissions:
+      contents: read
       id-token: write
     steps:
+      # Checked again here: "Re-run failed jobs" reuses the check job's
+      # answer, and must not publish a python/ that main has since changed.
+      - uses: actions/checkout@v7
+        with:
+          token: ${{ github.token }}
+
+      - name: python/ still matches main
+        id: same
+        run: |
+          git fetch --no-tags --depth=1 origin main
+          if [ "$(git rev-parse HEAD:python)" != "$(git rev-parse FETCH_HEAD:python)" ]; then
+            echo "stale=true" >> "$GITHUB_OUTPUT"
+            echo "::warning::main's python/ changed after this run was tested, so it publishes nothing; the run for that change releases it, or dispatch release-pypi from main."
+          fi
+
       - name: Download distributions
         uses: actions/download-artifact@v8
         with:
@@ -119,6 +198,10 @@ jobs:
           path: dist/
 
       - name: Publish to PyPI (trusted publishing)
+        if: steps.same.outputs.stale != 'true'
         uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
         with:
           packages-dir: dist/
+          # A re-run after a partial upload sends only the missing file. The
+          # tree check above already refused anything main has changed.
+          skip-existing: true

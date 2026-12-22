@@ -56,7 +56,10 @@ def _package_version() -> str:
     try:
         return version("atrib")
     except PackageNotFoundError:
-        return "0.2.0"
+        # Running from a source tree without installed metadata.
+        from atrib import __version__
+
+        return __version__
 
 
 def _decode_sse(body: str) -> object:

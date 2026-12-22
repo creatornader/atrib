@@ -10,6 +10,12 @@ npx @atrib/cli identity init \
   --agent "Triage Agent"
 ```
 
+The command is `atrib-id`. Up to 0.4.x it was `atrib`; that name now belongs
+to the atrib app (the shared work log, rousr and the Mac companion), which
+installs with `curl -fsSL https://atrib.dev/install.sh | sh`. Subcommands,
+flags, Keychain entries and identity profiles are unchanged, and
+`npx @atrib/cli ...` works as before.
+
 The CLI is the companion tool to the SDK packages: producers (`@atrib/mcp`, `@atrib/agent`) read keys from environment variables or Keychain entries; this CLI is what creates and manages those entries. Those keys are the signer identities behind the action records that teams control, coordinate, and verify.
 
 ## Subcommands
@@ -23,7 +29,7 @@ Create or recover the complete reference identity chain in one command:
 3. A fresh ephemeral run key with a context-bound [§1.11](https://github.com/creatornader/atrib/blob/main/atrib-spec.md#111-delegation-certificates) certificate.
 
 ```bash
-atrib identity init \
+atrib-id identity init \
   --profile support \
   --principal "Example Operations" \
   --principal-kind organization \
@@ -76,7 +82,7 @@ Inspect the named role chain and verify both the signed claim and the local key
 source:
 
 ```bash
-atrib identity show --profile support
+atrib-id identity show --profile support
 ```
 
 The output separates claim-signature validity from local key availability and
@@ -90,11 +96,11 @@ permanent revocation view.
 Generate a new Ed25519 keypair. Without `--keychain`, prints both seed and pubkey to stdout in env-var format (suitable for piping to `.env`). With `--keychain`, the seed is stored in macOS Keychain and only the pubkey is printed.
 
 ```bash
-atrib keygen
+atrib-id keygen
 # ATRIB_PRIVATE_KEY=<base64url-32-byte-seed>
 # ATRIB_PUBLIC_KEY=<base64url-32-byte-pubkey>
 
-atrib keygen --keychain --service atrib-creator-claude-code
+atrib-id keygen --keychain --service atrib-creator-claude-code
 # pubkey: <base64url-32-byte-pubkey>
 # (seed stored in Keychain under service=atrib-creator-claude-code)
 ```
@@ -104,7 +110,7 @@ atrib keygen --keychain --service atrib-creator-claude-code
 Read a seed from Keychain and print the derived public key only. Useful for confirming which identity a Keychain entry maps to.
 
 ```bash
-atrib export-pubkey --keychain --service atrib-creator-claude-code
+atrib-id export-pubkey --keychain --service atrib-creator-claude-code
 # pubkey: <base64url-32-byte-pubkey>
 ```
 
@@ -122,7 +128,7 @@ The scope file uses the [§6.7](https://github.com/creatornader/atrib/blob/main/
 ```
 
 ```bash
-atrib delegate \
+atrib-id delegate \
   --service atrib-creator-claude-code \
   --scope ./run-scope.json \
   --ttl 3600 \
@@ -143,7 +149,7 @@ Remove a Keychain entry. Operator-confirmable destructive operation.
 Publish an `IdentityClaim` to the atrib directory (spec [§6.1](https://github.com/creatornader/atrib/blob/main/atrib-spec.md#61-identity-claim-format)), optionally with a [§6.7](https://github.com/creatornader/atrib/blob/main/atrib-spec.md#67-capability-declarations) capability envelope. The seed is read from Keychain, the claim is canonicalized + signed, and POST'd to `--directory URL` (defaults to `https://directory.atrib.dev/v6`).
 
 ```bash
-atrib publish-claim --keychain \
+atrib-id publish-claim --keychain \
   --service atrib-creator-claude-code \
   --display-name "My Agent" \
   --organization "My Org" \
@@ -183,7 +189,7 @@ both outputs as credentials and do not commit or log them.
 ## Install
 
 ```bash
-npm install -g @atrib/cli
+npm install -g @atrib/cli   # installs the atrib-id command
 # or use one-off:
 npx @atrib/cli keygen --keychain
 ```

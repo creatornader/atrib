@@ -332,6 +332,10 @@ issue and PR map lives in [`docs/proof-x401-open-threads.md`](docs/proof-x401-op
 
 ## Packages
 
+These are atrib protocol's packages, for building on the protocol. The atrib
+app (the shared work log, rousr and the Mac companion) is not on npm or
+PyPI; install it with `curl -fsSL https://atrib.dev/install.sh | sh`.
+
 Current packages come first. The deprecated legacy packages follow: all are re-export shims whose tool names stay mounted as permanent aliases per [D164](DECISIONS.md#d164-attestrecall-verb-rename-and-primitive-surface-collapse). Private workspace packages that never publish close the list.
 
 ### Current packages
@@ -455,6 +459,10 @@ node -e 'console.log(Buffer.from(crypto.randomBytes(32)).toString("base64url"))'
 ```
 
 Store the output as `ATRIB_PRIVATE_KEY`. The public key is derived at runtime.
+
+To keep the seed in macOS Keychain instead, use the protocol's key tool:
+`npx @atrib/cli keygen --keychain` (installed globally, the command is
+`atrib-id`).
 
 ## Specification
 

@@ -72,7 +72,7 @@ export function decideKeyConfig(env: {
     if (decoded.length !== 32) {
       return {
         ok: false,
-        message: `ATRIB_LOG_KEY must decode to exactly 32 bytes (got ${decoded.length}). Use \`pnpm exec atrib keygen\` to generate a valid key.`,
+        message: `ATRIB_LOG_KEY must decode to exactly 32 bytes (got ${decoded.length}). Use \`npx @atrib/cli keygen\` to generate a valid key.`,
       }
     }
     return { ok: true, logPrivateKey: decoded }
