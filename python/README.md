@@ -553,6 +553,55 @@ checked = verify_handoff_claims(claims, trusted_creator_keys=[agent_key])
 `client.recall(shape="verify", packet=packet)` uses the daemon when it is there and runs the same checks in process when it is not.
 
 This port does not run AP2 or Verifiable Intent evidence, authorization evidence (OAuth, AAuth, x401), evidence envelope projection, delegation, directory identity lookups or anchor plurality. Its results carry no field for them.
+### Source-bound evidence ([D189](https://github.com/creatornader/atrib/blob/main/DECISIONS.md#d189-source-bound-evidence-separates-signed-accounts-from-receiver-reliance), [§1.12](https://github.com/creatornader/atrib/blob/main/atrib-spec.md#112-source-bound-evidence-statements))
+
+An evidence statement is a signed record plus a private body that the
+record's `args_hash` commits. The body says what was requested, authorized,
+observed, reported or changed, and where that account came from. The
+[evidence contract](https://github.com/creatornader/atrib/blob/main/docs/source-bound-evidence.md) defines both sides.
+Conformance: `spec/conformance/1.12/` (all 177 cases).
+
+Producer side:
+
+- `build_evidence_body(kind, *, subject, assertion, source, basis=(),
+  target_record_hash=None, nonce=None) -> dict`: assembles and validates one
+  body with a fresh random nonce. `kind` is one of `EVIDENCE_KINDS`.
+- `build_and_sign_evidence_record(kind, body, *, private_key=None,
+  signer=None, context_id, chain_root, ...) -> EvidenceStatement`: commits
+  the body and signs the record. Returns `record`, `body` and `record_hash`.
+  Store the body with the record. Without it a receiver leaves the statement
+  unresolved.
+- `commit_evidence_body(kind, body) -> str` and `create_evidence_nonce()`:
+  the two steps above on their own. The hash equals the TS
+  `commitEvidenceBody` output.
+- `validate_evidence_body`, `validate_evidence_policy`,
+  `validate_evidence_evaluation`, `validate_authority_snapshot`: the closed
+  schemas. They raise `EvidenceSchemaError` naming the field.
+  `is_evidence_locator` and `valid_evidence_carrier` return a bool.
+- `create_json_commitment`, `verify_json_commitment` and
+  `create_tool_name_commitment`: the plain and salted
+  [§8.3](https://github.com/creatornader/atrib/blob/main/atrib-spec.md#83-salted-commitment-posture) commitments.
+
+Receiver side:
+
+- `verify_evidence_set(*, records, openings, artifacts, policy, evaluation,
+  source_verifiers, request_hash=None, publication=None) ->
+  EvidenceSetResult`: reports integrity, source, binding, authority, effect,
+  coverage and publication for each statement and for the selected request.
+  `reliance` says whether every dimension the policy requires is supported.
+  Bad statements come back as rejected or unresolved. Input that cannot be
+  evaluated raises `TypeError`, `EvidenceSchemaError` or
+  `EvidenceResourceLimitError`.
+- `EvidenceSourceVerifier(verify, compare_cursors=None,
+  single_destination_per_delivery=False)`: the adapter you supply for each
+  source method you approve. A method with no adapter stays unresolved. The
+  call is synchronous.
+- `verify_anchor_proof_element(element, record_hash, trust) ->
+  AnchorElementResult`: checks one `log_proofs` element against pinned log
+  keys. The publication dimension uses it.
+
+The receiver reads JSON numbers as doubles, as TypeScript does. The producer
+helpers still refuse integers beyond 2^53-1.
 
 ### Encoding
 
