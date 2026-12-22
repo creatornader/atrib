@@ -73,7 +73,9 @@ function providerApiKey(baseUrl: string): string {
   )
 }
 
-const KEY_COMMAND_TIMEOUT_MS = 10_000
+// Below the 5 seconds the atribd and atrib-primitives health checks allow a
+// call, so a hung command ends in a warning and not in a failed check.
+const KEY_COMMAND_TIMEOUT_MS = 4_000
 
 /**
  * Run ATRIB_SUMMARIZE_API_KEY_COMMAND in a shell and return its trimmed

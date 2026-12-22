@@ -50,7 +50,7 @@ OpenAI-compatible HTTP. Defaults to NVIDIA NIM with `qwen/qwen3.5-397b-a17b`. Ov
 | `ATRIB_SUMMARIZE_TEMPERATURE`     | `0.3`                                 |
 | `ATRIB_SUMMARIZE_TIMEOUT_MS`      | `120000`                              |
 
-`ATRIB_SUMMARIZE_API_KEY_COMMAND` reads the key from a keychain or password manager, so it does not have to sit in a file or in the host config. Set it to a shell command that prints the key, such as `security find-generic-password -s my-nvidia-key -w` on macOS or `op read op://Private/NVIDIA/credential` with 1Password. It runs on each call with no input and a 10 second limit. `atribd` and `@atrib/primitives` also run it in their health check, at start and again while any check fails, so use a command that does not ask for approval each time. It must print only the key. If it fails, prints nothing or prints more than one line, the tool returns a warning and does not try the provider env or cache.
+`ATRIB_SUMMARIZE_API_KEY_COMMAND` reads the key from a keychain or password manager, so it does not have to sit in a file or in the host config. Set it to a shell command that prints the key, such as `security find-generic-password -s my-nvidia-key -w` on macOS or `op read op://Private/NVIDIA/credential` with 1Password. It runs on each call with no input and a 4 second limit. The daemon health check in `atribd` and `atrib-primitives` can run it too, so use a command that does not wait for someone to approve it. It must print only the key. If it fails, prints nothing or prints more than one line, the tool returns a warning and does not try the provider env or cache.
 
 Provider env/cache fallback:
 
