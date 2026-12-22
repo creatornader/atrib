@@ -105,6 +105,7 @@ Constructor parameters (all keyword-only):
 | `client_capabilities` | `None` | Capabilities merged with `dev.atrib/attribution`. |
 | `session_token` | `None` | Cross-trace atrib session token carried in W3C baggage. |
 | `attribution_accept` | `("token",)` | Receipt forms requested from the daemon. Add `"record"` for the signed body. |
+| `submission_outbox` | `None` → on, beside the write mirror | The durable outbox for the in-process write path (see Submission). `False`, or `ATRIB_SUBMISSION_OUTBOX=off`, disables it. |
 | `env` | `os.environ` | Injectable environment mapping (for tests and embedded hosts). |
 
 The client is a context manager: `__exit__` flushes the submission queue
@@ -180,20 +181,38 @@ posture dict `{"effective_anchor_count", "used_default_set", "warned"}`
 
 ```python
 client.recall(
-    shape="history",          # 'history' | 'session_chain' in v0
+    shape="history",          # 'history' | 'session_chain' | 'state'
     context_id=None,          # session_chain defaults from the client
     event_type=None,          # short name or URI (normalized)
     creator_key=None,
-    limit=10,
+    limit=None,               # 10 records; 100 cells for 'state'
     since_ms=None,
     until_ms=None,
     verify_signatures=True,
+    root_record_hashes=None,  # this line and below: 'state' only
+    trusted_creator_keys=None,
+    allowed_context_ids=None,
+    include_content=None,     # None means True
+    head_limit=None,
 )
 ```
 
 The daemon path sends reads to the primitives runtime. If the daemon is
-unreachable in `"prefer"` mode, the local fallback serves `history` and
-`session_chain`; any other shape degrades to `via="none"` with a warning.
+unreachable in `"prefer"` mode, the local fallback serves `history`,
+`session_chain` and `state`; any other shape degrades to `via="none"` with a
+warning.
+
+`state` returns the current heads of signed revision lineages
+(`atrib.state-projection.v1`), the same projection atrib-recall computes. A
+fork stays a conflict with every head listed. It checks local signatures, not
+log inclusion. It reads the mirror files you named to the constructor, else
+`ATRIB_RECORD_FILE`, else every `*.jsonl` file in `ATRIB_MIRROR_DIR` (default
+`~/.atrib/records`). `project_accepted_state(load_state_records(paths))` runs
+it directly. An invalid limit or root hash gives `via="none"` with a warning.
+`event_type`, `context_id`, `creator_key` and the time filters do not apply to
+it.
+
+For `history` and `session_chain`:
 With `verify_signatures=True`
 (default), records failing
 [§1.4.3](https://github.com/creatornader/atrib/blob/main/atrib-spec.md#143-verification-procedure)
@@ -321,7 +340,7 @@ queue per effective atrib-log anchor). Never raises.
   `ValidationResult` is a frozen dataclass `(ok, status, error)`.
   `now_ms` injects the clock.
 - `SubmissionQueue(log_endpoint=None, *, timeout_s=5.0)`: fire-and-forget
-  submitter on a bounded daemon worker thread. `submit(record, priority="normal")`
+  submitter on background threads. `submit(record, priority="normal")`
   never raises; retry is exponential backoff, max 3 attempts inside a
   30-second window; 4xx responses are permanent rejects (dropped);
   transaction records POST with a high `X-atrib-Priority` header. The POST
@@ -329,10 +348,20 @@ queue per effective atrib-log anchor). Never raises.
   ([§5.9.4](https://github.com/creatornader/atrib/blob/main/atrib-spec.md#594-submission-path-invariant)).
   `get_proof(record_hash_bare_hex)` reads the proof-bundle cache (keyed by
   bare hex, no `sha256:` prefix). `flush(deadline_s=30.0)` waits, bounded,
-  never raises.
+  never raises. Pass `outbox=` to make submissions durable.
+- `create_file_submission_outbox(directory)`: the durable outbox
+  ([D191](https://github.com/creatornader/atrib/blob/main/DECISIONS.md#d191-a-durable-outbox-carries-unconfirmed-records-across-processes)).
+  Each record is saved before its first attempt and removed once the log
+  returns a proof or refuses the record (400, 413, 422). A later queue resends
+  what is left, one attempt each, for up to 14 days. The files match the
+  TypeScript outbox, so Python and TypeScript processes that share a mirror
+  directory resend each other's records. `AtribClient` uses
+  `.atrib-submission-outbox-v1/` beside its write mirror. It resends only
+  once it writes in process.
 - `DEFAULT_LOG_ENDPOINT`: `https://log.atrib.dev/v1/entries`.
 - `normalize_log_endpoint(endpoint) -> str`: appends `/v1/entries` to a
-  bare origin, mirroring the TS helper.
+  bare origin, mirroring the TS helper. A URL that has a path is used as
+  given.
 
 ### Keys ([§5.6](https://github.com/creatornader/atrib/blob/main/atrib-spec.md#56-key-management))
 
@@ -526,7 +555,7 @@ is frozen). Envelopes live outside signed bytes. Conformance:
 
 The SDK is daemon-first over native MCP 2026-07-28 and falls back to the
 in-process record layer in `"prefer"` mode. The local recall fallback covers
-`history` and `session_chain`. Anchor plurality
+`history`, `session_chain` and `state`. Anchor plurality
 ([D138](https://github.com/creatornader/atrib/blob/main/DECISIONS.md#d138-anchor-plurality-as-the-default-trust-posture))
 fans out to every usable atrib-log anchor; registered non-atrib-log
 anchor types count toward the posture but have no Python transport yet
