@@ -30,12 +30,13 @@ import * as ed from '@noble/ed25519'
 import { sha512 } from '@noble/hashes/sha2.js'
 import canonicalize from 'canonicalize'
 import {
-  base64urlDecode,
+  base64urlDecodeCanonical,
   hexEncode,
   sha256,
   verifyRecord as verifyRecordSignature,
   type AtribRecord,
 } from '@atrib/mcp'
+import { canonicalKey, namesKey } from './canonical-key.js'
 import type { IdentityResolution } from './resolve-identity.js'
 import {
   MACHINE_STATEMENT_TYPE,
@@ -325,20 +326,23 @@ export async function delegationCertSignatureVerifies(
   cert: DelegationCertificate,
 ): Promise<boolean> {
   try {
-    const pub = base64urlDecode(cert.principal_key)
+    const pub = base64urlDecodeCanonical(cert.principal_key)
     if (pub.length !== 32) return false
-    const sig = base64urlDecode(cert.signature)
+    // Another spelling of the signature would give the certificate another
+    // hash, and a revocation names the certificate by its hash.
+    const sig = base64urlDecodeCanonical(cert.signature)
     if (sig.length !== 64) return false
-    return await ed.verifyAsync(sig, delegationCertSigningInput(cert), pub)
+    return await ed.verifyAsync(sig, delegationCertSigningInput(cert), pub, { zip215: false })
   } catch {
     return false
   }
 }
 
+/** A 32-byte key in its canonical spelling, so key strings can be compared. */
 function isWellFormedKey(value: unknown): boolean {
   if (typeof value !== 'string' || value.length === 0) return false
   try {
-    return base64urlDecode(value).length === 32
+    return base64urlDecodeCanonical(value).length === 32
   } catch {
     return false
   }
@@ -672,15 +676,15 @@ export async function evaluateDelegation(
       genesis,
       options,
     )
-    const revokedHit =
-      options.revokedKeys !== undefined &&
-      (options.revokedKeys.has(record.creator_key) ||
-        options.revokedKeys.has(selected.cert.principal_key))
-    const unresolvedHit =
-      options.unresolvedKeys !== undefined &&
-      (options.unresolvedKeys.has(record.creator_key) ||
-        options.unresolvedKeys.has(selected.cert.principal_key))
-    const revoked: boolean | null = revokedHit ? true : unresolvedHit ? null : false
+    // A valid certificate names both keys in canonical spelling, and its
+    // run_pubkey equals the record's creator_key. The caller's sets may not be.
+    const namesEitherKey = (keys: ReadonlySet<string> | undefined): boolean =>
+      namesKey(keys, record.creator_key) || namesKey(keys, selected.cert.principal_key)
+    const revoked: boolean | null = namesEitherKey(options.revokedKeys)
+      ? true
+      : namesEitherKey(options.unresolvedKeys)
+        ? null
+        : false
 
     return {
       depth: 1,
@@ -742,13 +746,17 @@ export async function evaluateRevokerAuthorization(
   ) {
     return { authorized: false, reason: 'record_malformed' }
   }
+  // `verifyRecord` refuses a record whose creator_key is respelled, but
+  // revoked_key is only a claim: a respelled one still revokes the key.
+  const revokedKey =
+    typeof revocation.revoked_key === 'string' ? canonicalKey(revocation.revoked_key) : ''
   // Rule 1: signed by the key being retired.
-  if (revocation.creator_key === revocation.revoked_key) {
+  if (revocation.creator_key === revokedKey) {
     return { authorized: true, rule: 'retired_key' }
   }
   // Rule 4: person key of a machine statement covering revoked_key.
   if (typeof revocation.machine_statement_hash === 'string') {
-    return evaluateMachineStatementRevoker(revocation, statements)
+    return evaluateMachineStatementRevoker({ ...revocation, revoked_key: revokedKey }, statements)
   }
   // Rule 3: principal via delegation certificate.
   if (typeof revocation.delegation_cert_hash === 'string') {
@@ -759,7 +767,7 @@ export async function evaluateRevokerAuthorization(
     if ((await delegationCertErrors(cert)).length > 0) {
       return { authorized: false, reason: 'certificate_invalid' }
     }
-    if (cert.run_pubkey !== revocation.revoked_key) {
+    if (cert.run_pubkey !== revokedKey) {
       return { authorized: false, reason: 'certificate_does_not_cover_revoked_key' }
     }
     if (cert.principal_key !== revocation.creator_key) {
@@ -867,7 +875,8 @@ export async function resolveDelegationRevocations(
     (Number.isSafeInteger(options.atLogIndex) && options.atLogIndex >= 0)
 
   for (const item of evidence) {
-    const revokedKey = typeof item.record?.revoked_key === 'string' ? item.record.revoked_key : ''
+    const revokedKey =
+      typeof item.record?.revoked_key === 'string' ? canonicalKey(item.record.revoked_key) : ''
     if (!targetLogIndexValid) {
       rejected.push({
         log_index: item.log_index,

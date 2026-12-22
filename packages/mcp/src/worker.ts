@@ -34,7 +34,7 @@ export {
   isNormativeEventTypeUri,
 } from './types.js'
 
-export { base64urlEncode, base64urlDecode } from './base64url.js'
+export { base64urlEncode, base64urlDecode, base64urlDecodeCanonical } from './base64url.js'
 export { canonicalSigningInput, canonicalRecord, canonicalCrossAttestationInput } from './canon.js'
 export { chainRoot, genesisChainRoot, resolveChainRoot } from './chain-root.js'
 export { computeContentId, normalizeServerUrl } from './content-id.js'

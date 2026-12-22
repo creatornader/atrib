@@ -227,6 +227,7 @@ describe('public source-bound evidence API', () => {
     ['session_token', null],
     ['informed_by', null],
     ['timestamp_granularity', 'unrecognized'],
+    ['timestamp_granularity', ['ms']],
   ])('rejects malformed optional carrier field %s', async (field, value) => {
     const input = fixture()
     const request = input.records.find(

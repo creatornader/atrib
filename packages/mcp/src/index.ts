@@ -111,7 +111,7 @@ export {
 export type { EventTypeShortName } from './types.js'
 
 // Core primitives
-export { base64urlEncode, base64urlDecode } from './base64url.js'
+export { base64urlEncode, base64urlDecode, base64urlDecodeCanonical } from './base64url.js'
 export { sha256, hexEncode, hexDecode } from './hash.js'
 export { canonicalSigningInput, canonicalRecord, canonicalCrossAttestationInput } from './canon.js'
 export {
