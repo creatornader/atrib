@@ -10997,7 +10997,7 @@ historical lookup.
 
 **Date:** 2026-12-23
 
-**Status:** Proposed
+**Status:** Accepted
 
 **Extends:** [D166](#d166-verifiable-action-mode-commits-request-and-outcome-by-default-in-the-wrapper),
 [D016](#d016-x402-and-mpp-detect-on-different-headers-not-a-shared-one) and
@@ -11181,7 +11181,7 @@ or one slow read outlasts that.
 
 **Date:** 2026-12-23
 
-**Status:** Proposed
+**Status:** Accepted
 
 **Extends:** [D088](#d088-ap2-v02-transaction-hook-is-the-successful-receipt),
 [D188](#d188-default-payment-detection-requires-published-completion-evidence) and
