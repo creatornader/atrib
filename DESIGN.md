@@ -24,7 +24,7 @@ Last updated: 2026-07-23
 
 ## Purpose
 
-atrib makes agent activity verifiable. Productized atrib is a verifiable action layer for agents: control what runs, coordinate what carries forward, and prove what happened. The design system should make that idea feel concrete: not a vague AI platform, not a crypto dashboard, not an observability clone. The interface should feel like signed evidence entering a chain and becoming usable by the next agent, team, or verifier.
+atrib makes agent activity verifiable. This repo is atrib protocol, a verifiable action layer for agents: control what runs, coordinate what carries forward, and prove what happened. The app built on it is called atrib, and [atrib.dev](https://atrib.dev) describes it as home base for all your agents. The design system should make that idea feel concrete: not a vague AI platform, not a crypto dashboard, not an observability clone. The interface should feel like signed evidence entering a chain and becoming usable by the next agent, team, or verifier.
 
 This document is the design source of truth for the public atrib product surface: the website, explorer, protocol docs, package READMEs, share images, and operator-facing status/error states that users see. It has two jobs:
 
@@ -38,7 +38,7 @@ Do not treat this as only an inventory. A useful design system preserves the cur
 This direction synthesizes six input streams:
 
 - Current atrib surfaces: `atrib.dev`, `explore.atrib.dev`, protocol docs, package docs, the public explorer, and CI/deploy status surfaces.
-- atrib product language: "Verifiable agent actions", "Every action becomes signed context for the next", "Agents that reason from a past they can prove", and "A verifiable action layer for agents: control what runs, coordinate what carries forward, and prove what happened."
+- atrib protocol language: "Verifiable agent actions", "Every action becomes signed context for the next", "Agents that reason from a past they can prove", and "A verifiable action layer for agents: control what runs, coordinate what carries forward, and prove what happened."
 - Design-reference synthesis from 2026-05-25, reduced to product principles rather than copied references.
 - Public writing about agent-readable design rules, including Google Labs' Stitch `DESIGN.md` notes.
 - Prior work in the sibling website repo, where the first website-oriented atrib design contract was drafted.
@@ -87,13 +87,13 @@ Canonical tagline:
 Agents that reason from a past they can prove.
 ```
 
-Canonical product frame:
+Protocol frame for hosts that put atrib in the action path:
 
 ```text
 A verifiable action layer for agents: control what runs, coordinate what carries forward, and prove what happened.
 ```
 
-Use these lines exactly unless the protocol positioning changes in `CLAUDE.md`, `README.md`, and `atrib-spec.md` in the same change. The first three lines define the protocol identity. The product frame defines the commercial surface above it.
+Use these lines exactly unless the protocol positioning changes in `CLAUDE.md`, `README.md`, and `atrib-spec.md` in the same change. The first three lines define the protocol identity. The frame explains host integrations. None of these lines describe the atrib app, which has its own words on atrib.dev.
 
 ## Design Intent
 
@@ -122,7 +122,7 @@ The current system has a usable foundation, but it is uneven across surfaces.
 
 Working today:
 
-- The landing page has the right core position: verifiable agent actions.
+- The protocol page has the right core position: verifiable agent actions. The home page, atrib.dev, leads with the app.
 - The palette is mostly disciplined: near-black canvas, warm off-white text, amber evidence mark, restrained borders.
 - The explorer has the right product center: search, recent records, graph inspection, and verification surfaces.
 - Explorer overview language now avoids exposing raw checkpoint jargon as primary user meaning.
@@ -143,7 +143,7 @@ Still underdesigned:
 
 - The landing page and explorer feel related, but not yet like one product.
 - The explorer has product structure, but its hierarchy still reads closer to an internal tool than a public verification surface.
-- The verifiable action layer is now present as product language, but the UI still needs to make control, coordination, and proof feel like one workflow.
+- The verifiable action layer is now present as protocol language, but the UI still needs to make control, coordination, and proof feel like one workflow.
 - Docs and package READMEs do not yet carry the same visual and writing system.
 - Open Graph and touch-icon assets now use the same amber seal, near-black canvas, and signed-graph language across `atrib.dev` and `explore.atrib.dev`.
 - CI smoke now catches slow endpoints, but the product does not yet keep historical latency trends or alert routes.
