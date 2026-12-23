@@ -175,7 +175,7 @@ North-star qualities:
 
 ## Product Surface Map
 
-Landing page:
+Protocol page (`protocol.atrib.dev`):
 
 - Job: explain why the protocol exists and route builders into explorer, install, spec, or GitHub.
 - Current focus: tighter hero, explorer-first CTA, better proof copy.
