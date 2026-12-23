@@ -13,6 +13,9 @@ import {
 import { dirname } from 'node:path'
 
 import { ENTRY_SIZE } from './entry.js'
+import { PackedRows } from './packed-rows.js'
+
+const HASH_SIZE = 32 // SHA-256
 
 /**
  * Append-only Merkle tree backed by RFC 6962 functions from @atrib/mcp.
@@ -65,11 +68,11 @@ export interface MerkleTreeOptions {
 
 export function createMerkleTree(options?: MerkleTreeOptions): MerkleTree {
   // Raw entry bytes. passed to computeRoot / computeInclusionProof.
-  const rawEntries: Uint8Array[] = []
+  const rawEntries = new PackedRows(ENTRY_SIZE)
   // Complete subtree hashes by level. level 0 is leaf hashes, level 1 is
   // 2-leaf subtrees, level 2 is 4-leaf subtrees, and so on. A level entry is
   // present only when that complete power-of-two block exists.
-  const levels: Uint8Array[][] = [[]]
+  const levels: PackedRows[] = [new PackedRows(HASH_SIZE)]
 
   function appendInMemory(entryBytes: Uint8Array): number {
     const index = rawEntries.length
@@ -80,12 +83,12 @@ export function createMerkleTree(options?: MerkleTreeOptions): MerkleTree {
     let levelIndex = index
 
     while (true) {
-      const nodes = levels[level] ?? (levels[level] = [])
-      nodes[levelIndex] = hash
+      const nodes = levels[level] ?? (levels[level] = new PackedRows(HASH_SIZE))
+      nodes.push(hash)
 
       if (levelIndex % 2 === 0) break
 
-      const left = nodes[levelIndex - 1]
+      const left = nodes.get(levelIndex - 1)
       if (!left) {
         throw new Error(
           `MerkleTree.append: missing left sibling at level ${level}, index ${levelIndex - 1}`,
@@ -108,7 +111,7 @@ export function createMerkleTree(options?: MerkleTreeOptions): MerkleTree {
       )
     }
     for (let off = 0; off < buf.length; off += ENTRY_SIZE) {
-      appendInMemory(new Uint8Array(buf.subarray(off, off + ENTRY_SIZE)))
+      appendInMemory(buf.subarray(off, off + ENTRY_SIZE))
     }
   } else if (persistPath) {
     // Make sure the parent directory exists so the first append doesn't fail.
@@ -154,13 +157,13 @@ export function createMerkleTree(options?: MerkleTreeOptions): MerkleTree {
     },
 
     leafHash(index: number): Uint8Array {
-      const leafHashes = levels[0] ?? []
+      const leafHashes = levels[0]!
       if (!Number.isInteger(index) || index < 0 || index >= leafHashes.length) {
         throw new Error(
           `MerkleTree.leafHash: index ${index} out of range [0, ${leafHashes.length})`,
         )
       }
-      return leafHashes[index] as Uint8Array
+      return leafHashes.get(index) as Uint8Array
     },
 
     entryBytes(index: number): Uint8Array {
@@ -169,7 +172,7 @@ export function createMerkleTree(options?: MerkleTreeOptions): MerkleTree {
           `MerkleTree.entryBytes: index ${index} out of range [0, ${rawEntries.length})`,
         )
       }
-      return rawEntries[index] as Uint8Array
+      return rawEntries.get(index) as Uint8Array
     },
   }
 }
@@ -213,7 +216,7 @@ function powerLevel(size: number): number {
   return Math.log2(size)
 }
 
-function rangeRootFromLevels(levels: Uint8Array[][], start: number, size: number): Uint8Array {
+function rangeRootFromLevels(levels: PackedRows[], start: number, size: number): Uint8Array {
   if (size < 1) {
     throw new Error('MerkleTree.rangeRoot: empty range')
   }
@@ -223,7 +226,7 @@ function rangeRootFromLevels(levels: Uint8Array[][], start: number, size: number
     if (!Number.isInteger(index)) {
       throw new Error(`MerkleTree.rangeRoot: misaligned range start ${start} for size ${size}`)
     }
-    const hash = levels[level]?.[index]
+    const hash = levels[level]?.get(index)
     if (!hash) {
       throw new Error(`MerkleTree.rangeRoot: missing subtree at level ${level}, index ${index}`)
     }
@@ -237,7 +240,7 @@ function rangeRootFromLevels(levels: Uint8Array[][], start: number, size: number
 }
 
 function inclusionProofFromLevels(
-  levels: Uint8Array[][],
+  levels: PackedRows[],
   index: number,
   start: number,
   size: number,

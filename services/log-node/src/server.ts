@@ -34,6 +34,7 @@ const TILE_SIZE = 256 // hashes per tile (C2SP tlog-tiles standard)
 import type { MerkleTree } from './tree.js'
 import type { CheckpointSigner } from './checkpoint.js'
 import type { GraphOutbox } from './graph-outbox.js'
+import { RecordIndex } from './record-index.js'
 import { formatVkey } from './checkpoint.js'
 
 export interface ServerHandle {
@@ -41,7 +42,7 @@ export interface ServerHandle {
   close(): Promise<void>
 }
 
-const MAX_PROOF_CACHE = 100_000 // entries; ~30MB at ~300 bytes/entry
+const MAX_PROOF_CACHE = 5_000 // entries; ~9MB at ~1.8KB each
 
 /**
  * Bind an HTTP server that handles POST /v1/entries and GET /v1/checkpoint.
@@ -60,12 +61,13 @@ export async function bindServer(
   // doesn't match the tree size the inclusion proof was computed against.
   let submitQueue = Promise.resolve<void>(undefined)
 
-  // Proof cache: record_hash hex → proof bundle, bounded to MAX_PROOF_CACHE
-  // entries (~30MB at ~300 bytes/entry). It is only a cache. Idempotency
+  // Proof cache: record_hash hex → proof bundle, for producers that resubmit
+  // within a short while. Any other proof is rebuilt from the tree. Idempotency
   // (§2.6.1 Step 6) comes from the record index over the tree, so a record
   // resubmitted after a restart or an eviction gets a proof for its existing
-  // entry rather than a second append.
-  findRecordIndex(tree, '')
+  // entry rather than a second append. The index is filled here, not by the
+  // first request that needs it.
+  findRecordIndex(tree, '0'.repeat(64))
   const proofCache = new Map<string, ProofBundle>()
   const subscribers = new Set<LogStreamSubscriber>()
 
@@ -829,77 +831,26 @@ function decodeEntry(bytes: Uint8Array, index: number): DecodedEntry {
   }
 }
 
-/**
- * record_hash to log index, for every entry in the tree. The proof cache is
- * bounded and lives in memory, so it cannot answer §2.6.1 Step 6 after a
- * restart or an eviction; this index can. Keys are the first six hash bytes
- * (a safe integer), and candidates are confirmed against the stored entry,
- * so a prefix collision costs a comparison, not a wrong answer. The index
- * catches up from the tree on each lookup, so every append path is covered.
- */
-interface RecordIndex {
-  indexed: number
-  /** Entries whose record an earlier entry already holds. */
-  repeated: number
-  byPrefix: Map<number, number | number[]>
-}
-
 const recordIndexes = new WeakMap<MerkleTree, RecordIndex>()
 
-function hashPrefixKey(hash: Uint8Array): number {
-  let key = 0
-  for (let i = 0; i < 6; i++) key = key * 256 + (hash[i] as number)
-  return key
+function recordIndex(tree: MerkleTree): RecordIndex {
+  let index = recordIndexes.get(tree)
+  if (!index) {
+    index = new RecordIndex(tree)
+    recordIndexes.set(tree, index)
+  }
+  return index
 }
 
 function findRecordIndex(tree: MerkleTree, recordHashHex: string): number | undefined {
-  let index = recordIndexes.get(tree)
-  if (!index) {
-    index = { indexed: 0, repeated: 0, byPrefix: new Map() }
-    recordIndexes.set(tree, index)
-  }
-  const size = tree.size
-  for (let i = index.indexed; i < size; i++) {
-    const key = hashPrefixKey(tree.entryBytes(i).subarray(1, 33))
-    const prior = index.byPrefix.get(key)
-    if (prior === undefined) {
-      index.byPrefix.set(key, i)
-      continue
-    }
-    const priors = typeof prior === 'number' ? [prior] : prior
-    const hash = tree.entryBytes(i).subarray(1, 33)
-    if (priors.some((p) => bytesEqual(tree.entryBytes(p).subarray(1, 33), hash))) {
-      index.repeated += 1
-    }
-    index.byPrefix.set(key, [...priors, i])
-  }
-  index.indexed = size
   if (!/^[0-9a-f]{64}$/.test(recordHashHex)) return undefined
-  const target = hexToBytes(recordHashHex)
-  const candidates = index.byPrefix.get(hashPrefixKey(target))
-  if (candidates === undefined) return undefined
-  for (const candidate of typeof candidates === 'number' ? [candidates] : candidates) {
-    if (bytesEqual(tree.entryBytes(candidate).subarray(1, 33), target)) return candidate
-  }
-  return undefined
-}
-
-/** How many entries hold a record that an earlier entry already holds. */
-function repeatedEntries(tree: MerkleTree): number {
-  findRecordIndex(tree, '')
-  return recordIndexes.get(tree)?.repeated ?? 0
+  return recordIndex(tree).find(hexToBytes(recordHashHex))
 }
 
 function hexToBytes(hex: string): Uint8Array {
   const bytes = new Uint8Array(hex.length / 2)
   for (let i = 0; i < bytes.length; i++) bytes[i] = parseInt(hex.slice(i * 2, i * 2 + 2), 16)
   return bytes
-}
-
-function bytesEqual(left: Uint8Array, right: Uint8Array): boolean {
-  if (left.length !== right.length) return false
-  for (let i = 0; i < left.length; i++) if (left[i] !== right[i]) return false
-  return true
 }
 
 function cacheProof(
@@ -1381,7 +1332,7 @@ function handleStats(
   res.setHeader('cache-control', 'public, max-age=10')
   sendJson(res, 200, {
     tree_size: size,
-    distinct_records: size - repeatedEntries(tree),
+    distinct_records: size - recordIndex(tree).repeated,
     lifetime_signers: signers.size,
     distinct_signers: signers.size,
     active_signers_24h: activeSigners24h.size,

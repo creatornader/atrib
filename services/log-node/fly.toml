@@ -28,9 +28,10 @@ primary_region = 'iad'
 [[vm]]
   size = 'shared-cpu-1x'
   # The persisted log is replayed into the in-memory Merkle tree at startup.
-  # The production corpus no longer fits safely beside Node and Fly guest
-  # overhead in 256 MB; 512 MB prevents OOM restart loops while the storage
-  # engine remains memory-resident.
+  # Entries and hashes are packed outside the JavaScript heap, at about 160
+  # bytes per entry: measured on 194k synthetic entries, the process holds 145MB
+  # after start, and 269MB on 970k. Before the packing those were 301MB and
+  # 1,147MB.
   memory = '512mb'
 
 [checks]
