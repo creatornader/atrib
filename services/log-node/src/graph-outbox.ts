@@ -57,7 +57,7 @@ export interface GraphOutbox {
 const DEFAULT_TIMEOUT_MS = 10_000
 const DEFAULT_RETRY_DELAY_MS = 500
 const MAX_RETRY_DELAY_MS = 30_000
-/** Room for about 90,000 records of the usual 1KB. */
+/** Room for about 70,000 records of the usual 1KB. */
 const DEFAULT_MAX_BYTES = 100 * 1024 * 1024
 /** Tries for a record that could not be queued. */
 const UNQUEUED_ATTEMPTS = 3
@@ -269,6 +269,8 @@ function openDatabase(path: string, maxBytes: number): DatabaseSync {
       CREATE INDEX IF NOT EXISTS pending_order ON pending (rejected, attempts, seq);
       UPDATE pending SET rejected = 0, attempts = 0;
     `)
+    // Fails here, where it can be handled, if another version made the file.
+    db.prepare('SELECT seq, record_hash, log_index, queued_at, body FROM pending')
     db.exec(`PRAGMA max_page_count = ${Math.floor(maxBytes / Number(pragma('page_size')))}`)
     return db
   } catch (err) {

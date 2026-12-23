@@ -11147,7 +11147,7 @@ or written never fails one.
 
 **Consequences.**
 
-- A graph outage delays records instead of losing them, up to about 90,000 of
+- A graph outage delays records instead of losing them, up to about 70,000 of
   them. Later ones are lost to the graph until they are submitted again.
 - A crash of the log between storing an entry and queuing its record leaves the
   record unqueued. The producer got no answer, so its retry queues it.

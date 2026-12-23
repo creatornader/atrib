@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { createServer, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
+import { DatabaseSync } from 'node:sqlite'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { base64urlEncode, genesisChainRoot, getPublicKey, signRecord } from '@atrib/mcp'
 import { createGraphOutbox, type GraphOutboxOptions } from '../src/graph-outbox.js'
@@ -219,22 +220,38 @@ describe('graph outbox', () => {
     expect((await readFile(broken, 'utf-8')).startsWith('not a database')).toBe(true)
   })
 
-  it('does not trust a queue file that is damaged inside', async () => {
+  it('does not trust a queue file with any page damaged', async () => {
     graph.answer = () => 503
     const before = open({ retryDelayMs: 10_000 })
     for (let i = 0; i < 50; i++) before.enqueue(record(`${i}`.padEnd(500)), `${i}`, i)
     await before.close()
-    const bytes = await readFile(path)
-    bytes.fill(0xab, 8 * 1024, 16 * 1024)
-    await writeFile(path, bytes)
-
-    graph.answer = () => 200
-    const after = open()
-    expect(after.stats()).toMatchObject({ pending: 0, durable: false })
-    after.enqueue(record('new'), 'new', 99)
-    await vi.waitFor(() => expect(graph.taken).toEqual(['new']))
-    expect(await readFile(path)).toEqual(bytes)
+    const intact = await readFile(path)
+    for (let page = 1; page < intact.length / 4096; page++) {
+      const damaged = Buffer.from(intact).fill(0xab, page * 4096, (page + 1) * 4096)
+      await writeFile(path, damaged)
+      const after = open()
+      expect(after.stats(), `page ${page}`).toMatchObject({ pending: 0, durable: false })
+      await after.close()
+      expect(await readFile(path)).toEqual(damaged)
+    }
   })
+
+  it('does not use a queue file that another version made', async () => {
+    await mkdir(dirname(path), { recursive: true })
+    const other = new DatabaseSync(path)
+    other.exec(`CREATE TABLE pending (seq INTEGER PRIMARY KEY, record_hash TEXT UNIQUE,
+      log_index INTEGER, attempts INTEGER, rejected INTEGER, body TEXT)`)
+    other.close()
+    await expectNewQueueInMemory()
+  })
+
+  async function expectNewQueueInMemory(): Promise<void> {
+    graph.answer = () => 200
+    const outbox = open()
+    expect(outbox.stats()).toMatchObject({ pending: 0, durable: false })
+    outbox.enqueue(record('new'), 'new', 99)
+    await vi.waitFor(() => expect(graph.taken).toEqual(['new']))
+  }
 
   it('delivers, after a restart, what the log accepted while the graph was down', async () => {
     const publicKey = base64urlEncode(await getPublicKey(KEY))
