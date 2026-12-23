@@ -1,0 +1,28 @@
+{
+  "name": "same-transaction-twice",
+  "corpus": "payments-profile/detection",
+  "rail": "x402",
+  "profile_section": "3",
+  "description": "The same settlement returned for a retried request. One payment.",
+  "input": {
+    "steps": [
+      {
+        "tool_name": "fetch",
+        "response": {},
+        "headers": {
+          "PAYMENT-RESPONSE": "eyJzdWNjZXNzIjp0cnVlLCJ0cmFuc2FjdGlvbiI6IjB4YWJjIiwibmV0d29yayI6ImVpcDE1NTo4NDUzIiwicGF5ZXIiOiIweDg1N2IwNjUxOUU5MWUzQTU0NTM4NzkxYkRiYjBFMjIzNzNlMzZiNjYifQ=="
+        }
+      },
+      {
+        "tool_name": "fetch",
+        "response": {},
+        "headers": {
+          "PAYMENT-RESPONSE": "eyJzdWNjZXNzIjp0cnVlLCJ0cmFuc2FjdGlvbiI6IjB4YWJjIiwibmV0d29yayI6ImVpcDE1NTo4NDUzIiwicGF5ZXIiOiIweDg1N2IwNjUxOUU5MWUzQTU0NTM4NzkxYkRiYjBFMjIzNzNlMzZiNjYifQ=="
+        }
+      }
+    ]
+  },
+  "expected": {
+    "transactions": 1
+  }
+}

@@ -11202,6 +11202,10 @@ that settles whether a signal is a new, completed payment.
   payment read as a completed payment. A failed receipt sent as a JWT in a
   `status: "success"` envelope read as a success, because its payload was never
   decoded.
+- _Repeats._ Every protocol returns the same completion again: a task is polled,
+  a webhook follows the completion response, a retry gets the original result.
+  The agent middleware kept no memory of what it had signed, so each repeat
+  became another transaction.
 
 **Decision.**
 
@@ -11223,6 +11227,17 @@ that settles whether a signal is a new, completed payment.
    does for x402. No signature is checked.
 4. A successful checkout receipt alone still counts, as evidence that the order
    completed.
+5. The agent middleware signs one transaction per payment and session. It
+   remembers a bounded set of identities, built from the ids each protocol
+   gives: AP2 issuer and payment id, else issuer and order id; ACP and UCP
+   merchant and checkout or order id; x402 and a2a-x402 network and transaction;
+   MPP method and reference, with the challenge id and running total when
+   present. A payment the merchant recorded on Path 1 is remembered too.
+6. A payment with a missing or empty id is never treated as a repeat, nor is an
+   MPP session receipt that has only its channel reference.
+7. A response that reports several payments produces one transaction for each new
+   one. Otherwise a settlement added to a receipt history would be hidden behind
+   the one already recorded.
 
 **Alternatives considered.**
 
@@ -11233,11 +11248,21 @@ that settles whether a signal is a new, completed payment.
   payment receipt, and an AP2 tool may return only the checkout receipt.
 - _Leave receipt JWTs undecoded._ The AP2 samples return receipts to the agent
   as JWTs, so the failure rule would miss its most likely case.
+- _Leave repeats to the calculation._ Records that share a `content_id` can be
+  grouped later, but x402, MPP over HTTP, ACP and UCP derive it from a URL, so
+  different payments share one too.
+- _Use the `content_id` as the identity._ Rejected for the same reason.
+- _Treat a payment with no id as a repeat of the last one._ It would drop real
+  payments, such as offchain x402 settlements with an empty transaction.
 
 **Consequences.**
 
 - An AP2 deployment that returns receipts under other fields is no longer
   detected by default. It can pass its own detector.
+- A session can sign more than one transaction from a single response, when the
+  response reports more than one payment.
+- The conformance corpus gains sequences, which run several responses through
+  one session.
 
 **Boundary.**
 
@@ -11250,6 +11275,10 @@ that settles whether a signal is a new, completed payment.
   checkouts that lack a successful payment receipt.
 - A failure that arrives in a later response does not undo a transaction already
   emitted.
+- The session boundary is atrib's own. A repeat in another session, or after the
+  bounded memory has dropped the payment, is signed again.
+- A payment reported under two protocols, or first without and then with one of
+  its ids, can be signed twice. x402 and a2a-x402 share an identity.
 
 **Cross-references.** [payments profile §2.5](docs/payments-profile.md#25-ap2-and-a2a-x402)
 and [§3](docs/payments-profile.md#3-sdk-transaction-detection).

@@ -324,6 +324,9 @@ market measurement system.
 | **AP2**      | Google              | Successful CheckoutReceipt or PaymentReceipt, unless the payment failed        | [§2.5](docs/payments-profile.md#25-ap2-and-a2a-x402)                |
 | **a2a-x402** | Google              | A2A task `payment-completed` plus a successful receipt                         | [§2.5](docs/payments-profile.md#25-ap2-and-a2a-x402)                |
 
+Protocols repeat a completion signal, so the agent middleware signs one
+transaction per payment in a session, known by the ids the protocol gives it.
+
 x401 is intentionally not in this table. It is a `401` proof-requirement
 protocol for credential-gated HTTP routes, so
 [`@atrib/verify`](packages/verify/README.md) treats x401 artifacts as

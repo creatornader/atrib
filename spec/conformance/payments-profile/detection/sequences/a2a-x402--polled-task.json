@@ -1,0 +1,80 @@
+{
+  "name": "polled-task",
+  "corpus": "payments-profile/detection",
+  "rail": "a2a-x402",
+  "profile_section": "3",
+  "description": "The same completed task returned three times. One payment.",
+  "input": {
+    "steps": [
+      {
+        "tool_name": "get_task",
+        "response": {
+          "kind": "task",
+          "id": "task-1",
+          "status": {
+            "state": "completed",
+            "message": {
+              "metadata": {
+                "x402.payment.status": "payment-completed",
+                "x402.payment.receipts": [
+                  {
+                    "success": true,
+                    "transaction": "0xabc",
+                    "network": "base"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      },
+      {
+        "tool_name": "get_task",
+        "response": {
+          "kind": "task",
+          "id": "task-1",
+          "status": {
+            "state": "completed",
+            "message": {
+              "metadata": {
+                "x402.payment.status": "payment-completed",
+                "x402.payment.receipts": [
+                  {
+                    "success": true,
+                    "transaction": "0xabc",
+                    "network": "base"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      },
+      {
+        "tool_name": "get_task",
+        "response": {
+          "kind": "task",
+          "id": "task-1",
+          "status": {
+            "state": "completed",
+            "message": {
+              "metadata": {
+                "x402.payment.status": "payment-completed",
+                "x402.payment.receipts": [
+                  {
+                    "success": true,
+                    "transaction": "0xabc",
+                    "network": "base"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    ]
+  },
+  "expected": {
+    "transactions": 1
+  }
+}

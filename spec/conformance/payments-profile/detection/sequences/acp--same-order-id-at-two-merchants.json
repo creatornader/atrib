@@ -1,0 +1,36 @@
+{
+  "name": "same-order-id-at-two-merchants",
+  "corpus": "payments-profile/detection",
+  "rail": "acp",
+  "profile_section": "3",
+  "description": "Two merchants that both use the order id ord_1. Two payments.",
+  "input": {
+    "steps": [
+      {
+        "tool_name": "complete_checkout",
+        "response": {
+          "id": "checkout_session_a",
+          "status": "completed",
+          "order": {
+            "id": "ord_1",
+            "permalink_url": "https://a.example/orders/ord_1"
+          }
+        }
+      },
+      {
+        "tool_name": "complete_checkout",
+        "response": {
+          "id": "checkout_session_b",
+          "status": "completed",
+          "order": {
+            "id": "ord_1",
+            "permalink_url": "https://b.example/orders/ord_1"
+          }
+        }
+      }
+    ]
+  },
+  "expected": {
+    "transactions": 2
+  }
+}

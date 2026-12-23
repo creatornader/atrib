@@ -177,5 +177,62 @@
       "name": "no-signal-no-detection",
       "rail": "none"
     }
+  ],
+  "sequences": [
+    {
+      "file": "sequences/acp--completion-then-order-webhook.json",
+      "name": "completion-then-order-webhook",
+      "rail": "acp"
+    },
+    {
+      "file": "sequences/acp--same-order-id-at-two-merchants.json",
+      "name": "same-order-id-at-two-merchants",
+      "rail": "acp"
+    },
+    {
+      "file": "sequences/ucp--polled-checkout.json",
+      "name": "polled-checkout",
+      "rail": "ucp"
+    },
+    {
+      "file": "sequences/x402--same-transaction-twice.json",
+      "name": "same-transaction-twice",
+      "rail": "x402"
+    },
+    {
+      "file": "sequences/x402--empty-transaction-never-collapses.json",
+      "name": "empty-transaction-never-collapses",
+      "rail": "x402"
+    },
+    {
+      "file": "sequences/mpp--same-reference-twice.json",
+      "name": "same-reference-twice",
+      "rail": "mpp"
+    },
+    {
+      "file": "sequences/mpp--session-receipts-share-a-reference.json",
+      "name": "session-receipts-share-a-reference",
+      "rail": "mpp"
+    },
+    {
+      "file": "sequences/ap2--checkout-receipt-then-payment-receipt.json",
+      "name": "checkout-receipt-then-payment-receipt",
+      "rail": "ap2"
+    },
+    {
+      "file": "sequences/ap2--second-payment-in-the-same-task.json",
+      "name": "second-payment-in-the-same-task",
+      "rail": "ap2"
+    },
+    {
+      "file": "sequences/a2a-x402--polled-task.json",
+      "name": "polled-task",
+      "rail": "a2a-x402"
+    },
+    {
+      "file": "sequences/a2a-x402--second-settlement-in-the-receipt-history.json",
+      "name": "second-settlement-in-the-receipt-history",
+      "rail": "a2a-x402"
+    }
   ]
 }

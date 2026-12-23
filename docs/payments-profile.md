@@ -517,6 +517,23 @@ AP2 receipt JWT signatures and Verifiable Intent credentials are not Path 2 coun
 
 **Path selection rule:** preventing double-emission.\*\* The agent middleware MUST NOT emit a transaction record (Path 2) when the checkout tool response contains an attribution context token (i.e., `params._meta.atrib`, `tracestate: atrib=...`, or `X-atrib-Chain` is present in the response). The presence of an attribution token in the checkout response indicates that `@atrib/mcp` is installed on the merchant's server and has already emitted the transaction record (Path 1). Emitting a second record would create two transaction nodes for the same economic event, violating the single-transaction-per-economic-event rule in [§8.1](#81-inputs-and-preconditions). When Path 1 is detected, the agent updates its application-owned continuity state with the inbound context token as normal, but skips transaction record emission. This state is not an MCP transport session; the token arrives on the response and is carried explicitly on the next request.
 
+**One transaction per payment.** A completion signal is often repeated: a task is polled, an order webhook follows the completion response, a retry returns the original result. The agent middleware MUST emit at most one Path 2 record per payment in a session, and MUST NOT emit one for a payment that Path 1 already recorded in that session ([D201](../DECISIONS.md#d201-each-completed-payment-is-one-transaction-read-from-a-named-place)). Two signals report the same payment when their identity matches:
+
+| Protocol       | Payment identity                                                                                                                                            |
+| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ACP, UCP       | Merchant plus checkout id, or merchant plus order id. The merchant is the host of the order's `permalink_url`, or of the MCP server URL when there is none. |
+| x402, a2a-x402 | `network` plus `transaction`                                                                                                                                |
+| MPP            | `method` plus `reference`, plus `challengeId` and `acceptedCumulative` when present                                                                         |
+| AP2            | `iss` plus `payment_id`, or `iss` plus `order_id` when there is no `payment_id`                                                                             |
+
+- A payment whose identity has a missing or empty part MUST NOT be treated as a repeat. Two unidentified payments may differ, and dropping a real one is worse than recording one twice.
+- For an MPP session receipt, `reference` names the channel, which many payments share. Such a receipt has no identity without its `challengeId`.
+- When a response carries exactly one AP2 Payment Receipt and one Checkout Receipt, they are one payment, and either one seen again is a repeat.
+- A response may report several payments, as an a2a-x402 receipt history does. Each one not yet recorded gets its own record. Signals in one response that have no identity count together as one payment.
+- The memory MUST be bounded. The reference middleware keeps the 4,096 most recently seen identities, and a payment repeated after its identity is dropped is recorded again.
+
+The session boundary is atrib's own. No payment protocol limits a payment's identity to a session, and a webhook or a retry can arrive in another one. A repeat seen in another session is recorded again.
+
 In both paths, when Path 2 is taken, the record MUST be submitted to the log immediately, because the transaction event is the closing anchor of the attribution graph.
 
 **Custom detector note:** The default detector does not infer completion from a
@@ -1356,7 +1373,7 @@ The following topics are outside the scope of this profile. The first five parag
 
 **Settlement webhook format.** Settlement recommendations are produced on demand only. This specification does not define a push-based delivery mechanism.
 
-**Multi-transaction sessions.** The calculation algorithm ([§8](#8-the-calculation-algorithm)) assumes one transaction node per session. Multiple transactions in a single session require separate calculation runs.
+**Multi-transaction sessions.** The calculation algorithm ([§8](#8-the-calculation-algorithm)) assumes one transaction node per session. Multiple transactions in a single session require separate calculation runs. A repeated signal for one payment is not a second transaction ([§3](#3-sdk-transaction-detection)).
 
 **Agent-published policies.** Agents consume policies but do not publish their own, though the policy format can express learned weights. This specification does not define agent-side policy discovery or publication.
 
@@ -1370,5 +1387,5 @@ Corpus paths are stable identifiers; relocating this profile moved no corpus.
 
 - [`spec/conformance/4.6/`](../spec/conformance/4.6/) stays at its historical path. Its vectors are unchanged; the normative owner is now [§8](#8-the-calculation-algorithm). The determinism requirement continues to hold: two runs on identical input MUST produce identical output.
 - [`spec/conformance/ap2-vi-crypto/`](../spec/conformance/ap2-vi-crypto/) ([D096](../DECISIONS.md#d096-ap2--vi-crypto-conformance-uses-a-pinned-offline-corpus)) is referenced by [§11](#11-ap2--verifiable-intent-evidence-checks), not moved.
-- [`spec/conformance/payments-profile/detection/`](../spec/conformance/payments-profile/detection/) pins positive and negative detection vectors for [§2](#2-transaction-detection-hooks) and [§3](#3-sdk-transaction-detection): ACP completion and non-terminal webhook lifecycle negatives, UCP v2026-08-25 synchronous completion plus asynchronous `complete_in_progress` and `ucp.version` discrimination against an ACP-identical body, x402 v2 and legacy v1 headers with case-insensitivity and failed-settlement negatives, MPP HTTP and MCP receipts with an x402/MPP cross-contamination negative, AP2 v0.2 receipts at each named place with quoted-receipt, failed-payment and mandate-only negatives, the a2a-x402 dual condition, and tool-name false-positive prevention.
+- [`spec/conformance/payments-profile/detection/`](../spec/conformance/payments-profile/detection/) pins positive and negative detection vectors for [§2](#2-transaction-detection-hooks) and [§3](#3-sdk-transaction-detection): ACP completion and non-terminal webhook lifecycle negatives, UCP v2026-08-25 synchronous completion plus asynchronous `complete_in_progress` and `ucp.version` discrimination against an ACP-identical body, x402 v2 and legacy v1 headers with case-insensitivity and failed-settlement negatives, MPP HTTP and MCP receipts with an x402/MPP cross-contamination negative, AP2 v0.2 receipts at each named place with quoted-receipt, failed-payment and mandate-only negatives, the a2a-x402 dual condition, and tool-name false-positive prevention. Its `sequences/` pin the one-transaction-per-payment rule over the responses of one session.
 - The evidence-envelope corpus at [`spec/conformance/evidence-envelope/`](../spec/conformance/evidence-envelope/) carries the `payments-detection--*` and `payments-settlement--*` case families for [§12](#12-evidence-profiles), including the degradation family: records verified with no payments profile loaded keep valid signatures and unchanged cross-attestation semantics while each payments block reports `profile_unrecognized: true` at tier `declared`.

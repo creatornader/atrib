@@ -87,7 +87,7 @@ const AP2_TOOL_RESULT_KEYS = {
 } as const
 const textEncoder = new TextEncoder()
 
-function isRecord(value: unknown): value is Record<string, unknown> {
+export function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
 }
 
@@ -95,7 +95,7 @@ function isString(value: unknown): value is string {
   return typeof value === 'string'
 }
 
-function isNonEmptyString(value: unknown): value is string {
+export function isNonEmptyString(value: unknown): value is string {
   return typeof value === 'string' && value.length > 0
 }
 
@@ -111,7 +111,7 @@ function noDetection(): TransactionDetection {
   return { detected: false, protocol: null, checkoutUrl: null, contentId: null }
 }
 
-function sha256Utf8(value: string): string {
+export function sha256Utf8(value: string): string {
   return `sha256:${hexEncode(sha256(textEncoder.encode(value)))}`
 }
 
@@ -129,7 +129,7 @@ function ap2ContentId(source: string, fields: Record<string, string>): string | 
 type Ap2ReceiptKind = 'payment' | 'checkout'
 
 /** One receipt found at a named place (payments profile §2.5). */
-interface Ap2Receipt {
+export interface Ap2Receipt {
   kind: Ap2ReceiptKind
   outcome: 'succeeded' | 'failed'
   /** Receipt fields, or null for a receipt JWT whose payload does not decode. */
@@ -292,7 +292,7 @@ function isLaterAp2Receipt(a: Ap2Receipt, b: Ap2Receipt): boolean {
  * when no payment receipt succeeded: a checkout receipt carries no field that
  * names its payment, so arriving together is the only link between them.
  */
-function completedAp2Receipts(response: Record<string, unknown>): Ap2Receipt[] {
+export function completedAp2Receipts(response: Record<string, unknown>): Ap2Receipt[] {
   const receipts: Ap2Receipt[] = []
   for (const { fields, keys } of ap2ReceiptPlaces(response)) {
     for (const kind of ['payment', 'checkout'] as const) {
@@ -315,7 +315,7 @@ function completedAp2Receipts(response: Record<string, unknown>): Ap2Receipt[] {
   return [...payments, ...succeeded.filter((r) => r.kind === 'checkout')]
 }
 
-function a2aX402ContentId(receipts: unknown): string | null {
+export function a2aX402ContentId(receipts: unknown): string | null {
   if (!Array.isArray(receipts)) return null
   for (const receipt of receipts) {
     if (!isRecord(receipt) || receipt['success'] !== true) continue
@@ -366,7 +366,7 @@ function isMppReceiptTimestamp(value: string): boolean {
   )
 }
 
-function isMppMcpReceipt(value: unknown): value is MppMcpReceipt {
+function isMppMcpReceipt(value: unknown): value is MppMcpReceipt & Record<string, unknown> {
   if (!isRecord(value)) return false
   if (value['status'] !== 'success') return false
   if (!isNonEmptyString(value['method']) || !isNonEmptyString(value['challengeId'])) return false
@@ -392,7 +392,9 @@ function mppMcpContentId(receipt: MppMcpReceipt): string | null {
   return canonical ? sha256Utf8(canonical) : null
 }
 
-function findMppMcpReceipt(response: Record<string, unknown>): MppMcpReceipt | null {
+export function findMppMcpReceipt(
+  response: Record<string, unknown>,
+): (MppMcpReceipt & Record<string, unknown>) | null {
   const metadataCandidates: Record<string, unknown>[] = []
   if (isRecord(response['_meta'])) metadataCandidates.push(response['_meta'])
   const nestedResult = response['result']
@@ -407,20 +409,43 @@ function findMppMcpReceipt(response: Record<string, unknown>): MppMcpReceipt | n
 }
 
 /**
+ * The payment headers a response can carry. x402 has a v2 and a v1 name.
+ * Header names are case-insensitive (RFC 7230), so match them in lower case.
+ */
+export function paymentHeaders(headers: Record<string, string | undefined> | undefined): {
+  x402: string | undefined
+  mpp: string | undefined
+} {
+  const lower: Record<string, string | undefined> = {}
+  for (const [k, v] of Object.entries(headers ?? {})) {
+    if (typeof v === 'string') lower[k.toLowerCase()] = v
+  }
+  return {
+    x402: lower['payment-response'] || lower['x-payment-response'],
+    mpp: lower['payment-receipt'],
+  }
+}
+
+/** Decode a base64 or base64url JSON object, or null when it is not one. */
+export function decodeReceiptHeader(value: string | undefined): Record<string, unknown> | null {
+  if (!value) return null
+  try {
+    const base64url = value.trim().replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+    const decoded: unknown = JSON.parse(new TextDecoder().decode(base64urlDecode(base64url)))
+    return isRecord(decoded) ? decoded : null
+  } catch {
+    return null
+  }
+}
+
+/**
  * True when an x402 settlement header says the payment completed. A failed
  * settlement carries the same header with `success: false`. A value that does
  * not decode keeps the header-presence rule (D016), so a misconfigured server
  * does not lose a real payment.
  */
 function isX402Settlement(value: string | undefined): boolean {
-  if (!value) return false
-  try {
-    const base64url = value.trim().replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
-    const decoded: unknown = JSON.parse(new TextDecoder().decode(base64urlDecode(base64url)))
-    return !(isRecord(decoded) && decoded['success'] === false)
-  } catch {
-    return true
-  }
+  return !!value && decodeReceiptHeader(value)?.['success'] !== false
 }
 
 /**
@@ -476,24 +501,9 @@ export function detectTransaction(
   //
   //   x402 v2  →  PAYMENT-RESPONSE       (renamed from v1 X-PAYMENT-RESPONSE)
   //   MPP      →  Payment-Receipt        (per draft-ryan-httpauth-payment-01 §5.3)
-  //
-  // HTTP header names are case-insensitive per RFC 7230, so we accept any
-  // letter casing. JS object keys are not case-insensitive, so we lower-case
-  // the lookup table once and probe by lowercase key.
-  if (headers) {
-    const lower: Record<string, string | undefined> = {}
-    for (const [k, v] of Object.entries(headers)) {
-      if (typeof v === 'string') lower[k.toLowerCase()] = v
-    }
-    // x402. accept v2 and v1 names
-    if (isX402Settlement(lower['payment-response'] || lower['x-payment-response'])) {
-      return detection('x402')
-    }
-    // MPP. IETF draft Payment-Receipt header
-    if (lower['payment-receipt']) {
-      return detection('MPP')
-    }
-  }
+  const header = paymentHeaders(headers)
+  if (isX402Settlement(header.x402)) return detection('x402')
+  if (header.mpp) return detection('MPP')
 
   // AP2 v0.2. Successful CheckoutReceipt / PaymentReceipt is the close signal,
   // unless a PaymentReceipt in the same response says the payment failed.

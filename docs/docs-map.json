@@ -236,6 +236,7 @@
       "doc": "docs/payments-profile.md",
       "covers": [
         "packages/agent/src/transaction.ts",
+        "packages/agent/src/payment-identity.ts",
         "packages/verify/src/payments.ts",
         "packages/verify/src/calculate.ts",
         "spec/conformance/payments-profile/**",
