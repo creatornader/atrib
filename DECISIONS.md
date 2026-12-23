@@ -11218,7 +11218,9 @@ that settles whether a signal is a new, completed payment.
    the `ap2.PaymentReceipt` data part and the two tool-result fields. The
    `ap2.CheckoutReceipt` data part, the `structuredContent` root and the
    data-part keys at a tool result's root are atrib's additions. There is no
-   limit on how much of the response is read.
+   limit on how much of the response is read. When the object that holds the
+   receipt has a string `status`, it must be `success` or `Success`, as in the
+   samples, so a refund that says it is one does not count.
 2. A payment receipt with `status: "Error"` cancels a successful payment receipt
    for the same payment, unless the success has a later `iat`. When no
    successful payment receipt remains, it also cancels the checkout receipts in
@@ -11238,7 +11240,9 @@ that settles whether a signal is a new, completed payment.
    challenge id and both running totals when present. An order id (AP2 issuer and
    order id, ACP and UCP merchant and order id) links a report that lacks the
    first id to one that has it. It never makes two different first ids one
-   payment. A payment the merchant recorded on Path 1 is remembered too.
+   payment. A payment the merchant recorded on Path 1 is remembered too. The
+   merchant's token is read from the HTTP response headers as well as `_meta`;
+   it was missed there, so the agent signed the merchant's payment again.
 6. A payment with a missing or empty id is never treated as a repeat, nor is an
    MPP session receipt that lacks its challenge id or has neither running total.
 7. A response that reports several payments produces one transaction for each new
@@ -11281,8 +11285,12 @@ that settles whether a signal is a new, completed payment.
 
 - The AP2 places are sample conventions and atrib's extensions of them. If the
   AP2 specification names a response field, the list has to follow it.
-- A refund that repeats the original receipt in a named field still reads as a
+- AP2 defines no refund message. A refund that reports `success`, or has no
+  status and holds a decoded receipt, reads as a payment when it repeats the
+  original receipt in a named field, unless the session has already seen that
   payment.
+- A decoded AP2 receipt beside a status other than `success`, such as
+  `completed`, is not detected.
 - An AP2 receipt inside a JSON-RPC envelope (`result.artifacts`,
   `result.structuredContent`) is not detected, unlike MPP and x402 metadata.
 - A response that reports one payment twice, once with usable ids and once

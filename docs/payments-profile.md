@@ -271,7 +271,9 @@ A receipt counts only at one of these places:
 - **A2A artifact data part:** `artifacts[].parts[].data["ap2.PaymentReceipt"]` or `artifacts[].parts[].data["ap2.CheckoutReceipt"]`.
 - **Tool result:** `payment_receipt` or `checkout_receipt`, at the root of the result or at the root of its `structuredContent`. The two data-part keys count at the same two roots, for a tool that returns the data part's payload directly.
 
-These places are read on the tool result itself. An AP2 receipt inside a JSON-RPC envelope (`result.artifacts`, `result.structuredContent`) is not detected, unlike MPP and x402 metadata. A refund that repeats the original receipt in one of the named fields is still detected as a payment.
+These places are read on the tool result itself. An AP2 receipt inside a JSON-RPC envelope (`result.artifacts`, `result.structuredContent`) is not detected, unlike MPP and x402 metadata.
+
+A receipt does not count when the object that holds it states another outcome. When that object has a string `status`, the status MUST be `success` or `Success`, the value in the AP2 samples' result envelope. So a refund that says `status: "refunded"` and repeats the original receipt in a named field is not detected, and neither is a decoded receipt under a status such as `completed`. A failed receipt still counts as a failure whatever that status says. AP2 defines no refund message, so a refund that reports `success`, or that states no status and carries a decoded receipt, cannot be told from a payment when it repeats the original receipt. It is detected unless the session has already seen that payment ([§3](#3-sdk-transaction-detection)).
 
 The `ap2.PaymentReceipt` data part and the two tool-result fields come from the AP2 samples. The `ap2.CheckoutReceipt` data part, the `structuredContent` root and the data-part keys at a tool result's root are atrib's own extensions of them. The AP2 specification names the receipt types and who receives them, but no response field, so these places can change when it names one. Implementations MUST NOT detect a receipt found anywhere else in a response, such as one quoted in a refund, an order history or an A2A task `history`, and MUST NOT miss a receipt at a named place because the rest of the response is large ([D203](../DECISIONS.md#d203-each-completed-payment-is-one-transaction-read-from-a-named-place)).
 
@@ -490,9 +492,10 @@ function detectTransaction(toolName, response, headers):
   // Source: google-agentic-commerce/AP2 receipt schemas and sample agents.
   // Mandate-only payloads are not transaction events.
   // ap2Receipts() reads only the places named in §2.5. A receipt is
-  // successful when it is a decoded receipt with `status: "Success"` or a
-  // receipt JWT in an envelope with `status: "success"`, and failed when its
-  // own status is "Error".
+  // successful when it is a decoded receipt with `status: "Success"` whose
+  // holder has no string `status` or a success one, or a receipt JWT whose
+  // holder has a success `status`. It is failed when its own status is
+  // "Error".
   // uncancelledPayments() drops a success that a failed receipt for the same
   // payment overrides (§2.5).
   const receipts = ap2Receipts(response)
@@ -535,7 +538,7 @@ The session policy record MUST include a warning: `"transaction_emitted_by_agent
 
 AP2 receipt JWT signatures and Verifiable Intent credentials are not Path 2 counterparty signers. They remain verifier evidence unless the AP2 participant also returns a signature over the atrib transaction record bytes. See [D098](../DECISIONS.md#d098-ap2-receipts-stay-external-evidence-for-cross-attestation).
 
-**Path selection rule:** preventing double-emission.\*\* The agent middleware MUST NOT emit a transaction record (Path 2) when the checkout tool response contains an attribution context token (i.e., `params._meta.atrib`, `tracestate: atrib=...`, or `X-atrib-Chain` is present in the response). The presence of an attribution token in the checkout response indicates that `@atrib/mcp` is installed on the merchant's server and has already emitted the transaction record (Path 1). Emitting a second record would create two transaction nodes for the same economic event, violating the single-transaction-per-economic-event rule in [§8.1](#81-inputs-and-preconditions). When Path 1 is detected, the agent updates its application-owned continuity state with the inbound context token as normal, but skips transaction record emission. This state is not an MCP transport session; the token arrives on the response and is carried explicitly on the next request.
+**Path selection rule:** preventing double-emission.\*\* The agent middleware MUST NOT emit a transaction record (Path 2) when the checkout tool response contains an attribution context token (i.e., `params._meta.atrib`, `tracestate: atrib=...`, or `X-atrib-Chain` is present in the response). The last two can arrive in the result's `_meta` or in the HTTP response headers, whose names are case-insensitive, and the middleware MUST read both when the host exposes the headers. The presence of an attribution token in the checkout response indicates that `@atrib/mcp` is installed on the merchant's server and has already emitted the transaction record (Path 1). Emitting a second record would create two transaction nodes for the same economic event, violating the single-transaction-per-economic-event rule in [§8.1](#81-inputs-and-preconditions). When Path 1 is detected, the agent updates its application-owned continuity state with the inbound context token as normal, but skips transaction record emission. This state is not an MCP transport session; the token arrives on the response and is carried explicitly on the next request.
 
 **One transaction per payment.** A completion signal is often repeated: a task is polled, an order webhook follows the completion response, a retry returns the original result. The agent middleware MUST emit at most one Path 2 record per payment in a session, and MUST NOT emit one for a payment that Path 1 already recorded in that session ([D203](../DECISIONS.md#d203-each-completed-payment-is-one-transaction-read-from-a-named-place)). Two signals report the same payment when their payment ids match. An order id only links them: two signals with the same order id report the same payment unless each has its own payment id and the two differ.
 

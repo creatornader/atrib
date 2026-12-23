@@ -188,6 +188,10 @@ function isAp2CheckoutReceiptObject(value: unknown): boolean {
   )
 }
 
+function isSuccessStatus(status: unknown): boolean {
+  return status === 'Success' || status === 'success'
+}
+
 /** Decode a compact JWS payload, or null when it is not a JSON object. */
 function compactJwtClaims(jwt: string): Record<string, unknown> | null {
   try {
@@ -221,8 +225,11 @@ function ap2DecodedContentId(
 }
 
 /**
- * Read one receipt field. A receipt JWT succeeds on its envelope's success
- * status, as in the AP2 samples, unless its own payload says it failed.
+ * Read one receipt field. In the AP2 samples' tool results the object that
+ * holds a receipt says `status: "success"`. A receipt JWT needs that status, unless its own
+ * payload says it failed. A decoded receipt states its own success, but does
+ * not count beside another status: a refund that repeats the original receipt
+ * says it is a refund there.
  */
 function readAp2Receipt(
   kind: Ap2ReceiptKind,
@@ -238,13 +245,14 @@ function readAp2Receipt(
     return { kind, outcome: 'failed', claims, contentId: null, priority }
   }
   if (decoded) {
+    if (typeof envelope['status'] === 'string' && !isSuccessStatus(envelope['status'])) return null
     const complete =
       kind === 'payment' ? isAp2PaymentReceiptObject(value) : isAp2CheckoutReceiptObject(value)
     if (!complete) return null
     const contentId = ap2DecodedContentId(kind, value)
     return { kind, outcome: 'succeeded', claims, contentId, priority }
   }
-  if (envelope['status'] !== 'Success' && envelope['status'] !== 'success') return null
+  if (!isSuccessStatus(envelope['status'])) return null
   const contentId = ap2ContentId(`${kind}_receipt_jwt`, { jwt_hash: sha256Utf8(value) })
   return { kind, outcome: 'succeeded', claims, contentId, priority }
 }

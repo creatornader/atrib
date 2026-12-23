@@ -224,7 +224,7 @@ export function atrib(options: AgentAtribOptions = {}): ToolCallInterceptor {
         }
 
         // §5.4.4: Accumulate inbound context
-        const hasAtribToken = accumulateInboundContext(session, responseMeta)
+        const hasAtribToken = accumulateInboundContext(session, responseMeta, callOptions?.headers)
 
         // §1.6: If no attribution token was received, this is an unsigned hop.
         // Record a gap node so the graph shows the contribution.

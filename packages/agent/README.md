@@ -174,7 +174,7 @@ AP2 receipt JWT signatures remain verifier evidence. They are not counted as tra
 
 Decoded receipt objects are detected when they carry `status: "Success"` and the required AP2 fields. Signed receipt JWTs are detected in AP2 sample result envelopes when the envelope has `status: "success"` plus `payment_receipt` or `checkout_receipt`.
 
-A receipt counts only at these places: the `ap2.PaymentReceipt` or `ap2.CheckoutReceipt` data part of an A2A artifact, or `payment_receipt` / `checkout_receipt` at the root of a tool result or of its `structuredContent`. A receipt quoted elsewhere, such as in a refund or an order history, is not a new payment.
+A receipt counts only at these places: the `ap2.PaymentReceipt` or `ap2.CheckoutReceipt` data part of an A2A artifact, or `payment_receipt` / `checkout_receipt` at the root of a tool result or of its `structuredContent`. A receipt quoted elsewhere, such as in a refund or an order history, is not a new payment, and neither is one beside a `status` other than `success`.
 
 A failed Payment Receipt (`status: "Error"`, decoded or in the JWT payload) overrides a success for the same payment, and a Checkout Receipt that arrives beside it. A failed attempt does not cancel a successful Payment Receipt for another payment. A Checkout Receipt alone still counts, as evidence that the order completed.
 
@@ -395,7 +395,7 @@ Once the adapter is wired in, every successful `tools/call` from your agent:
 1. **Carries W3C trace context** (`traceparent`, `tracestate`, `baggage`) in `params._meta`, so downstream servers can correlate calls with your OTel traces.
 2. **Carries an attribution chain token** in `params._meta.atrib`, a ~87-char base64url token identifying the prior call in the chain ([§1.5.2](https://github.com/creatornader/atrib/blob/main/atrib-spec.md#152-http-transport-tracestate)).
 3. **Emits a signed attribution record** to the submission queue asynchronously, zero blocking on the hot path ([§5.3.5](https://github.com/creatornader/atrib/blob/main/atrib-spec.md#535-log-submission)).
-4. **Updates session state** with the response's own `_meta.atrib` token, so the next call chains correctly from the current response.
+4. **Updates session state** with the response's own attribution token, read from `_meta` or the HTTP response headers, so the next call chains correctly from the current response.
 5. **Detects transaction events** in the response via the `transaction.ts` detector, across all six payment-related completion cases in coverage matrix 2. When a transaction is detected, a transaction record is emitted linking the session `context_id` to the transaction. A payment reported again in the same session, by a polled task, an order webhook or a retry, is not emitted twice; a payment whose response gives no usable id is never treated as a repeat ([payments profile §3](https://github.com/creatornader/atrib/blob/main/docs/payments-profile.md#3-sdk-transaction-detection)).
 6. **Fails silent**: if any internal atrib step (signing, submission, interceptor logic) throws, the error is caught, logged with the `atrib:` prefix, and the tool call proceeds normally per spec [§5.8](https://github.com/creatornader/atrib/blob/main/atrib-spec.md#58-degradation-contract).
 

@@ -145,42 +145,52 @@ export function buildOutboundMeta(
   return meta
 }
 
+/** A string entry by name. HTTP header names are case-insensitive. */
+function readIgnoringCase(
+  fields: Record<string, unknown> | undefined,
+  name: string,
+): string | undefined {
+  for (const [key, value] of Object.entries(fields ?? {})) {
+    if (key.toLowerCase() === name && typeof value === 'string') return value
+  }
+  return undefined
+}
+
+function tracestateToken(tracestate: string | undefined): DecodedToken | null {
+  // W3C Trace Context list-member grammar allows OWS around `=`. Be lenient
+  // about whitespace and accept the entry whether it's leftmost or not.
+  for (const entry of (tracestate ?? '').split(',')) {
+    const match = entry.trim().match(/^atrib[ \t]{0,4}=[ \t]{0,4}(.*)$/)
+    if (match && match[1] !== undefined) return decodeToken(match[1].trim())
+  }
+  return null
+}
+
 /**
- * Read inbound attribution context from a tool response (§5.4.4).
+ * Read inbound attribution context from a tool response (§5.4.4): its `_meta`,
+ * then the HTTP response headers when the adapter has them.
  * Updates session state with the latest context.
  * Returns true if an attribution token was found.
  */
 export function accumulateInboundContext(
   session: SessionState,
   responseMeta: Record<string, unknown> | undefined,
+  responseHeaders?: Record<string, string | undefined>,
 ): boolean {
-  if (!responseMeta) return false
-
-  // Priority: _meta.atrib > tracestate atrib= > X-Atrib-Chain
+  // Priority: _meta.atrib > tracestate atrib= > X-atrib-Chain
+  const carriers = [responseMeta, responseHeaders]
   let decoded: DecodedToken | null = null
 
-  if (typeof responseMeta.atrib === 'string') {
+  if (typeof responseMeta?.atrib === 'string') {
     decoded = decodeToken(responseMeta.atrib)
   }
 
-  if (!decoded && typeof responseMeta.tracestate === 'string') {
-    // W3C Trace Context list-member grammar allows OWS around `=`. Be lenient
-    // about whitespace and accept the entry whether it's leftmost or not.
-    for (const entry of responseMeta.tracestate.split(',')) {
-      const trimmed = entry.trim()
-      const match = trimmed.match(/^atrib[ \t]{0,4}=[ \t]{0,4}(.*)$/)
-      if (match && match[1] !== undefined) {
-        decoded = decodeToken(match[1].trim())
-        break
-      }
-    }
+  for (const carrier of carriers) {
+    decoded ??= tracestateToken(readIgnoringCase(carrier, 'tracestate'))
   }
-
-  if (!decoded) {
-    const xAtribChain = responseMeta['X-Atrib-Chain'] ?? responseMeta['x-atrib-chain']
-    if (typeof xAtribChain === 'string') {
-      decoded = decodeToken(xAtribChain)
-    }
+  for (const carrier of carriers) {
+    const chain = readIgnoringCase(carrier, 'x-atrib-chain')
+    if (!decoded && chain) decoded = decodeToken(chain.trim())
   }
 
   if (decoded) {

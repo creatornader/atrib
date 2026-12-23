@@ -47,12 +47,22 @@ describe('AP2 receipt location', () => {
       { artifacts: [artifact({ refund: { 'ap2.PaymentReceipt': paymentReceipt } })] },
     ],
     ['a receipt with no named field', paymentReceipt],
+    ['a refund, in the named field', { status: 'refunded', payment_receipt: paymentReceipt }],
+    [
+      'a refund, in the named field of structuredContent',
+      { structuredContent: { status: 'refunded', checkout_receipt: checkoutReceipt } },
+    ],
+    [
+      'an artifact data part that says it is a refund',
+      { artifacts: [artifact({ status: 'refunded', 'ap2.PaymentReceipt': paymentReceipt })] },
+    ],
   ])('does not detect a receipt quoted in %s', (_name, response) => {
     expect(detectTransaction('order_tool', response).detected).toBe(false)
   })
 
   it.each([
     ['payment_receipt at the root', { payment_receipt: paymentReceipt }],
+    ['a decoded receipt beside success', { status: 'success', payment_receipt: paymentReceipt }],
     ['checkout_receipt at the root', { checkout_receipt: checkoutReceipt }],
     [
       'a receipt JWT in structuredContent',

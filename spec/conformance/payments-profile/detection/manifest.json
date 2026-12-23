@@ -153,6 +153,11 @@
       "rail": "ap2"
     },
     {
+      "file": "cases/ap2--receipt-in-named-field-of-refund-not-detected.json",
+      "name": "receipt-in-named-field-of-refund-not-detected",
+      "rail": "ap2"
+    },
+    {
       "file": "cases/ap2--receipt-in-order-history-not-detected.json",
       "name": "receipt-in-order-history-not-detected",
       "rail": "ap2"
