@@ -30,6 +30,20 @@ def base64url_decode(value: str) -> bytes:
     return base64.urlsafe_b64decode(value + "=" * (-len(value) % 4))
 
 
+def base64url_decode_canonical(value: str) -> bytes:
+    """Decode a key or signature that must be in canonical base64url.
+
+    The last character of a 32-byte or 64-byte value has unused bits, which a
+    conforming encoder sets to zero (RFC 4648 §3.5). Accepting other spellings
+    would give one key several names and one signed record several hashes.
+    Raises ValueError on any other spelling.
+    """
+    data = base64url_decode(value)
+    if base64url_encode(data) != value:
+        raise ValueError("atrib: non-canonical base64url input")
+    return data
+
+
 @overload
 def canonical_key(key: str) -> str: ...
 @overload

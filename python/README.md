@@ -548,7 +548,7 @@ checked = verify_handoff_claims(claims, trusted_creator_keys=[agent_key])
 
 `verify_record` checks the signature and annotates provenance, `informed_by`, posture, the capability envelope and cross-attestation. A capability mismatch or a missing second signer is a signal. Neither one makes a record invalid. Gate transaction authority on `is_trusted_cross_attested`. The top-level `atrib.verify_record` is still the plain signature check.
 
-`verify_handoff_claims` accepts or rejects each claimed record and says why. Pass `require_log_inclusion=True` with `log_public_key` to require a proof signed by a log you trust. Without the key, a proof only shows that it agrees with itself. Pass `trusted_creator_keys` to `handoff_claims_from_evidence_packet` as well. Otherwise a packet can carry its own list for a claim. As in TypeScript, a claim proof whose checkpoint carries more than one signature line fails the log key check.
+`verify_handoff_claims` accepts or rejects each claimed record and says why. Pass `require_log_inclusion=True` with `log_public_key` to require a proof signed by a log you trust. Without the key, a proof only shows that it agrees with itself. Pass `trusted_creator_keys` to `handoff_claims_from_evidence_packet` as well. Otherwise a packet can carry its own list for a claim. When the checkpoint carries several signature lines, such as witness cosignatures, one of them, among at most 100, must come from that key.
 
 `verify_operator_checkpoint` and `verify_checkpoint_witness_threshold` check checkpoint notes and witness cosignatures. `verify_inclusion` and `verify_consistency` check Merkle proofs.
 
@@ -703,6 +703,8 @@ checked against the pinned public key. `person_signer_from_env()` and
 - `base64url_encode(data)` / `base64url_decode(value)`: RFC 4648 §5, no
   padding; decode raises `ValueError` on padding, whitespace or any other
   character outside the alphabet.
+- `base64url_decode_canonical(value)`: the same, and also raises on any
+  spelling but the canonical one. Use it for keys and signatures.
 - `hex_encode(data)` / `hex_decode(value)`: lowercase hex.
 
 ## Contracts honored
@@ -751,20 +753,18 @@ only one implementation can reproduce is worse than an error. Keep attest
 `content` within I-JSON. The rejection contract is pinned in
 `tests/test_port_parity.py`.
 
+## One spelling per key
+
+One key has several base64url spellings, because the last character has
+unused bits. Keys and signatures in records, signer entries and delegation
+certificates must use the canonical spelling, as in `@atrib/mcp` and `@atrib/verify`.
+A revocation still applies when its `revoked_key` is written another way.
+
 ## Where the verifier is stricter than TypeScript
 
-`atrib.verify` follows the spec where `@atrib/verify` is looser:
-
-- A transaction record gets all eight
-  [§1.4.3](https://github.com/creatornader/atrib/blob/main/atrib-spec.md#143-verification-procedure)
-  steps. TypeScript stops after the creator's signature.
-- One key has several base64url spellings, because the last character has
-  unused bits. Cross-attestation and revocation compare decoded bytes, so a
-  key written two ways counts once and cannot miss its revocation. A
-  delegation certificate must use the canonical spelling.
-- OpenSSL checks signatures without clearing the cofactor. A signature
-  crafted with a torsion component verifies in TypeScript and fails here.
-  Ordinary signatures verify the same in both.
+OpenSSL checks signatures without clearing the cofactor. A signature
+crafted with a torsion component verifies in TypeScript and fails here.
+Ordinary signatures verify the same in both.
 
 ## Tests
 

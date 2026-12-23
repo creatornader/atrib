@@ -39,7 +39,7 @@ from ._js_parity import (
 )
 from .canon import canonical_record, canonical_signing_input
 from .chain import genesis_chain_root
-from .encoding import base64url_decode, base64url_encode, canonical_key, hex_encode
+from .encoding import base64url_decode_canonical, base64url_encode, canonical_key, hex_encode
 from .hashes import sha256
 from .person_machine import (
     MACHINE_STATEMENT_TYPE,
@@ -246,18 +246,19 @@ def delegation_cert_signature_verifies(cert: Mapping[str, object]) -> bool:
         return False
     try:
         return ed25519_ok(
-            base64url_decode(signature),
+            # Another spelling of the signature would give the certificate
+            # another hash, and a revocation names the certificate by its hash.
+            base64url_decode_canonical(signature),
             delegation_cert_signing_input(cert),
-            base64url_decode(principal),
+            base64url_decode_canonical(principal),
         )
     except (ValueError, TypeError, RecursionError):
         return False
 
 
 def _is_well_formed_key(value: object) -> bool:
-    """A 32-byte key in its one canonical base64url spelling. TypeScript also
-    takes spellings with stray trailing bits. Refusing them here lets every
-    rule below compare keys as strings."""
+    """A 32-byte key in its one canonical base64url spelling, so every rule
+    below can compare keys as strings."""
     data = canonical_base64url(value)
     return data is not None and len(data) == 32
 
@@ -752,6 +753,10 @@ def _refused(reason: str) -> RevokerAuthorization:
     return {"authorized": False, "reason": reason}
 
 
+def _text(value: object) -> str:
+    return value if isinstance(value, str) else ""
+
+
 def evaluate_revoker_authorization(
     revocation: Mapping[str, object],
     certificates: Sequence[Mapping[str, object]],
@@ -771,11 +776,15 @@ def evaluate_revoker_authorization(
     ):
         return _refused("record_malformed")
     creator_key = revocation.get("creator_key", MISSING)
-    revoked_key = revocation.get("revoked_key", MISSING)
+    # verify_record refuses a respelled creator_key, but revoked_key is only a
+    # claim: a respelled one still revokes the key.
+    revoked_key = canonical_key(_text(revocation.get("revoked_key")))
     if same(creator_key, revoked_key):
         return {"authorized": True, "rule": "retired_key"}
     if isinstance(machine_ref, str):
-        return _evaluate_machine_statement_revoker(revocation, machine_ref, statements)
+        return _evaluate_machine_statement_revoker(
+            {**revocation, "revoked_key": revoked_key}, machine_ref, statements
+        )
     if isinstance(cert_ref, str):
         cert = next((c for c in certificates if _safe_cert_hash(c) == cert_ref), None)
         if cert is None:
@@ -888,8 +897,7 @@ def resolve_delegation_revocations(
     for item in evidence:
         record = item["record"] if is_record(item["record"]) else {}
         log_index: object = item["log_index"]
-        claimed = record.get("revoked_key")
-        revoked_key = claimed if isinstance(claimed, str) else ""
+        revoked_key = canonical_key(_text(record.get("revoked_key")))
 
         reason: str | None = None
         if at_log_index is not None and not (is_safe_integer(at_log_index) and at_log_index >= 0):
