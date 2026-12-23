@@ -1,6 +1,6 @@
 # Source-bound evidence contract
 
-Proposed normative text for [core §1.12](../atrib-spec.md#112-source-bound-evidence-statements). In-repository package source implements closed body validation and the explicit `verifyEvidenceSet` receiver. The [offline corpus](../spec/conformance/1.12/README.md) runs against that exported API with a test-only synthetic source adapter. [STATUS.md](../STATUS.md#spec-defined-not-yet-implemented) distinguishes these local implementations from publication, deployment and full operational conformance.
+Proposed normative text for [core §1.12](../atrib-spec.md#112-source-bound-evidence-statements). In-repository package source implements closed body validation and the explicit `verifyEvidenceSet` receiver. The [offline corpus](../spec/conformance/1.12/README.md) runs against that exported API with a test-only synthetic source adapter. These local implementations do not establish remote effects, installed capture, publication, deployment or full operational conformance; the README lists [what is not built yet](../README.md#not-built-yet).
 
 ## 1. Conformance and carrier
 
