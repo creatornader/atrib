@@ -223,7 +223,8 @@ describe('graph outbox', () => {
   it('does not trust a queue file with any page damaged', async () => {
     graph.answer = () => 503
     const before = open({ retryDelayMs: 10_000 })
-    for (let i = 0; i < 50; i++) before.enqueue(record(`${i}`.padEnd(500)), `${i}`, i)
+    // Few and large: each one waits for the disk, which is slow in CI.
+    for (let i = 0; i < 5; i++) before.enqueue(record(`${i}`.padEnd(2_000)), `${i}`, i)
     await before.close()
     const intact = await readFile(path)
     for (let page = 1; page < intact.length / 4096; page++) {
