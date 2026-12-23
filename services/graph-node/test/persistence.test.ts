@@ -393,7 +393,7 @@ describe('persistence', () => {
         ...real,
         append: (...args) => (broken ? Promise.reject(new Error('ENOSPC')) : real.append(...args)),
       }
-      const ingest = createArchivedIngest(store, appender)
+      const ingest = createArchivedIngest(store, appender, archivePath)
       const record = await makeRecord(1)
 
       await expect(ingest(record, 1)).rejects.toThrow('ENOSPC')
@@ -409,7 +409,7 @@ describe('persistence', () => {
       const record = await makeRecord(1)
       const appender = await createArchiveAppender(archivePath)
       const store = failingStore(1)
-      await expect(createArchivedIngest(store, appender)(record, 1)).rejects.toThrow('disk is full')
+      await expect(createArchivedIngest(store, appender, archivePath)(record, 1)).rejects.toThrow('disk is full')
       await appender.close()
 
       expect(await catchUpFromArchive(store, archivePath)).toMatchObject({ ingested: 1 })
@@ -417,10 +417,80 @@ describe('persistence', () => {
     })
   })
 
+  it('stores a record that was archived but not stored before it takes the next one', async () => {
+    const store = createRecordStore()
+    let full = false
+    const appender = await createArchiveAppender(archivePath)
+    const ingest = createArchivedIngest(
+      {
+        ...store,
+        addRecord(...args: Parameters<typeof store.addRecord>) {
+          if (full) throw new Error('database or disk is full')
+          return store.addRecord(...args)
+        },
+      },
+      appender,
+      archivePath,
+    )
+    const [first, second, third] = await Promise.all([1, 2, 3].map((n) => makeRecord(n)))
+    await ingest(first!, 1)
+    full = true
+    await expect(ingest(second!, 2)).rejects.toThrow('disk is full')
+    await expect(ingest(second!, 2)).rejects.toThrow('disk is full')
+    full = false
+    await ingest(third!, 3)
+    await appender.close()
+
+    expect(store.getRecordCount()).toBe(3)
+    expect((await readFile(archivePath, 'utf-8')).trim().split('\n')).toHaveLength(3)
+    expect(await catchUpFromArchive(store, archivePath)).toMatchObject({ total: 0 })
+  })
+
+  it('catches up in batches, and continues from the last whole one', async () => {
+    const records = await Promise.all([1, 2, 3, 4, 5, 6, 7].map((n) => makeRecord(n)))
+    const appender = await createArchiveAppender(archivePath)
+    const ends = []
+    for (const record of records) ends.push(await appender.append(record))
+    await appender.close()
+
+    const store = createRecordStore()
+    let calls = 0
+    const failing = {
+      ...store,
+      addRecord(...args: Parameters<typeof store.addRecord>) {
+        calls += 1
+        if (calls === 6) throw new Error('database or disk is full')
+        return store.addRecord(...args)
+      },
+    }
+    await expect(catchUpFromArchive(failing, archivePath, 2)).rejects.toThrow('disk is full')
+    expect(store.getRecordCount()).toBe(4)
+    expect(store.getArchiveOffset()).toBe(ends[3])
+
+    expect(await catchUpFromArchive(store, archivePath, 2)).toMatchObject({ total: 3 })
+    expect(store.getRecordCount()).toBe(7)
+    expect(store.getArchiveOffset()).toBe(ends[6])
+  })
+
+  it('takes an archived record without its log index when that is not a possible one', async () => {
+    const records = await Promise.all([1, 2, 3].map((n) => makeRecord(n)))
+    await mkdir(dirname(archivePath), { recursive: true })
+    const indexes = ['100000000000000000000', '9007199254740993', '1.5']
+    await writeFile(
+      archivePath,
+      records.map((r, i) => `{"record":${JSON.stringify(r)},"log_index":${indexes[i]}}\n`).join(''),
+    )
+    const store = createRecordStore()
+    expect(await catchUpFromArchive(store, archivePath)).toMatchObject({ ingested: 3, skipped: 0 })
+    for (const record of records) {
+      expect(store.getLogIndex(hexEncode(sha256(canonicalRecord(record))))).toBeNull()
+    }
+  })
+
   it('ingests concurrent records so that a restart has nothing to replay', async () => {
     const store = createRecordStore()
     const appender = await createArchiveAppender(archivePath)
-    const ingest = createArchivedIngest(store, appender)
+    const ingest = createArchivedIngest(store, appender, archivePath)
     const records = await Promise.all([1, 2, 3, 4, 5].map((n) => makeRecord(n)))
     await Promise.all([...records, records[0]!].map((record, n) => ingest(record, n)))
     await appender.close()

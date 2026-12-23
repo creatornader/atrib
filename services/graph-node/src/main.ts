@@ -74,9 +74,10 @@ const runtimeInfo: ServiceRuntimeInfo =
   typeof replayMs === 'number'
     ? { replay_ms: replayMs, replayed_records: replayedRecords ?? 0 }
     : {}
-const bindOpts = appender
-  ? { store, runtimeInfo, ingest: createArchivedIngest(store, appender) }
-  : { store, runtimeInfo }
+const bindOpts =
+  archivePath && appender
+    ? { store, runtimeInfo, ingest: createArchivedIngest(store, appender, archivePath) }
+    : { store, runtimeInfo }
 const server = await bindGraphServer(port, host, bindOpts)
 
 // eslint-disable-next-line no-console

@@ -11011,7 +11011,7 @@ re-verified the signature of each record it returned, on the one thread that
 takes ingests.
 
 The hand-off from log-node is what those costs broke. log-node tries three times,
-for at most about 15 seconds, and then drops the record from the graph. A restart
+over 0.3 to 15 seconds, and then drops the record from the graph. A restart
 or one slow read outlasts that.
 
 **Decision.**
@@ -11024,8 +11024,8 @@ or one slow read outlasts that.
 2. _The archive stays the durable copy._ `/v1/ingest` appends a record to the
    archive first, then stores it in the same transaction that moves the store's
    place in the archive, so a start replays only what the store never took. A
-   record that cannot be written answers 503 and is not kept, so the sender can
-   try again. If the database is missing, from another schema version, or found
+   record that cannot be written answers 503, so the sender can try again. One
+   that was archived but not stored is stored before the next record is taken. If the database is missing, from another schema version, or found
    damaged when it is opened, startup rebuilds it from the archive. Any other
    failure to open or write stops the start and leaves the file alone. Damage
    that SQLite only meets later is not repaired by itself: delete the database

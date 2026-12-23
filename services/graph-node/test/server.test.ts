@@ -594,5 +594,27 @@ describe('graph-node server over a store that changes or fails', () => {
     expect(first[1000]).not.toBe('unsigned')
     expect(await states('?compact=false')).toEqual(first)
     expect(checked).toBe(2)
+    // Ingest has already checked what it stores.
+    await post(url, await makeRecord({ timestamp: 3000 }))
+    expect(Object.keys(await states(''))).toHaveLength(3)
+    expect(checked).toBe(2)
+  })
+
+  it('lets other work run between the checks of a long session', async () => {
+    const store = createRecordStore()
+    for (let i = 0; i < 5; i++) store.addRecord(await makeRecord({ timestamp: 1000 + i }), i)
+    let otherWork = 0
+    const seen: number[] = []
+    const url = await serve({
+      store: {
+        ...store,
+        setSignatureValid() {
+          seen.push(otherWork)
+          setImmediate(() => (otherWork += 1))
+        },
+      },
+    })
+    await fetch(`${url}/v1/graph/${CONTEXT_ID}`)
+    expect(seen).toEqual([0, 1, 2, 3, 4])
   })
 })

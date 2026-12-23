@@ -77,16 +77,29 @@ export type IngestRecord = (record: AtribRecord, logIndex: number | undefined) =
  * that the store never holds a record the archive lacks and the stored offset
  * never passes a record the store lacks.
  */
-export function createArchivedIngest(store: RecordStore, appender: ArchiveAppender): IngestRecord {
+export function createArchivedIngest(
+  store: RecordStore,
+  appender: ArchiveAppender,
+  archivePath: string,
+): IngestRecord {
   let previous: Promise<void> = Promise.resolve()
+  let storeIsBehind = false
   return (record, logIndex) => {
     const result = previous.then(async () => {
+      if (storeIsBehind) {
+        // The next offset would otherwise pass a record that was archived and
+        // then failed to store.
+        await catchUpFromArchive(store, archivePath)
+        storeIsBehind = false
+      }
       if (!store.needsRecord(record, logIndex)) return
       const offset = await appender.append(record, logIndex)
+      storeIsBehind = true
       store.transaction(() => {
         store.addRecord(record, logIndex, true)
         store.setArchiveOffset(offset)
       })
+      storeIsBehind = false
     })
     previous = result.catch(() => {})
     return result
@@ -188,6 +201,10 @@ interface ArchiveEntry {
   logIndex: number | undefined
 }
 
+function isLogIndex(value: unknown): value is number {
+  return Number.isSafeInteger(value) && (value as number) >= 0
+}
+
 function parseEntry(line: string): ArchiveEntry {
   const { record, log_index } = JSON.parse(line) as { record?: AtribRecord; log_index?: unknown }
   if (
@@ -199,7 +216,9 @@ function parseEntry(line: string): ArchiveEntry {
   ) {
     throw new Error('not a signed record')
   }
-  return { record, logIndex: typeof log_index === 'number' ? log_index : undefined }
+  // Older versions archived any all-digit x-atrib-log-index header, including
+  // numbers too large to be an index.
+  return { record, logIndex: isLogIndex(log_index) ? log_index : undefined }
 }
 
 /** Records per transaction while catching up. */
@@ -213,7 +232,11 @@ const REPLAY_BATCH = 2_000
  * was built from, so everything is replayed; records already stored are
  * recognised by hash.
  */
-export async function catchUpFromArchive(store: RecordStore, path: string): Promise<ReplayResult> {
+export async function catchUpFromArchive(
+  store: RecordStore,
+  path: string,
+  batchSize = REPLAY_BATCH,
+): Promise<ReplayResult> {
   const stored = store.getArchiveOffset()
   const startOffset = stored <= (await fileSize(path)) ? stored : 0
 
@@ -229,7 +252,7 @@ export async function catchUpFromArchive(store: RecordStore, path: string): Prom
     path,
     (record, logIndex, endOffset) => {
       batch.push({ record, logIndex })
-      if (batch.length === REPLAY_BATCH) flush(endOffset)
+      if (batch.length === batchSize) flush(endOffset)
     },
     startOffset,
   )
