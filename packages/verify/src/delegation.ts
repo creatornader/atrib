@@ -26,6 +26,11 @@
  * this module never fetches.
  */
 
+import {
+  verifyEmergencyKeyRegistration,
+  type EmergencyKeyRegistrationEvidence,
+  type EmergencyKeyTrust,
+} from './emergency-key.js'
 import * as ed from '@noble/ed25519'
 import { sha512 } from '@noble/hashes/sha2.js'
 import canonicalize from 'canonicalize'
@@ -117,6 +122,8 @@ export type KeyRevocationRecordLike = AtribRecord & {
   delegation_cert_hash?: string
   /** §1.9.2 rule 4 (§1.13.5): the machine statement covering `revoked_key`. */
   machine_statement_hash?: string
+  /** §1.9.2 rule 2: the emergency key that signed, equal to `creator_key`. */
+  emergency_signed_by?: string
 }
 
 /** §6.7.2-style scope check output. Signals only (§6.7.3). */
@@ -236,8 +243,9 @@ export interface EvaluateDelegationOptions {
 export interface RevokerAuthorization {
   authorized: boolean
   /**
-   * 'retired_key' (rule 1), 'principal_via_delegation_certificate'
-   * (rule 3) or 'person_via_machine_statement' (rule 4).
+   * 'retired_key' (rule 1), 'emergency_key' (rule 2),
+   * 'principal_via_delegation_certificate' (rule 3) or
+   * 'person_via_machine_statement' (rule 4).
    */
   rule?: string
   /**
@@ -248,7 +256,10 @@ export interface RevokerAuthorization {
    * 'reason_not_permitted' (rule 4 with 'rotation' or a successor),
    * 'machine_statement_not_resolved', 'machine_statement_invalid',
    * 'machine_statement_does_not_cover_revoked_key',
-   * 'signer_is_not_machine_statement_person'.
+   * 'signer_is_not_machine_statement_person',
+   * 'emergency_registration_not_resolved' (rule 2 without evidence or
+   * trust roots), or a rule 2 reason from
+   * {@link verifyEmergencyKeyRegistration} prefixed `emergency_`.
    */
   reason?: string
   /**
@@ -263,6 +274,16 @@ export interface RevokerAuthorization {
 export interface DelegationRevocationEvidence {
   record: KeyRevocationRecordLike
   log_index: number
+  /** §1.9.2 rule 2: the anchored directory state that registered the emergency key. */
+  emergency_registration?: EmergencyKeyRegistrationEvidence
+}
+
+/** What §1.9.2 rule 2 needs beyond the revocation record. */
+export interface EmergencyRevokerContext {
+  /** Log index of the revocation record. */
+  revocationLogIndex: number
+  evidence: EmergencyKeyRegistrationEvidence | undefined
+  trust: EmergencyKeyTrust | undefined
 }
 
 export interface DelegationRevocationRejection {
@@ -723,17 +744,19 @@ function safeCertHash(cert: DelegationCertificate): string {
  * valid per §1.11.2, `run_pubkey === revoked_key`, `principal_key ===
  * creator_key` — before accepting the principal as an authorized revoker.
  *
- * Rule 1 (signed by the key being retired) is handled here; rule 2
- * (pre-registered emergency key) requires a directory consultation this
- * module does not perform — callers with directory access apply it
- * upstream. The revocation record's OWN Ed25519 signature is the
- * caller's job (`verifyRecord` per §1.4.3); this function decides only
- * whether the signer is an authorized revoker.
+ * Rule 1 (signed by the key being retired) is handled here. Rule 2
+ * (pre-registered emergency key) needs the anchored directory state that
+ * registered the key and the trust roots to check it, passed as
+ * `emergency`; without them a rule 2 record is not authorized. The
+ * revocation record's OWN Ed25519 signature is the caller's job
+ * (`verifyRecord` per §1.4.3); this function decides only whether the
+ * signer is an authorized revoker.
  */
 export async function evaluateRevokerAuthorization(
   revocation: KeyRevocationRecordLike,
   certs: readonly DelegationCertificate[],
   statements: readonly unknown[] = [],
+  emergency?: EmergencyRevokerContext,
 ): Promise<RevokerAuthorization> {
   // §1.9.2: a record carrying both rule 3 and rule 4 fields is malformed,
   // as is either field present with a value that is not a string.
@@ -753,6 +776,24 @@ export async function evaluateRevokerAuthorization(
   // Rule 1: signed by the key being retired.
   if (revocation.creator_key === revokedKey) {
     return { authorized: true, rule: 'retired_key' }
+  }
+  // Rule 2: a pre-registered emergency key, for a compromise only.
+  if (revocation.emergency_signed_by !== undefined && certField === undefined && machineField === undefined) {
+    if (typeof revocation.emergency_signed_by !== 'string') {
+      return { authorized: false, reason: 'record_malformed' }
+    }
+    if (!emergency?.evidence || !emergency.trust) {
+      return { authorized: false, reason: 'emergency_registration_not_resolved' }
+    }
+    const result = await verifyEmergencyKeyRegistration(
+      { ...revocation, revoked_key: revokedKey },
+      emergency.revocationLogIndex,
+      emergency.evidence,
+      emergency.trust,
+    )
+    return result.registered
+      ? { authorized: true, rule: 'emergency_key' }
+      : { authorized: false, reason: `emergency_${result.reason}` }
   }
   // Rule 4: person key of a machine statement covering revoked_key.
   if (typeof revocation.machine_statement_hash === 'string') {
@@ -857,7 +898,12 @@ function safeStatementHash(statement: object): string {
 export async function resolveDelegationRevocations(
   evidence: readonly DelegationRevocationEvidence[],
   certificates: readonly DelegationCertificate[],
-  options: { atLogIndex?: number; statements?: readonly unknown[] } = {},
+  options: {
+    atLogIndex?: number
+    statements?: readonly unknown[]
+    /** Trust roots for §1.9.2 rule 2 evidence carried on `evidence` items. */
+    emergencyKeyTrust?: EmergencyKeyTrust
+  } = {},
 ): Promise<DelegationRevocationResolution> {
   const acceptedByKey = new Map<
     string,
@@ -945,6 +991,11 @@ export async function resolveDelegationRevocations(
       item.record,
       certificates,
       options.statements ?? [],
+      {
+        revocationLogIndex: item.log_index,
+        evidence: item.emergency_registration,
+        trust: options.emergencyKeyTrust,
+      },
     )
     if (authorization.unresolved === true) {
       unresolved.push({

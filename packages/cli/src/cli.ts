@@ -77,9 +77,12 @@ Usage:
       ATRIB_KEY with the run seed and ATRIB_DELEGATION_CERT with the base64url-
       encoded certificate JSON for injection into the delegated process.
 
-  atrib-id revoke {--keychain [--service NAME] | --key-file PATH} --reason {rotation|retirement|compromise} [--successor PUBKEY] [--log URL] [--context-id HEX] [--dry-run]
+  atrib-id revoke {--keychain [--service NAME] | --key-file PATH} --reason {rotation|retirement|compromise} [--successor PUBKEY] [--revoked-key PUBKEY] [--log URL] [--context-id HEX] [--dry-run]
       Submit a §1.9 key_revocation record signed by the key being retired.
       --reason rotation requires --successor (the new active key).
+      --revoked-key names a stolen key you no longer hold: the record is then
+      signed by an emergency key (§1.9.2 rule 2) listed in that key's
+      identity claim before the revocation, and --reason must be compromise.
       The retired key remains valid for any record with log_index < the
       revocation's log_index; later records signed by it are flagged
       'revoked_after_revocation' by §1.9.3-aware verifiers.
@@ -101,6 +104,10 @@ Usage:
           --max-amount-currency C  Currency code (e.g., USD)
           --max-amount-value N     Numeric amount (requires --max-amount-currency)
           --expires-at ISO8601     Capability expiration (e.g., 2027-01-01T00:00:00Z)
+      Emergency keys (§1.9.2 rule 2, optional):
+          --emergency-keys CSV     Comma-separated public keys allowed to sign
+                                   a compromise revocation of this key. Keep
+                                   their seeds offline, apart from this key.
       Where to publish:
           --directory URL          Default: https://directory.atrib.dev/v6
           --dry-run                Print the signed claim without POSTing
@@ -147,6 +154,7 @@ interface Flags {
   // revoke flags
   reason?: string
   successor?: string
+  revokedKey?: string
   log?: string
   contextId?: string
   // publish-claim flags continued
@@ -156,6 +164,7 @@ interface Flags {
   handle?: string
   directory?: string
   capabilitiesFile?: string
+  emergencyKeys?: string
   toolNames?: string
   eventTypes?: string
   counterparties?: string
@@ -185,6 +194,8 @@ function parseFlags(args: string[]): Flags {
     { flag: '--key-file', key: 'keyFile' },
     { flag: '--reason', key: 'reason' },
     { flag: '--successor', key: 'successor' },
+    { flag: '--revoked-key', key: 'revokedKey' },
+    { flag: '--emergency-keys', key: 'emergencyKeys' },
     { flag: '--log', key: 'log' },
     { flag: '--context-id', key: 'contextId' },
     { flag: '--display-name', key: 'displayName' },
@@ -295,6 +306,28 @@ function buildClaimSubject(flags: Flags): Record<string, unknown> {
     )
   }
   return subject
+}
+
+function buildEmergencyKeys(flags: Flags, creatorKey: string): string[] | undefined {
+  if (flags.emergencyKeys === undefined) return undefined
+  const keys = [
+    ...new Set(
+      flags.emergencyKeys
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean),
+    ),
+  ]
+  if (keys.length === 0) throw new Error('--emergency-keys needs at least one public key')
+  for (const key of keys) {
+    if (!isCanonicalPubkey(key)) {
+      throw new Error(`--emergency-keys: ${key} is not a canonical 43-char base64url pubkey`)
+    }
+    if (key === creatorKey) {
+      throw new Error('--emergency-keys must not list the key the claim is for')
+    }
+  }
+  return keys
 }
 
 function buildCapabilities(flags: Flags): CapabilityEnvelope | undefined {
@@ -512,6 +545,14 @@ type KeyRevocationRecord = AtribRecord & {
   revoked_key: string
   revocation_reason: 'rotation' | 'retirement' | 'compromise'
   successor_key?: string
+  emergency_signed_by?: string
+}
+
+const PUBKEY_RE = /^[A-Za-z0-9_-]{43}$/
+
+/** A 43-char base64url Ed25519 public key in its canonical spelling. */
+function isCanonicalPubkey(key: string): boolean {
+  return PUBKEY_RE.test(key) && Buffer.from(key, 'base64url').toString('base64url') === key
 }
 
 async function runRevoke(flags: Flags): Promise<void> {
@@ -525,14 +566,22 @@ async function runRevoke(flags: Flags): Promise<void> {
   if (flags.successor && !/^[A-Za-z0-9_-]{43}$/.test(flags.successor)) {
     throw new Error('--successor must be a 43-char base64url Ed25519 pubkey')
   }
+  if (flags.revokedKey !== undefined && !isCanonicalPubkey(flags.revokedKey)) {
+    throw new Error('--revoked-key must be a canonical 43-char base64url Ed25519 pubkey')
+  }
   const seedBytes = await loadSigningSeed(flags)
   const pub = await getPublicKey(seedBytes)
   const creatorKey = base64urlEncode(pub)
 
-  // Per §1.9.2: standard revocation is signed by the key being retired.
-  // creator_key === revoked_key in that case. Compromise + emergency-key
-  // path is V2, not exposed here.
-  const revokedKey = creatorKey
+  // §1.9.2 rule 1: signed by the key being retired. Rule 2: --revoked-key
+  // names another key, and the signer is an emergency key registered in
+  // that key's identity claim; only a compromise may be revoked that way.
+  const revokedKey = flags.revokedKey ?? creatorKey
+  const emergency = revokedKey !== creatorKey
+  if (emergency && reason !== 'compromise') {
+    seedBytes.fill(0)
+    throw new Error('--revoked-key (an emergency-key revocation) requires --reason compromise')
+  }
 
   // Use the supplied --context-id or generate a fresh one. Revocation
   // records form their own session for traceability per §1.9.
@@ -553,6 +602,7 @@ async function runRevoke(flags: Flags): Promise<void> {
     revoked_key: revokedKey,
     revocation_reason: reason,
     ...(flags.successor ? { successor_key: flags.successor } : {}),
+    ...(emergency ? { emergency_signed_by: creatorKey } : {}),
     signature: '',
   }
   const signed = (await signRecord(unsigned, seedBytes)) as KeyRevocationRecord
@@ -578,6 +628,13 @@ async function runRevoke(flags: Flags): Promise<void> {
   }
   console.log(`# Revoked key ${revokedKey}`)
   console.log(`# reason: ${reason}${flags.successor ? `, successor: ${flags.successor}` : ''}`)
+  if (emergency) {
+    console.log(`# signed by emergency key ${creatorKey}`)
+    console.log(
+      `# Verifiers accept it only if ${creatorKey} is in the identity claim of ${revokedKey}`,
+    )
+    console.log(`# in a directory state anchored before this log_index (§1.9.2 rule 2).`)
+  }
   console.log(`# log_index: ${String(body.log_index)}`)
   console.log(`# record_hash: ${recordHash}`)
   console.log(`# context_id: ${contextId}`)
@@ -594,6 +651,7 @@ async function runPublishClaim(flags: Flags): Promise<void> {
 
   const subject = buildClaimSubject(flags)
   const capabilities = buildCapabilities(flags)
+  const emergencyKeys = buildEmergencyKeys(flags, creatorKey)
 
   const unsigned: Omit<IdentityClaim, 'signature'> = {
     creator_key: creatorKey,
@@ -601,6 +659,7 @@ async function runPublishClaim(flags: Flags): Promise<void> {
     claim_method: 'self',
     claim_subject: subject,
     ...(capabilities ? { capabilities } : {}),
+    ...(emergencyKeys ? { emergency_keys: emergencyKeys } : {}),
   }
 
   const claim = await signClaim(unsigned, seedBytes)

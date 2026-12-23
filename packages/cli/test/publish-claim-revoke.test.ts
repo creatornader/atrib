@@ -178,3 +178,74 @@ describe('atrib-id revoke (T11)', () => {
     }
   })
 })
+
+describe('atrib-id emergency keys (§1.9.2 rule 2)', () => {
+  const emergencyKey = Buffer.alloc(32, 9).toString('base64url')
+  const stolenKey = Buffer.alloc(32, 5).toString('base64url')
+
+  it('publish-claim --emergency-keys puts the keys in the signed claim', () => {
+    const keyFile = makeKeyFile()
+    try {
+      const r = runCli([
+        'publish-claim', '--key-file', keyFile, '--display-name', 'owner',
+        '--emergency-keys', `${emergencyKey}, ${emergencyKey}`, '--dry-run',
+      ])
+      expect(r.status, r.stderr).toBe(0)
+      const claim = JSON.parse(r.stdout) as { emergency_keys?: string[] }
+      expect(claim.emergency_keys).toEqual([emergencyKey])
+    } finally {
+      unlinkSync(keyFile)
+    }
+  })
+
+  it('publish-claim rejects a malformed emergency key', () => {
+    const keyFile = makeKeyFile()
+    try {
+      const r = runCli([
+        'publish-claim', '--key-file', keyFile, '--display-name', 'owner',
+        '--emergency-keys', 'not-a-key', '--dry-run',
+      ])
+      expect(r.status).not.toBe(0)
+      expect(r.stderr).toMatch(/emergency-keys/)
+    } finally {
+      unlinkSync(keyFile)
+    }
+  })
+
+  it('revoke --revoked-key signs a compromise revocation with emergency_signed_by', () => {
+    const keyFile = makeKeyFile()
+    try {
+      const r = runCli([
+        'revoke', '--key-file', keyFile, '--revoked-key', stolenKey,
+        '--reason', 'compromise', '--dry-run',
+      ])
+      expect(r.status, r.stderr).toBe(0)
+      const record = JSON.parse(r.stdout) as {
+        creator_key: string
+        revoked_key: string
+        revocation_reason: string
+        emergency_signed_by?: string
+      }
+      expect(record.revoked_key).toBe(stolenKey)
+      expect(record.revocation_reason).toBe('compromise')
+      expect(record.emergency_signed_by).toBe(record.creator_key)
+      expect(record.creator_key).not.toBe(stolenKey)
+    } finally {
+      unlinkSync(keyFile)
+    }
+  })
+
+  it('revoke --revoked-key refuses any reason but compromise', () => {
+    const keyFile = makeKeyFile()
+    try {
+      const r = runCli([
+        'revoke', '--key-file', keyFile, '--revoked-key', stolenKey,
+        '--reason', 'retirement', '--dry-run',
+      ])
+      expect(r.status).not.toBe(0)
+      expect(r.stderr).toMatch(/compromise/)
+    } finally {
+      unlinkSync(keyFile)
+    }
+  })
+})

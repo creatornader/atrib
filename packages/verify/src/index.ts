@@ -294,7 +294,21 @@ export type {
   ResolveIdentityOptions,
   IdentityClaim,
   CapabilityEnvelope,
+  AnchorBody,
+  DirectoryAnchorProofBundle,
+  VerifyLookupProofInput,
+  VerifiedLookupProof,
+  VerifyAbsenceProofInput,
 } from './resolve-identity.js'
+
+// Emergency-key revocation (§1.9.2 rule 2)
+export { verifyEmergencyKeyRegistration } from './emergency-key.js'
+export type {
+  EmergencyKeyRegistrationEvidence,
+  EmergencyKeyRegistrationResult,
+  EmergencyKeyTrust,
+  EmergencyRevocationLike,
+} from './emergency-key.js'
 
 // Types
 export type {
@@ -343,6 +357,7 @@ export type {
   DelegationScope,
   DelegationCostPolicy,
   DelegationRevocationEvidence,
+  EmergencyRevokerContext,
   DelegationRevocationRejection,
   DelegationRevocationResolution,
   CostPolicyUsage,

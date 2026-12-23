@@ -45,6 +45,8 @@ export interface IdentityClaim {
   claim_method: string
   claim_subject: Record<string, unknown>
   capabilities?: CapabilityEnvelope
+  /** §1.9.2 rule 2: keys allowed to sign a `compromise` revocation of `creator_key`. */
+  emergency_keys?: string[]
   signature: string
 }
 
@@ -595,7 +597,7 @@ export async function resolveIdentity(
       const proved = verifyValue({ vrfPublicKey, rootHash, currentEpoch, label: creatorKey, proof })
       if (!proved) return false
       const served = new TextEncoder().encode(canonicalize(claim) ?? '')
-      if (!bytesEqual(proved.value, served)) {
+      if (!equalBytes(proved.value, served)) {
         warnings.push('step-7-claim-not-proved: the claim served is not the value the proof commits to')
         return false
       }
@@ -1246,7 +1248,7 @@ async function verifyAnchorLogInclusion(opts: AnchorLogInclusionInputs): Promise
     return null
   }
 
-  let proofBundle: AnchorProofBundle
+  let proofBundle: DirectoryAnchorProofBundle
   try {
     const recordHashHex = opts.commitment.record_hash.replace(/^sha256:/, '')
     const url = `${opts.logEndpoint.replace(/\/$/, '')}/proof/${recordHashHex}`
@@ -1258,7 +1260,7 @@ async function verifyAnchorLogInclusion(opts: AnchorLogInclusionInputs): Promise
       opts.warnings.push(`${opts.warningPrefix}-proof-fetch-error: ${res.status} ${res.statusText}`)
       return null
     }
-    const body = (await res.json()) as Partial<AnchorProofBundle>
+    const body = (await res.json()) as Partial<DirectoryAnchorProofBundle>
     if (
       !Number.isSafeInteger(body.log_index) ||
       (body.log_index as number) < 0 ||
@@ -1270,7 +1272,7 @@ async function verifyAnchorLogInclusion(opts: AnchorLogInclusionInputs): Promise
       opts.warnings.push(`${opts.warningPrefix}-proof-malformed: log returned an invalid bundle`)
       return false
     }
-    proofBundle = body as AnchorProofBundle
+    proofBundle = body as DirectoryAnchorProofBundle
   } catch (e) {
     opts.warnings.push(
       `${opts.warningPrefix}-proof-fetch-error: ${e instanceof Error ? e.message : String(e)}`,
@@ -1278,6 +1280,29 @@ async function verifyAnchorLogInclusion(opts: AnchorLogInclusionInputs): Promise
     return null
   }
 
+  return verifyAnchorProofBundle(
+    proofBundle,
+    opts.commitment,
+    opts.logCheckpointKey,
+    opts.warnings,
+    opts.warningPrefix,
+  )
+}
+
+/**
+ * Verify a log proof bundle for one directory-anchor commitment: the
+ * checkpoint is signed by the caller-pinned log key, covers the anchor's
+ * index, and includes the anchor's entry. Shared by §6.3 steps 3 and 5 and
+ * by §1.9.2 rule 2 emergency-key registration evidence.
+ */
+export async function verifyAnchorProofBundle(
+  proofBundle: DirectoryAnchorProofBundle,
+  commitment: AnchorCommitment & { log_index: number },
+  logCheckpointKey: TrustedCheckpointKey,
+  warnings: string[],
+  warningPrefix: string,
+): Promise<boolean> {
+  const opts = { commitment, logCheckpointKey, warnings, warningPrefix }
   const operator = await verifyOperatorCheckpoint(proofBundle.checkpoint, opts.logCheckpointKey)
   if (!operator.valid || !operator.checkpoint) {
     opts.warnings.push(
@@ -1449,12 +1474,6 @@ async function runStepSeven(opts: {
   return 'rejected'
 }
 
-function bytesEqual(a: Uint8Array, b: Uint8Array): boolean {
-  if (a.length !== b.length) return false
-  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false
-  return true
-}
-
 /** Decode a hex string into bytes. Throws on odd-length or non-hex input. */
 function hexToBytes(hex: string): Uint8Array {
   if (hex.length % 2 !== 0) throw new Error('hex string must have even length')
@@ -1531,7 +1550,7 @@ function applyRevocationOnly(
  * per spec §6.3 ("a directory operator returning an invalidly-signed
  * checkpoint is a fault").
  */
-async function verifyAnchorBody(
+export async function verifyAnchorBody(
   body: AnchorBody,
   expectedOperatorKey: string,
   expectedCommitment: AnchorCommitment & { log_index: number },
@@ -1632,7 +1651,8 @@ interface StepThreeInputs {
   warnings: string[]
 }
 
-interface AnchorProofBundle {
+/** A log proof bundle for one directory anchor (`GET /v1/proof/<hash>` on log-node). */
+export interface DirectoryAnchorProofBundle {
   log_index: number
   checkpoint: string
   inclusion_proof: string[]
@@ -1661,7 +1681,7 @@ async function runStepThree(opts: StepThreeInputs): Promise<number | null> {
     return null
   }
 
-  let proofBundle: AnchorProofBundle
+  let proofBundle: DirectoryAnchorProofBundle
   try {
     const recordHashHex = opts.anchorCommitment.record_hash.replace(/^sha256:/, '')
     const url = `${opts.logEndpoint.replace(/\/$/, '')}/proof/${recordHashHex}`
@@ -1673,7 +1693,7 @@ async function runStepThree(opts: StepThreeInputs): Promise<number | null> {
       opts.warnings.push(`step-3-proof-fetch-error: ${res.status} ${res.statusText}`)
       return null
     }
-    const body = (await res.json()) as Partial<AnchorProofBundle>
+    const body = (await res.json()) as Partial<DirectoryAnchorProofBundle>
     if (
       !Number.isSafeInteger(body.log_index) ||
       (body.log_index as number) < 0 ||
@@ -1685,7 +1705,7 @@ async function runStepThree(opts: StepThreeInputs): Promise<number | null> {
       opts.warnings.push('step-3-proof-malformed: log returned an invalid proof bundle')
       return null
     }
-    proofBundle = body as AnchorProofBundle
+    proofBundle = body as DirectoryAnchorProofBundle
   } catch (e) {
     opts.warnings.push(`step-3-proof-fetch-error: ${e instanceof Error ? e.message : String(e)}`)
     return null
