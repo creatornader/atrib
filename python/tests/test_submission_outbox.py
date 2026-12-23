@@ -50,6 +50,9 @@ class FakeLog:
     def __call__(
         self, request: urllib.request.Request, *, timeout: float, context: object = None
     ) -> _Response:
+        # Other test files leave daemon threads retrying a dead local port.
+        if request.full_url.startswith("http://127.0.0.1:"):
+            raise urllib.error.URLError("not this log")
         self.calls.append((request, timeout))
         status, body = self.reply()
         if status >= 300:
