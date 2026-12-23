@@ -32,6 +32,16 @@
  *   lookup-verify-reject-vrf  , same proof, wrong VRF pubkey
  *   lookup-verify-reject-label, same proof, wrong label
  *   lookup-verify-reject-epoch, same proof, current_epoch < proof.version
+ *   lookup-verify-accept-earlier-epoch, proof from a directory replayed to
+ *                               an earlier epoch, against that epoch's root
+ *   lookup-verify-reject-later-root, the same proof against a later root
+ *
+ *   absence-verify-accept     , absence proof for an unregistered label
+ *   absence-verify-reject-root, same proof, single bit flipped in root
+ *   absence-verify-reject-vrf , same proof, wrong VRF pubkey
+ *   absence-verify-reject-label, same proof presented for a registered label
+ *   absence-verify-reject-after-registration, same proof against the root
+ *                               of the epoch that registered the label
  *
  *   audit-verify-accept-2     , clean 2-epoch chain
  *   audit-verify-accept-4     , clean 4-epoch chain
@@ -56,6 +66,7 @@ import {
   AtribDirectory,
   directoryVrfPublicKey,
   signClaim,
+  verifyLookupProofValue,
   type IdentityClaim,
 } from '@atrib/directory'
 
@@ -179,6 +190,102 @@ async function main(): Promise<void> {
   }
 
   // ---------------------------------------------------------------------
+  // Earlier-epoch lookup + absence cases. The live directory publishes
+  // alice v1, bob, alice v2. A lookup at epoch 1 comes from a directory
+  // replayed to epoch 1, the way directory-node answers `?at=1`.
+  // ---------------------------------------------------------------------
+  {
+    const aliceV1 = await signClaim(await unsignedSelfAttested(alicePub, 'alice v1'), SEED_ALICE)
+    const bobClaim = await signClaim(await unsignedSelfAttested(bobPub, 'bob'), SEED_BOB)
+    const aliceV2 = await signClaim(await unsignedSelfAttested(alicePub, 'alice v2'), SEED_ALICE)
+
+    const live = await AtribDirectory.create()
+    const roots: string[] = []
+    for (const claim of [aliceV1, bobClaim, aliceV2]) {
+      await live.publishSigned(claim)
+      roots.push((await live.currentSnapshot()).root_hash)
+    }
+
+    const replay = await AtribDirectory.create()
+    await replay.publishSigned(aliceV1)
+    const snap1 = await replay.currentSnapshot()
+    if (snap1.root_hash !== roots[0]) throw new Error('replayed epoch-1 root differs from the live root')
+    const aliceAt1 = await replay.lookup(alicePub)
+    const bobAt1 = await replay.lookup(bobPub)
+    if (bobAt1.claim !== null) throw new Error('bob should be absent at epoch 1')
+
+    const provedAt1 = verifyLookupProofValue({
+      vrfPublicKey: vrfPubkey,
+      rootHash: hexToBytes(roots[0]!),
+      currentEpoch: 1,
+      label: alicePub,
+      proof: aliceAt1.proof,
+    })
+    if (!provedAt1) throw new Error('epoch-1 lookup proof does not verify')
+    const lookupInput = {
+      vrf_public_key_b64u: bytesToB64u(vrfPubkey),
+      root_hash_hex: roots[0]!,
+      current_epoch: 1,
+      label: alicePub,
+      proof_b64u: bytesToB64u(aliceAt1.proof),
+    }
+    writeCase('lookup-verify-accept-earlier-epoch', {
+      kind: 'lookup',
+      description:
+        "Lookup proof at an earlier anchored epoch, from a directory replayed to that epoch, verifies against that epoch's root and commits to the claim current then.",
+      input: lookupInput,
+      expected: {
+        verifies: true,
+        version: 1,
+        value_utf8: Buffer.from(provedAt1.value).toString('utf8'),
+      },
+    })
+    writeCase('lookup-verify-reject-later-root', {
+      kind: 'lookup',
+      description: 'The same earlier-epoch proof does not verify against a later root.',
+      input: { ...lookupInput, root_hash_hex: roots[2]!, current_epoch: 3 },
+      expected: { verifies: false },
+    })
+
+    const absenceInput = {
+      vrf_public_key_b64u: bytesToB64u(vrfPubkey),
+      root_hash_hex: roots[0]!,
+      label: bobPub,
+      proof_b64u: bytesToB64u(bobAt1.proof),
+    }
+    writeCase('absence-verify-accept', {
+      kind: 'absence',
+      description: 'Absence proof for a label not registered at epoch 1 verifies against the epoch-1 root.',
+      input: absenceInput,
+      expected: { verifies: true },
+    })
+    writeCase('absence-verify-reject-root', {
+      kind: 'absence',
+      description: 'Absence proof under a tampered root (single bit flipped) fails.',
+      input: { ...absenceInput, root_hash_hex: bytesToHex(flipBit(hexToBytes(roots[0]!))) },
+      expected: { verifies: false },
+    })
+    writeCase('absence-verify-reject-vrf', {
+      kind: 'absence',
+      description: 'Absence proof under a wrong VRF pubkey (32 fixed bytes) fails.',
+      input: { ...absenceInput, vrf_public_key_b64u: bytesToB64u(new Uint8Array(32).fill(0xaa)) },
+      expected: { verifies: false },
+    })
+    writeCase('absence-verify-reject-label', {
+      kind: 'absence',
+      description: "The same absence proof presented for alice, who is registered at epoch 1, fails.",
+      input: { ...absenceInput, label: alicePub },
+      expected: { verifies: false },
+    })
+    writeCase('absence-verify-reject-after-registration', {
+      kind: 'absence',
+      description: "Bob's epoch-1 absence proof fails against the epoch-2 root, where bob is registered.",
+      input: { ...absenceInput, root_hash_hex: roots[1]! },
+      expected: { verifies: false },
+    })
+  }
+
+  // ---------------------------------------------------------------------
   // Audit verify cases, multi-publish; audit between captured epochs.
   // ---------------------------------------------------------------------
   {
@@ -297,6 +404,13 @@ async function main(): Promise<void> {
       { file: 'cases/lookup-verify-reject-vrf.json', name: 'lookup-verify-reject-vrf', kind: 'lookup' },
       { file: 'cases/lookup-verify-reject-label.json', name: 'lookup-verify-reject-label', kind: 'lookup' },
       { file: 'cases/lookup-verify-reject-epoch.json', name: 'lookup-verify-reject-epoch', kind: 'lookup' },
+      { file: 'cases/lookup-verify-accept-earlier-epoch.json', name: 'lookup-verify-accept-earlier-epoch', kind: 'lookup' },
+      { file: 'cases/lookup-verify-reject-later-root.json', name: 'lookup-verify-reject-later-root', kind: 'lookup' },
+      { file: 'cases/absence-verify-accept.json', name: 'absence-verify-accept', kind: 'absence' },
+      { file: 'cases/absence-verify-reject-root.json', name: 'absence-verify-reject-root', kind: 'absence' },
+      { file: 'cases/absence-verify-reject-vrf.json', name: 'absence-verify-reject-vrf', kind: 'absence' },
+      { file: 'cases/absence-verify-reject-label.json', name: 'absence-verify-reject-label', kind: 'absence' },
+      { file: 'cases/absence-verify-reject-after-registration.json', name: 'absence-verify-reject-after-registration', kind: 'absence' },
       { file: 'cases/audit-verify-accept-2.json', name: 'audit-verify-accept-2', kind: 'audit' },
       { file: 'cases/audit-verify-accept-4.json', name: 'audit-verify-accept-4', kind: 'audit' },
       { file: 'cases/audit-verify-reject-start.json', name: 'audit-verify-reject-start', kind: 'audit' },
@@ -304,11 +418,11 @@ async function main(): Promise<void> {
       { file: 'cases/audit-verify-reject-mid.json', name: 'audit-verify-reject-mid', kind: 'audit' },
       { file: 'cases/audit-verify-reject-count.json', name: 'audit-verify-reject-count', kind: 'audit' },
     ],
-    note: 'These eleven cases exercise the verifier-side primitives at the heart of §6.3 steps 5 + 7. The other §6.3 steps (anchor fetch, freshness, witness coverage, checkpoint signature, revocation) surface as warnings or output fields rather than single deterministic input/output pairs and are not fixture-replayable. A third-party implementation can decode each input field, run lookup_verify or audit_verify against the AKD configuration declared in `backend`, and assert the boolean matches `expected.verifies`. Re-run the generator when akd 0.x bumps; the proof byte format is version-coupled.',
+    note: 'These eighteen cases exercise the verifier-side primitives at the heart of §6.3 steps 5 + 7: lookup proofs (including one at an earlier epoch, from a directory replayed to that epoch), absence proofs, and audit proofs. The other §6.3 steps (anchor fetch, freshness, witness coverage, checkpoint signature, revocation) surface as warnings or output fields rather than single deterministic input/output pairs and are not fixture-replayable. A third-party implementation can decode each input field, run lookup_verify, the absence check (VRF proof for the label at version 1, then AZKS non-membership of that node) or audit_verify against the AKD configuration declared in `backend`, and assert the boolean matches `expected.verifies`. Re-run the generator when akd 0.x bumps; the proof byte format is version-coupled.',
   }
   writeFileSync(join(CORPUS_ROOT, 'manifest.json'), JSON.stringify(manifest, null, 2) + '\n')
 
-  console.log(`Wrote 11 cases + manifest to ${CORPUS_ROOT}`)
+  console.log(`Wrote 18 cases + manifest to ${CORPUS_ROOT}`)
 }
 
 await main()
