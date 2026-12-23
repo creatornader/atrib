@@ -1,7 +1,8 @@
 import { defineConfig } from 'vitest/config'
+import { noProductionHosts } from '../../vitest.shared.js'
 
 export default defineConfig({
   test: {
-    setupFiles: ['./test/setup.ts'],
+    setupFiles: [noProductionHosts, './test/setup.ts'],
   },
 })

@@ -13,6 +13,8 @@
 //                          hard dependency, and its adapters import framework
 //                          packages for types only.
 //   adapter-tests          Every @atrib/agent adapter has a test file.
+//   test-isolation         Every workspace package with Vitest tests loads the
+//                          guard that keeps them away from production.
 //
 // `no any` in source files is enforced by eslint.config.js, not here.
 //
@@ -299,6 +301,30 @@ export function checkAdapterTests(root) {
   return { checked: adapters.length, problems }
 }
 
+// integration has a guard of its own: its packed-package checks copy the setup
+// file into another directory, where the shared one is out of reach. Its nested
+// Cloudflare example packages run their tests in the Workers runtime.
+const OWN_PRODUCTION_GUARD = /^packages\/integration(\/|$)/
+
+export function checkTestIsolation(root, dirs) {
+  const problems = []
+  let checked = 0
+  for (const dir of dirs) {
+    const rel = relative(root, dir)
+    const testDir = join(dir, 'test')
+    if (OWN_PRODUCTION_GUARD.test(rel) || !existsSync(testDir)) continue
+    if (!readdirSync(testDir, { recursive: true }).some((f) => /\.test\.m?[jt]s$/.test(f))) continue
+    checked++
+    const config = join(dir, 'vitest.config.ts')
+    if (!existsSync(config) || !readFileSync(config, 'utf8').includes('vitest.shared')) {
+      problems.push(
+        `${rel} has tests but no vitest.config.ts that loads vitest.shared.ts; add one with: export { default } from '../../vitest.shared.js'`,
+      )
+    }
+  }
+  return { checked, problems }
+}
+
 export function runChecks(root) {
   const dirs = listWorkspaceDirs(root)
   return [
@@ -306,6 +332,7 @@ export function runChecks(root) {
     ['crypto-libraries', 'package.json files', checkCryptoLibraries(root, [root, ...dirs])],
     ['agent-framework-deps', '@atrib/agent source files', checkAgentFrameworkDeps(root)],
     ['adapter-tests', '@atrib/agent adapters', checkAdapterTests(root)],
+    ['test-isolation', 'packages with tests', checkTestIsolation(root, dirs)],
   ]
 }
 

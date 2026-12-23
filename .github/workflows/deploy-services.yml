@@ -77,13 +77,15 @@ jobs:
               ;;
             changed)
               if git rev-parse --verify HEAD^ >/dev/null 2>&1; then
-                changed_files="$(git diff --name-only HEAD^ HEAD)"
+                changed_files="$(git diff --no-renames --name-only HEAD^ HEAD)"
               else
                 changed_files="$(git show --name-only --format= HEAD)"
               fi
 
               while IFS= read -r path; do
                 case "$path" in
+                  # Tests change nothing a service runs.
+                  */test/*|*/vitest.config.ts) ;;
                   .dockerignore)
                     log_node=true
                     graph_node=true
