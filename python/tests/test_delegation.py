@@ -602,9 +602,7 @@ def test_an_emergency_revocation_without_evidence_or_trust_is_not_authorized() -
 def test_an_emergency_field_with_another_rule_or_the_wrong_type_is_malformed(extra: dict[str, Any]) -> None:
     revocation, index, evidence, trust = _emergency_inputs()
     result = evaluate_revoker_authorization({**revocation, **extra}, [], [], _emergency(index, evidence, trust))
-    assert result["authorized"] is False
-    assert result.get("reason") != "emergency_registration_not_resolved"
-    assert "rule" not in result
+    assert result == {"authorized": False, "reason": "record_malformed"}
 
 
 def _reason(revocation: dict[str, Any], index: object, evidence: object, trust: EmergencyKeyTrust) -> object:
@@ -637,11 +635,16 @@ def test_emergency_evidence_failures_name_their_reason() -> None:
     assert _reason(revocation, index, {**evidence, "lookup": {**lookup, "epoch": 999}}, trust) == (
         "lookup_epoch_mismatch"
     )
+    assert _reason(revocation, index, {**evidence, "lookup": {**lookup, "epoch": True}}, trust) == (
+        "lookup_epoch_mismatch"
+    )
     assert _reason(revocation, index, {**evidence, "lookup": {**lookup, "proof": "!!"}}, trust) == (
         "lookup_proof_invalid"
     )
     _, _, _, refusing = _emergency_inputs(lambda *_: None)
     assert _reason(revocation, index, evidence, refusing) == "lookup_proof_invalid"
+    _, _, _, odd_value = _emergency_inputs(lambda *_: {"value": 10, "version": 1})  # type: ignore[typeddict-item]
+    assert _reason(revocation, index, evidence, odd_value) == "claim_not_proved"
 
     def raising(*_: object) -> VerifiedLookup | None:
         raise RuntimeError("bad proof")

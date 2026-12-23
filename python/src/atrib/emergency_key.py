@@ -45,6 +45,8 @@ from .verify.merkle import leaf_hash, verify_inclusion
 from .verify.witness import TrustedCheckpointKey, verify_operator_checkpoint
 
 _BASE64_RE = re.compile(r"^[A-Za-z0-9+/]+={0,2}$")
+_ROOT_HEX_RE = re.compile(r"[0-9a-fA-F]{64}")
+_HEX_RE = re.compile(r"(?:[0-9a-fA-F]{2})*")
 
 
 class VerifiedLookup(TypedDict):
@@ -93,7 +95,10 @@ def verify_emergency_key_registration(
 ) -> EmergencyKeyRegistrationResult:
     """Check §1.9.2 rule 2 for one revocation. The revocation record's own
     signature is the caller's (``verify_record``); this decides whether its
-    signer was a registered emergency key. Never raises (§5.8)."""
+    signer was a registered emergency key. ``revocation_log_index`` must come
+    from the revocation's verified inclusion proof in the log that
+    ``trust.log_checkpoint_key`` pins, since the anchor must precede it in that
+    log. Never raises (§5.8)."""
     try:
         return _check(revocation, revocation_log_index, evidence, trust)
     except Exception:  # hostile input: a reason, never a raise
@@ -149,10 +154,14 @@ def _check(
     # 2. The lookup at the anchor's epoch proves exactly this claim.
     # A safe integer, checked with the evidence shape above.
     epoch = int(cast(float, metadata.get("directory_epoch")))
-    if lookup.get("epoch") != epoch:
+    lookup_epoch = lookup.get("epoch")
+    if not is_safe_integer(lookup_epoch) or lookup_epoch != epoch:
         return _fail("lookup_epoch_mismatch")
     try:
-        root = bytes.fromhex(str(metadata["directory_root"]))
+        root_hex = str(metadata["directory_root"])
+        if _ROOT_HEX_RE.fullmatch(root_hex) is None:
+            return _fail("lookup_proof_invalid")
+        root = bytes.fromhex(root_hex)
         proof = base64url_decode(str(lookup["proof"]))
         proved = trust.verify_lookup_proof_value(
             trust.directory_vrf_public_key, root, epoch, str(revoked_key), proof
@@ -161,7 +170,8 @@ def _check(
         return _fail("lookup_proof_invalid")
     if proved is None:
         return _fail("lookup_proof_invalid")
-    if bytes(proved["value"]) != jcs(claim):
+    value = proved.get("value") if isinstance(proved, dict) else None
+    if not isinstance(value, (bytes, bytearray, memoryview)) or bytes(value) != jcs(claim):
         return _fail("claim_not_proved")
 
     # 3. The claim is revoked_key's own and lists the emergency key.
@@ -225,13 +235,17 @@ def _anchor_valid(
         return False
     timestamp = anchor.get("timestamp")
     context_id = anchor.get("context_id")
-    if not isinstance(timestamp, int) or isinstance(timestamp, bool) or not isinstance(context_id, str):
+    if (
+        not is_safe_integer(timestamp)
+        or not isinstance(context_id, str)
+        or _HEX_RE.fullmatch(context_id) is None
+    ):
         return False
     entry = serialize_entry(
         record_hash_hex=record_hash.hex(),
         creator_key_b64url=str(anchor["creator_key"]),
         context_id=context_id,
-        timestamp=timestamp,
+        timestamp=int(timestamp),
         event_type=EVENT_TYPE_DIRECTORY_ANCHOR_URI,
     )
     expected_leaf = leaf_hash(entry)

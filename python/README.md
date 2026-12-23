@@ -652,7 +652,9 @@ outcome["principal_key"], outcome["cert_valid"], outcome["scope_check"], outcome
   `EmergencyRevokerContext` to `evaluate_revoker_authorization`, or the
   evidence as `emergency_registration` and `emergency_key_trust` to
   `resolve_delegation_revocations`. Without them a rule 2 revocation is not
-  authorized.
+  authorized. Take the revocation's log index from its verified inclusion
+  proof in the log the trust pins, because the anchor must come before it
+  there.
 - `build_revocation_registry(...)` / `apply_revocation(...)`: apply revocations
   to a record's verification state by log index.
 
