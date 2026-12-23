@@ -2343,7 +2343,7 @@ const EVENT_TYPE_INFO = {
   revision: {
     label: 'revision',
     noun: 'revision record',
-    description: 'The agent changed a position it signed earlier. The earlier record stays in the log.',
+    description: 'The agent replaced an earlier position. The earlier record stays in the log.',
   },
   system: {
     label: 'atrib system',
@@ -6986,7 +6986,7 @@ function renderAbout() {
 
       el('h3', {}, 'Trace'),
       el('p', {},
-        'The earlier records behind any record: the ones it says informed it (', el('code', {}, 'informed_by'), '), the record from another session that its session follows from (', el('code', {}, 'provenance_token'), '), and any it annotates or revises, drawn as a graph from top to bottom.'),
+        'The earlier records behind any record: the ones it says informed it (', el('code', {}, 'informed_by'), '), the record from another session that its session follows from (', el('code', {}, 'provenance_token'), '), any it annotates or revises, and the ones before it in its chain, drawn as a graph.'),
 
       el('h3', {}, 'Anchoring'),
       el('p', {},
@@ -6997,10 +6997,10 @@ function renderAbout() {
       el('ul', {},
         el('li', {}, 'Fetch ', el('code', {}, '/v1/log-pubkey'), ' to get the log operator\'s Ed25519 key.'),
         el('li', {}, 'Fetch ', el('code', {}, '/v1/checkpoint'), ' and verify the Ed25519 signature over the body.'),
-        el('li', {}, 'For the record: get the signed JSON from whoever signed it, or from the archive at ', el('code', {}, 'archive.atrib.dev/v1/record/<hash>'), ' (its ', el('code', {}, 'record'), ' field) if it is there. Serialize it with RFC 8785 JCS, signature included, hash it with SHA-256, and compare the hash with the log entry at ', el('code', {}, '/v1/lookup/<hash>'), '.'),
-        el('li', {}, 'For its signature: remove ', el('code', {}, 'signature'), ' from the record, serialize the rest the same way, and verify the signature with the key in ', el('code', {}, 'creator_key'), '.'),
+        el('li', {}, 'For the record: get the signed JSON from whoever signed it, or from the archive at ', el('code', {}, 'archive.atrib.dev/v1/record/<hash>'), ' (its ', el('code', {}, 'record'), ' field) if it is there. Serialize it with RFC 8785 JCS, signature included, hash it with SHA-256, and compare the hash with the log entry at ', el('code', {}, '/v1/lookup/<hash>'), '. In both paths, ', el('code', {}, '<hash>'), ' is the 64 hex characters after ', el('code', {}, 'sha256:'), '.'),
+        el('li', {}, 'For its signature: remove ', el('code', {}, 'signature'), ' from the record, serialize the rest the same way, and verify the signature with the key in ', el('code', {}, 'creator_key'), '. A transaction record has a ', el('code', {}, 'signers'), ' list instead: remove any top-level ', el('code', {}, 'signature'), ', set ', el('code', {}, 'signers'), ' to ', el('code', {}, '[]'), ', serialize it, and verify each signature with that signer\'s ', el('code', {}, 'creator_key'), '.'),
         el('li', {}, 'For inclusion proof: fetch ', el('code', {}, '/v1/tile/<level>/<index>'), ' and verify the Merkle path from the record to the checkpoint root.'),
-        el('li', {}, 'For identity: fetch ', el('code', {}, '/v6/lookup/<key>'), ' and check the AKD proof against the directory\'s anchor from ', el('code', {}, '/v6/anchors'), ', then check that the anchor\'s hash is in the log.'),
+        el('li', {}, 'For identity: fetch ', el('code', {}, '/v6/lookup/<key>'), ' and check the AKD proof against the ', el('code', {}, 'directory_root'), ' of the anchor for the same epoch, from ', el('code', {}, '/v6/anchors'), '. Then hash that anchor the same way as a record, and check that the hash is in the log.'),
       ),
       el('p', {},
         'All of this is in the ',
