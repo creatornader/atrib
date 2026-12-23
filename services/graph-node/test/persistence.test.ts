@@ -446,6 +446,27 @@ describe('persistence', () => {
     expect(await catchUpFromArchive(store, archivePath)).toMatchObject({ total: 0 })
   })
 
+  it('stores a record whose append failed after writing it', async () => {
+    const store = createRecordStore()
+    const real = await createArchiveAppender(archivePath)
+    let failAfterWriting = true
+    const appender: ArchiveAppender = {
+      ...real,
+      async append(...args) {
+        const size = await real.append(...args)
+        if (failAfterWriting) throw new Error('EIO')
+        return size
+      },
+    }
+    const ingest = createArchivedIngest(store, appender, archivePath)
+    const [first, second] = await Promise.all([1, 2].map((n) => makeRecord(n)))
+    await expect(ingest(first!, 1)).rejects.toThrow('EIO')
+    failAfterWriting = false
+    await ingest(second!, 2)
+    await real.close()
+    expect(store.getRecordCount()).toBe(2)
+  })
+
   it('catches up in batches, and continues from the last whole one', async () => {
     const records = await Promise.all([1, 2, 3, 4, 5, 6, 7].map((n) => makeRecord(n)))
     const appender = await createArchiveAppender(archivePath)

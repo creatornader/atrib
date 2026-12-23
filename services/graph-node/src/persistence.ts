@@ -93,8 +93,9 @@ export function createArchivedIngest(
         storeIsBehind = false
       }
       if (!store.needsRecord(record, logIndex)) return
-      const offset = await appender.append(record, logIndex)
+      // Set before the append, which can fail after the record is on disk.
       storeIsBehind = true
+      const offset = await appender.append(record, logIndex)
       store.transaction(() => {
         store.addRecord(record, logIndex, true)
         store.setArchiveOffset(offset)
