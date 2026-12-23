@@ -461,6 +461,7 @@ function signatureCheck(store: RecordStore) {
       store.setSignatureValid(recordHashHex, valid)
     } catch (err) {
       // Only the memory of it is lost; the next read checks again.
+      // eslint-disable-next-line no-console
       console.warn('graph-node: could not remember a signature check', err)
     }
     // Verification never leaves the thread, so a long session's first read would
@@ -1145,6 +1146,7 @@ async function handleIngest(
   try {
     await ingest(record, logIndex)
   } catch (err) {
+    // eslint-disable-next-line no-console
     console.error('graph-node: could not store an ingested record', err)
     return sendProblem(
       res,
