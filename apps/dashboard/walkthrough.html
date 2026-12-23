@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>atrib walkthrough · one goal, followed end to end</title>
-  <meta name="description" content="A scripted walkthrough: one goal followed end to end, showing how signed context changes what the next agent does.">
+  <meta name="description" content="A scripted example where one agent reads another's signed records before it acts.">
   <script
     defer
     data-website-id="dfid_eCRQJsGnCpiAPYRlrCH4a"
@@ -790,7 +790,7 @@
           <div class="status" id="graph-status">0 records</div>
         </div>
         <div class="graph-wrap">
-          <svg id="graph" viewBox="0 0 1000 620" role="img" aria-label="Signed causal graph growing over time">
+          <svg id="graph" viewBox="0 0 1000 620" role="img" aria-label="Graph of signed records, growing over time">
             <defs>
               <marker id="arrow-green" markerWidth="18" markerHeight="18" viewBox="0 0 18 18" refX="14" refY="9" orient="auto" markerUnits="userSpaceOnUse">
                 <path d="M2.4,3 L16.5,9 L2.4,15 z" fill="var(--green)"></path>
@@ -822,8 +822,8 @@
             <span style="color: #a7c7ff"><i class="swatch"></i>signed by B</span>
           </div>
           <div class="metric" id="metric">
-            <strong>Signed context changes action</strong>
-            <p>Agent B reads the verified past, selects Policy v2, then writes new signed records from that context.</p>
+            <strong>Agent B uses the current policy</strong>
+            <p>Agent B reads agent A's signed records, picks Policy v2, and signs its own decision and memory update.</p>
           </div>
           <div class="node-card" id="node-card" aria-hidden="true"></div>
         </div>
@@ -842,9 +842,9 @@
       { id: 'qWrongTopic', x: 590, y: 215, type: 'mailbox', title: 'inbox msg', sub: 'topic: billing', sub2: 'reject', signer: 'A', color: '#14b8a6', hot: false, note: 'Rejected because the request is about privacy routing, not billing.' },
       { id: 'qPolicyV1', x: 590, y: 470, type: 'mailbox', title: 'inbox msg', sub: 'target/topic OK', sub2: 'stale Policy v1', signer: 'A', color: '#14b8a6', hot: false, note: 'Valid message for Agent B, but its trace points to Policy v1 after Policy v2 superseded it.' },
       { id: 'qPolicyV2', x: 590, y: 335, type: 'mailbox', title: 'inbox msg', sub: 'target/topic OK', sub2: 'current Policy v2', signer: 'A', color: '#14b8a6', hot: true, note: 'Selected because target and topic match, and the revision marks Policy v2 as current.' },
-      { id: 'filter', x: 735, y: 335, kind: 'function', type: 'function', title: 'Agent B recall', sub: 'function read', sub2: 'selects Policy v2', actor: 'Agent B', signed: false, color: '#e8a04f', hot: true, hero: true, note: 'This is a recall function, not a signed record. Agent B uses it to verify the signed past, reject mismatches, and select the current Policy v2 trace.' },
-      { id: 'decision', x: 825, y: 335, type: 'observation', title: 'route decision', sub: 'privacy -> team', sub2: 'from Policy v2', signer: 'B', color: '#c084fc', hot: true, note: 'After recall, Agent B writes the signed routing decision. The selected trace becomes context for the next action.' },
-      { id: 'outcome', x: 920, y: 335, type: 'observation', title: 'memory update', sub: 'Policy v2 used', sub2: 'future context', signer: 'B', color: '#34d399', hot: true, note: 'Agent B records the corrected result so the next agent can start from the verified path.' },
+      { id: 'filter', x: 735, y: 335, kind: 'function', type: 'function', title: 'Agent B recall', sub: 'function read', sub2: 'selects Policy v2', actor: 'Agent B', signed: false, color: '#e8a04f', hot: true, hero: true, note: 'Agent B calls recall here to check the signed messages, reject the ones that don\'t match, and pick Policy v2. The call itself is not a signed record.' },
+      { id: 'decision', x: 825, y: 335, type: 'observation', title: 'route decision', sub: 'privacy -> team', sub2: 'from Policy v2', signer: 'B', color: '#c084fc', hot: true, note: 'After recall, Agent B writes the signed routing decision.' },
+      { id: 'outcome', x: 920, y: 335, type: 'observation', title: 'memory update', sub: 'Policy v2 used', sub2: 'future context', signer: 'B', color: '#34d399', hot: true, note: 'Agent B records the corrected result so the next agent can read it.' },
     ];
 
     let edges = [
@@ -873,9 +873,9 @@
       { t: '00:26', type: 'tool_call', actor: 'policy check', summary: 'Signs Policy v2 evidence: privacy requests now route to the privacy team.', detail: ['record=sha256:591273...daee', 'policy=Policy v2'], reveal: ['policyV2', 'ePolicyV2'] },
       { t: '00:37', type: 'revision', actor: 'agent A', summary: 'Writes a revision record. Policy v1 stays visible, but Policy v2 is the current position.', detail: ['revises=Policy v1', 'informed_by=Policy v2'], reveal: ['revision', 'eRevision', 'eRevises'], demote: ['policyV1', 'ePolicyV1'] },
       { t: '00:49', type: 'function', actor: 'agent B recall', summary: 'Runs verified recall over its inbox. First candidate is rejected: it targets Agent C.', detail: ['function=atrib recall+trace', 'check=target', 'result=rejected'], reveal: ['filter', 'qWrongTarget', 'eWrongTarget', 'eReadWrongTarget'], demote: ['qWrongTarget', 'eWrongTarget', 'eReadWrongTarget'] },
-      { t: '00:56', type: 'function', actor: 'agent B recall', summary: 'Continues the cognitive read. The second signed message is rejected: the topic is billing.', detail: ['function=atrib recall+trace', 'check=topic', 'result=rejected'], reveal: ['qWrongTopic', 'eWrongTopic', 'eReadWrongTopic'], demote: ['qWrongTopic', 'eWrongTopic', 'eReadWrongTopic'] },
+      { t: '00:56', type: 'function', actor: 'agent B recall', summary: 'Checks the next message. It is rejected: the topic is billing.', detail: ['function=atrib recall+trace', 'check=topic', 'result=rejected'], reveal: ['qWrongTopic', 'eWrongTopic', 'eReadWrongTopic'], demote: ['qWrongTopic', 'eWrongTopic', 'eReadWrongTopic'] },
       { t: '01:03', type: 'function', actor: 'agent B recall', summary: 'Keeps the Policy v1 message as valid history, but ranks it lower because it is stale.', detail: ['function=atrib recall+trace', 'freshness=stale'], reveal: ['qPolicyV1', 'eStaleQueue', 'eReadPolicyV1'], demote: ['qPolicyV1', 'eStaleQueue', 'eReadPolicyV1'] },
-      { t: '01:10', type: 'function', actor: 'agent B recall', summary: 'The cognitive read lands: Policy v2 is the current verified trace.', detail: ['function=atrib recall+trace', 'selected=Policy v2'], reveal: ['qPolicyV2', 'eCurrentQueue', 'eSelected'] },
+      { t: '01:10', type: 'function', actor: 'agent B recall', summary: 'Picks the message that points to Policy v2, the current policy.', detail: ['function=atrib recall+trace', 'selected=Policy v2'], reveal: ['qPolicyV2', 'eCurrentQueue', 'eSelected'] },
       { t: '01:18', type: 'observation', actor: 'agent B', summary: 'Writes a signed route decision from the recalled Policy v2 trace.', detail: ['record=route decision', 'informed_by=selected inbox msg'], reveal: ['decision', 'eRecallDecision', 'eFilterDecision'] },
       { t: '01:28', type: 'result', actor: 'routing check', summary: 'Records the corrected result and routes to the privacy team in all three locked runs.', detail: ['informed_by=route decision', 'selected Policy v2=3/3'], reveal: ['outcome', 'eOutcome'], metric: true },
     ];

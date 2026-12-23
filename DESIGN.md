@@ -38,7 +38,7 @@ Do not treat this as only an inventory. A useful design system preserves the cur
 This direction synthesizes six input streams:
 
 - Current atrib surfaces: `atrib.dev`, `explore.atrib.dev`, protocol docs, package docs, the public explorer, and CI/deploy status surfaces.
-- atrib protocol language: "Verifiable agent actions", "Every action becomes signed context for the next", "Agents that reason from a past they can prove", and "A verifiable action layer for agents: control what runs, coordinate what carries forward, and prove what happened."
+- atrib protocol language: "Verifiable agent actions", "An open protocol that lets people and agents verify each other's work", "Agents that reason from a past they can prove", and "A verifiable action layer for agents: control what runs, coordinate what carries forward, and prove what happened."
 - Design-reference synthesis from 2026-05-25, reduced to product principles rather than copied references.
 - Public writing about agent-readable design rules, including Google Labs' Stitch `DESIGN.md` notes.
 - Prior work in the sibling website repo, where the first website-oriented atrib design contract was drafted.
@@ -78,7 +78,7 @@ Verifiable agent actions.
 Canonical sub-line:
 
 ```text
-Every action becomes signed context for the next.
+An open protocol that lets people and agents verify each other's work.
 ```
 
 Canonical tagline:
@@ -229,7 +229,7 @@ Package READMEs:
 Share images:
 
 - Job: make the project recognizable wherever public links render previews.
-- Current state: the explorer has its own social card, carrying its own line ("The public log of signed agent actions.") and its page description, with "part of atrib protocol" in the footer; its copy is `apps/dashboard/static/opengraph-image.png`, byte-identical with atrib-web's `public/opengraph-explorer.png`. atrib.dev keeps the app's card with its home hero, and protocol.atrib.dev has its own card with the protocol's identity line.
+- Current state: the explorer has its own social card, carrying its own line ("The public log of signed agent actions.") and its page description, with "part of atrib protocol" in the footer; its copy is `apps/dashboard/static/opengraph-image.png`, byte-identical with atrib-web's `public/opengraph-explorer.png`. atrib.dev keeps the app's card with its home hero, and protocol.atrib.dev has its own card with the protocol's headline.
 - Current focus: shared social-card and touch-icon bytes across the public website and explorer.
 - Target state: amber seal, graph fragments, and receipt-chain framing should make atrib recognizable before the text is read.
 - Asset contract: the website repo currently generates the public website social card, touch icons, and favicon. The generated copies committed here under `apps/dashboard/static/` must remain byte-identical with the deployed website assets until the two repos share a packaged asset pipeline. Public contributors can verify the committed explorer assets without access to the website source repo. The explorer links a versioned `/favicon.ico?v=<hash>` URL, and the bare `/favicon.ico` route stays short-cached so CDN caches cannot pin stale icon bytes. Top-nav brand marks render `nav-mark.svg` at 20px so they match the original public website navbar mark. Public chrome colors share the website tokens: background `#0a0a0a`, surface `#131210`, raised surface `#1c1a17`, border `#2d2a25`, foreground `#f5f4ee`, muted `#8a877e`, and accent `#e8a04f`.
@@ -264,7 +264,7 @@ This inventory is grounded in `apps/dashboard/index.html` as of 2026-07-23. Upda
 - [x] Add a public header with explorer, spec, and GitHub routes.
 - [x] Make explorer the primary public CTA.
 - [x] Tighten landing copy around signed receipts and verifier checks.
-- [x] Add explorer overview verification path: find claim, read receipt, trace chain.
+- [x] Add explorer overview verification path: find a record, read it, follow its links.
 - [x] Add action-detail receipt panel before raw JSON.
 - [x] Add identity and session page paths so detail views explain how to read themselves.
 - [x] Define event-chip colors, labels, and density rules for every record type.
