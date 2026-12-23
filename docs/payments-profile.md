@@ -126,7 +126,7 @@ The server-to-merchant order webhook events use snake_case event types, NOT dot-
     "checkout_session_id": "checkout_session_123",
     "permalink_url": "https://www.testshop.com/orders/checkout_session_123",
     "status": "created",
-    "refunds": []
+    "adjustments": []
   }
 }
 
@@ -138,7 +138,7 @@ The server-to-merchant order webhook events use snake_case event types, NOT dot-
     "checkout_session_id": "checkout_session_123",
     "permalink_url": "https://www.testshop.com/orders/checkout_session_123",
     "status": "shipped",
-    "refunds": [ { "type": "original_payment", "amount": 100 } ]
+    "adjustments": [ { "id": "adj_1", "type": "refund", "status": "completed" } ]
   }
 }
 ```
@@ -147,6 +147,19 @@ Detection MUST match the completion response. An ACP webhook event MUST be
 detected only when its full Order payload carries the terminal `status:
 "completed"` and a non-empty stable `id`. Non-terminal `order_create` and
 `order_update` lifecycle notifications MUST NOT emit transaction records.
+
+The two statuses called `completed` mean different things. On the completion
+response, the checkout is done and an order was placed; ACP has no payment
+receipt, and does not say that the payment was captured. On an Order, ACP sets
+`completed` when every fulfillment is delivered. The webhook is therefore a
+late signal that an order was placed and fulfilled, not a report of payment.
+Webhooks carry the full Order, so the same `completed` status arrives again
+with each later update, including one that adds a refund;
+[§3](#3-sdk-transaction-detection) counts them as one payment.
+
+Refunds and other later changes are entries in the Order's `adjustments[]`,
+which replaced `refunds[]`. Each entry has its own `status`. A `completed`
+adjustment MUST NOT be read as a completed Order.
 
 ### 2.2 UCP (Universal Commerce Protocol)
 
@@ -185,6 +198,8 @@ UCP does not yet expose a documented free-form metadata field for arbitrary agen
 x402 is the open payment protocol maintained by the [x402 Foundation](https://github.com/x402-foundation/x402). It uses HTTP 402 / 200 request-response cycles. The transaction event is the HTTP 200 response containing a **`PAYMENT-RESPONSE`** header (x402 v2), or the legacy **`X-PAYMENT-RESPONSE`** header (x402 v1, deprecated per RFC 6648 but still in deployment). Detection MUST accept both names case-insensitively.
 
 The header value is base64-encoded JSON containing a `SettlementResponse` object: `{ success, transaction, network, payer, requirements }`. A failed settlement answers 402 with the same header and `success: false`, so a header whose value decodes to an object with `success: false` MUST NOT be detected as a transaction. Any other header value is the on-wire detection signal, including one that does not decode ([D016](../DECISIONS.md#d016-x402-and-mpp-detect-on-different-headers-not-a-shared-one), [D200](../DECISIONS.md#d200-only-a-completed-payment-is-emitted-as-a-transaction)). The other fields are not read for detection (decoding them is appropriate when extracting `transaction` or `payer` for content_id derivation in higher-fidelity downstream tooling).
+
+Over MCP, x402 v2 carries the same `SettlementResponse` as a JSON object at `result._meta["x402/payment-response"]`. It is the detection signal when its `success` is `true`. Any other value there MUST NOT be detected as a transaction.
 
 The agent MUST include the context_id as a custom header on the outbound payment request:
 
@@ -459,6 +474,9 @@ function detectTransaction(toolName, response, headers):
     return { detected: true, protocol: 'x402' }
   if (lower['payment-receipt']):
     return { detected: true, protocol: 'MPP' }
+  // Over MCP, both carry the receipt in result metadata.
+  if (response?._meta?.['x402/payment-response']?.success === true):
+    return { detected: true, protocol: 'x402' }
   const mppReceipt = response?._meta?.['org.paymentauth/receipt']
   if (mppReceipt?.status === 'success'
       && nonEmptyString(mppReceipt?.method)
@@ -505,7 +523,7 @@ When a transaction is detected, the middleware emits a `transaction` attribution
 
 - **ACP / UCP:** use `order.permalink_url` from the completion response as the server_url, with tool_name `"checkout"`. For a terminal, stable-identity ACP webhook, use `data.permalink_url`. If neither is available, fall back to the MCP server URL of the tool that was called.
 
-- **x402:** use the HTTP endpoint URL that returned the `PAYMENT-RESPONSE` header as the server_url, with tool_name `"checkout"`.
+- **x402:** use the HTTP endpoint URL that returned the `PAYMENT-RESPONSE` header, or the URL of the MCP server that returned the receipt metadata, as the server_url, with tool_name `"checkout"`.
 
 - **MPP:** use the HTTP endpoint URL that returned the `Payment-Receipt` header or the MCP receipt metadata as the server_url, with tool_name `"checkout"`. An MCP receipt may supply a stable receipt-derived `content_id` directly.
 
@@ -1387,5 +1405,5 @@ Corpus paths are stable identifiers; relocating this profile moved no corpus.
 
 - [`spec/conformance/4.6/`](../spec/conformance/4.6/) stays at its historical path. Its vectors are unchanged; the normative owner is now [§8](#8-the-calculation-algorithm). The determinism requirement continues to hold: two runs on identical input MUST produce identical output.
 - [`spec/conformance/ap2-vi-crypto/`](../spec/conformance/ap2-vi-crypto/) ([D096](../DECISIONS.md#d096-ap2--vi-crypto-conformance-uses-a-pinned-offline-corpus)) is referenced by [§11](#11-ap2--verifiable-intent-evidence-checks), not moved.
-- [`spec/conformance/payments-profile/detection/`](../spec/conformance/payments-profile/detection/) pins positive and negative detection vectors for [§2](#2-transaction-detection-hooks) and [§3](#3-sdk-transaction-detection): ACP completion and non-terminal webhook lifecycle negatives, UCP v2026-08-25 synchronous completion plus asynchronous `complete_in_progress` and `ucp.version` discrimination against an ACP-identical body, x402 v2 and legacy v1 headers with case-insensitivity and failed-settlement negatives, MPP HTTP and MCP receipts with an x402/MPP cross-contamination negative, AP2 v0.2 receipts at each named place with quoted-receipt, failed-payment and mandate-only negatives, the a2a-x402 dual condition, and tool-name false-positive prevention. Its `sequences/` pin the one-transaction-per-payment rule over the responses of one session.
+- [`spec/conformance/payments-profile/detection/`](../spec/conformance/payments-profile/detection/) pins positive and negative detection vectors for [§2](#2-transaction-detection-hooks) and [§3](#3-sdk-transaction-detection): ACP completion and non-terminal webhook lifecycle negatives, UCP v2026-08-25 synchronous completion plus asynchronous `complete_in_progress` and `ucp.version` discrimination against an ACP-identical body, x402 v2 and legacy v1 headers with case-insensitivity and failed-settlement negatives, the x402 MCP receipt, MPP HTTP and MCP receipts with an x402/MPP cross-contamination negative, AP2 v0.2 receipts at each named place with quoted-receipt, failed-payment and mandate-only negatives, the a2a-x402 dual condition, and tool-name false-positive prevention. Its `sequences/` pin the one-transaction-per-payment rule over the responses of one session.
 - The evidence-envelope corpus at [`spec/conformance/evidence-envelope/`](../spec/conformance/evidence-envelope/) carries the `payments-detection--*` and `payments-settlement--*` case families for [§12](#12-evidence-profiles), including the degradation family: records verified with no payments profile loaded keep valid signatures and unchanged cross-attestation semantics while each payments block reports `profile_unrecognized: true` at tier `declared`.

@@ -24,6 +24,8 @@ The v1 `X-PAYMENT-RESPONSE` was renamed to `PAYMENT-RESPONSE` per RFC 6648
 (deprecation of the `X-` prefix). The detector accepts both names so a
 deployment in transition between versions still works.
 
+Over MCP the same object is at `result._meta["x402/payment-response"]`, as JSON.
+
 The header value is base64-encoded JSON. The decoded shape is in
 `payment_response_decoded.json`.
 

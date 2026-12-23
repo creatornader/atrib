@@ -115,8 +115,9 @@ Detected on the success response of `POST /checkout_sessions/{id}/complete`. Req
 
 ACP `order_create` and `order_update` webhooks are lifecycle notifications.
 The detector only accepts a terminal full Order with `status: "completed"` and
-a non-empty `id`; created, shipped, refunded, and incomplete webhook payloads
-do not emit transactions.
+a non-empty `id`; created, shipped, and incomplete webhook payloads do not emit
+transactions. ACP sets that status when every fulfillment is delivered, so it is
+a late signal for an order placed earlier.
 
 #### UCP: Universal Commerce Protocol
 
@@ -139,7 +140,7 @@ The current released UCP snapshot is [v2026-08-25](https://github.com/Universal-
 
 #### x402: x402 Foundation
 
-Detected entirely from an HTTP **response header**, not the body. The v2 header is `PAYMENT-RESPONSE` (per [x402 Foundation](https://github.com/x402-foundation/x402)); the v1 legacy header `X-PAYMENT-RESPONSE` is also accepted. Header name lookup is case-insensitive per RFC 7230.
+Detected from an HTTP **response header**, not the body. The v2 header is `PAYMENT-RESPONSE` (per [x402 Foundation](https://github.com/x402-foundation/x402)); the v1 legacy header `X-PAYMENT-RESPONSE` is also accepted. Header name lookup is case-insensitive per RFC 7230.
 
 ```http
 HTTP/1.1 200 OK
@@ -147,6 +148,8 @@ PAYMENT-RESPONSE: eyJzdWNjZXNzIjp0cnVlfQ==
 ```
 
 The header value is base64-encoded JSON `{success, transaction, network, payer, requirements}`. A failed settlement answers with the same header and `success: false`, so `detectTransaction()` ignores a header that decodes to an explicit failure and otherwise treats the header as the signal; the surrounding `wrapMcpClient` / framework adapter is responsible for capturing response headers and passing them to the detector.
+
+Over MCP, x402 carries the same object at `result._meta["x402/payment-response"]`, which is detected when `success` is `true`.
 
 #### MPP: IETF draft `draft-ryan-httpauth-payment-01`
 

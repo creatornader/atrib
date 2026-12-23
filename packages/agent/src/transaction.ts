@@ -31,6 +31,7 @@
  *        with shape { success: bool, transaction, network, payer, requirements }.
  *        A failed settlement uses the same header with `success: false`
  *        (specs/transports-v2/http.md), so an explicit failure is not a completion.
+ *        Over MCP the same object is at result._meta["x402/payment-response"].
  * - MPP: IETF draft-ryan-httpauth-payment-01 ("The 'Payment' HTTP Authentication
  *        Scheme"), per Section 5.3. Response header is `Payment-Receipt` on a
  *        200 success after the client retries with Authorization: Payment.
@@ -392,20 +393,26 @@ function mppMcpContentId(receipt: MppMcpReceipt): string | null {
   return canonical ? sha256Utf8(canonical) : null
 }
 
+/** One `_meta` entry of an MCP result, bare or inside its JSON-RPC envelope. */
+function mcpResultMetadata(response: Record<string, unknown>, key: string): unknown[] {
+  return [response, response['result']].map((result) => {
+    const metadata = isRecord(result) ? result['_meta'] : undefined
+    return isRecord(metadata) ? metadata[key] : undefined
+  })
+}
+
 export function findMppMcpReceipt(
   response: Record<string, unknown>,
 ): (MppMcpReceipt & Record<string, unknown>) | null {
-  const metadataCandidates: Record<string, unknown>[] = []
-  if (isRecord(response['_meta'])) metadataCandidates.push(response['_meta'])
-  const nestedResult = response['result']
-  if (isRecord(nestedResult) && isRecord(nestedResult['_meta'])) {
-    metadataCandidates.push(nestedResult['_meta'])
-  }
-  for (const metadata of metadataCandidates) {
-    const receipt = metadata['org.paymentauth/receipt']
-    if (isMppMcpReceipt(receipt)) return receipt
-  }
-  return null
+  return mcpResultMetadata(response, 'org.paymentauth/receipt').find(isMppMcpReceipt) ?? null
+}
+
+/** The successful x402 settlement in an MCP result's metadata, if any. */
+export function findX402McpReceipt(
+  response: Record<string, unknown>,
+): Record<string, unknown> | null {
+  const receipts = mcpResultMetadata(response, 'x402/payment-response').filter(isRecord)
+  return receipts.find((receipt) => receipt['success'] === true) ?? null
 }
 
 /**
@@ -482,8 +489,9 @@ export function detectTransaction(
     if (isUcp) return noDetection()
 
     // ACP webhook events are lifecycle notifications. Only a terminal Order
-    // with a stable id closes a transaction. Current ACP schemas use
-    // `status: "completed"` for that terminal state.
+    // with a stable id closes a transaction. ACP sets an Order's
+    // `status: "completed"` when every fulfillment is delivered, so this is a
+    // late signal for an order that was placed earlier.
     if (resp['type'] === 'order_create' || resp['type'] === 'order_update') {
       const data = resp['data'] as Record<string, unknown> | undefined
       if (
@@ -497,13 +505,15 @@ export function detectTransaction(
     }
   }
 
-  // x402 and MPP: distinct protocols, distinct response headers.
+  // x402 and MPP: distinct protocols, distinct response headers, and distinct
+  // `_meta` keys on an MCP result.
   //
   //   x402 v2  →  PAYMENT-RESPONSE       (renamed from v1 X-PAYMENT-RESPONSE)
   //   MPP      →  Payment-Receipt        (per draft-ryan-httpauth-payment-01 §5.3)
   const header = paymentHeaders(headers)
   if (isX402Settlement(header.x402)) return detection('x402')
   if (header.mpp) return detection('MPP')
+  if (resp && findX402McpReceipt(resp)) return detection('x402')
 
   // AP2 v0.2. Successful CheckoutReceipt / PaymentReceipt is the close signal,
   // unless a PaymentReceipt in the same response says the payment failed.

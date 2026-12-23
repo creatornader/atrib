@@ -11238,6 +11238,10 @@ that settles whether a signal is a new, completed payment.
 7. A response that reports several payments produces one transaction for each new
    one. Otherwise a settlement added to a receipt history would be hidden behind
    the one already recorded.
+8. An x402 settlement at `result._meta["x402/payment-response"]`, its place on an
+   MCP result, is detected when `success` is `true`. A malformed value there is
+   not, unlike a malformed header: the value is already JSON, so there is no
+   encoding for a server to get wrong.
 
 **Alternatives considered.**
 
@@ -11277,6 +11281,10 @@ that settles whether a signal is a new, completed payment.
   emitted.
 - The session boundary is atrib's own. A repeat in another session, or after the
   bounded memory has dropped the payment, is signed again.
+- ACP sets an Order to `completed` when it is delivered, not when it is paid. The
+  terminal order webhook stays a detection, as
+  [D188](#d188-default-payment-detection-requires-published-completion-evidence)
+  decided, but it is late evidence that the order was placed.
 - A payment reported under two protocols, or first without and then with one of
   its ids, can be signed twice. x402 and a2a-x402 share an identity.
 

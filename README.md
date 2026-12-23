@@ -319,7 +319,7 @@ market measurement system.
 | ------------ | ------------------- | ------------------------------------------------------------------------------ | ------------------------------------------------------------------- |
 | **ACP**      | Stripe / OpenAI     | `status === "completed"` + embedded `order`                                    | [§2.1](docs/payments-profile.md#21-acp-agentic-commerce-protocol)   |
 | **UCP**      | Google / Shopify    | Same as ACP + `ucp.version` envelope                                           | [§2.2](docs/payments-profile.md#22-ucp-universal-commerce-protocol) |
-| **x402**     | x402 Foundation     | `PAYMENT-RESPONSE` HTTP header, unless it reports a failed settlement          | [§2.3](docs/payments-profile.md#23-x402)                            |
+| **x402**     | x402 Foundation     | `PAYMENT-RESPONSE` header or MCP metadata, unless the settlement failed        | [§2.3](docs/payments-profile.md#23-x402)                            |
 | **MPP**      | Tempo Labs / Stripe | `Payment-Receipt` HTTP header or MCP `result._meta["org.paymentauth/receipt"]` | [§2.4](docs/payments-profile.md#24-mpp-machine-payments-protocol)   |
 | **AP2**      | Google              | Successful CheckoutReceipt or PaymentReceipt, unless the payment failed        | [§2.5](docs/payments-profile.md#25-ap2-and-a2a-x402)                |
 | **a2a-x402** | Google              | A2A task `payment-completed` plus a successful receipt                         | [§2.5](docs/payments-profile.md#25-ap2-and-a2a-x402)                |

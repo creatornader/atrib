@@ -266,7 +266,7 @@ atrib detects transaction events from six payment-related completion cases simul
 | ----------------------- | ------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
 | ACP (Stripe/OpenAI)     | `status === "completed"` + embedded `order`; terminal webhook requires Order `status: "completed"` + non-empty `id` | Checkout completion response or terminal webhook |
 | UCP                     | Same as ACP + top-level `ucp.version` envelope                                                                      | Checkout completion response                     |
-| x402 (x402 Foundation)  | `PAYMENT-RESPONSE` HTTP header, unless it reports a failed settlement                                               | Tool call response headers                       |
+| x402 (x402 Foundation)  | `PAYMENT-RESPONSE` HTTP header or MCP `result._meta["x402/payment-response"]`, unless the settlement failed         | HTTP/MCP tool response                           |
 | MPP (Tempo Labs/Stripe) | `Payment-Receipt` HTTP header or MCP `result._meta["org.paymentauth/receipt"]`                                      | HTTP/MCP tool response                           |
 | AP2 (Google)            | Successful CheckoutReceipt or PaymentReceipt at a named place, unless the payment receipt failed                    | A2A task or tool response                        |
 | a2a-x402 (Google)       | `metadata["x402.payment.status"] === "payment-completed"` plus a successful receipt                                 | A2A task metadata                                |

@@ -73,6 +73,16 @@
       "rail": "x402"
     },
     {
+      "file": "cases/x402--mcp-receipt-metadata.json",
+      "name": "mcp-receipt-metadata",
+      "rail": "x402"
+    },
+    {
+      "file": "cases/x402--mcp-failed-settlement.json",
+      "name": "mcp-failed-settlement",
+      "rail": "x402"
+    },
+    {
       "file": "cases/x402--takes-precedence-over-mpp.json",
       "name": "takes-precedence-over-mpp",
       "rail": "x402"

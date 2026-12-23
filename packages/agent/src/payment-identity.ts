@@ -17,6 +17,7 @@ import {
   completedAp2Receipts,
   decodeReceiptHeader,
   findMppMcpReceipt,
+  findX402McpReceipt,
   isNonEmptyString,
   isRecord,
   paymentHeaders,
@@ -66,6 +67,15 @@ function checkoutKeys(response: Record<string, unknown>, serverUrl: string | und
 /** x402 and a2a-x402 settle the same way, so they share a key. */
 function x402Keys(receipt: Record<string, unknown> | null): string[] {
   return identityKeys('x402', receipt?.['network'], receipt?.['transaction'])
+}
+
+/** The receipt that made the response an x402 detection. */
+function x402Receipt(
+  header: string | undefined,
+  response: Record<string, unknown>,
+): Record<string, unknown> | null {
+  const receipt = decodeReceiptHeader(header)
+  return receipt && receipt['success'] !== false ? receipt : findX402McpReceipt(response)
 }
 
 /**
@@ -152,7 +162,7 @@ export function paymentsInResponse(
       payments = [{ contentId: null, keys: checkoutKeys(body, serverUrl) }]
       break
     case 'x402':
-      payments = [{ contentId: null, keys: x402Keys(decodeReceiptHeader(header.x402)) }]
+      payments = [{ contentId: null, keys: x402Keys(x402Receipt(header.x402, body)) }]
       break
     case 'MPP': {
       const receipt = header.mpp ? decodeReceiptHeader(header.mpp) : findMppMcpReceipt(body)

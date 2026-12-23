@@ -1,0 +1,30 @@
+{
+  "name": "mcp-receipt-metadata",
+  "corpus": "payments-profile/detection",
+  "rail": "x402",
+  "profile_section": "2.3",
+  "description": "x402 v2 over MCP: the settlement is at result._meta[x402/payment-response] with success: true. Detected as x402.",
+  "input": {
+    "tool_name": "paid_tool",
+    "response": {
+      "content": [
+        {
+          "type": "text",
+          "text": "paid result"
+        }
+      ],
+      "_meta": {
+        "x402/payment-response": {
+          "success": true,
+          "transaction": "0xabc123def456",
+          "network": "eip155:8453",
+          "payer": "0x857b06519E91e3A54538791bDbb0E22373e36b66"
+        }
+      }
+    }
+  },
+  "expected": {
+    "detected": true,
+    "protocol": "x402"
+  }
+}
