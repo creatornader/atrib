@@ -24,7 +24,7 @@ Last updated: 2026-07-23
 
 ## Purpose
 
-atrib makes agent activity verifiable. This repo is atrib protocol, a verifiable action layer for agents: control what runs, coordinate what carries forward, and prove what happened. The app built on it is called atrib, and [atrib.dev](https://atrib.dev) describes it as home base for all your agents. The design system should make that idea feel concrete: not a vague AI platform, not a crypto dashboard, not an observability clone. The interface should feel like signed evidence entering a chain and becoming usable by the next agent, team, or verifier.
+atrib makes agent activity verifiable. This repo is atrib protocol, a verifiable action layer for agents: control what runs, coordinate what carries forward, and prove what happened. The app built on it is called atrib, and [atrib.dev](https://atrib.dev) describes it as the mothership for all your agents. The design system should make that idea feel concrete: not a vague AI platform, not a crypto dashboard, not an observability clone. The interface should feel like signed evidence entering a chain and becoming usable by the next agent, team, or verifier.
 
 This document is the design source of truth for the public atrib product surface: the website, explorer, protocol docs, package READMEs, share images, and operator-facing status/error states that users see. It has two jobs:
 
