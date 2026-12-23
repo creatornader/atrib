@@ -1,8 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
-import { describe, it, expect } from 'vitest'
+import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, beforeEach, describe, it, expect } from 'vitest'
 import { base64urlEncode, genesisChainRoot, getPublicKey, signRecord } from '@atrib/mcp'
 import type { AtribRecord } from '@atrib/mcp'
+import { catchUpFromArchive, createArchiveAppender } from '../src/persistence.js'
 import { bindGraphServer } from '../src/server.js'
+import { createRecordStore, type RecordStore } from '../src/store.js'
 
 // Only the in-process server may be reached.
 const unguardedFetch = globalThis.fetch
@@ -45,6 +50,16 @@ async function record(
   )
 }
 
+/** The state of the victim's tool call, the record at log index 10. */
+async function victimState(url: string): Promise<string> {
+  const graph = (await (await fetch(`${url}/v1/graph/${CTX}`)).json()) as {
+    nodes: Array<{ log_index: number | null; verification_state: string }>
+  }
+  const node = graph.nodes.find((n) => n.log_index === 10)
+  expect(node, 'the victim record must be in the graph').toBeDefined()
+  return node!.verification_state
+}
+
 /** Ingest each [record, log index], then the victim's tool call at 10; return the call's state. */
 async function victimStateAfter(...revocations: Array<[AtribRecord, number]>): Promise<string> {
   const { url, close } = await bindGraphServer(0)
@@ -58,12 +73,7 @@ async function victimStateAfter(...revocations: Array<[AtribRecord, number]>): P
       })
       expect(response.status).toBe(200)
     }
-    const graph = (await (await fetch(`${url}/v1/graph/${CTX}`)).json()) as {
-      nodes: Array<{ log_index: number | null; verification_state: string }>
-    }
-    const node = graph.nodes.find((n) => n.log_index === 10)
-    expect(node, 'the victim record must be in the graph').toBeDefined()
-    return node!.verification_state
+    return await victimState(url)
   } finally {
     await close()
   }
@@ -107,5 +117,72 @@ describe('graph-node applies a revocation only from the key it retires (spec §1
     const own = await revocationBy(VICTIM, { revocation_reason: 'retirement' })
     expect(await victimStateAfter([stranger, 5], [own, 20])).toBe('signature_valid')
     expect(await victimStateAfter([stranger, 5], [own, 7])).toBe('revoked_after_revocation')
+  })
+
+  it('honours a respelled revoked_key from its own signer, and only from it', async () => {
+    // Base64url of 32 bytes leaves two spare bits in the last character, so
+    // one key has four spellings.
+    const key = await pubOf(VICTIM)
+    const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_'
+    const respelled = key.slice(0, -1) + alphabet[alphabet.indexOf(key.at(-1)!) + 1]!
+    const fields = { revoked_key: respelled, revocation_reason: 'compromise' }
+    const own = await revocationBy(VICTIM, fields)
+    const stranger = await revocationBy(STRANGER, fields)
+    expect(await victimStateAfter([own, 5])).toBe('revoked_after_revocation')
+    expect(await victimStateAfter([stranger, 5])).toBe('signature_valid')
+  })
+
+  it('leaves a record logged before the revocation as it was', async () => {
+    const own = await revocationBy(VICTIM, { revocation_reason: 'retirement' })
+    expect(await victimStateAfter([own, 11])).toBe('signature_valid')
+  })
+
+  describe('after a replay from the archive', () => {
+    let dir: string
+    beforeEach(async () => {
+      dir = await mkdtemp(join(tmpdir(), 'graph-revocation-'))
+    })
+    afterEach(() => rm(dir, { recursive: true, force: true }))
+
+    async function stateFrom(store: RecordStore): Promise<string> {
+      const { url, close } = await bindGraphServer(0, undefined, { store })
+      try {
+        return await victimState(url)
+      } finally {
+        await close()
+      }
+    }
+
+    async function archiveWith(revocation: AtribRecord): Promise<string> {
+      const path = join(dir, 'archive.jsonl')
+      await writeFile(path, '')
+      const archive = await createArchiveAppender(path)
+      await archive.append(revocation, 5)
+      await archive.append(await record(VICTIM, 'tool_call', CTX, 1000), 10)
+      await archive.close()
+      return path
+    }
+
+    it('still honours a revocation, also once the database is reopened', async () => {
+      const revocation = await revocationBy(VICTIM, { revocation_reason: 'retirement' })
+      const archive = await archiveWith(revocation)
+      const path = join(dir, 'records.sqlite')
+      const store = createRecordStore({ path })
+      await catchUpFromArchive(store, archive)
+      expect(await stateFrom(store)).toBe('revoked_after_revocation')
+      store.close()
+      const reopened = createRecordStore({ path })
+      expect(await stateFrom(reopened)).toBe('revoked_after_revocation')
+      reopened.close()
+    })
+
+    it('ignores a revocation whose own signature does not verify', async () => {
+      const signed = await revocationBy(VICTIM, { revocation_reason: 'retirement' })
+      const other = await revocationBy(VICTIM, { revocation_reason: 'compromise' })
+      const store = createRecordStore()
+      await catchUpFromArchive(store, await archiveWith({ ...signed, signature: other.signature }))
+      expect(await stateFrom(store)).toBe('signature_valid')
+      store.close()
+    })
   })
 })

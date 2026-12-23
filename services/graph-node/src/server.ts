@@ -23,7 +23,7 @@
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import { getHeapStatistics } from 'node:v8'
 import { setImmediate } from 'node:timers/promises'
-import { validateSubmission, verifyRecord, sha256, hexEncode } from '@atrib/mcp'
+import { canonicalRecord, validateSubmission, verifyRecord, sha256, hexEncode } from '@atrib/mcp'
 import type { AtribRecord } from '@atrib/mcp'
 import { buildGraph } from './graph-builder.js'
 import { ResponseCache } from './response-cache.js'
@@ -362,7 +362,7 @@ async function handleRequest(
  * holds. They can affect any session (a key revoked in one session retires it
  * for ALL sessions), so the lookup is global.
  *
- * Only a revocation signed by the key it retires counts (§1.9.2 rule 1). Rules
+ * Only a revocation validly signed by the key it retires counts (§1.9.2 rule 1). Rules
  * 2 to 4 (an emergency key, a delegation principal, a person key) need evidence
  * this service does not hold: an anchored directory state, the certificate, or
  * the machine statement. §1.9.2 says not to accept those signers without it, so
@@ -370,12 +370,17 @@ async function handleRequest(
  * but change no other record's state until the service can check their evidence.
  */
 async function buildRegistry(store: RecordStore): Promise<Map<string, RevocationEntry>> {
+  const signatureValid = signatureCheck(store)
   const accepted: MinimalRecord[] = []
   for (const { record, log_index } of store.getRevocationRecords()) {
     const revocation = record as KeyRevocationRecordLike
     // No certificates, statements or directory evidence: only rule 1 can pass.
     const { authorized } = await evaluateRevokerAuthorization(revocation, [])
-    if (authorized) accepted.push({ ...revocation, log_index })
+    if (!authorized) continue
+    // The signer check compares keys only. Ingest verified the signature, but a
+    // record replayed from the archive is first checked when it is read.
+    const hash = hexEncode(sha256(canonicalRecord(record)))
+    if (await signatureValid(record, hash)) accepted.push({ ...revocation, log_index })
   }
   return buildRevocationRegistry(accepted)
 }
