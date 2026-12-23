@@ -1,0 +1,21 @@
+{
+  "name": "binding-device-small-order",
+  "spec_section": "1.13.13",
+  "family": "binding",
+  "description": "The device key is the identity point.",
+  "input": {
+    "binding": {
+      "payload": "eyJiaW5kaW5nX3R5cGUiOiJhdHJpYi9kZXZpY2UtYmluZGluZy92MSIsImJveCI6Ik1URXhNVEV4TVRFeE1URXhNVEV4TVRFeE1URXhNVEV4TVRFeE1URXhNVEUiLCJkZXZpY2UiOiJBUUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBIiwiam9pbiI6ImpvaW4tMSIsIm1hY2hpbmVfa2V5Ijp7ImNydiI6IkVkMjU1MTkiLCJrdHkiOiJPS1AiLCJ4IjoiWnMxZ2k1S0xpT1VPRHY2cU1fcnh4RHp2NEhLVXNMaC1uLUNycHFQUGRqTSJ9LCJ3b3Jrc3BhY2UiOiJ3b3Jrc3BhY2UtMSJ9",
+      "signatures": [
+        {
+          "protected": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiZ0hhaEJIUXRfNTJfWUxqMzloVzh3U05yQW9rTGIxYzZKZG9PbGdLWVJlayIsInR5cCI6ImF0cmliLWRldmljZS1iaW5kaW5nK2pzb24ifQ",
+          "signature": "61XL9iyv5sGSOnNO0c8qD_1Ax9do7C_QQF-8fuQIP1hUjVuyuyKP2r-VERcL1UEjoOx1mjbAry1iWlYCDUtTCA"
+        }
+      ]
+    },
+    "machine_key": "Zs1gi5KLiOUODv6qM_rxxDzv4HKUsLh-n-CrpqPPdjM"
+  },
+  "expected": {
+    "valid": false
+  }
+}

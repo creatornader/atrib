@@ -7,7 +7,7 @@
  *
  * Output: spec/conformance/person-machine/cases/*.json + manifest.json
  *
- * Five case families:
+ * Six case families:
  *
  *   A. Statements. Each statement is a JWS (RFC 7515) in the General JWS
  *      JSON Serialization over the JCS form of its claims, with Ed25519
@@ -26,6 +26,8 @@
  *   E. Approval walk (§1.13.10): certified approval keys, the current
  *      recovery key, one-way revocations, signer authorization, freeze and
  *      unfreeze, and contested chains.
+ *   F. Device bindings (§1.13.13): the bytes of a valid one, and copies
+ *      that differ in one rule each.
  *
  * Expected walk outputs are written by hand from the spec text; only
  * byte-level values (payloads, hashes, the join code) are computed here,
@@ -2820,6 +2822,99 @@ async function main(): Promise<void> {
     )
   }
 
+  // ── F. Device bindings (§1.13.13) ──────────────────────────────────
+  {
+    const TYP_BINDING = 'atrib-device-binding+json'
+    const good: Json = {
+      binding_type: 'atrib/device-binding/v1',
+      box: base64urlEncode(seed(0x31)),
+      device: K.stranger,
+      join: 'join-1',
+      machine_key: jwk(K.machine),
+      workspace: 'workspace-1',
+    }
+    const bindingCase = async (
+      name: string,
+      description: string,
+      claims: Json,
+      opts: { signers?: Signer[]; typ?: string; valid?: boolean; rawPayload?: string } = {},
+    ) => {
+      const binding = await jws(claims, opts.signers ?? [{ seed: SEEDS.machine }], {
+        typ: opts.typ ?? TYP_BINDING,
+        ...(opts.rawPayload !== undefined ? { rawPayload: opts.rawPayload } : {}),
+      })
+      add(name, {
+        spec_section: '1.13.13',
+        family: 'binding',
+        description,
+        input: { binding, machine_key: K.machine },
+        expected: opts.valid === true ? { valid: true, claims } : { valid: false },
+      })
+    }
+    await bindingCase(
+      'binding-valid',
+      'One entry by the machine key over exactly the claims.',
+      good,
+      {
+        valid: true,
+      },
+    )
+    await bindingCase(
+      'binding-no-join',
+      'A device that no join added names the empty string.',
+      { ...good, join: '' },
+      { valid: true },
+    )
+    await bindingCase('binding-extra-claim', 'The claims are a closed set.', { ...good, note: 'x' })
+    const { join: _join, ...withoutJoin } = good
+    await bindingCase('binding-missing-join', 'join is required, even when empty.', withoutJoin)
+    await bindingCase('binding-type-unknown', 'Another binding_type.', {
+      ...good,
+      binding_type: 'atrib/device-binding/v2',
+    })
+    await bindingCase(
+      'binding-typ-statement',
+      'A machine statement typ: a binding is not a statement.',
+      good,
+      { typ: 'atrib-machine-statement+json' },
+    )
+    await bindingCase('binding-wrong-key', 'Signed by another key under its own kid.', good, {
+      signers: [{ seed: SEEDS.stranger }],
+    })
+    await bindingCase(
+      'binding-signature-wrong-key',
+      "Signed by another key under the machine key's kid.",
+      good,
+      { signers: [{ seed: SEEDS.stranger, kid: thumb(K.machine) }] },
+    )
+    await bindingCase('binding-two-entries', 'Two entries where one is allowed.', good, {
+      signers: [{ seed: SEEDS.machine }, { seed: SEEDS.stranger }],
+    })
+    await bindingCase('binding-claims-other-machine', 'The claims name another machine key.', {
+      ...good,
+      machine_key: jwk(K.thief),
+    })
+    await bindingCase('binding-device-is-machine', 'The device key is the machine key.', {
+      ...good,
+      device: K.machine,
+    })
+    await bindingCase('binding-device-small-order', 'The device key is the identity point.', {
+      ...good,
+      device: base64urlEncode(new Uint8Array(32).fill(1, 0, 1)),
+    })
+    await bindingCase('binding-workspace-empty', 'workspace is not empty.', {
+      ...good,
+      workspace: '',
+    })
+    await bindingCase('binding-join-too-long', 'join has 257 characters.', {
+      ...good,
+      join: 'j'.repeat(257),
+    })
+    await bindingCase('binding-not-jcs', 'The payload is JSON but not JCS.', good, {
+      rawPayload: JSON.stringify(good, null, 1),
+    })
+  }
+
   const manifest = {
     spec_section: '1.13',
     spec_title: 'Person and machine statements',
@@ -2842,7 +2937,7 @@ async function main(): Promise<void> {
       approval_thief: p256Thumb(p256Jwk(P256.thief)),
       approval_laptop: p256Thumb(p256Jwk(P256.laptop)),
     },
-    note: 'Five families: statement payload, hash and validity, with each statement a General JWS JSON Serialization object (family "statement"); the §1.13.7 person walk (family "walk"); §1.9.2 rule 4 revoker authorization (family "revoker"); the §1.13.6 join code (family "join"); the §1.13.10 approval walk (family "approval"). Walk inputs map to evaluatePerson(record, genesis_record, certificates, statements, { anchors, revocations, recordLogIndex, trustedTimeMs }); a null anchors, record_log_index or trusted_time_ms means the input is absent. Approval inputs map to evaluateApprovalKeys(statements, { anchors }), with null anchors absent. Approval keys in keys are RFC 7638 thumbprints.',
+    note: 'Six families: statement payload, hash and validity, with each statement a General JWS JSON Serialization object (family "statement"); the §1.13.7 person walk (family "walk"); §1.9.2 rule 4 revoker authorization (family "revoker"); the §1.13.6 join code (family "join"); the §1.13.10 approval walk (family "approval"); §1.13.13 device bindings (family "binding"). Walk inputs map to evaluatePerson(record, genesis_record, certificates, statements, { anchors, revocations, recordLogIndex, trustedTimeMs }); a null anchors, record_log_index or trusted_time_ms means the input is absent. Approval inputs map to evaluateApprovalKeys(statements, { anchors }), with null anchors absent. Binding inputs map to checkDeviceBinding(binding, machine_key). Approval keys in keys are RFC 7638 thumbprints.',
   }
   writeFileSync(join(CORPUS_ROOT, 'manifest.json'), JSON.stringify(manifest, null, 2) + '\n')
   process.stdout.write(`generated ${cases.length} cases at ${CORPUS_ROOT}\n`)

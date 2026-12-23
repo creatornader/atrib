@@ -13,6 +13,7 @@
  *   - §1.9.2 rule 4 revoker authorization and the §1.9.3 unresolved state
  *   - the §1.13.6 join commitment, code, and typed-code normalization
  *   - the §1.13.10 approval walk: the chain outputs per case
+ *   - §1.13.13 device bindings (src/device-binding.ts, D198)
  */
 
 import { describe, it, expect } from 'vitest'
@@ -38,13 +39,14 @@ import {
   type DelegationCertificate,
   type KeyRevocationRecordLike,
 } from '../src/delegation.js'
+import { checkDeviceBinding } from '../src/device-binding.js'
 import { respell } from './respell.js'
 
 const ROOT = join(__dirname, '../../../spec/conformance/person-machine')
 
 interface CaseFile {
   name: string
-  family: 'statement' | 'walk' | 'revoker' | 'join' | 'approval'
+  family: 'statement' | 'walk' | 'revoker' | 'join' | 'approval' | 'binding'
   spec_section: string
   description: string
   input: Record<string, unknown>
@@ -61,7 +63,7 @@ const byFamily = (family: CaseFile['family']) => cases.filter((c) => c.family ==
 
 describe('§1.13 person-machine corpus', () => {
   it('has cases in every family', () => {
-    for (const family of ['statement', 'walk', 'revoker', 'join', 'approval'] as const) {
+    for (const family of ['statement', 'walk', 'revoker', 'join', 'approval', 'binding'] as const) {
       expect(byFamily(family).length).toBeGreaterThan(0)
     }
   })
@@ -317,4 +319,14 @@ describe('§1.13.10 approval walk', () => {
       }
     }
   }, 60_000)
+})
+
+describe('§1.13.13 device bindings', () => {
+  for (const c of byFamily('binding')) {
+    it(c.name, async () => {
+      const checked = await checkDeviceBinding(c.input['binding'], c.input['machine_key'] as string)
+      if (c.expected['valid'] === true) expect(checked).toEqual(c.expected['claims'])
+      else expect(typeof checked).toBe('string')
+    })
+  }
 })

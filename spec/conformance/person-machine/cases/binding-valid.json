@@ -1,0 +1,33 @@
+{
+  "name": "binding-valid",
+  "spec_section": "1.13.13",
+  "family": "binding",
+  "description": "One entry by the machine key over exactly the claims.",
+  "input": {
+    "binding": {
+      "payload": "eyJiaW5kaW5nX3R5cGUiOiJhdHJpYi9kZXZpY2UtYmluZGluZy92MSIsImJveCI6Ik1URXhNVEV4TVRFeE1URXhNVEV4TVRFeE1URXhNVEV4TVRFeE1URXhNVEUiLCJkZXZpY2UiOiJaTU1JRmY4bTFjU3YtT0VTZEtPTzF0MEZVd1NkcE1FRGNxbFhXM3AzYVFrIiwiam9pbiI6ImpvaW4tMSIsIm1hY2hpbmVfa2V5Ijp7ImNydiI6IkVkMjU1MTkiLCJrdHkiOiJPS1AiLCJ4IjoiWnMxZ2k1S0xpT1VPRHY2cU1fcnh4RHp2NEhLVXNMaC1uLUNycHFQUGRqTSJ9LCJ3b3Jrc3BhY2UiOiJ3b3Jrc3BhY2UtMSJ9",
+      "signatures": [
+        {
+          "protected": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiZ0hhaEJIUXRfNTJfWUxqMzloVzh3U05yQW9rTGIxYzZKZG9PbGdLWVJlayIsInR5cCI6ImF0cmliLWRldmljZS1iaW5kaW5nK2pzb24ifQ",
+          "signature": "4mSr0EnkLAvVb7yBDDO_h6R4aDJaqm6EaSKoC0ar3MJ28mFoB9b4nb_O6IaAeBqv-XsdHR6UHRvIZIi3wyTFBQ"
+        }
+      ]
+    },
+    "machine_key": "Zs1gi5KLiOUODv6qM_rxxDzv4HKUsLh-n-CrpqPPdjM"
+  },
+  "expected": {
+    "valid": true,
+    "claims": {
+      "binding_type": "atrib/device-binding/v1",
+      "box": "MTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTE",
+      "device": "ZMMIFf8m1cSv-OESdKOO1t0FUwSdpMEDcqlXW3p3aQk",
+      "join": "join-1",
+      "machine_key": {
+        "crv": "Ed25519",
+        "kty": "OKP",
+        "x": "Zs1gi5KLiOUODv6qM_rxxDzv4HKUsLh-n-CrpqPPdjM"
+      },
+      "workspace": "workspace-1"
+    }
+  }
+}

@@ -10816,6 +10816,69 @@ framing, and a tighter certificate check.
 
 ---
 
+## D198: A machine-key holder signs device bindings its configuration lists
+
+**Date:** 2026-12-23
+
+**Status:** Accepted
+
+**Extends:** [D197](#d197-a-machine-key-holder-answers-typed-operations-on-its-own-socket).
+
+**Context.** A host that syncs between a person's machines gives each machine
+a device key, and has the machine key sign a small JWS naming it, so other
+devices know which machine a device is and a removal revokes the right machine
+key. While the machine key was in a file, the host signed that itself. A
+machine-key holder ([D197](#d197-a-machine-key-holder-answers-typed-operations-on-its-own-socket))
+answers five operations and nothing else, so a machine whose key moves into a
+holder, or is replaced by a new key a holder keeps, could never sign another
+binding, and its devices would go on naming the old key.
+
+**Decision.**
+
+1. The binding format is written down as
+   [§1.13.13](atrib-spec.md#11313-device-binding): one entry by the machine
+   key, `typ` `atrib-device-binding+json`, a closed set of claims. It is not a
+   statement, and the person walk never reads it.
+2. The holder gains a sixth operation, `bind-device`. The caller names the
+   device; the holder signs only when its own configuration lists that device
+   with the same box key, join and workspace, and it builds the claims itself.
+3. `@atrib/verify` ships `bindDevice` on the machine signer client, and
+   `checkDeviceBinding` to check a binding.
+
+**Alternatives considered.**
+
+- _Sign any device the caller names._ Rejected. Every process that reaches the
+  socket could tie its own device key to the machine. A removal of that device
+  would then revoke the machine's key, and a renewal could be sent to it.
+- _Let hosts add operations of their own to a holder._ Rejected. The rule that
+  a holder signs only a fixed set of typed objects is what makes it safe to
+  put behind a shared socket; an open list would leave each host to get the
+  type separation right.
+- _Put the device key in the machine statement._ Rejected. A machine can be in
+  several of a host's workspaces with a device key in each, and the person
+  would have to press again for each one.
+
+**Consequences.**
+
+- The list of devices is part of the holder's configuration, so adding this
+  machine to another workspace means changing that configuration.
+- A receiver that kept a binding under the old key replaces it when the same
+  device sends one under the new key, beside that key's machine statement.
+- The corpus gains a `binding` family that pins the bytes and
+  `checkDeviceBinding`. What a holder and a receiver must do is the host's to
+  test: neither exists in this repository, which tests the client against a
+  test holder.
+
+**Cross-references.**
+
+- [§1.13.12](atrib-spec.md#11312-machine-key-signer-interface),
+  [§1.13.13](atrib-spec.md#11313-device-binding).
+- [D193](#d193-person-and-machine-statements-name-the-key-behind-a-delegation-principal),
+  [D194](#d194-identity-statements-are-jws-objects-with-jwk-keys),
+  [D197](#d197-a-machine-key-holder-answers-typed-operations-on-its-own-socket).
+
+---
+
 # Pending decisions
 
 These will get full ADRs when we act on them. Recorded here so they remain findable and don't silently drop. Per the global Deferred Decision Logging convention, this section uses the forward-looking pattern (forward-looking decisions that will become numbered ADRs when codified).
