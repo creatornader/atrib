@@ -39,7 +39,7 @@ describe('ACP detection corpus', () => {
         checkout_session_id: 'cs_123',
         permalink_url: 'https://merchant.com/o/789',
         status: 'open',
-        refunds: [],
+        adjustments: [],
       },
     }
     const result = detectTransaction('webhook_handler', response)

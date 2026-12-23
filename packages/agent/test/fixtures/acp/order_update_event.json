@@ -5,6 +5,15 @@
     "checkout_session_id": "checkout_session_123",
     "permalink_url": "https://www.testshop.com/orders/checkout_session_123",
     "status": "shipped",
-    "refunds": [{ "type": "original_payment", "amount": 100 }]
+    "adjustments": [
+      {
+        "id": "adj_1",
+        "type": "refund",
+        "occurred_at": "2026-09-02T12:00:00Z",
+        "status": "completed",
+        "amount": 100,
+        "currency": "usd"
+      }
+    ]
   }
 }

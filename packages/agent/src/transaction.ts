@@ -77,7 +77,8 @@ export type TransactionDetector = (
 ) => TransactionDetection
 
 // The AP2 spec names the receipt types but no response field for them. These
-// are the places the AP2 samples use (payments profile §2.5).
+// are the places the AP2 samples use, and atrib's extensions of them
+// (payments profile §2.5).
 const AP2_DATA_PART_KEYS = {
   payment: ['ap2.PaymentReceipt'],
   checkout: ['ap2.CheckoutReceipt'],

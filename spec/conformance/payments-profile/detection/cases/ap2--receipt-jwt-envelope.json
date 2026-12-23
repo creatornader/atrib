@@ -3,7 +3,7 @@
   "corpus": "payments-profile/detection",
   "rail": "ap2",
   "profile_section": "2.5",
-  "description": "AP2 v0.2 sample result envelope: status \"success\" plus a compact checkout_receipt JWT. Detection does not decode the JWT.",
+  "description": "AP2 v0.2 sample result envelope: status \"success\" plus a compact checkout_receipt JWT. The payload is decoded only to look for a failed status; the signature is not checked.",
   "input": {
     "tool_name": "agent_checkout",
     "response": {

@@ -11202,19 +11202,23 @@ that settles whether a signal is a new, completed payment.
   payment read as a completed payment. A failed receipt sent as a JWT in a
   `status: "success"` envelope read as a success, because its payload was never
   decoded.
-- _Repeats._ Every protocol returns the same completion again: a task is polled,
+- _Repeats._ The same completion is often returned again: a task is polled,
   a webhook follows the completion response, a retry gets the original result.
   The agent middleware kept no memory of what it had signed, so each repeat
   became another transaction.
 
 **Decision.**
 
-1. An AP2 receipt counts only at the places the AP2 samples use: the
-   `ap2.PaymentReceipt` and `ap2.CheckoutReceipt` data parts of A2A artifacts,
-   and `payment_receipt` and `checkout_receipt` at the root of a tool result or
-   of its `structuredContent`. The data-part keys also count at those two roots,
-   because a tool may return the data part's payload directly. There is no limit
-   on how much of the response is read.
+1. An AP2 receipt counts only at these places, taken from the AP2 samples or
+   extended from them by atrib: the `ap2.PaymentReceipt` and
+   `ap2.CheckoutReceipt` data parts of A2A artifacts, and `payment_receipt` and
+   `checkout_receipt` at the root of a tool result or of its
+   `structuredContent`. The data-part keys also count at those two roots,
+   because a tool may return the data part's payload directly. The samples show
+   the `ap2.PaymentReceipt` data part and the two tool-result fields. The
+   `ap2.CheckoutReceipt` data part, the `structuredContent` root and the
+   data-part keys at a tool result's root are atrib's additions. There is no
+   limit on how much of the response is read.
 2. A payment receipt with `status: "Error"` cancels a successful payment receipt
    for the same payment, unless the success has a later `iat`. When no
    successful payment receipt remains, it also cancels the checkout receipts in
@@ -11275,8 +11279,8 @@ that settles whether a signal is a new, completed payment.
 
 **Boundary.**
 
-- The AP2 places are sample conventions. If the AP2 specification names a
-  response field, the list has to follow it.
+- The AP2 places are sample conventions and atrib's extensions of them. If the
+  AP2 specification names a response field, the list has to follow it.
 - A refund that repeats the original receipt in a named field still reads as a
   payment.
 - AP2 receipts carry no field that ties a checkout to its payment. A response
