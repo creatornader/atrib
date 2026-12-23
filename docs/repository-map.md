@@ -10,6 +10,7 @@ atrib/
   .github/
     scripts/strip_cloud_footer.py # Removes the footer a Claude Code cloud session's proxy appends to the owner's PRs, issues, comments and reviews; run by workflows/strip-cloud-footer.yml
     scripts/check-log-smoke.mjs # Shared public log smoke checker for deploy and scheduled workflows. Checks response shape plus TTFB/total latency budgets for pubkey, stats, recent, feed, explorer shell, and public website/explorer asset parity.
+    scripts/check-graph-complete.mjs # Compares the log's distinct records with the graph's record count, less what still waits in the hand-off queue (D202). Runs daily in verify-log.yml.
   .claude/skills/atrib         # Link to skills/atrib, so the atrib skill is project-level in this repo
   README.md                    # Public-facing project description (developer entry point)
   CLAUDE.md                    # The hub doc: conventions, invariants and rules; points here for the tree

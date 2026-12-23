@@ -6,8 +6,10 @@ import { leafHash, verifyInclusion, computeRoot, computeInclusionProof } from '@
 import { createMerkleTree } from '../src/tree.js'
 import { ENTRY_SIZE } from '../src/entry.js'
 
-function makeEntry(value: number): Uint8Array {
-  return new Uint8Array([value])
+function makeEntry(...values: number[]): Uint8Array {
+  const entry = new Uint8Array(ENTRY_SIZE)
+  entry.set(values)
+  return entry
 }
 
 describe('MerkleTree', () => {
@@ -62,7 +64,7 @@ describe('MerkleTree', () => {
     const tree = createMerkleTree()
     const entries: Uint8Array[] = []
     for (let i = 0; i < 10; i++) {
-      const e = new Uint8Array([i, i + 1])
+      const e = makeEntry(i, i + 1)
       entries.push(e)
       tree.append(e)
     }
@@ -80,7 +82,7 @@ describe('MerkleTree', () => {
     const tree = createMerkleTree()
 
     for (let size = 1; size <= 33; size++) {
-      const e = new Uint8Array([size, size * 3, size * 7])
+      const e = makeEntry(size, size * 3, size * 7)
       entries.push(e)
       tree.append(e)
 
