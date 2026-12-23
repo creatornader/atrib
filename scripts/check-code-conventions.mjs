@@ -313,7 +313,7 @@ export function checkTestIsolation(root, dirs) {
     const rel = relative(root, dir)
     const testDir = join(dir, 'test')
     if (OWN_PRODUCTION_GUARD.test(rel) || !existsSync(testDir)) continue
-    if (!readdirSync(testDir, { recursive: true }).some((f) => /\.test\.ts$/.test(f))) continue
+    if (!readdirSync(testDir, { recursive: true }).some((f) => /\.test\.m?[jt]s$/.test(f))) continue
     checked++
     const config = join(dir, 'vitest.config.ts')
     if (!existsSync(config) || !readFileSync(config, 'utf8').includes('vitest.shared')) {
