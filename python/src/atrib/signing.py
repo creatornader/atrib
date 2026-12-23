@@ -12,15 +12,14 @@ import time
 from collections.abc import Mapping
 from typing import cast
 
-from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives.asymmetric.ed25519 import (
     Ed25519PrivateKey,
-    Ed25519PublicKey,
 )
 from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 
+from ._ed25519 import ed25519_ok
 from .canon import canonical_cross_attestation_input, canonical_signing_input
-from .encoding import base64url_decode, base64url_encode
+from .encoding import base64url_decode_canonical, base64url_encode
 from .types import (
     EVENT_TYPE_TRANSACTION_URI,
     SPEC_VERSION,
@@ -31,6 +30,7 @@ from .types import (
 
 _CONTEXT_ID_HEX = frozenset("0123456789abcdef")
 _FIVE_MINUTES_MS = 5 * 60 * 1000
+_MAX_CREATOR_ENTRIES_TRIED = 8
 
 
 def get_public_key(private_key: bytes) -> bytes:
@@ -94,11 +94,50 @@ def sign_transaction_attestation(
     }
 
 
-def _verify_ed25519(signature: bytes, message: bytes, public_key: bytes) -> bool:
+def record_fields_ok(record: Mapping[str, object], *, now_ms: int | None = None) -> bool:
+    """§1.4.3 steps 5 to 8: the checks that follow the signature."""
+    # Step 5: spec_version.
+    if record.get("spec_version") != SPEC_VERSION:
+        return False
+
+    # Step 6: event_type is a syntactically-valid absolute URI.
+    if not is_valid_event_type_uri(record.get("event_type")):
+        return False
+
+    # Step 7: timestamp is a non-negative integer, not >5min future.
+    # Integral floats pass, matching the TS reference's Number.isInteger
+    # over parsed JSON (see validation._is_integral_number).
+    timestamp = record.get("timestamp")
+    if isinstance(timestamp, bool) or not isinstance(timestamp, (int, float)):
+        return False
+    if isinstance(timestamp, float) and not timestamp.is_integer():
+        return False
+    if timestamp < 0:
+        return False
+    now = int(time.time() * 1000) if now_ms is None else now_ms
+    if timestamp > now + _FIVE_MINUTES_MS:
+        return False
+
+    # Step 8: context_id is exactly 32 lowercase hex chars.
+    context_id = record.get("context_id")
+    if (
+        not isinstance(context_id, str)
+        or len(context_id) != 32
+        or not all(c in _CONTEXT_ID_HEX for c in context_id)
+    ):
+        return False
+
+    return True
+
+
+def signer_entry_ok(entry: Mapping[str, object], message: bytes, public_key: bytes) -> bool:
+    """Whether a ``signers[]`` entry's signature verifies under ``public_key``."""
+    signature = entry.get("signature")
+    if not isinstance(signature, str):
+        return False
     try:
-        Ed25519PublicKey.from_public_bytes(public_key).verify(signature, message)
-        return True
-    except (InvalidSignature, ValueError):
+        return ed25519_ok(base64url_decode_canonical(signature), message, public_key)
+    except ValueError:
         return False
 
 
@@ -112,7 +151,7 @@ def verify_record(record: Mapping[str, object], *, now_ms: int | None = None) ->
         creator_key = record.get("creator_key")
         if not isinstance(creator_key, str):
             return False
-        pub_key = base64url_decode(creator_key)
+        pub_key = base64url_decode_canonical(creator_key)
         if len(pub_key) != 32:
             return False
 
@@ -121,67 +160,33 @@ def verify_record(record: Mapping[str, object], *, now_ms: int | None = None) ->
         has_signers = isinstance(signers, list) and len(signers) > 0
 
         if is_transaction and has_signers:
-            creator_signer = next(
-                (
-                    entry
-                    for entry in cast(list[dict[str, object]], signers)
-                    if isinstance(entry, dict) and entry.get("creator_key") == creator_key
-                ),
-                None,
-            )
-            if creator_signer is None:
-                return False
-            entry_sig = creator_signer.get("signature")
-            if not isinstance(entry_sig, str):
-                return False
-            sig = base64url_decode(entry_sig)
-            if len(sig) != 64:
-                return False
-            if not _verify_ed25519(sig, canonical_cross_attestation_input(record), pub_key):
+            # §1.7.6: at least one entry for the record's own creator_key
+            # verifies. A broken duplicate entry does not mask a good one, but
+            # the record is untrusted, so the number of entries tried is bounded.
+            message = canonical_cross_attestation_input(record)
+            creator_entries = [
+                entry
+                for entry in cast(list[object], signers)
+                if isinstance(entry, dict) and entry.get("creator_key") == creator_key
+            ]
+            if not any(
+                signer_entry_ok(entry, message, pub_key)
+                for entry in creator_entries[:_MAX_CREATOR_ENTRIES_TRIED]
+            ):
                 return False
         else:
             # Step 2: signature decodes to 64 bytes.
             signature = record.get("signature")
             if not isinstance(signature, str):
                 return False
-            sig = base64url_decode(signature)
+            sig = base64url_decode_canonical(signature)
             if len(sig) != 64:
                 return False
             # Steps 3–4: JCS minus signature, Ed25519 verify.
-            if not _verify_ed25519(sig, canonical_signing_input(record), pub_key):
+            if not ed25519_ok(sig, canonical_signing_input(record), pub_key):
                 return False
 
-        # Step 5: spec_version.
-        if record.get("spec_version") != SPEC_VERSION:
-            return False
-
-        # Step 6: event_type is a syntactically-valid absolute URI.
-        if not is_valid_event_type_uri(record.get("event_type")):
-            return False
-
-        # Step 7: timestamp is a non-negative integer, not >5min future.
-        # Integral floats pass, matching the TS reference's Number.isInteger
-        # over parsed JSON (see validation._is_integral_number).
-        timestamp = record.get("timestamp")
-        if isinstance(timestamp, bool) or not isinstance(timestamp, (int, float)):
-            return False
-        if isinstance(timestamp, float) and not timestamp.is_integer():
-            return False
-        if timestamp < 0:
-            return False
-        now = int(time.time() * 1000) if now_ms is None else now_ms
-        if timestamp > now + _FIVE_MINUTES_MS:
-            return False
-
-        # Step 8: context_id is exactly 32 lowercase hex chars.
-        context_id = record.get("context_id")
-        if (
-            not isinstance(context_id, str)
-            or len(context_id) != 32
-            or not all(c in _CONTEXT_ID_HEX for c in context_id)
-        ):
-            return False
-
-        return True
-    except (ValueError, TypeError):
+        # Steps 5-8.
+        return record_fields_ok(record, now_ms=now_ms)
+    except (ValueError, TypeError, RecursionError):
         return False

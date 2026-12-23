@@ -105,6 +105,7 @@ Constructor parameters (all keyword-only):
 | `client_capabilities` | `None` | Capabilities merged with `dev.atrib/attribution`. |
 | `session_token` | `None` | Cross-trace atrib session token carried in W3C baggage. |
 | `attribution_accept` | `("token",)` | Receipt forms requested from the daemon. Add `"record"` for the signed body. |
+| `submission_outbox` | `None` → on, beside the write mirror | The durable outbox for the in-process write path (see Submission). `False`, or `ATRIB_SUBMISSION_OUTBOX=off`, disables it. |
 | `env` | `os.environ` | Injectable environment mapping (for tests and embedded hosts). |
 
 The client is a context manager: `__exit__` flushes the submission queue
@@ -180,20 +181,40 @@ posture dict `{"effective_anchor_count", "used_default_set", "warned"}`
 
 ```python
 client.recall(
-    shape="history",          # 'history' | 'session_chain' in v0
+    shape="history",          # 'history' | 'session_chain' | 'state' | 'verify'
     context_id=None,          # session_chain defaults from the client
     event_type=None,          # short name or URI (normalized)
     creator_key=None,
-    limit=10,
+    limit=None,               # 10 records; 100 cells for 'state'
     since_ms=None,
     until_ms=None,
     verify_signatures=True,
+    root_record_hashes=None,  # this line and below: 'state' only
+    trusted_creator_keys=None,
+    allowed_context_ids=None,
+    include_content=None,     # None means True
+    head_limit=None,
 )
 ```
 
+The `verify` shape takes its own keywords. See [Verification](#verification-555).
+
 The daemon path sends reads to the primitives runtime. If the daemon is
-unreachable in `"prefer"` mode, the local fallback serves `history` and
-`session_chain`; any other shape degrades to `via="none"` with a warning.
+unreachable in `"prefer"` mode, the local fallback serves `history`,
+`session_chain`, `state` and `verify`; any other shape degrades to `via="none"` with a
+warning.
+
+`state` returns the current heads of signed revision lineages
+(`atrib.state-projection.v1`), the same projection atrib-recall computes. A
+fork stays a conflict with every head listed. It checks local signatures, not
+log inclusion. It reads the mirror files you named to the constructor, else
+`ATRIB_RECORD_FILE`, else every `*.jsonl` file in `ATRIB_MIRROR_DIR` (default
+`~/.atrib/records`). `project_accepted_state(load_state_records(paths))` runs
+it directly. An invalid limit or root hash gives `via="none"` with a warning.
+`event_type`, `context_id`, `creator_key` and the time filters do not apply to
+it.
+
+For `history` and `session_chain`:
 With `verify_signatures=True`
 (default), records failing
 [§1.4.3](https://github.com/creatornader/atrib/blob/main/atrib-spec.md#143-verification-procedure)
@@ -321,7 +342,7 @@ queue per effective atrib-log anchor). Never raises.
   `ValidationResult` is a frozen dataclass `(ok, status, error)`.
   `now_ms` injects the clock.
 - `SubmissionQueue(log_endpoint=None, *, timeout_s=5.0)`: fire-and-forget
-  submitter on a bounded daemon worker thread. `submit(record, priority="normal")`
+  submitter on background threads. `submit(record, priority="normal")`
   never raises; retry is exponential backoff, max 3 attempts inside a
   30-second window; 4xx responses are permanent rejects (dropped);
   transaction records POST with a high `X-atrib-Priority` header. The POST
@@ -329,10 +350,22 @@ queue per effective atrib-log anchor). Never raises.
   ([§5.9.4](https://github.com/creatornader/atrib/blob/main/atrib-spec.md#594-submission-path-invariant)).
   `get_proof(record_hash_bare_hex)` reads the proof-bundle cache (keyed by
   bare hex, no `sha256:` prefix). `flush(deadline_s=30.0)` waits, bounded,
-  never raises.
+  never raises. Pass `outbox=` to make submissions durable.
+- `create_file_submission_outbox(directory)`: the durable outbox
+  ([D191](https://github.com/creatornader/atrib/blob/main/DECISIONS.md#d191-a-durable-outbox-carries-unconfirmed-records-across-processes)).
+  Each record is saved before its first attempt and removed once the log
+  returns a proof or refuses the record (400, 413, 422). A later queue resends
+  what is left, one attempt each, for up to 14 days. The files match the
+  TypeScript outbox, so Python and TypeScript processes that share a mirror
+  directory and use the same log URL (the default, a bare origin or the full
+  `/v1/entries` URL) resend each other's records. `AtribClient` uses
+  `.atrib-submission-outbox-v1/` beside its write mirror. It resends only
+  once it writes in process. A resend runs in the background, so a short script
+  must call `flush()` for one to finish.
 - `DEFAULT_LOG_ENDPOINT`: `https://log.atrib.dev/v1/entries`.
-- `normalize_log_endpoint(endpoint) -> str`: appends `/v1/entries` to a
-  bare origin, mirroring the TS helper.
+- `normalize_log_endpoint(endpoint) -> str`: the `/v1/entries` URL for a bare
+  origin, a `/v1` base or a path prefix. A URL that ends in `/entries` is used
+  as given.
 
 ### Keys ([§5.6](https://github.com/creatornader/atrib/blob/main/atrib-spec.md#56-key-management))
 
@@ -501,10 +534,177 @@ is frozen). Envelopes live outside signed bytes. Conformance:
 - `jcs_sha256(value)` / `raw_sha256(text)`: the two [§5.5.7](https://github.com/creatornader/atrib/blob/main/atrib-spec.md#557-universal-evidence-envelope) payload hash
   rules.
 
+### Verification ([§5.5.5](https://github.com/creatornader/atrib/blob/main/atrib-spec.md#555-handoff-claim-verification))
+
+`atrib.verify` is a port of the core of `@atrib/verify`. It checks evidence with keys you supply. It asks no operator.
+
+```python
+from atrib.verify import verify_record, verify_handoff_claims, handoff_claims_from_evidence_packet
+
+result = verify_record(record, trusted_creator_keys=[agent_key, shop_key])
+claims = handoff_claims_from_evidence_packet(packet)
+checked = verify_handoff_claims(claims, trusted_creator_keys=[agent_key])
+```
+
+`verify_record` checks the signature and annotates provenance, `informed_by`, posture, the capability envelope and cross-attestation. A capability mismatch or a missing second signer is a signal. Neither one makes a record invalid. Gate transaction authority on `is_trusted_cross_attested`. The top-level `atrib.verify_record` is still the plain signature check.
+
+`verify_handoff_claims` accepts or rejects each claimed record and says why. Pass `require_log_inclusion=True` with `log_public_key` to require a proof signed by a log you trust. Without the key, a proof only shows that it agrees with itself. Pass `trusted_creator_keys` to `handoff_claims_from_evidence_packet` as well. Otherwise a packet can carry its own list for a claim. When the checkpoint carries several signature lines, such as witness cosignatures, one of them, among at most 100, must come from that key.
+
+`verify_operator_checkpoint` and `verify_checkpoint_witness_threshold` check checkpoint notes and witness cosignatures. `verify_inclusion` and `verify_consistency` check Merkle proofs.
+
+`client.recall(shape="verify", packet=packet)` uses the daemon when it is there and runs the same checks in process when it is not.
+
+This port does not run AP2 or Verifiable Intent evidence, authorization evidence (OAuth, AAuth, x401), evidence envelope projection, directory identity lookups or anchor plurality. Its results carry no field for them. It does not run the delegation or person walks either. Call `evaluate_delegation` and `evaluate_person` yourself.
+
+### Source-bound evidence ([D189](https://github.com/creatornader/atrib/blob/main/DECISIONS.md#d189-source-bound-evidence-separates-signed-accounts-from-receiver-reliance), [§1.12](https://github.com/creatornader/atrib/blob/main/atrib-spec.md#112-source-bound-evidence-statements))
+
+An evidence statement is a signed record plus a private body that the
+record's `args_hash` commits. The body says what was requested, authorized,
+observed, reported or changed, and where that account came from. The
+[evidence contract](https://github.com/creatornader/atrib/blob/main/docs/source-bound-evidence.md) defines both sides.
+Conformance: `spec/conformance/1.12/` (all 177 cases).
+
+Producer side:
+
+- `build_evidence_body(kind, *, subject, assertion, source, basis=(),
+  target_record_hash=None, nonce=None) -> dict`: assembles and validates one
+  body with a fresh random nonce. `kind` is one of `EVIDENCE_KINDS`.
+- `build_and_sign_evidence_record(kind, body, *, private_key=None,
+  signer=None, context_id, chain_root, ...) -> EvidenceStatement`: commits
+  the body and signs the record. Returns `record`, `body` and `record_hash`.
+  Store the body with the record. Without it a receiver leaves the statement
+  unresolved.
+- `commit_evidence_body(kind, body) -> str` and `create_evidence_nonce()`:
+  the two steps above on their own. The hash equals the TS
+  `commitEvidenceBody` output.
+- `validate_evidence_body`, `validate_evidence_policy`,
+  `validate_evidence_evaluation`, `validate_authority_snapshot`: the closed
+  schemas. They raise `EvidenceSchemaError` naming the field.
+  `is_evidence_locator` and `valid_evidence_carrier` return a bool.
+- `create_json_commitment`, `verify_json_commitment` and
+  `create_tool_name_commitment`: the plain and salted
+  [§8.3](https://github.com/creatornader/atrib/blob/main/atrib-spec.md#83-salted-commitment-posture) commitments.
+
+Receiver side:
+
+- `verify_evidence_set(*, records, openings, artifacts, policy, evaluation,
+  source_verifiers, request_hash=None, publication=None) ->
+  EvidenceSetResult`: reports integrity, source, binding, authority, effect,
+  coverage and publication for each statement and for the selected request.
+  `reliance` says whether every dimension the policy requires is supported.
+  Bad statements come back as rejected or unresolved. Input that cannot be
+  evaluated raises `TypeError`, `EvidenceSchemaError` or
+  `EvidenceResourceLimitError`. A record with a lone UTF-16 surrogate raises
+  `ValueError`, because it has no canonical form.
+- `EvidenceSourceVerifier(verify, compare_cursors=None,
+  single_destination_per_delivery=False)`: the adapter you supply for each
+  source method you approve. A method with no adapter stays unresolved. The
+  call is synchronous.
+- `verify_anchor_proof_element(element, record_hash, trust) ->
+  AnchorElementResult`: checks one `log_proofs` element against pinned log
+  keys. The publication dimension uses it.
+
+The receiver reads JSON numbers as doubles, as TypeScript does. The producer
+helpers still refuse integers beyond 2^53-1.
+
+### Delegation certificates ([§1.11](https://github.com/creatornader/atrib/blob/main/atrib-spec.md#111-delegation-certificates))
+
+A principal key certifies a short-lived run key, and the run key signs the
+records.
+
+```python
+import secrets
+
+from atrib import (
+    base64url_encode, evaluate_delegation, get_public_key, issue_delegation_certificate,
+)
+
+run_seed = secrets.token_bytes(32)
+cert = issue_delegation_certificate(
+    principal_seed,
+    run_pubkey=base64url_encode(get_public_key(run_seed)),
+    not_after=1_800_000_000_000,        # milliseconds
+    scope={"tool_names": ["search"]},   # optional
+)
+outcome = evaluate_delegation(record, genesis, [cert])
+outcome["principal_key"], outcome["cert_valid"], outcome["scope_check"], outcome["errors"]
+```
+
+- `with_delegation_cert_hash(record, cert)`: the unsigned genesis record with
+  the certificate's hash added.
+- `evaluate_delegation(record, genesis, certificates, ...)`: the
+  [§1.11.4](https://github.com/creatornader/atrib/blob/main/atrib-spec.md#1114-verifier-walk)
+  walk. Offline. Problems are reported in the outcome.
+- `delegation_cert_errors(cert)` / `delegation_cert_hash(cert)`: the checks on
+  one certificate, and its hash.
+- `build_run_key_revocation_record(...)`, `evaluate_revoker_authorization(...)`
+  and `resolve_delegation_revocations(...)`: write a revocation, check who may
+  sign it, and collect the ones that count.
+- `build_revocation_registry(...)` / `apply_revocation(...)`: apply revocations
+  to a record's verification state by log index.
+
+### Person and machine statements ([§1.13](https://github.com/creatornader/atrib/blob/main/atrib-spec.md#113-person-and-machine-statements))
+
+Statements say which person a machine key belongs to, and which device keys may
+approve for that person. Each one is a JWS object
+([D194](https://github.com/creatornader/atrib/blob/main/DECISIONS.md#d194-identity-statements-are-jws-objects-with-jwk-keys)).
+
+```python
+from atrib import (
+    PERSON_STATEMENT_TYPE, ed25519_jwk, evaluate_person, sign_statement, statement_errors,
+)
+
+statement = sign_statement(
+    {
+        "statement_type": PERSON_STATEMENT_TYPE,
+        "person_key": ed25519_jwk(person_public_key),
+        "recovery_key": ed25519_jwk(recovery_public_key),
+        "counter": 0,
+    },
+    [person_seed, recovery_seed],
+)
+assert statement_errors(statement) == []
+
+person = evaluate_person(record, genesis, [cert], statements, anchors=[pinned_hash])
+```
+
+- `sign_statement(claims, seeds)`: adds one Ed25519 signature per seed. ES256
+  and passkey signatures are made on the device that holds the key.
+- `statement_errors(statement)`: every problem with one statement, or `[]`.
+  Never raises. `statement_hash`, `statement_view` and `statement_challenge`
+  read one statement.
+- `evaluate_person(...)`: the
+  [§1.13.7](https://github.com/creatornader/atrib/blob/main/atrib-spec.md#1137-person-walk)
+  walk from a record to its machine and person. `None` when no statement
+  applies. Pass `anchors` to trust only a person chain you already know.
+- `evaluate_approval_keys(statements, anchors=...)`: the
+  [§1.13.10](https://github.com/creatornader/atrib/blob/main/atrib-spec.md#11310-approval-walk)
+  walk. Reports each approval key of each person chain, and whether the person
+  is frozen.
+- `join_commitment(...)`, `join_code(...)` and `normalize_join_code(...)`: the
+  short code two devices compare before a machine joins
+  ([§1.13.6](https://github.com/creatornader/atrib/blob/main/atrib-spec.md#1136-join-code)).
+
+`PersonSigner` and `MachineSigner` ask a separate process that holds the key,
+over a Unix socket
+([§1.13.11](https://github.com/creatornader/atrib/blob/main/atrib-spec.md#11311-person-key-signer-interface),
+[§1.13.12](https://github.com/creatornader/atrib/blob/main/atrib-spec.md#11312-machine-key-signer-interface)).
+Calls block until the holder answers or the timeout passes. Each answer is
+checked against the pinned public key. `person_signer_from_env()` and
+`machine_signer_from_env()` read the socket and key from
+`ATRIB_PERSON_SIGNER_SOCK`, `ATRIB_PERSON_SIGNER_PUBKEY`,
+`ATRIB_MACHINE_SIGNER_SOCK` and `ATRIB_MACHINE_SIGNER_PUBKEY`, and return
+`None` when the socket is not set. A call that fails raises
+`SignerSocketError`. A holder that says no to a machine request raises
+`MachineSignerRefusal`, with `reason` and `retryable`.
+
 ### Encoding
 
 - `base64url_encode(data)` / `base64url_decode(value)`: RFC 4648 §5, no
-  padding; decode raises `ValueError` on malformed input.
+  padding; decode raises `ValueError` on padding, whitespace or any other
+  character outside the alphabet.
+- `base64url_decode_canonical(value)`: the same, and also raises on any
+  spelling but the canonical one. Use it for keys and signatures.
 - `hex_encode(data)` / `hex_decode(value)`: lowercase hex.
 
 ## Contracts honored
@@ -526,7 +726,7 @@ is frozen). Envelopes live outside signed bytes. Conformance:
 
 The SDK is daemon-first over native MCP 2026-07-28 and falls back to the
 in-process record layer in `"prefer"` mode. The local recall fallback covers
-`history` and `session_chain`. Anchor plurality
+`history`, `session_chain`, `state` and `verify`. Anchor plurality
 ([D138](https://github.com/creatornader/atrib/blob/main/DECISIONS.md#d138-anchor-plurality-as-the-default-trust-posture))
 fans out to every usable atrib-log anchor; registered non-atrib-log
 anchor types count toward the posture but have no Python transport yet
@@ -552,6 +752,19 @@ reproducing JS precision loss would corrupt caller data, and a commitment
 only one implementation can reproduce is worse than an error. Keep attest
 `content` within I-JSON. The rejection contract is pinned in
 `tests/test_port_parity.py`.
+
+## One spelling per key
+
+One key has several base64url spellings, because the last character has
+unused bits. Keys and signatures in records, signer entries and delegation
+certificates must use the canonical spelling, as in `@atrib/mcp` and `@atrib/verify`.
+A revocation still applies when its `revoked_key` is written another way.
+
+## Where the verifier is stricter than TypeScript
+
+OpenSSL checks signatures without clearing the cofactor. A signature
+crafted with a torsion component verifies in TypeScript and fails here.
+Ordinary signatures verify the same in both.
 
 ## Tests
 

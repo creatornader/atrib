@@ -423,9 +423,14 @@ export {
 } from './person-signer.js'
 export type { PersonSigner, PersonSignerOptions, PersonTakeAwayClaims } from './person-signer.js'
 
+// Device bindings (D198, §1.13.13): a machine key's word that a host's device
+// key is that machine's.
+export { DEVICE_BINDING_TYP, DEVICE_BINDING_TYPE, checkDeviceBinding } from './device-binding.js'
+export type { DeviceBindingClaims, MachineDevice } from './device-binding.js'
+
 // Machine-key signer client (D197, §1.13.12): ask a machine-key holder for
-// run-key certificates, run signatures and statement co-signatures, and
-// check each answer against the pinned machine key.
+// run-key certificates, run signatures, statement co-signatures and device
+// bindings, and check each answer against the pinned machine key.
 export {
   ATRIB_MACHINE_SIGNER_PUBKEY_ENV,
   ATRIB_MACHINE_SIGNER_SOCK_ENV,

@@ -35,7 +35,7 @@
 
 import * as ed from '@noble/ed25519'
 import canonicalize from 'canonicalize'
-import { base64urlEncode, base64urlDecode } from './base64url.js'
+import { base64urlEncode, base64urlDecodeCanonical } from './base64url.js'
 import { sha256, hexEncode } from './hash.js'
 import { genesisChainRoot } from './chain-root.js'
 // Importing from signing.js also wires @noble/ed25519 v3's sha512 hashes.
@@ -186,10 +186,11 @@ export function delegationCertHash(cert: DelegationCertificate): string {
   return `sha256:${hexEncode(sha256(canonicalDelegationCert(cert)))}`
 }
 
+/** A 32-byte key in its canonical spelling, so key strings can be compared. */
 function isWellFormedKey(value: unknown): boolean {
   if (typeof value !== 'string' || value.length === 0) return false
   try {
-    return base64urlDecode(value).length === 32
+    return base64urlDecodeCanonical(value).length === 32
   } catch {
     return false
   }
@@ -239,8 +240,8 @@ export async function delegationCertErrors(cert: DelegationCertificate): Promise
     return ['self_certificate']
   }
   try {
-    const pub = base64urlDecode(cert.principal_key)
-    const sig = base64urlDecode(cert.signature)
+    const pub = base64urlDecodeCanonical(cert.principal_key)
+    const sig = base64urlDecodeCanonical(cert.signature)
     if (
       sig.length !== 64 ||
       !(await ed.verifyAsync(sig, delegationCertSigningInput(cert), pub, { zip215: false }))

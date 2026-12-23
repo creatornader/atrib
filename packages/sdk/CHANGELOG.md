@@ -1,5 +1,17 @@
 # @atrib/sdk
 
+## 8.0.7
+
+### Patch Changes
+
+- Updated dependencies [c50cc20]
+- Updated dependencies [de060f4]
+  - @atrib/verify@0.19.0
+  - @atrib/mcp@0.30.1
+  - @atrib/recall@6.1.4
+  - @atrib/verify-mcp@2.0.7
+  - @atrib/emit@2.1.3
+
 ## 8.0.6
 
 ### Patch Changes

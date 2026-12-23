@@ -14,10 +14,11 @@ import os
 import re
 import secrets
 import sys
+import threading
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import cast
+from typing import Literal, cast
 from urllib.parse import urlsplit
 
 from .anchors import (
@@ -46,7 +47,9 @@ from .mcp_client import (
 )
 from .attribution import AttributionReceiptBlock, AttributionReceiptVerification
 from .records import build_and_sign_emit_record
-from .submission import SubmissionQueue
+from .state_projection import LoadedRecord, load_state_records, project_accepted_state
+from .submission import SubmissionQueue, reset_after_fork
+from .submission_outbox import SubmissionOutbox, resolve_submission_outbox
 from .types import (
     EVENT_TYPE_ANNOTATION_URI,
     EVENT_TYPE_REVISION_URI,
@@ -54,6 +57,7 @@ from .types import (
     is_valid_event_type_uri,
     normalize_event_type,
 )
+from .verify.recall import handle_atrib_verify
 
 _CONTEXT_ID_RE = re.compile(r"^[0-9a-f]{32}\Z")
 _SHA256_REF_RE = re.compile(r"^sha256:[0-9a-f]{64}\Z")
@@ -277,6 +281,7 @@ class AtribClient:
         session_token: str | None = None,
         attribution_accept: tuple[str, ...] = ("token",),
         env: Mapping[str, str] | None = None,
+        submission_outbox: SubmissionOutbox | Literal[False] | None = None,
     ) -> None:
         self._env: Mapping[str, str] = os.environ if env is None else env
         self._explicit_key = key
@@ -310,12 +315,23 @@ class AtribClient:
         self._anchor_warnings = anchor_plan.warnings
         # D138 fan-out: one non-blocking §2.6.1 queue per effective
         # atrib-log anchor endpoint (§5.3.5 — never awaited on attest).
-        self._queues = [SubmissionQueue(endpoint) for endpoint in anchor_plan.endpoints]
+        # Built on the first in-process write, so a client that only reads or
+        # talks to the daemon never opens the outbox or contacts a log.
+        self._anchor_endpoints = anchor_plan.endpoints
+        self._queues: list[SubmissionQueue] = []
+        self._reset_after_fork()
+        reset_after_fork(self)
+        self._outbox_option = submission_outbox
         self._mirror_write = (
             Path(mirror_write_path)
             if mirror_write_path is not None
             else default_mirror_write_path(self._env)
         )
+        self._explicit_mirrors = [
+            Path(path)
+            for path in (mirror_read_path, mirror_write_path)
+            if path is not None
+        ]
         self._mirror_read = (
             Path(mirror_read_path)
             if mirror_read_path is not None
@@ -565,25 +581,69 @@ class AtribClient:
         context_id: str | None = None,
         event_type: str | None = None,
         creator_key: str | None = None,
-        limit: int = 10,
+        limit: int | None = None,
         since_ms: int | None = None,
         until_ms: int | None = None,
         verify_signatures: bool = True,
+        root_record_hashes: list[str] | None = None,
+        include_content: bool | None = None,
+        head_limit: int | None = None,
+        packet: object = None,
+        records: list[object] | None = None,
+        claims: list[object] | None = None,
+        required_record_hashes: list[str] | None = None,
+        trusted_creator_keys: list[str] | None = None,
+        allowed_context_ids: list[str] | None = None,
+        require_body: bool | None = None,
+        require_body_commitment: bool | None = None,
+        require_log_inclusion: bool | None = None,
+        log_public_key_b64: str | None = None,
+        now_ms: float | None = None,
+        max_age_ms: float | None = None,
     ) -> RecallOutcome:
-        """Single read verb over the local mirror (v0 shapes: 'history',
-        'session_chain'). Unknown shapes degrade with a warning outcome."""
+        """Single read verb over the local mirror (in-process shapes:
+        'history', 'session_chain', 'state', 'verify'). Unknown shapes
+        degrade with a warning outcome. 'state' takes its own policy
+        arguments and defaults ``limit`` to 100 cells; the other mirror
+        shapes default it to 10 records. 'verify' checks handoff evidence
+        and reads only the keywords from ``packet`` on."""
+        if shape == "verify":
+            given: dict[str, object] = {
+                "packet": packet,
+                "records": records,
+                "claims": claims,
+                "required_record_hashes": required_record_hashes,
+                "trusted_creator_keys": trusted_creator_keys,
+                "allowed_context_ids": allowed_context_ids,
+                "require_body": require_body,
+                "require_body_commitment": require_body_commitment,
+                "require_log_inclusion": require_log_inclusion,
+                "log_public_key_b64": log_public_key_b64,
+                "now_ms": now_ms,
+                "max_age_ms": max_age_ms,
+            }
+            return self._recall_verify(
+                {key: value for key, value in given.items() if value is not None},
+                context_id,
+            )
         warnings: list[str] = []
-        daemon_args: dict[str, object] = {
-            "shape": shape,
-            "limit": limit,
-            "verify_signatures": verify_signatures,
-        }
+        daemon_args: dict[str, object] = {"shape": shape}
+        if shape != "state":
+            limit = 10 if limit is None else limit
+            daemon_args["verify_signatures"] = verify_signatures
+        if limit is not None:
+            daemon_args["limit"] = limit
         for key_name, value in (
             ("context_id", context_id),
             ("event_type", event_type),
             ("creator_key", creator_key),
             ("since_ms", since_ms),
             ("until_ms", until_ms),
+            ("root_record_hashes", root_record_hashes),
+            ("trusted_creator_keys", trusted_creator_keys),
+            ("allowed_context_ids", allowed_context_ids),
+            ("include_content", include_content),
+            ("head_limit", head_limit),
         ):
             if value is not None:
                 daemon_args[key_name] = value
@@ -617,6 +677,23 @@ class AtribClient:
                     return RecallOutcome(
                         shape=shape, via="none", data=None, warnings=warnings
                     )
+        if shape == "state":
+            try:
+                state = project_accepted_state(
+                    self._state_records(),
+                    root_record_hashes=root_record_hashes,
+                    trusted_creator_keys=trusted_creator_keys,
+                    allowed_context_ids=allowed_context_ids,
+                    include_content=include_content is not False,
+                    limit=limit,
+                    head_limit=head_limit,
+                )
+            except Exception as exc:  # noqa: BLE001 — degradation contract
+                warnings.append(f"atrib: in-process state projection failed: {exc}")
+                return RecallOutcome(shape=shape, via="none", data=None, warnings=warnings)
+            return RecallOutcome(
+                shape=shape, via="in-process", data=state, warnings=warnings
+            )
         if shape not in ("history", "session_chain"):
             warnings.append(
                 f"atrib: recall shape '{shape}' is not available in the Python "
@@ -633,7 +710,7 @@ class AtribClient:
 
         from .signing import verify_record  # local import avoids cycle at module load
 
-        records: list[dict[str, object]] = []
+        matches: list[dict[str, object]] = []
         seen = 0
         for line in reversed(read_mirror(self._mirror_read) + read_mirror(self._mirror_write)):
             record = line.record
@@ -666,17 +743,67 @@ class AtribClient:
                 entry["signature_verified"] = signature_verified
             if line.sidecar is not None and "content" in line.sidecar:
                 entry["local_content"] = line.sidecar["content"]
-            records.append(entry)
+            matches.append(entry)
             seen += 1
-            if seen >= limit:
+            if limit is not None and seen >= limit:
                 break
 
         data: dict[str, object] = {
             "total": seen,
-            "returned": len(records),
-            "records": records,
+            "returned": len(matches),
+            "records": matches,
         }
         return RecallOutcome(shape=shape, via="in-process", data=data, warnings=warnings)
+
+    def _state_records(self) -> list[LoadedRecord]:
+        """The records the 'state' shape reads: mirror files named to the
+        constructor, else ``ATRIB_RECORD_FILE``, else every ``*.jsonl`` in
+        ``ATRIB_MIRROR_DIR`` (default ``~/.atrib/records``), as atrib-recall
+        does."""
+        if self._explicit_mirrors:
+            paths = self._explicit_mirrors
+        elif self._env.get("ATRIB_RECORD_FILE"):
+            paths = [Path(self._env["ATRIB_RECORD_FILE"])]
+        else:
+            directory = self._env.get("ATRIB_MIRROR_DIR")
+            root = Path(directory) if directory is not None else Path.home() / ".atrib" / "records"
+            paths = sorted(root.glob("*.jsonl"))
+        return load_state_records(paths)
+
+    def _recall_verify(
+        self, args: dict[str, object], context_id: str | None
+    ) -> RecallOutcome:
+        """The 'verify' shape: the daemon's ``atrib-verify`` tool, else the
+        in-process verifier. Never raises."""
+        warnings: list[str] = []
+        if self._daemon is not None:
+            try:
+                outcome = self._daemon.call_tool(
+                    "atrib-verify",
+                    args,
+                    context_id=context_id or self._default_context_id(),
+                )
+                return RecallOutcome(
+                    shape="verify",
+                    via="daemon",
+                    data=outcome.value,
+                    warnings=warnings,
+                    transport=outcome.transport,
+                    attribution_receipt=outcome.attribution_receipt,
+                    attribution_verification=outcome.attribution_verification,
+                )
+            except (McpTransportError, McpProtocolError) as exc:
+                warnings.append(f"atrib: daemon recall (atrib-verify) failed: {exc}")
+                if self._daemon_mode == "require":
+                    return RecallOutcome(
+                        shape="verify", via="none", data=None, warnings=warnings
+                    )
+        try:
+            data = handle_atrib_verify(args)
+        except Exception as exc:  # §5.8: a read never breaks the caller
+            warnings.append(f"atrib: in-process recall (verify) failed: {exc}")
+            return RecallOutcome(shape="verify", via="none", data=None, warnings=warnings)
+        return RecallOutcome(shape="verify", via="in-process", data=data, warnings=warnings)
 
     def flush(self, deadline_s: float = 30.0) -> None:
         """Bounded wait for pending log submissions on every anchor leg
@@ -750,11 +877,27 @@ class AtribClient:
             warnings.append(f"atrib: mirror write failed: {exc}")
         # D138 fan-out: per-anchor fire-and-forget with independent retry
         # queues; one leg's failure never affects another leg or the caller.
-        for queue in self._queues:
+        for queue in self._submission_queues():
             try:
                 queue.submit(record)
             except Exception as exc:  # noqa: BLE001 — degradation contract
                 warnings.append(f"atrib: log submission enqueue failed: {exc}")
+
+    def _reset_after_fork(self) -> None:
+        self._queues_lock = threading.Lock()
+
+    def _submission_queues(self) -> list[SubmissionQueue]:
+        with self._queues_lock:
+            if not self._queues:
+                # D191: on by default beside the write mirror.
+                outbox = resolve_submission_outbox(
+                    self._outbox_option, self._mirror_write, self._env
+                )
+                self._queues = [
+                    SubmissionQueue(endpoint, outbox=outbox)
+                    for endpoint in self._anchor_endpoints
+                ]
+            return self._queues
 
     def __enter__(self) -> "AtribClient":
         return self

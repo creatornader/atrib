@@ -8,12 +8,19 @@ import {
   base64urlEncode,
   canonicalRecord,
   hexEncode,
+  leafHash,
+  serializeEntry,
   sha256,
   signRecord,
   signTransactionRecord,
   type AtribRecord,
 } from '@atrib/mcp'
-import { handoffClaimsFromEvidencePacket, verifyHandoffClaims } from '../src/index.js'
+import {
+  checkpointKeyId,
+  createWitnessCosignature,
+  handoffClaimsFromEvidencePacket,
+  verifyHandoffClaims,
+} from '../src/index.js'
 
 ed.hashes.sha512 = sha512
 
@@ -228,6 +235,83 @@ describe('verifyHandoffClaims', () => {
     expect(result.accepted_record_hashes).toEqual([])
     expect(result.rejected[0]?.rejection_reasons).toContain('proof_invalid')
     expect(result.rejected[0]?.proof?.inclusion_ok).toBe(false)
+  })
+
+  it('accepts a checkpoint the log signed, wherever its line sits among the others', async () => {
+    const record = await buildClaimRecord(11, {})
+    const hash = recordHash(record)
+    const logSeed = new Uint8Array(32).fill(21)
+    const logKey = await ed.getPublicKeyAsync(logSeed)
+    const leaf = leafHash(
+      serializeEntry({
+        record_hash_hex: hash.slice('sha256:'.length),
+        creator_key_b64url: record.creator_key,
+        context_id: record.context_id,
+        timestamp: record.timestamp,
+        event_type: record.event_type,
+      }),
+    )
+    const root = Buffer.from(leaf).toString('base64')
+    const body = `log.example/v1\n1\n${root}\n`
+    const signedBy = async (name: string, seed: Uint8Array) => {
+      const key = checkpointKeyId(name, await ed.getPublicKeyAsync(seed))
+      const signature = await ed.signAsync(new TextEncoder().encode(body), seed)
+      return `\u2014 ${name} ${Buffer.concat([key, signature]).toString('base64')}\n`
+    }
+    const log = await signedBy('log.example/v1', logSeed)
+    const other = await signedBy('other.example', new Uint8Array(32).fill(22))
+    const witness = await createWitnessCosignature({
+      checkpointBody: body,
+      witnessName: 'witness.example',
+      privateKey: new Uint8Array(32).fill(23),
+    })
+    const verify = (lines: string) =>
+      verifyHandoffClaims(
+        [
+          {
+            record_hash: hash,
+            record,
+            proof: {
+              log_index: 0,
+              checkpoint: `${body}\n${lines}`,
+              inclusion_proof: [],
+              leaf_hash: root,
+            },
+          },
+        ],
+        {
+          trusted_creator_keys: [record.creator_key],
+          require_log_inclusion: true,
+          log_public_key: logKey,
+        },
+      )
+
+    const filler = 'junk\n'
+    for (const lines of [
+      filler.repeat(99) + log,
+      log,
+      log + witness,
+      witness + log,
+      other + log,
+      `junk\n${log}`,
+    ]) {
+      const result = await verify(lines)
+      expect(result.accepted_record_hashes).toEqual([hash])
+      expect(result.accepted[0]?.proof?.checkpoint_signature_ok).toBe(true)
+    }
+    // More lines than a verifier should spend signature checks on.
+    const flood = `\u2014 log.example/v1 ${Buffer.alloc(68, 1).toString('base64')}\n`
+    for (const lines of [
+      flood.repeat(100) + log,
+      '',
+      witness,
+      other + witness,
+      log.replace(/ \S+\n$/, ' AAAA\n'),
+    ]) {
+      const result = await verify(lines)
+      expect(result.accepted_record_hashes).toEqual([])
+      expect(result.rejected[0]?.rejection_reasons).toContain('proof_invalid')
+    }
   })
 
   it('rejects a missing record for a claimed hash', async () => {

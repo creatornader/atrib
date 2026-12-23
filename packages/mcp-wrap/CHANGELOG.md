@@ -1,5 +1,13 @@
 # @atrib/mcp-wrap
 
+## 0.14.5
+
+### Patch Changes
+
+- 1d45dd5: The missing-key message now says `atrib-id keygen`, the protocol key tool's new command name in `@atrib/cli` 0.5.0.
+- Updated dependencies [de060f4]
+  - @atrib/mcp@0.30.1
+
 ## 0.14.4
 
 ### Patch Changes

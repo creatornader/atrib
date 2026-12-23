@@ -7729,7 +7729,7 @@ Full design document: [docs/adr-draft-p049-mcp-extension.md](docs/adr-draft-p049
 **Decision.**
 
 1. **Baton-pass and join records are conventional `atrib-emit` observation content shapes — not new primitives, not new event types.** The [D079](#d079-the-six-core-cognitive-primitives--atribs-agent-facing-surface) boundary test places both on the convention side: no new required args, no new graph effect beyond existing reference types. If implementation pressure later shows a distinct cognitive purpose, promotion follows the [D080](#d080-primitive-lifecycle--extensions-first-dedicated-mcps-upon-promotion) gate.
-2. **Canonical shapes live in the atrib skill** ([skills/atrib/SKILL.md](skills/atrib/SKILL.md), v0.4.0). A baton-pass record carries `baton: { target_harness_role, target_principal?, packet_hash, reason }` with `target_harness_role` in role vocabulary (successor-session, relay-executor, loop-layer), never local tool or product names. A join record carries `join: { accepted[], rejected[{ record_hash, reason }] }`. Each links the referenced work through `informed_by`; the successor's receipt record links back to the baton record; results from other signers pass `atrib-verify` before entering `join.accepted`, and rejected results are cited in content only, never in `informed_by`.
+2. **Canonical shapes** (defined here; the [atrib skill](skills/atrib/SKILL.md) carried both as code examples through v0.7.0; it now shows the baton-pass and points here for the join). A baton-pass record carries `baton: { target_harness_role, target_principal?, packet_hash, reason }` with `target_harness_role` in role vocabulary (successor-session, relay-executor, loop-layer), never local tool or product names. A join record carries `join: { accepted[], rejected[{ record_hash, reason }] }`. Each links the referenced work through `informed_by`; the successor's receipt record links back to the baton record; results from other signers pass `atrib-verify` before entering `join.accepted`, and rejected results are cited in content only, never in `informed_by`.
 3. **The continuation packet attaches as the `continuation-packet` evidence-envelope profile**, the ninth atrib-maintained profile, registered under the [§5.5.7](atrib-spec.md#557-universal-evidence-envelope) rule with its three required artifacts in one commit: [docs/evidence-profiles/continuation-packet.md](docs/evidence-profiles/continuation-packet.md), the `continuation-packet--*` case family in `spec/conformance/evidence-envelope/` (corpus grows 26 → 30), and the `ATRIB_PROFILE_REGISTRY` entry in `@atrib/verify`. Packet bodies are private by default; envelopes carry the payload hash plus role-term routing facts.
 
 **Considerations.**
@@ -8298,7 +8298,7 @@ No new `event_type` byte ([D036](#d036-bar-for-promoting-an-extension-uri-to-atr
 - **W2: bounded `ttlMs`.** Every default deployment advertises `tools/list` `ttlMs` at or below 300000 for the whole window. A name may leave a default list only after the longest `ttlMs` that deployment ever advertised has elapsed plus one deploy cycle, and only after W4.
 - **W3: `Mcp-Name` consistency.** Both vocabularies pass SEP-2243 routing-header validation for the whole window; header/body mismatches are stateless-server rejections (alias-window conformance family). `@atrib/mcp-wrap` never rewrites tool names, so wrapped calls cannot produce a mismatch; if a rewriting transform is ever added it MUST rewrite header and body atomically.
 - **W4: instrumentation retirement gate.** A legacy name leaves default `tools/list` only after a full measurement cycle (30 days proposed, operator-confirmable) of zero dispatches on that name, measured through the [D084](#d084-read-primitive-instrumentation-for-empirical-loop-closure-measurement) `calls.jsonl` `primitive` field for reads and `_local.producer` mirror counts for writes.
-- **W5: behavioral surfaces flip inside the window.** `skills/atrib/SKILL.md` (frontmatter allowed-tools now carries the union across the runtime, daemon, and standalone server identities; body guidance leads with the verbs), the health-gate pins (`scripts/update-primitives-runtime.mjs`, `scripts/report-local-substrate-topology.mjs`, both now generation-aware: a live host running the pre-rename per-primitive topology still gates healthy until its restart), and operator client configs (class e, runbook-owned).
+- **W5: behavioral surfaces flip inside the window.** `skills/atrib/SKILL.md` (frontmatter allowed-tools now carries the union across the runtime, daemon, and standalone server identities, narrowed to atribd's own tools in skill v0.8.0; body guidance leads with the verbs), the health-gate pins (`scripts/update-primitives-runtime.mjs`, `scripts/report-local-substrate-topology.mjs`, both now generation-aware: a live host running the pre-rename per-primitive topology still gates healthy until its restart), and operator client configs (class e, runbook-owned).
 - **W6: aliases are permanent.** The packages never hard-remove the legacy names; after default retirement they remain mountable.
 
 **Persisted-data rules (class c: old strings valid forever).** `_local.producer` is an opaque pass-through permanently; new writers stamp the `'atrib-attest'` family; historical labels never migrate (L1). Analyzers accept the union of legacy tool names and `recall:<shape>` values in `calls.jsonl`; history is never rewritten (L2). The default mirror filename pattern `atrib-emit-<agent>.jsonl` is frozen (L3). Coordinator wire strings (`source: '@atrib/emit'`, `primitive: 'atrib-verify'`) remain valid history (L4).
@@ -8329,7 +8329,7 @@ No new `event_type` byte ([D036](#d036-bar-for-promoting-an-extension-uri-to-atr
 
 1. **The routing plane is the operator's existing orchestration infrastructure, wired to sign what it routes.** A dispatch wrapper in the operator's private tree signs a [D142](#d142-orchestration-topology-baton-pass-and-join-records-as-attest-conventions) baton-pass record per dispatched leg and a join record per integration, threading [D135](#d135-delegated-builder-atrib-context-threads-via-orchestrator-injected-explicit-args)/[D115](#d115-agent-to-subagent-handoff-uses-a-three-signal-producer-bundle) child-context injection automatically. Acceptance evidence is live on the public log: baton/join pairs at indices 77509 to 77512 (external-executor leg) and 77548 to 77550 (in-harness leg), with the closure record at 77559.
 2. **Per-leg accounting rides content and sidecar, never signed fields.** Baton and join content carries `routing` facts (model, effort tier, token spend, spend source) per the [D084](#d084-read-primitive-instrumentation-for-empirical-loop-closure-measurement) instrumentation-pillar pattern; detailed accounting stays in the local sidecar. "Which agent, on which model, spent what, returned what, and was it accepted" becomes a recall query.
-3. **The [D142](#d142-orchestration-topology-baton-pass-and-join-records-as-attest-conventions) role vocabulary gains `subagent`** for the in-harness fleet leg (a worker the orchestrating session spawns and joins inside one harness), alongside `successor-session`, `relay-executor`, and `loop-layer`. Canonical shapes in [skills/atrib/SKILL.md](skills/atrib/SKILL.md) v0.6.0.
+3. **The [D142](#d142-orchestration-topology-baton-pass-and-join-records-as-attest-conventions) role vocabulary gains `subagent`** for the in-harness fleet leg (a worker the orchestrating session spawns and joins inside one harness), alongside `successor-session`, `relay-executor`, and `loop-layer`. The canonical shapes are in [D142](#d142-orchestration-topology-baton-pass-and-join-records-as-attest-conventions) item 2.
 4. **[§6.7.1](atrib-spec.md#671-identity-claim-extension) capability envelopes gain an OPTIONAL `cost_policy` sub-field** (`model_tiers`: allowlist of host-defined tier labels; `max_tokens`: total token budget), carried verbatim into [§1.11](atrib-spec.md#111-delegation-certificates) certificate scopes so a principal can grant a delegated run a compute budget as signed, offline-verifiable material. Verifier posture per [§6.7.3](atrib-spec.md#673-out-of-envelope-is-a-signal-not-invalidation): signals, never invalidation. `cost_policy` is evaluable only against caller-supplied usage facts (`checkCostPolicy` in `@atrib/verify`); the record-only [§1.11.4](atrib-spec.md#1114-verifier-walk) walk produces no `cost_policy` mismatch, the same posture `max_amount` and `counterparties` pin. Enforcement stays host-side: the protocol records the grant, the orchestrator enforces it.
 
 **Boundary, stated plainly.** No signed-byte change, no event_type, no graph or calculation change anywhere. Items 1 to 3 are conventions plus host-side wiring per [§7](atrib-spec.md#7-harness-integration-patterns); item 4 is one optional field in the already-optional capability envelope schema, in the signal-only capability layer ([D051](#d051-capability-scoped-records-via-directory-published-envelopes) lineage). The [payments profile](docs/payments-profile.md) invariant that atrib does not decide what contributions are worth is untouched: `cost_policy` states what a delegation permits, not what work is valued at.
@@ -8818,7 +8818,7 @@ ordering cannot enforce revocation.
    missing order evidence into a pre-revocation result.
 5. A shape-only registry reports `registry_verified: false` unless the caller
    confirms it checked source-record signatures and
-   [§1.9.2](atrib-spec.md#192-revocation-authority) revoker authority. Parsing
+   [§1.9.2](atrib-spec.md#192-signing-rules) revoker authority. Parsing
    a claim is not verification.
 6. The directory may index revocations, but the public log remains the source
    of truth.
@@ -10813,6 +10813,69 @@ framing, and a tighter certificate check.
   [D190](#d190-a-local-signer-socket-is-a-final-key-source),
   [D193](#d193-person-and-machine-statements-name-the-key-behind-a-delegation-principal),
   [D196](#d196-a-person-key-holder-answers-on-its-own-socket).
+
+---
+
+## D198: A machine-key holder signs device bindings its configuration lists
+
+**Date:** 2026-12-23
+
+**Status:** Accepted
+
+**Extends:** [D197](#d197-a-machine-key-holder-answers-typed-operations-on-its-own-socket).
+
+**Context.** A host that syncs between a person's machines gives each machine
+a device key, and has the machine key sign a small JWS naming it, so other
+devices know which machine a device is and a removal revokes the right machine
+key. While the machine key was in a file, the host signed that itself. A
+machine-key holder ([D197](#d197-a-machine-key-holder-answers-typed-operations-on-its-own-socket))
+answers five operations and nothing else, so a machine whose key moves into a
+holder, or is replaced by a new key a holder keeps, could never sign another
+binding, and its devices would go on naming the old key.
+
+**Decision.**
+
+1. The binding format is written down as
+   [§1.13.13](atrib-spec.md#11313-device-binding): one entry by the machine
+   key, `typ` `atrib-device-binding+json`, a closed set of claims. It is not a
+   statement, and the person walk never reads it.
+2. The holder gains a sixth operation, `bind-device`. The caller names the
+   device; the holder signs only when its own configuration lists that device
+   with the same box key, join and workspace, and it builds the claims itself.
+3. `@atrib/verify` ships `bindDevice` on the machine signer client, and
+   `checkDeviceBinding` to check a binding.
+
+**Alternatives considered.**
+
+- _Sign any device the caller names._ Rejected. Every process that reaches the
+  socket could tie its own device key to the machine. A removal of that device
+  would then revoke the machine's key, and a renewal could be sent to it.
+- _Let hosts add operations of their own to a holder._ Rejected. The rule that
+  a holder signs only a fixed set of typed objects is what makes it safe to
+  put behind a shared socket; an open list would leave each host to get the
+  type separation right.
+- _Put the device key in the machine statement._ Rejected. A machine can be in
+  several of a host's workspaces with a device key in each, and the person
+  would have to press again for each one.
+
+**Consequences.**
+
+- The list of devices is part of the holder's configuration, so adding this
+  machine to another workspace means changing that configuration.
+- A receiver that kept a binding under the old key replaces it when the same
+  device sends one under the new key, beside that key's machine statement.
+- The corpus gains a `binding` family that pins the bytes and
+  `checkDeviceBinding`. What a holder and a receiver must do is the host's to
+  test: neither exists in this repository, which tests the client against a
+  test holder.
+
+**Cross-references.**
+
+- [§1.13.12](atrib-spec.md#11312-machine-key-signer-interface),
+  [§1.13.13](atrib-spec.md#11313-device-binding).
+- [D193](#d193-person-and-machine-statements-name-the-key-behind-a-delegation-principal),
+  [D194](#d194-identity-statements-are-jws-objects-with-jwk-keys),
+  [D197](#d197-a-machine-key-holder-answers-typed-operations-on-its-own-socket).
 
 ---
 

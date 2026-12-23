@@ -422,8 +422,8 @@ function checkDashboardViewCount() {
     }
   }
 
-  // Check the README + STATUS claims.
-  const targets = ['README.md', 'STATUS.md', 'apps/dashboard/README.md']
+  // Check the README claims.
+  const targets = ['README.md', 'apps/dashboard/README.md']
   const numberWordPattern = NUMBER_WORDS.slice(1, 16).join('|')
   const re = new RegExp(`\\b(${numberWordPattern})(\\s+|-)views?\\b`, 'gi')
   let mismatchCount = 0
@@ -625,23 +625,20 @@ function checkPublishedPackageCount() {
 
   // Current/deprecated split. Ground truth: a public package is deprecated
   // when its package.json description leads with "Legacy home" (the D164
-  // re-export shims) or "Deprecated" (summarize). Any doc claiming
+  // re-export shims) or "Deprecated" (summarize). A README claim of
   // "<word> current ... and <word> deprecated" must match both counts.
   const deprecatedCount = publicPkgs.filter((p) => /^(Legacy home|Deprecated)/.test(p.description)).length
   const currentCount = publicCount - deprecatedCount
   const splitRe = /\b([a-z]+)\s+current(?:\s+packages)?\s+and\s+([a-z]+)\s+deprecated\b/gi
-  for (const t of ['README.md', 'STATUS.md']) {
-    const matches = findLineMatches(t, splitRe)
-    for (const sm of matches) {
-      const foundCurrent = sm.match[1].toLowerCase()
-      const foundDeprecated = sm.match[2].toLowerCase()
-      if (foundCurrent !== NUMBER_WORDS[currentCount] || foundDeprecated !== NUMBER_WORDS[deprecatedCount]) {
-        fail(
-          check,
-          `${t}:${sm.lineNo} says "${sm.match[0]}", expected "${NUMBER_WORDS[currentCount]} current and ${NUMBER_WORDS[deprecatedCount]} deprecated" (split from package.json descriptions)`,
-          { file: t, line: sm.lineNo, expectedCurrent: currentCount, expectedDeprecated: deprecatedCount },
-        )
-      }
+  for (const sm of findLineMatches('README.md', splitRe)) {
+    const foundCurrent = sm.match[1].toLowerCase()
+    const foundDeprecated = sm.match[2].toLowerCase()
+    if (foundCurrent !== NUMBER_WORDS[currentCount] || foundDeprecated !== NUMBER_WORDS[deprecatedCount]) {
+      fail(
+        check,
+        `README.md:${sm.lineNo} says "${sm.match[0]}", expected "${NUMBER_WORDS[currentCount]} current and ${NUMBER_WORDS[deprecatedCount]} deprecated" (split from package.json descriptions)`,
+        { file: 'README.md', line: sm.lineNo, expectedCurrent: currentCount, expectedDeprecated: deprecatedCount },
+      )
     }
   }
 }
@@ -749,8 +746,8 @@ function checkConformanceCorpusConsistency() {
 // services/atribd/src/backend.ts (each spec's expectedTools list; the same
 // enumeration drives the daemon's D129 surface contracts).
 //
-// Targets: CLAUDE.md and README.md "<n> physical MCP tools" claims plus
-// skills/atrib/SKILL.md's "<word> physical MCP tools" claims.
+// Targets: CLAUDE.md and README.md "<n> physical MCP tools" claims. The
+// skill's tool names are held by skill-allowed-tools below.
 
 function checkDaemonToolSurfaceCount() {
   const check = 'daemon-tool-surface-count'
@@ -798,17 +795,6 @@ function checkDaemonToolSurfaceCount() {
         })
         mismatches++
       }
-    }
-  }
-  const skill = read('skills/atrib/SKILL.md').replace(/\s+/g, ' ')
-  for (const m of skill.matchAll(/\b([a-z-]+) physical MCP tools\b/gi)) {
-    if (m[1].toLowerCase() !== expectedWord) {
-      fail(
-        check,
-        `skills/atrib/SKILL.md claims "${m[0]}" but PRIMITIVE_SPECS enumerates ${toolCount}`,
-        { claimed: m[1], expected: expectedWord },
-      )
-      mismatches++
     }
   }
   if (mismatches === 0) {
@@ -1415,6 +1401,127 @@ function checkClaudeMdSize() {
   ok(check, `CLAUDE.md is ${chars} characters, under the ${CLAUDE_MD_MAX_CHARS} limit`)
 }
 
+// ─── Check: the atrib skill ───────────────────────────────────────────────
+//
+// skills/atrib/SKILL.md loads whenever a session in this repo invokes it, and
+// before its December 2026 cut it had grown to 67,000 characters, most of it
+// restating the code and the spec. Three checks hold what a script
+// can: its size, its allowed-tools against atribd's own tools, and a single
+// version, in the frontmatter.
+
+const SKILL_PATH = 'skills/atrib/SKILL.md'
+const SKILL_MAX_CHARS = 16000
+
+function skillParts() {
+  const text = read(SKILL_PATH).replace(/\r\n/g, '\n')
+  const m = text.match(/^---\n([\s\S]*?)\n---\n([\s\S]*)$/)
+  if (!m) return null
+  return { text, frontmatter: m[1], body: m[2] }
+}
+
+// atribd's tool names, parsed as daemon-tool-surface-count parses them.
+function atribdToolNames() {
+  const source = read('services/atribd/src/backend.ts')
+  const specs = source.match(/const PRIMITIVE_SPECS: readonly PrimitiveSpec\[\] = \[([\s\S]*?)\n\]/)
+  if (!specs) return null
+  const tools = new Set()
+  for (const m of specs[1].matchAll(/expectedTools: \[([^\]]*)\]/g)) {
+    for (const t of m[1].matchAll(/'([a-z_-]+)'/g)) tools.add(t[1])
+  }
+  return tools
+}
+
+function checkSkillSize() {
+  const check = 'skill-size'
+  const chars = read(SKILL_PATH).length
+  if (chars > SKILL_MAX_CHARS) {
+    fail(
+      check,
+      `${SKILL_PATH} is ${chars} characters, over the ${SKILL_MAX_CHARS} limit; keep only when-to-act guidance and point to the code or spec for the rest`,
+      { chars, max: SKILL_MAX_CHARS },
+    )
+    return
+  }
+  ok(check, `${SKILL_PATH} is ${chars} characters, under the ${SKILL_MAX_CHARS} limit`)
+}
+
+// allowed-tools names exactly atribd's tools as mcp__atribd__<tool>: every
+// MCP entry is one of them and none is missing. It cannot see what any
+// machine has installed.
+function checkSkillAllowedTools() {
+  const check = 'skill-allowed-tools'
+  const parts = skillParts()
+  if (!parts) {
+    fail(check, `${SKILL_PATH} has no frontmatter block`)
+    return
+  }
+  // The list runs from the key to the next top-level key.
+  const block = parts.frontmatter.match(/^allowed-tools:[ \t]*\n([\s\S]*?)(?=^\S|(?![\s\S]))/m)
+  if (!block) {
+    fail(check, `${SKILL_PATH} frontmatter has no allowed-tools list`)
+    return
+  }
+  const entries = [...block[1].matchAll(/^[ \t]*-[ \t]+(.+?)[ \t]*$/gm)].map((m) =>
+    m[1].replace(/^(['"])(.*)\1$/, '$2'),
+  )
+  const tools = atribdToolNames()
+  if (!tools) {
+    fail(check, 'PRIMITIVE_SPECS block not found in services/atribd/src/backend.ts')
+    return
+  }
+  const mcp = entries.filter((e) => e.startsWith('mcp__'))
+  const bad = mcp.filter((e) => {
+    const m = e.match(/^mcp__atribd__([a-z_-]+)$/)
+    return !m || !tools.has(m[1])
+  })
+  const missing = [...tools].filter((t) => !mcp.includes(`mcp__atribd__${t}`))
+  if (bad.length || missing.length) {
+    fail(
+      check,
+      [
+        bad.length ? `names tools atribd does not serve: ${bad.join(', ')}` : '',
+        missing.length ? `misses atribd tools: ${missing.join(', ')}` : '',
+      ]
+        .filter(Boolean)
+        .map((m) => `${SKILL_PATH} allowed-tools ${m}`)
+        .join('; '),
+      { bad, missing },
+    )
+    return
+  }
+  ok(check, `${SKILL_PATH} allowed-tools names all ${tools.size} atribd tools and no others`)
+}
+
+// The version appears once, in the frontmatter, so the body cannot drift
+// from it.
+function checkSkillVersion() {
+  const check = 'skill-version'
+  const parts = skillParts()
+  if (!parts) {
+    fail(check, `${SKILL_PATH} has no frontmatter block`)
+    return
+  }
+  if (!/^version: \d+\.\d+\.\d+$/m.test(parts.frontmatter)) {
+    fail(check, `${SKILL_PATH} frontmatter has no version: X.Y.Z line`)
+    return
+  }
+  // A second statement of the version: "v1.2.3", or "version 1.2.3", anywhere
+  // but the frontmatter's version line. Spec sections and addresses pass.
+  const rest = parts.text.replace(/^version: .*$/m, '')
+  const stray = [...rest.matchAll(/\bv\d+\.\d+\.\d+\b|\bversion:?\s+\d+\.\d+\.\d+\b/gi)].map(
+    (m) => m[0],
+  )
+  if (stray.length) {
+    fail(
+      check,
+      `${SKILL_PATH} states a version outside the frontmatter version line (${stray.join(', ')}); keep it only there`,
+      { stray },
+    )
+    return
+  }
+  ok(check, `${SKILL_PATH} states its version once, in the frontmatter`)
+}
+
 // Every framework adapter that @atrib/agent exports from src/adapters/ has a
 // row in both adapter tables: the README's "Framework support" and the
 // package README's unified adapter table.
@@ -1499,6 +1606,9 @@ const checks = [
   checkEvidenceProfileCount,
   checkDocSyncTriggersRowCount,
   checkClaudeMdSize,
+  checkSkillSize,
+  checkSkillAllowedTools,
+  checkSkillVersion,
   checkFrameworkAdapterTables,
   checkCliSubcommandSections,
   checkPublicBoundaryWording,

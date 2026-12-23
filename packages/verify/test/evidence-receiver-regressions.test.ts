@@ -205,6 +205,55 @@ describe('receiver finding regressions', () => {
     expect(afterVerifiers).toBe(sourceVerifiers)
     expect(structuredClone(after)).toEqual(before)
   })
+  it('rejects only the body whose basis JCS cannot encode', async () => {
+    const input = fixture()
+    const effect = input.records.find((record) => record.event_type.endsWith('/effect'))!
+    const body = structuredClone(openingOf(input, effect)) as EvidenceBody
+    const ref = { kind: 'record', relation: 'source', hash: `sha256:${'0'.repeat(64)}` }
+    input.openings.set(digest(effect), {
+      ...body,
+      basis: [
+        { ...ref, note: '\ud800' },
+        { ...ref, note: '\udfff' },
+      ],
+    })
+    const result = await verifyEvidenceSet(input)
+    for (const { record_hash, dimensions } of result.statements)
+      expect(dimensions.integrity.body).toMatchObject(
+        record_hash === digest(effect)
+          ? { state: 'rejected', reasons: ['schema_invalid'] }
+          : { state: 'supported', reasons: [] },
+      )
+    for (const name of ['source', 'binding', 'authority'] as const)
+      expect(result.request!.dimensions[name].state).toBe('supported')
+  })
+  it.each([
+    ['chain_root', 'body'],
+    ['context_id', 'record'],
+  ] as const)('rejects a %s that is an array holding one string', async (field, dimension) => {
+    const input = fixture()
+    const index = input.records.findIndex((record) => record.event_type.endsWith('/effect'))
+    const original = input.records[index]!
+    const { signature: _signature, ...rest } = original
+    const unsigned = { ...rest, [field]: [original[field]] }
+    const signature = await ed.signAsync(
+      new TextEncoder().encode(canonicalize(unsigned)),
+      await seedFor(original.creator_key),
+    )
+    const record = {
+      ...unsigned,
+      signature: Buffer.from(signature).toString('base64url'),
+    } as unknown as FixtureRecord
+    input.records[index] = record
+    input.openings.set(digest(record), openingOf(input, original))
+    const statement = (await verifyEvidenceSet(input)).statements.find(
+      (entry) => entry.record_hash === digest(record),
+    )!
+    expect(statement.dimensions.integrity[dimension]).toMatchObject({
+      state: 'rejected',
+      reasons: ['schema_invalid'],
+    })
+  })
   it('rejects invalid evaluation configuration before evaluating statements', async () => {
     await expect(
       verifyEvidenceSet({ ...fixture(), evaluation: { purpose: 'current', evaluated_at: -1 } }),

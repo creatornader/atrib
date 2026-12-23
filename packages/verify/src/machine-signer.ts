@@ -19,6 +19,8 @@
  *                   -> {"v":1,"ok":true,"signature":"<b64u>"}
  *   cosign          {"v":1,"op":"cosign","statement":S}
  *                   -> {"v":1,"ok":true,"statement":S with the machine's entry added}
+ *   bind-device     {"v":1,"op":"bind-device","device":{"box","device","join","workspace"}}
+ *                   -> {"v":1,"ok":true,"binding":B}, that device's binding (§1.13.13, D198)
  *   refusal         {"v":1,"ok":false,"error":"<reason>","retryable":true|false}
  *
  * The holder never receives a raw context_id and never returns a seed. It
@@ -50,6 +52,12 @@ import {
   delegationCertHash,
   type DelegationCertificate,
 } from './delegation.js'
+import {
+  checkDeviceBinding,
+  deviceBindingClaims,
+  machineDeviceError,
+  type MachineDevice,
+} from './device-binding.js'
 import {
   MACHINE_STATEMENT_TYPE,
   STATEMENT_ALG,
@@ -163,6 +171,11 @@ export interface MachineSigner {
   signRun<T extends AtribRecord>(namespace: string, sessionId: string, record: T): Promise<T>
   /** Add the machine's entry to a machine statement that carries the person's. */
   cosign(statement: Statement): Promise<Statement>
+  /**
+   * The device binding (§1.13.13) of one of this machine's device keys. The
+   * holder signs only for a device its own configuration lists.
+   */
+  bindDevice(device: MachineDevice): Promise<Statement>
 }
 
 export interface MachineSignerOptions {
@@ -441,6 +454,25 @@ export function createMachineSigner(options: MachineSignerOptions): MachineSigne
       const errors = await statementErrors(answer)
       if (errors.length > 0) return fail(`that is invalid: ${errors.join(', ')}`)
       return answer as unknown as Statement
+    },
+
+    async bindDevice(device: MachineDevice): Promise<Statement> {
+      const why = machineDeviceError(device, pinned)
+      if (why !== null) throw new Error(`atrib: device to bind is not valid: ${why}`)
+      const { box, device: key, join, workspace } = device
+      const asked: MachineDevice = { box, device: key, join, workspace }
+      const response = await ask({ op: 'bind-device', device: asked })
+      const binding = response['binding']
+      const claims = await checkDeviceBinding(binding, pinned)
+      if (typeof claims === 'string') {
+        throw new Error(
+          `atrib: machine signer returned a device binding that is invalid: ${claims}`,
+        )
+      }
+      if (canonicalize(claims) !== canonicalize(deviceBindingClaims(asked, pinned))) {
+        throw new Error('atrib: machine signer returned a binding of another device')
+      }
+      return binding as Statement
     },
   }
 }

@@ -696,6 +696,66 @@
     {
       "file": "cases/approval-contested-unanchored.json",
       "name": "approval-contested-unanchored"
+    },
+    {
+      "file": "cases/binding-valid.json",
+      "name": "binding-valid"
+    },
+    {
+      "file": "cases/binding-no-join.json",
+      "name": "binding-no-join"
+    },
+    {
+      "file": "cases/binding-extra-claim.json",
+      "name": "binding-extra-claim"
+    },
+    {
+      "file": "cases/binding-missing-join.json",
+      "name": "binding-missing-join"
+    },
+    {
+      "file": "cases/binding-type-unknown.json",
+      "name": "binding-type-unknown"
+    },
+    {
+      "file": "cases/binding-typ-statement.json",
+      "name": "binding-typ-statement"
+    },
+    {
+      "file": "cases/binding-wrong-key.json",
+      "name": "binding-wrong-key"
+    },
+    {
+      "file": "cases/binding-signature-wrong-key.json",
+      "name": "binding-signature-wrong-key"
+    },
+    {
+      "file": "cases/binding-two-entries.json",
+      "name": "binding-two-entries"
+    },
+    {
+      "file": "cases/binding-claims-other-machine.json",
+      "name": "binding-claims-other-machine"
+    },
+    {
+      "file": "cases/binding-device-is-machine.json",
+      "name": "binding-device-is-machine"
+    },
+    {
+      "file": "cases/binding-device-small-order.json",
+      "name": "binding-device-small-order"
+    },
+    {
+      "file": "cases/binding-workspace-empty.json",
+      "name": "binding-workspace-empty"
+    },
+    {
+      "file": "cases/binding-join-too-long.json",
+      "name": "binding-join-too-long"
+    },
+    {
+      "file": "cases/binding-not-jcs.json",
+      "name": "binding-not-jcs"
     }
   ],
   "keys": {
@@ -713,5 +773,5 @@
     "approval_thief": "IvgmxXMZJ4jIVJOtD7Uz9l6aJt9fN_5FaB3my_fdSOA",
     "approval_laptop": "0tgE_M7kgxaW9hPc_EjxtYsyjxMTvBMziW0xTO6tszA"
   },
-  "note": "Five families: statement payload, hash and validity, with each statement a General JWS JSON Serialization object (family \"statement\"); the §1.13.7 person walk (family \"walk\"); §1.9.2 rule 4 revoker authorization (family \"revoker\"); the §1.13.6 join code (family \"join\"); the §1.13.10 approval walk (family \"approval\"). Walk inputs map to evaluatePerson(record, genesis_record, certificates, statements, { anchors, revocations, recordLogIndex, trustedTimeMs }); a null anchors, record_log_index or trusted_time_ms means the input is absent. Approval inputs map to evaluateApprovalKeys(statements, { anchors }), with null anchors absent. Approval keys in keys are RFC 7638 thumbprints."
+  "note": "Six families: statement payload, hash and validity, with each statement a General JWS JSON Serialization object (family \"statement\"); the §1.13.7 person walk (family \"walk\"); §1.9.2 rule 4 revoker authorization (family \"revoker\"); the §1.13.6 join code (family \"join\"); the §1.13.10 approval walk (family \"approval\"); §1.13.13 device bindings (family \"binding\"). Walk inputs map to evaluatePerson(record, genesis_record, certificates, statements, { anchors, revocations, recordLogIndex, trustedTimeMs }); a null anchors, record_log_index or trusted_time_ms means the input is absent. Approval inputs map to evaluateApprovalKeys(statements, { anchors }), with null anchors absent. Binding inputs map to checkDeviceBinding(binding, machine_key). Approval keys in keys are RFC 7638 thumbprints."
 }

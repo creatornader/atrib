@@ -31,7 +31,8 @@ Both SDKs prefer the local primitives runtime (the host-owned daemon of [D120](.
 When no daemon is reachable, the TypeScript SDK falls back in-process: writes through `emitInProcess()` (`@atrib/emit`, a hard dependency; the write path must always work), history reads through `@atrib/recall`, and verification through `@atrib/verify-mcp` (both optional peers, loaded lazily; absent peers degrade to a typed unavailable outcome instead of an import failure). Shapes without an exported in-process engine degrade honestly with a warning naming the runtime tool; a divergent reimplementation would be worse than a truthful "not served".
 
 The Python client is daemon-first over MCP 2026-07-28 and keeps the in-process
-record layer as its explicit compatibility fallback. Its independent
+record layer as its explicit compatibility fallback. In process it serves the
+`history`, `session_chain`, `state` and `verify` recall shapes. Its independent
 standard-library HTTP client performs `server/discover`, sends the required
 modern headers, and carries the same request metadata as the TypeScript SDK.
 Both SDKs send `context_id`, trace context, capabilities, and chain tokens on
@@ -43,7 +44,7 @@ The guarantee that makes a second implementation worth having: identical inputs 
 
 Two mechanisms enforce it:
 
-1. **The shared conformance corpora** (`spec/conformance/1.4/` signing + adversarial, `1.2.6/` provenance_token, `1.2.3/multi-producer/` chain-root precedence, `2.6.1/` submission validation, `evidence-envelope/` [D137](../../DECISIONS.md#d137-universal-evidence-envelope-as-the-single-protocol-level-attachment-model) envelopes, the `mcp-extension/` receipt cases, and the `2.11/anchors/` posture table) run unmodified against both SDKs. The corpora are fixtures, not inspiration: a failure is a spec-bug discovery, not something to route around.
+1. **The shared conformance corpora** (`spec/conformance/1.4/` signing + adversarial, `1.2.6/` provenance_token, `1.2.3/multi-producer/` chain-root precedence, `2.6.1/` submission validation, `evidence-envelope/` [D137](../../DECISIONS.md#d137-universal-evidence-envelope-as-the-single-protocol-level-attachment-model) envelopes, the `mcp-extension/` receipt cases, the `2.11/anchors/` posture table, `1.12/` source-bound evidence, `delegation-certificates/` and `person-machine/`) run unmodified against both implementations. The corpora are fixtures, not inspiration: a failure is a spec-bug discovery, not something to route around.
 2. **The cross-implementation determinism judge** (`python/tests/cross_impl/` + `packages/sdk/scripts/cross-impl-vectors.mjs`) pushes seeded generated inputs (unicode sorting edges, float serialization, optional-field combinations) through both stacks and diffs the canonical bytes, signatures, hashes, and tokens.
 
 The ports preserve JS semantics deliberately, down to regex anchoring (`\Z` vs `$`), `typeof`-vs-`bool` timestamp guards, and WHATWG default-port dropping in URL normalization. Where the two runtimes genuinely cannot agree (content outside I-JSON, like integers past 2^53−1), the Python side rejects rather than silently reproducing JS precision loss, and that boundary is pinned in a test.

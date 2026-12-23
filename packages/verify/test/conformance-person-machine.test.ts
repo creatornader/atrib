@@ -13,6 +13,7 @@
  *   - §1.9.2 rule 4 revoker authorization and the §1.9.3 unresolved state
  *   - the §1.13.6 join commitment, code, and typed-code normalization
  *   - the §1.13.10 approval walk: the chain outputs per case
+ *   - §1.13.13 device bindings (src/device-binding.ts, D198)
  */
 
 import { describe, it, expect } from 'vitest'
@@ -38,12 +39,14 @@ import {
   type DelegationCertificate,
   type KeyRevocationRecordLike,
 } from '../src/delegation.js'
+import { checkDeviceBinding } from '../src/device-binding.js'
+import { respell } from './respell.js'
 
 const ROOT = join(__dirname, '../../../spec/conformance/person-machine')
 
 interface CaseFile {
   name: string
-  family: 'statement' | 'walk' | 'revoker' | 'join' | 'approval'
+  family: 'statement' | 'walk' | 'revoker' | 'join' | 'approval' | 'binding'
   spec_section: string
   description: string
   input: Record<string, unknown>
@@ -60,7 +63,7 @@ const byFamily = (family: CaseFile['family']) => cases.filter((c) => c.family ==
 
 describe('§1.13 person-machine corpus', () => {
   it('has cases in every family', () => {
-    for (const family of ['statement', 'walk', 'revoker', 'join', 'approval'] as const) {
+    for (const family of ['statement', 'walk', 'revoker', 'join', 'approval', 'binding'] as const) {
       expect(byFamily(family).length).toBeGreaterThan(0)
     }
   })
@@ -206,6 +209,37 @@ describe('§1.9.2 rule 4 revoker authorization', () => {
   })
 })
 
+describe('a respelled revoked_key', () => {
+  it('still revokes under rule 4', async () => {
+    const c = cases.find((x) => x.name === 'rule4-authorized')!
+    const revocation = c.input['revocation_record'] as KeyRevocationRecordLike
+    const result = await evaluateRevokerAuthorization(
+      { ...revocation, revoked_key: respell(revocation.revoked_key) },
+      [],
+      c.input['statements'] as unknown[],
+    )
+    expect(result).toEqual(c.expected)
+  })
+
+  it('still revokes the machine in the person walk', async () => {
+    const { input, expected } = cases.find((x) => x.name === 'walk-revoked-log-before')!
+    const revocations = input['revocations'] as PersonRevocationEvidence[]
+    const outcome = await evaluatePerson(
+      input['record'] as DelegatedRecord,
+      input['genesis_record'] as DelegatedRecord | null,
+      input['certificates'] as DelegationCertificate[],
+      input['statements'] as unknown[],
+      {
+        anchors: input['anchors'] as string[],
+        revocations: revocations.map((r) => ({ ...r, revoked_key: respell(r.revoked_key) })),
+        recordLogIndex: input['record_log_index'] as number,
+        trustedTimeMs: input['trusted_time_ms'] as number,
+      },
+    )
+    expect(outcome).toEqual(expected['person'])
+  })
+})
+
 describe('§1.13.6 join code', () => {
   for (const c of byFamily('join')) {
     it(c.name, () => {
@@ -285,4 +319,14 @@ describe('§1.13.10 approval walk', () => {
       }
     }
   }, 60_000)
+})
+
+describe('§1.13.13 device bindings', () => {
+  for (const c of byFamily('binding')) {
+    it(c.name, async () => {
+      const checked = await checkDeviceBinding(c.input['binding'], c.input['machine_key'] as string)
+      if (c.expected['valid'] === true) expect(checked).toEqual(c.expected['claims'])
+      else expect(typeof checked).toBe('string')
+    })
+  }
 })

@@ -170,4 +170,4 @@ occurred.
 Passing these vectors establishes the selected offline distinctions. It does not
 establish complete producer/receiver conformance, installed capture, publication,
 application acceptance, or prevention of unobserved activity. The implementation
-boundary remains in [STATUS.md](../../../STATUS.md#spec-defined-not-yet-implemented).
+boundary is in the README under [Not built yet](../../../README.md#not-built-yet).

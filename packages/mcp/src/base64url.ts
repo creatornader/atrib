@@ -53,3 +53,17 @@ export function base64urlDecode(str: string): Uint8Array {
 
   return out
 }
+
+/**
+ * Decode a key or signature that must be in canonical base64url. The last
+ * character of a 32-byte or 64-byte value has unused bits, which a conforming
+ * encoder sets to zero (RFC 4648 §3.5). Accepting other spellings would give
+ * one key several names and one signed record several hashes.
+ */
+export function base64urlDecodeCanonical(str: string): Uint8Array {
+  const bytes = base64urlDecode(str)
+  if (base64urlEncode(bytes) !== str) {
+    throw new Error('base64urlDecodeCanonical: non-canonical base64url')
+  }
+  return bytes
+}

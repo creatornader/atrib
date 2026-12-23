@@ -53,6 +53,12 @@
     },
     {
       "doc": "README.md",
+      "section": "Status",
+      "covers": [".github/workflows/deploy-services.yml", "services/*/fly.toml"],
+      "mode": "warn"
+    },
+    {
+      "doc": "README.md",
       "section": "Framework support",
       "covers": ["packages/agent/src/adapters/**", "packages/agent/src/index.ts"]
     },
@@ -121,16 +127,6 @@
       "doc": "CLAUDE.md",
       "section": "Docs map",
       "covers": ["scripts/docs-map.mjs", ".github/workflows/docs-map.yml"]
-    },
-    {
-      "doc": "STATUS.md",
-      "covers": [
-        ".github/workflows/deploy-services.yml",
-        "services/*/fly.toml",
-        "packages/*/package.json",
-        "services/*/package.json"
-      ],
-      "mode": "warn"
     },
     {
       "doc": "ARCHITECTURE.md",
