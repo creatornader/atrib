@@ -51,14 +51,13 @@ CLAUDE.md is the navigational center. The spec (`atrib-spec.md`) is the authorit
 
 The [source-bound evidence contract](docs/source-bound-evidence.md) defines the
 statement bodies, receiver obligations and [offline corpus](spec/conformance/1.12/README.md).
-See [STATUS.md](STATUS.md) for implementation and release evidence.
+The README lists [what is not built yet](README.md#not-built-yet).
 [D189](DECISIONS.md#d189-source-bound-evidence-separates-signed-accounts-from-receiver-reliance)
 records its core field, compatibility and degradation decisions.
 
 ## Authoritative docs
 
 - `atrib-spec.md`: Complete protocol specification: record format, Merkle log, graph model, policy format, SDK contract
-- `STATUS.md`: Implementation status: deployed services, published and deprecated package census, protocol surface implemented vs spec-defined-only
 - `CLAUDE.md`: Project conventions, invariants, implementation guidance
 - `ARCHITECTURE.md`: Technical architecture overview: trust model, protocol layers, payment integration, design decisions
 - `DESIGN.md`: Product design system: current surface inventory, north-star direction, tokens, components, UI writing rules, design backlog
@@ -72,7 +71,7 @@ records its core field, compatibility and degradation decisions.
 
 ## Sync triggers
 
-The full event-to-doc mapping lives at [`DOC-SYNC-TRIGGERS.md`](DOC-SYNC-TRIGGERS.md) (73 rows; the `doc-sync-triggers-row-count` check keeps this claim honest). It was extracted from this file to keep the hub doc small; the `claude-md-size` check holds this file under 26,000 characters, so it cannot grow back unnoticed. Claude Code itself warns at 40,000 characters that a large CLAUDE.md slows sessions. The linked file is the canonical source.
+The full event-to-doc mapping lives at [`DOC-SYNC-TRIGGERS.md`](DOC-SYNC-TRIGGERS.md) (72 rows; the `doc-sync-triggers-row-count` check keeps this claim honest). It was extracted from this file to keep the hub doc small; the `claude-md-size` check holds this file under 26,000 characters, so it cannot grow back unnoticed. Claude Code itself warns at 40,000 characters that a large CLAUDE.md slows sessions. The linked file is the canonical source.
 A subset of triggers is mechanically enforced by `scripts/check-doc-sync.mjs` (run via `pnpm doc-sync` and integrated into CI). It detects number-word drift between canonical sources and the docs that count them (edge types, packages, profiles, detection cases, trigger rows and others), checks that the adapter tables and CLI README sections name what the code exports, and holds this file's size. When adding a new "<word> <thing>" claim that should remain synchronized with an enumeration, extend the script with a new check to avoid reliance on manual review.
 
 ### Docs map

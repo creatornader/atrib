@@ -1212,6 +1212,8 @@ A `key_revocation` record MUST be signed by one of:
 
 A revocation signed by any other key is invalid and MUST be rejected by verifiers as `'unsigned'`.
 
+_Informative: the reference implementation does not check rule 2 (emergency key) registration yet. See [Not built yet](README.md#not-built-yet)._
+
 #### 1.9.3 Verifier Semantics
 
 When a verifier sees a valid `key_revocation` record at log index `R` retiring `revoked_key`:
@@ -1445,6 +1447,8 @@ require separate validation.
 
 Signing, retention, disclosure and submission are separate operations. An evidence producer MAY retain a signed record and opening privately without submitting either to a public service. A submission uses [§2](#2-merkle-log-protocol) unchanged. An unsubmitted record MUST NOT be represented as log-included. Checkpoint inclusion covers its specified records, not every action at a source.
 
+_Informative: the reference implementation covers body validation and offline reception, not capture, storage or host execution. See [Not built yet](README.md#not-built-yet)._
+
 ### 1.13 Person and Machine Statements
 
 _This section is normative; issuing a statement is OPTIONAL. Per [D193](DECISIONS.md#d193-person-and-machine-statements-name-the-key-behind-a-delegation-principal), [D194](DECISIONS.md#d194-identity-statements-are-jws-objects-with-jwk-keys), [D195](DECISIONS.md#d195-approval-keys-and-freeze-statements), [D196](DECISIONS.md#d196-a-person-key-holder-answers-on-its-own-socket) and [D197](DECISIONS.md#d197-a-machine-key-holder-answers-typed-operations-on-its-own-socket)._
@@ -1454,6 +1458,8 @@ A **person key** is an Ed25519 key that stands for one person across their machi
 An **approval key** is a P-256 key that never leaves the device it was made on: a Secure Enclave key in a signed app, or a WebAuthn passkey. The person certifies each with an **approval-key statement** ([§1.13.8](#1138-approval-key-statement)), which the chain's current recovery key co-signs, and the approval key then signs the person's yes on application actions. Any approval key the person certified may also take away: revoke a machine or another approval key, or **freeze** the person key ([§1.13.9](#1139-approval-key-revocation-freeze-and-unfreeze)). Taking away is one way: revoking the key that signed a take-away does not undo it. A tool that needs a person-key signature asks a holder of the key over a local socket ([§1.13.11](#11311-person-key-signer-interface)), and a machine key can sit behind a holder that certifies run keys and signs a run's records without handing out the key or a run seed ([§1.13.12](#11312-machine-key-signer-interface)).
 
 A machine statement is not a delegation certificate. It delegates no authority under [§1.11](#111-delegation-certificates), it does not count toward the [§1.11.2](#1112-signing-certificate-hash-and-depth) depth limit, and a machine key named in one is a depth-0 principal for that walk. The statement binds a name and an owning person to a key, and limits what the run keys under that key may be certified for. Records, log entries, graph derivation and the [payments profile §8](docs/payments-profile.md#8-the-calculation-algorithm) calculation do not change. Every output of the person walk ([§1.13.7](#1137-person-walk)) is a signal; none alters record validity.
+
+_Informative: the reference implementation signs and checks statements, and has no key holder or command that creates them yet. See [Not built yet](README.md#not-built-yet)._
 
 #### 1.13.1 Common Rules
 
@@ -2437,6 +2443,8 @@ Implementations SHOULD store proof bundles alongside attribution records. The `@
 
 ### 2.9 Witnessing and Cosignatures
 
+_Informative: no independently operated witness is deployed yet. See [Not built yet](README.md#not-built-yet)._
+
 #### 2.9.1 Threat Model and Purpose
 
 A checkpoint signed only by the log operator ([§2.4](#24-checkpoint-format)) commits the operator to one (size, root) pair, but proves nothing about the operator's behavior over time. Four threats remain:
@@ -2562,6 +2570,8 @@ The `context_id` is visible in the log and is the same value used in OTel traces
 ### 2.11 Cross-log Replication
 
 _This section is normative; the replication itself is OPTIONAL._
+
+_Informative: only one public log is deployed today. See [Not built yet](README.md#not-built-yet)._
 
 [§2.9](#29-witnessing-and-cosignatures) (witnessing) defends against single-log-operator equivocation at the checkpoint level by requiring multiple operator-independent witnesses to cosign each checkpoint. Witnessing secures the root, not the records the root commits to. A log operator can still selectively censor records (refuse to commit them while returning success), equivocate at the record level when colluding with witnesses, or lose data after commitment.
 
@@ -4720,6 +4730,8 @@ multiple anchor children or silently skipping a directory state.
 
 _This section is normative._
 
+_Informative: for steps 6 and 7, the reference directory proves membership at its latest epoch only. See [Not built yet](README.md#not-built-yet)._
+
 A verifier resolving identity for an attribution record `R` with `creator_key = K` and `timestamp = T` against directory `D` MUST execute the following nine steps in order. Each step's failure produces a warning surfaced in the output; the verifier never throws (per [§5.8](#58-degradation-contract) degradation contract).
 
 **Step 1: Fetch latest anchor.** Query the Tessera log for the most recent `directory_anchor` entry where `directory_origin = D.origin` and `timestamp <= T + tolerance` (tolerance = consumer-configurable; default 0). If no anchor exists, surface `directory_unanchored: true` and proceed with the directory's current state, BUT mark `identity_resolution_method: "no_anchor_available"`. If an anchor exists, capture its checkpoint root, version, and witnesses.
@@ -4776,7 +4788,7 @@ inconsistency.
 - If either log index is unavailable, surface `key_revocation_status: { reason, revoked_at_log_index, since_revocation: null, order_verifiable: false, registry_verified }`. Do not infer order from either record timestamp.
 
 `registry_verified` is true only when the caller verified the source record
-signature and [§1.9.2](#192-revocation-authority) revoker authorization.
+signature and [§1.9.2](#192-signing-rules) revoker authorization.
 Parsing well-shaped revocation claims into a map does not establish that
 property.
 
