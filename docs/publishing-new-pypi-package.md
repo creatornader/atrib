@@ -125,6 +125,12 @@ cannot be reached within 30 seconds, and for a version that is not plain
 
 ## Release history
 
+- **0.5.0**: a `compromise` revocation signed by a pre-registered emergency
+  key ([§1.9.2](../atrib-spec.md#192-signing-rules) rule 2,
+  [D199](../DECISIONS.md#d199-directory-proofs-at-an-anchored-epoch-absence-proofs-and-emergency-key-registration))
+  counts when it comes with the anchored directory state that registered the
+  key. The caller passes the lookup-proof check, since the package has no AKD
+  verifier. Without the evidence such a revocation is still not authorized.
 - **0.4.1**: verification matches the fixes in `@atrib/mcp` and
   `@atrib/verify`. A key or signature in a record, signer entry or
   delegation certificate must be in canonical base64url. A revocation whose

@@ -15,6 +15,7 @@ on:
       - 'python/**'
       - 'packages/sdk/**'
       - 'packages/mcp/**'
+      - 'packages/directory/**'
       - 'services/atrib-emit/**'
       - 'spec/conformance/**'
       - '.github/workflows/python-sdk.yml'
@@ -67,11 +68,12 @@ jobs:
           python-version: ${{ matrix.python-version }}
           cache: 'pip'
 
-      # The cross-impl judge needs the TS SDK built; a filtered install
-      # keeps this workflow from paying for the whole workspace.
-      - run: pnpm install --frozen-lockfile --filter @atrib/sdk...
+      # The cross-impl judge needs the TS SDK built, and the §1.9.2 rule 2
+      # corpus needs @atrib/directory's lookup-proof check; a filtered
+      # install keeps this workflow from paying for the whole workspace.
+      - run: pnpm install --frozen-lockfile --filter @atrib/sdk... --filter @atrib/directory...
 
-      - run: pnpm --filter @atrib/sdk... build
+      - run: pnpm --filter @atrib/sdk... --filter @atrib/directory... build
 
       - run: python -m pip install -e "python/[dev]"
 
