@@ -4284,6 +4284,8 @@ This is a pattern-level decision, not a wire-format change. Diagnostic outcomes 
 
 **Date:** 2026-05-27
 
+**Update (2026-12-23):** [D201](#d201-each-completed-payment-is-one-transaction-read-from-a-named-place) names the places a receipt may come from, lets a failed Payment Receipt override a success, and decodes a receipt JWT's payload to see that failure.
+
 **Context.** A May 2026 review of FIDO's Verifiable Intent / AP2 framing and the current `google-agentic-commerce/AP2` repository found that atrib's AP2 model had drifted. [D017](#d017-ap2-v01-uses-a2a-dataparts-not-w3c-verifiable-credentials) was correct for AP2 v0.1: a `parts[].data["ap2.mandates.PaymentMandate"]` A2A DataPart was the best available close signal. AP2 v0.2 now separates authorization from outcome more clearly. Checkout Mandates and Payment Mandates authorize the agent action. Checkout Receipts and Payment Receipts are verifier-signed outcomes.
 
 That distinction matters for atrib because `transaction` is the [§4.6](atrib-spec.md#46-the-calculation-algorithm) closing event. Treating a mandate as the transaction closes the attribution chain before the merchant, payment processor, or verifier has accepted the action. It also blurs AP2's own evidence model: mandates answer "was the agent authorized?", while receipts answer "what did the verifier decide?"
@@ -11195,6 +11197,11 @@ that settles whether a signal is a new, completed payment.
   searched the whole response, and a refund or an order history that quoted an
   old receipt read as a new payment. The search also stopped after 80 values,
   so a receipt behind a long task history was missed.
+- _Failure._ AP2 returns separate receipts for the checkout and the payment. A
+  failed payment receipt was skipped, so an accepted checkout beside a declined
+  payment read as a completed payment. A failed receipt sent as a JWT in a
+  `status: "success"` envelope read as a success, because its payload was never
+  decoded.
 
 **Decision.**
 
@@ -11204,12 +11211,28 @@ that settles whether a signal is a new, completed payment.
    of its `structuredContent`. The data-part keys also count at those two roots,
    because a tool may return the data part's payload directly. There is no limit
    on how much of the response is read.
+2. A payment receipt with `status: "Error"` cancels a successful payment receipt
+   for the same payment, unless the success has a later `iat`. When no
+   successful payment receipt remains, it also cancels the checkout receipts in
+   the same response. A failed attempt does not cancel a successful payment
+   receipt for another payment.
+3. A receipt JWT's payload is decoded for this check, which narrows
+   [D088](#d088-ap2-v02-transaction-hook-is-the-successful-receipt)'s rule
+   against decoding. A payload that does not decode is still a success on its
+   envelope, as [D200](#d200-only-a-completed-payment-is-emitted-as-a-transaction)
+   does for x402. No signature is checked.
+4. A successful checkout receipt alone still counts, as evidence that the order
+   completed.
 
 **Alternatives considered.**
 
 - _Search the whole response and skip refund and history shapes._ No payment
   specification asks a consumer to search for receipts, and refund types are
   open strings in some of them, so a skip list cannot be complete.
+- _Always require a payment receipt._ It fits AP2 alone, but ACP and UCP have no
+  payment receipt, and an AP2 tool may return only the checkout receipt.
+- _Leave receipt JWTs undecoded._ The AP2 samples return receipts to the agent
+  as JWTs, so the failure rule would miss its most likely case.
 
 **Consequences.**
 
@@ -11222,6 +11245,11 @@ that settles whether a signal is a new, completed payment.
   response field, the list has to follow it.
 - A refund that repeats the original receipt in a named field still reads as a
   payment.
+- AP2 receipts carry no field that ties a checkout to its payment. A response
+  that holds several checkouts and one failed payment detects none of the
+  checkouts that lack a successful payment receipt.
+- A failure that arrives in a later response does not undo a transaction already
+  emitted.
 
 **Cross-references.** [payments profile §2.5](docs/payments-profile.md#25-ap2-and-a2a-x402)
 and [§3](docs/payments-profile.md#3-sdk-transaction-detection).

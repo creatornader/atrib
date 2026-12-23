@@ -113,8 +113,28 @@
       "rail": "ap2"
     },
     {
+      "file": "cases/ap2--checkout-receipt-alone.json",
+      "name": "checkout-receipt-alone",
+      "rail": "ap2"
+    },
+    {
+      "file": "cases/ap2--failed-attempt-then-successful-payment.json",
+      "name": "failed-attempt-then-successful-payment",
+      "rail": "ap2"
+    },
+    {
       "file": "cases/ap2--failed-receipt-not-detected.json",
       "name": "failed-receipt-not-detected",
+      "rail": "ap2"
+    },
+    {
+      "file": "cases/ap2--failed-payment-beside-checkout-not-detected.json",
+      "name": "failed-payment-beside-checkout-not-detected",
+      "rail": "ap2"
+    },
+    {
+      "file": "cases/ap2--failed-payment-jwt-in-success-envelope-not-detected.json",
+      "name": "failed-payment-jwt-in-success-envelope-not-detected",
       "rail": "ap2"
     },
     {

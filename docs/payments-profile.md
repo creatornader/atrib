@@ -258,7 +258,15 @@ A receipt counts only at one of these places:
 
 These places come from the AP2 samples. The AP2 specification names the receipt types and who receives them, but no response field, so they can change when it names one. Implementations MUST NOT detect a receipt found anywhere else in a response, such as one quoted in a refund, an order history or an A2A task `history`, and MUST NOT miss a receipt at a named place because the rest of the response is large ([D201](../DECISIONS.md#d201-each-completed-payment-is-one-transaction-read-from-a-named-place)).
 
-When the signed receipt is returned as a compact JWT rather than a decoded object, implementations MAY detect the AP2 sample result envelope: `status: "success"` plus a `payment_receipt` or `checkout_receipt` compact JWT field. Detection does not need to decode the JWT. Verification and content extraction belong to a verifier-side evidence stage, not the detector.
+When the signed receipt is returned as a compact JWT rather than a decoded object, implementations MAY detect the AP2 sample result envelope: `status: "success"` plus a `payment_receipt` or `checkout_receipt` compact JWT field. A receipt JWT whose payload decodes to `status: "Error"` is a failed receipt whatever its envelope says. A payload that does not decode leaves the envelope's status in force. Detection never checks the signature. Verification and further content extraction belong to a verifier-side evidence stage, not the detector.
+
+A failed Payment Receipt (`status: "Error"`) overrides a success about the same payment:
+
+- It cancels a successful Payment Receipt with the same `iss` and `payment_id` (the same `reference` when the failed receipt has no `payment_id`), unless the successful one has a later `iat`.
+- When no successful Payment Receipt remains, it cancels every Checkout Receipt in the same response. The two receipt types share no field, because each `reference` hashes a different mandate, so arriving together is the only link a detector can see.
+- It does not cancel a successful Payment Receipt for another payment, and a failed receipt outside the named places, such as in a task `history`, has no effect.
+
+A successful Checkout Receipt with no Payment Receipt beside it still counts. It is evidence that the order completed, as a completed ACP or UCP checkout is, and not that the payment settled. AP2 defines no precedence between its two receipts, so this order of precedence is atrib's own ([D201](../DECISIONS.md#d201-each-completed-payment-is-one-transaction-read-from-a-named-place)).
 
 For Path 2 agent-side transaction records, AP2 implementations SHOULD derive `content_id` from a stable receipt identity when one is visible on the response. The derivation is `"sha256:" + hex(SHA-256(UTF-8(JCS(identity))))`, where `identity` is one of:
 
@@ -463,9 +471,15 @@ function detectTransaction(toolName, response, headers):
   // Mandate-only payloads are not transaction events.
   // ap2Receipts() reads only the places named in §2.5. A receipt is
   // successful when it is a decoded receipt with `status: "Success"` or a
-  // receipt JWT in an envelope with `status: "success"`.
+  // receipt JWT in an envelope with `status: "success"`, and failed when its
+  // own status is "Error".
+  // uncancelledPayments() drops a success that a failed receipt for the same
+  // payment overrides (§2.5).
   const receipts = ap2Receipts(response)
-  if (receipts.some(r => r.successful)):
+  const payments = uncancelledPayments(receipts)
+  const paymentFailed = receipts.some(r => r.isPayment && r.failed)
+  if (payments.length > 0
+      || (!paymentFailed && receipts.some(r => r.isCheckout && r.successful))):
     return { detected: true, protocol: 'AP2' }
 
   // a2a-x402 extension: payment-completed via A2A task status metadata.
@@ -1356,5 +1370,5 @@ Corpus paths are stable identifiers; relocating this profile moved no corpus.
 
 - [`spec/conformance/4.6/`](../spec/conformance/4.6/) stays at its historical path. Its vectors are unchanged; the normative owner is now [§8](#8-the-calculation-algorithm). The determinism requirement continues to hold: two runs on identical input MUST produce identical output.
 - [`spec/conformance/ap2-vi-crypto/`](../spec/conformance/ap2-vi-crypto/) ([D096](../DECISIONS.md#d096-ap2--vi-crypto-conformance-uses-a-pinned-offline-corpus)) is referenced by [§11](#11-ap2--verifiable-intent-evidence-checks), not moved.
-- [`spec/conformance/payments-profile/detection/`](../spec/conformance/payments-profile/detection/) pins positive and negative detection vectors for [§2](#2-transaction-detection-hooks) and [§3](#3-sdk-transaction-detection): ACP completion and non-terminal webhook lifecycle negatives, UCP v2026-08-25 synchronous completion plus asynchronous `complete_in_progress` and `ucp.version` discrimination against an ACP-identical body, x402 v2 and legacy v1 headers with case-insensitivity and failed-settlement negatives, MPP HTTP and MCP receipts with an x402/MPP cross-contamination negative, AP2 v0.2 receipts at each named place with quoted-receipt and mandate-only negatives, the a2a-x402 dual condition, and tool-name false-positive prevention.
+- [`spec/conformance/payments-profile/detection/`](../spec/conformance/payments-profile/detection/) pins positive and negative detection vectors for [§2](#2-transaction-detection-hooks) and [§3](#3-sdk-transaction-detection): ACP completion and non-terminal webhook lifecycle negatives, UCP v2026-08-25 synchronous completion plus asynchronous `complete_in_progress` and `ucp.version` discrimination against an ACP-identical body, x402 v2 and legacy v1 headers with case-insensitivity and failed-settlement negatives, MPP HTTP and MCP receipts with an x402/MPP cross-contamination negative, AP2 v0.2 receipts at each named place with quoted-receipt, failed-payment and mandate-only negatives, the a2a-x402 dual condition, and tool-name false-positive prevention.
 - The evidence-envelope corpus at [`spec/conformance/evidence-envelope/`](../spec/conformance/evidence-envelope/) carries the `payments-detection--*` and `payments-settlement--*` case families for [§12](#12-evidence-profiles), including the degradation family: records verified with no payments profile loaded keep valid signatures and unchanged cross-attestation semantics while each payments block reports `profile_unrecognized: true` at tier `declared`.

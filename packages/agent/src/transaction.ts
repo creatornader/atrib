@@ -87,11 +87,6 @@ const AP2_TOOL_RESULT_KEYS = {
 } as const
 const textEncoder = new TextEncoder()
 
-interface Ap2ContentIdCandidate {
-  contentId: string
-  priority: number
-}
-
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
 }
@@ -131,8 +126,17 @@ function ap2ContentId(source: string, fields: Record<string, string>): string | 
   return sha256Utf8(canonical)
 }
 
-function hasAp2SuccessStatus(record: Record<string, unknown>): boolean {
-  return record['status'] === 'Success' || record['status'] === 'success'
+type Ap2ReceiptKind = 'payment' | 'checkout'
+
+/** One receipt found at a named place (payments profile §2.5). */
+interface Ap2Receipt {
+  kind: Ap2ReceiptKind
+  outcome: 'succeeded' | 'failed'
+  /** Receipt fields, or null for a receipt JWT whose payload does not decode. */
+  claims: Record<string, unknown> | null
+  contentId: string | null
+  /** Lower wins when several receipts could supply the content_id (D095). */
+  priority: number
 }
 
 const BASE64URL_SEGMENT = /^[A-Za-z0-9_-]+$/
@@ -141,7 +145,7 @@ const BASE64URL_SEGMENT = /^[A-Za-z0-9_-]+$/
  * A compact JWS has three non-empty base64url segments and a protected
  * header that is a JSON object naming its algorithm. Counting dots alone
  * also matches URLs, file names and version strings. The payload is not
- * read and the signature is not checked here.
+ * read here and the signature is never checked.
  */
 function looksLikeCompactJwt(value: unknown): value is string {
   if (!isNonEmptyString(value)) return false
@@ -182,63 +186,65 @@ function isAp2CheckoutReceiptObject(value: unknown): boolean {
   )
 }
 
-function ap2PaymentReceiptCandidate(value: unknown): Ap2ContentIdCandidate | null {
-  if (!isAp2PaymentReceiptObject(value) || !isRecord(value)) return null
-  const contentId = ap2ContentId('payment_receipt', {
-    iss: value['iss'] as string,
-    reference: value['reference'] as string,
-    payment_id: value['payment_id'] as string,
-    psp_confirmation_id: value['psp_confirmation_id'] as string,
-    network_confirmation_id: value['network_confirmation_id'] as string,
-  })
-  return contentId ? { contentId, priority: 10 } : null
-}
-
-function ap2CheckoutReceiptCandidate(value: unknown): Ap2ContentIdCandidate | null {
-  if (!isAp2CheckoutReceiptObject(value) || !isRecord(value)) return null
-  const contentId = ap2ContentId('checkout_receipt', {
-    iss: value['iss'] as string,
-    reference: value['reference'] as string,
-    order_id: value['order_id'] as string,
-  })
-  return contentId ? { contentId, priority: 30 } : null
-}
-
-function ap2ReceiptJwtCandidate(
-  value: unknown,
-  source: 'payment_receipt_jwt' | 'checkout_receipt_jwt',
-): Ap2ContentIdCandidate | null {
-  if (!looksLikeCompactJwt(value)) return null
-  const contentId = ap2ContentId(source, { jwt_hash: sha256Utf8(value) })
-  if (!contentId) return null
-  return { contentId, priority: source === 'payment_receipt_jwt' ? 20 : 40 }
-}
-
-function ap2ReceiptFieldCandidate(
-  record: Record<string, unknown>,
-  keys: readonly string[],
-  objectCandidate: (value: unknown) => Ap2ContentIdCandidate | null,
-  jwtSource: 'payment_receipt_jwt' | 'checkout_receipt_jwt',
-): Ap2ContentIdCandidate | null {
-  for (const key of keys) {
-    const value = record[key]
-    const object = objectCandidate(value)
-    if (object) return object
-    if (hasAp2SuccessStatus(record)) {
-      const jwt = ap2ReceiptJwtCandidate(value, jwtSource)
-      if (jwt) return jwt
-    }
+/** Decode a compact JWS payload, or null when it is not a JSON object. */
+function compactJwtClaims(jwt: string): Record<string, unknown> | null {
+  try {
+    const claims: unknown = JSON.parse(
+      new TextDecoder('utf-8', { fatal: true }).decode(base64urlDecode(jwt.split('.')[1]!)),
+    )
+    return isRecord(claims) ? claims : null
+  } catch {
+    return null
   }
-  return null
 }
 
-function chooseBetterAp2Candidate(
-  current: Ap2ContentIdCandidate | null,
-  candidate: Ap2ContentIdCandidate | null,
-): Ap2ContentIdCandidate | null {
-  if (!candidate) return current
-  if (!current || candidate.priority < current.priority) return candidate
-  return current
+function ap2DecodedContentId(
+  kind: Ap2ReceiptKind,
+  receipt: Record<string, unknown>,
+): string | null {
+  if (kind === 'payment') {
+    return ap2ContentId('payment_receipt', {
+      iss: receipt['iss'] as string,
+      reference: receipt['reference'] as string,
+      payment_id: receipt['payment_id'] as string,
+      psp_confirmation_id: receipt['psp_confirmation_id'] as string,
+      network_confirmation_id: receipt['network_confirmation_id'] as string,
+    })
+  }
+  return ap2ContentId('checkout_receipt', {
+    iss: receipt['iss'] as string,
+    reference: receipt['reference'] as string,
+    order_id: receipt['order_id'] as string,
+  })
+}
+
+/**
+ * Read one receipt field. A receipt JWT succeeds on its envelope's success
+ * status, as in the AP2 samples, unless its own payload says it failed.
+ */
+function readAp2Receipt(
+  kind: Ap2ReceiptKind,
+  value: unknown,
+  envelope: Record<string, unknown>,
+): Ap2Receipt | null {
+  const decoded = isRecord(value)
+  if (!decoded && !looksLikeCompactJwt(value)) return null
+  const claims = decoded ? value : compactJwtClaims(value)
+  const priority = (kind === 'payment' ? 10 : 30) + (decoded ? 0 : 10)
+
+  if (claims?.['status'] === 'Error' || claims?.['status'] === 'error') {
+    return { kind, outcome: 'failed', claims, contentId: null, priority }
+  }
+  if (decoded) {
+    const complete =
+      kind === 'payment' ? isAp2PaymentReceiptObject(value) : isAp2CheckoutReceiptObject(value)
+    if (!complete) return null
+    const contentId = ap2DecodedContentId(kind, value)
+    return { kind, outcome: 'succeeded', claims, contentId, priority }
+  }
+  if (envelope['status'] !== 'Success' && envelope['status'] !== 'success') return null
+  const contentId = ap2ContentId(`${kind}_receipt_jwt`, { jwt_hash: sha256Utf8(value) })
+  return { kind, outcome: 'succeeded', claims, contentId, priority }
 }
 
 interface Ap2ReceiptPlace {
@@ -266,29 +272,47 @@ function ap2ReceiptPlaces(response: Record<string, unknown>): Ap2ReceiptPlace[] 
   return places
 }
 
-function findAp2V02ReceiptContentId(response: Record<string, unknown>): string | null {
-  let best: Ap2ContentIdCandidate | null = null
+/** True when two payment receipts describe the same payment. */
+function isSameAp2Payment(a: Ap2Receipt, b: Ap2Receipt): boolean {
+  if (!a.claims || !b.claims || a.claims['iss'] !== b.claims['iss']) return false
+  const id = isNonEmptyString(a.claims['payment_id']) ? 'payment_id' : 'reference'
+  return isNonEmptyString(a.claims[id]) && a.claims[id] === b.claims[id]
+}
+
+function isLaterAp2Receipt(a: Ap2Receipt, b: Ap2Receipt): boolean {
+  const [aTime, bTime] = [a.claims?.['iat'], b.claims?.['iat']]
+  return typeof aTime === 'number' && typeof bTime === 'number' && aTime > bTime
+}
+
+/**
+ * The receipts that show a completed payment, best content_id source first.
+ *
+ * A failed payment receipt cancels a success for the same payment, unless the
+ * success is later. It also cancels every checkout receipt in the response
+ * when no payment receipt succeeded: a checkout receipt carries no field that
+ * names its payment, so arriving together is the only link between them.
+ */
+function completedAp2Receipts(response: Record<string, unknown>): Ap2Receipt[] {
+  const receipts: Ap2Receipt[] = []
   for (const { fields, keys } of ap2ReceiptPlaces(response)) {
-    best = chooseBetterAp2Candidate(
-      best,
-      ap2ReceiptFieldCandidate(
-        fields,
-        keys.payment,
-        ap2PaymentReceiptCandidate,
-        'payment_receipt_jwt',
-      ),
-    )
-    best = chooseBetterAp2Candidate(
-      best,
-      ap2ReceiptFieldCandidate(
-        fields,
-        keys.checkout,
-        ap2CheckoutReceiptCandidate,
-        'checkout_receipt_jwt',
-      ),
-    )
+    for (const kind of ['payment', 'checkout'] as const) {
+      for (const key of keys[kind]) {
+        const receipt = readAp2Receipt(kind, fields[key], fields)
+        if (receipt) receipts.push(receipt)
+      }
+    }
   }
-  return best?.contentId ?? null
+  const failed = receipts.filter((r) => r.kind === 'payment' && r.outcome === 'failed')
+  const succeeded = receipts
+    .filter((r) => r.outcome === 'succeeded')
+    .sort((a, b) => a.priority - b.priority)
+  const payments = succeeded.filter(
+    (r) =>
+      r.kind === 'payment' &&
+      !failed.some((f) => isSameAp2Payment(f, r) && !isLaterAp2Receipt(r, f)),
+  )
+  if (failed.length > 0 && payments.length === 0) return []
+  return [...payments, ...succeeded.filter((r) => r.kind === 'checkout')]
 }
 
 function a2aX402ContentId(receipts: unknown): string | null {
@@ -471,7 +495,8 @@ export function detectTransaction(
     }
   }
 
-  // AP2 v0.2. Successful CheckoutReceipt / PaymentReceipt is the close signal.
+  // AP2 v0.2. Successful CheckoutReceipt / PaymentReceipt is the close signal,
+  // unless a PaymentReceipt in the same response says the payment failed.
   // Mandates authorize the action and are kept out of transaction detection.
   // Sources:
   // - docs/ap2/specification.md: Checkout/Payment Receipt returned on completion
@@ -489,9 +514,9 @@ export function detectTransaction(
   }
 
   if (resp) {
-    const ap2Content = findAp2V02ReceiptContentId(resp)
-    if (ap2Content) {
-      return detection('AP2', null, ap2Content)
+    const [receipt] = completedAp2Receipts(resp)
+    if (receipt) {
+      return detection('AP2', null, receipt.contentId)
     }
   }
 

@@ -173,6 +173,8 @@ Decoded receipt objects are detected when they carry `status: "Success"` and the
 
 A receipt counts only where the AP2 samples put it: the `ap2.PaymentReceipt` or `ap2.CheckoutReceipt` data part of an A2A artifact, or `payment_receipt` / `checkout_receipt` at the root of a tool result or of its `structuredContent`. A receipt quoted elsewhere, such as in a refund or an order history, is not a new payment.
 
+A failed Payment Receipt (`status: "Error"`, decoded or in the JWT payload) overrides a success for the same payment, and a Checkout Receipt that arrives beside it. A failed attempt does not cancel a successful Payment Receipt for another payment. A Checkout Receipt alone still counts, as evidence that the order completed.
+
 For Path 2 fallback transaction records, AP2 and a2a-x402 detection return a
 protocol-specific `contentId` when stable receipt identity fields are visible.
 Decoded Payment Receipts take priority, then compact payment receipt JWT
