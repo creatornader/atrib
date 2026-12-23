@@ -604,8 +604,7 @@ async function main(): Promise<void> {
   console.log('Generated spec/conformance/1.9/ corpus:')
   console.log('  cases/pre-revocation-record.json')
   console.log('  cases/post-revocation-record.json')
-  for (const c of authorization) console.log(`  cases/${c.name}.json`)
-  console.log('  manifest.json')
+  console.log(authorization.map((c) => `  cases/${c.name}.json\n`).join('') + '  manifest.json')
 }
 
 void main()

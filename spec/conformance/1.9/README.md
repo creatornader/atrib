@@ -22,7 +22,7 @@ any third-party implementation that consumes atrib records.
    [§1.9.2](../../../atrib-spec.md#192-signing-rules) rules 1 and 2, as
    `{authorized, rule}` or `{authorized, reason}`. Every revocation is
    validly signed by its `creator_key`, so a case isolates the
-   authorization decision from the record signature (§1.4.3).
+   authorization decision from the record signature ([§1.4.3](../../../atrib-spec.md#143-verification-procedure)).
 
 All files are byte-identical regenerations of
 `packages/log-dev/scripts/generate-conformance-1.9.ts` (run with

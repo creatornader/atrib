@@ -32,7 +32,12 @@ import {
 
 const ORIGIN = 'directory.test.local/v6'
 
-async function keypair(): Promise<{ privateKey: Uint8Array; publicKey: string }> {
+interface Keypair {
+  privateKey: Uint8Array
+  publicKey: string
+}
+
+async function keypair(): Promise<Keypair> {
   const privateKey = new Uint8Array(randomBytes(32))
   const publicKey = Buffer.from(await ed25519.getPublicKeyAsync(privateKey)).toString('base64url')
   return { privateKey, publicKey }
@@ -42,12 +47,12 @@ describe('§1.9.2 rule 2, emergency-key revocation (real log + real directory)',
   let log: LogServer
   let directory: DirectoryServerHandle
   let trust: EmergencyKeyTrust
-  const owner = { privateKey: new Uint8Array(), publicKey: '' }
-  const emergency = { privateKey: new Uint8Array(), publicKey: '' }
-  const stranger = { privateKey: new Uint8Array(), publicKey: '' }
+  const owner: Keypair = { privateKey: new Uint8Array(), publicKey: '' }
+  const emergency: Keypair = { privateKey: new Uint8Array(), publicKey: '' }
+  const stranger: Keypair = { privateKey: new Uint8Array(), publicKey: '' }
 
   async function publishClaim(
-    who: typeof owner,
+    who: Keypair,
     extra: Partial<IdentityClaim> = {},
   ): Promise<{ epoch: number; anchorHash: string }> {
     const claim = await signClaim(
@@ -75,7 +80,7 @@ describe('§1.9.2 rule 2, emergency-key revocation (real log + real directory)',
   }
 
   async function revoke(
-    signer: typeof owner,
+    signer: Keypair,
     revokedKey: string,
     reason: 'compromise' | 'rotation' | 'retirement',
     fields: Record<string, string> = { emergency_signed_by: signer.publicKey },

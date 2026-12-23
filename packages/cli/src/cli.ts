@@ -627,14 +627,17 @@ async function runRevoke(flags: Flags): Promise<void> {
     throw new Error(`log submit failed (${res.status}): ${JSON.stringify(body)}`)
   }
   console.log(`# Revoked key ${revokedKey}`)
-  console.log(`# reason: ${reason}${flags.successor ? `, successor: ${flags.successor}` : ''}`)
-  if (emergency) {
-    console.log(`# signed by emergency key ${creatorKey}`)
-    console.log(
-      `# Verifiers accept it only if ${creatorKey} is in the identity claim of ${revokedKey}`,
-    )
-    console.log(`# in a directory state anchored before this log_index (§1.9.2 rule 2).`)
-  }
+  const emergencyNote = emergency
+    ? [
+        '',
+        `# signed by emergency key ${creatorKey}`,
+        `# Verifiers accept it only if ${creatorKey} is in the identity claim of ${revokedKey}`,
+        `# in a directory state anchored before this log_index (§1.9.2 rule 2).`,
+      ].join('\n')
+    : ''
+  console.log(
+    `# reason: ${reason}${flags.successor ? `, successor: ${flags.successor}` : ''}${emergencyNote}`,
+  )
   console.log(`# log_index: ${String(body.log_index)}`)
   console.log(`# record_hash: ${recordHash}`)
   console.log(`# context_id: ${contextId}`)
