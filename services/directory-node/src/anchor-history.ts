@@ -307,6 +307,15 @@ export class AnchorHistory {
       .map(({ record }) => record)
   }
 
+  /** Root of the last committed anchor for `epoch`, when there is one. */
+  rootForEpoch(epoch: number): string | undefined {
+    for (let i = this.chronological.length - 1; i >= 0; i -= 1) {
+      const { record } = this.chronological[i]!
+      if (record.metadata.directory_epoch === epoch) return record.metadata.directory_root
+    }
+    return undefined
+  }
+
   size(): number {
     return this.chronological.length
   }

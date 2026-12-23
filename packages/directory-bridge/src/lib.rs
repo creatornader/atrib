@@ -8,6 +8,15 @@
 //   - history:        retrieve a label's full version chain
 //   - prove_absence:  verifiable non-membership proof for an unregistered label
 //
+// akd 0.12 proves membership at the latest epoch only and has no public
+// call for the absence of a whole label. A proof at an earlier epoch comes
+// from a directory rebuilt to that epoch by deterministic replay (the
+// caller's job; see services/directory-node). The absence proof is the
+// VRF proof for the label's version-1 node plus an AZKS non-membership
+// proof for that node: every published label has a version-1 node, and
+// the AZKS never removes a node, so its absence proves the label was
+// never published at that root.
+//
 // Plus operations supporting per-operation anchoring (§6.2.4) and the
 // 9-step verifier consultation algorithm (§6.3):
 //
@@ -18,6 +27,8 @@
 //
 // Verifier side (consumers, no directory state needed):
 //   - verify_lookup_proof:  validates a lookup proof against a known root (§6.3 step 7)
+//   - verify_lookup_proof_value: the same, returning the proved value and version
+//   - verify_absence_proof: validates an absence proof against a known root (§6.3 step 7)
 //   - verify_audit_proof:   validates an audit proof against a sequence of roots (§6.3 step 5)
 //   - vrf_public_key:       VRF pubkey bytes for HardCodedAkdVRF, verifiers need
 //                           this out of band; for production directories the
@@ -32,7 +43,7 @@ use akd::storage::memory::AsyncInMemoryDatabase;
 use akd::storage::manager::StorageManager;
 use akd::ecvrf::{HardCodedAkdVRF, VRFKeyStorage};
 use akd::{Directory, AkdLabel, AkdValue, AzksParallelismConfig};
-use akd::{LookupProof, AppendOnlyProof, Digest};
+use akd::{LookupProof, AppendOnlyProof, Digest, NonMembershipProof, VersionFreshness};
 use akd::WhatsAppV1Configuration as Cfg;
 use std::sync::Arc;
 
@@ -51,6 +62,10 @@ pub fn init() {
 #[wasm_bindgen]
 pub struct DirectoryHandle {
     inner: Arc<Directory<Cfg, AsyncInMemoryDatabase, HardCodedAkdVRF>>,
+    /// A second handle on the directory's database. akd keeps the AZKS
+    /// private to `Directory`, so the absence proof reads it from here.
+    storage: StorageManager<AsyncInMemoryDatabase>,
+    vrf: HardCodedAkdVRF,
 }
 
 #[wasm_bindgen]
@@ -60,12 +75,13 @@ impl DirectoryHandle {
     pub async fn new() -> Result<DirectoryHandle, JsValue> {
         let db = AsyncInMemoryDatabase::new();
         let manager = StorageManager::new_no_cache(db);
+        let storage = manager.clone();
         let vrf = HardCodedAkdVRF{};
         // Disabled parallelism: WASM has no Tokio runtime; AKD's parallel paths panic.
-        let dir = Directory::<Cfg, _, _>::new(manager, vrf, AzksParallelismConfig::disabled())
+        let dir = Directory::<Cfg, _, _>::new(manager, vrf.clone(), AzksParallelismConfig::disabled())
             .await
             .map_err(|e| JsValue::from_str(&format!("init: {e:?}")))?;
-        Ok(DirectoryHandle { inner: Arc::new(dir) })
+        Ok(DirectoryHandle { inner: Arc::new(dir), storage, vrf })
     }
 
     /// Publish a batch of (label, value) pairs as a single epoch.
@@ -98,9 +114,7 @@ impl DirectoryHandle {
     /// membership, or `null` for an unregistered label (when the AKD
     /// returns a NotFound storage error, indicating no claim exists).
     ///
-    /// A future `prove_absence` method will return a verifiable
-    /// non-membership proof; this method's null-on-miss is a soft
-    /// fallback for callers that only need binary membership.
+    /// A miss returns null; [`DirectoryHandle::prove_absence`] proves it.
     #[wasm_bindgen]
     pub async fn lookup(&self, label: String) -> Result<JsValue, JsValue> {
         let label = AkdLabel::from(label.as_str());
@@ -120,6 +134,25 @@ impl DirectoryHandle {
                 Ok(JsValue::NULL)
             }
             Err(e) => Err(JsValue::from_str(&format!("lookup: {e:?}"))),
+        }
+    }
+
+    /// Prove that a label has no value at the latest epoch.
+    ///
+    /// Returns `{ epoch, proof }` (proof is the bincode of
+    /// [`AbsenceProof`]), or `null` when the label has a value: a lookup
+    /// proves that case instead.
+    #[wasm_bindgen]
+    pub async fn prove_absence(&self, label: String) -> Result<JsValue, JsValue> {
+        match prove_absence_inner(&self.inner, &self.storage, &self.vrf, &label).await {
+            Ok(Some((epoch, proof))) => {
+                let proof_bytes = bincode::serialize(&proof)
+                    .map_err(|e| JsValue::from_str(&format!("serialize: {e:?}")))?;
+                let result = AbsenceResult { epoch, proof: proof_bytes };
+                serde_wasm_bindgen::to_value(&result).map_err(|e| JsValue::from_str(&format!("to_js: {e:?}")))
+            }
+            Ok(None) => Ok(JsValue::NULL),
+            Err(e) => Err(JsValue::from_str(&format!("prove_absence: {e:?}"))),
         }
     }
 
@@ -194,6 +227,70 @@ struct LookupResult {
 }
 
 #[derive(serde::Serialize)]
+struct AbsenceResult {
+    epoch: u64,
+    proof: Vec<u8>,
+}
+
+#[derive(serde::Serialize)]
+struct VerifiedLookup {
+    value: String,
+    version: u64,
+    epoch: u64,
+}
+
+/// Proof that a label was never published as of a root: the VRF proof
+/// that maps the label's version 1 to a tree node, and the AZKS proof
+/// that the node is absent.
+#[derive(serde::Serialize, serde::Deserialize)]
+pub struct AbsenceProof {
+    /// VRF proof bytes for (label, fresh, version 1).
+    pub vrf_proof: Vec<u8>,
+    /// Non-membership proof for the node that VRF proof names.
+    pub non_membership: NonMembershipProof,
+}
+
+async fn prove_absence_inner(
+    dir: &Directory<Cfg, AsyncInMemoryDatabase, HardCodedAkdVRF>,
+    storage: &StorageManager<AsyncInMemoryDatabase>,
+    vrf: &HardCodedAkdVRF,
+    label: &str,
+) -> Result<Option<(u64, AbsenceProof)>, akd::errors::AkdError> {
+    use akd::append_only_zks::DEFAULT_AZKS_KEY;
+    use akd::errors::{AkdError, StorageError};
+    use akd::storage::types::DbRecord;
+
+    let akd_label = AkdLabel::from(label);
+    match dir.lookup(akd_label.clone()).await {
+        Ok(_) => return Ok(None),
+        Err(AkdError::Storage(StorageError::NotFound(_))) => {}
+        Err(e) => return Err(e),
+    }
+    let azks = match storage.get_direct::<Azks>(&DEFAULT_AZKS_KEY).await? {
+        DbRecord::Azks(azks) => azks,
+        _ => {
+            return Err(AkdError::Storage(StorageError::NotFound(
+                "AZKS record".to_string(),
+            )))
+        }
+    };
+    let vrf_proof = vrf
+        .get_label_proof::<Cfg>(&akd_label, VersionFreshness::Fresh, 1)
+        .await?;
+    let node_label = vrf.get_node_label_from_vrf_proof(vrf_proof).await;
+    let non_membership = azks
+        .get_non_membership_proof::<Cfg, _>(storage, node_label)
+        .await?;
+    Ok(Some((
+        azks.get_latest_epoch(),
+        AbsenceProof {
+            vrf_proof: vrf_proof.to_bytes().to_vec(),
+            non_membership,
+        },
+    )))
+}
+
+#[derive(serde::Serialize)]
 struct HistoryResult {
     versions: Vec<HistoryVersion>,
     proof: Vec<u8>,
@@ -255,6 +352,161 @@ pub fn verify_lookup_proof(
     match lookup_verify::<Cfg>(&vrf_public_key, root, current_epoch, AkdLabel::from(label.as_str()), proof) {
         Ok(_) => Ok(true),
         Err(_) => Ok(false),
+    }
+}
+
+/// Verify an AKD lookup proof and return what it proves.
+///
+/// Same checks as [`verify_lookup_proof`]. Returns
+/// `{ value: hex, version, epoch }` for a valid proof and `null` for one
+/// that fails, so a caller can compare the claim the directory served with
+/// the value the proof commits to.
+#[wasm_bindgen]
+pub fn verify_lookup_proof_value(
+    vrf_public_key: Vec<u8>,
+    root_hash: Vec<u8>,
+    current_epoch: u64,
+    label: String,
+    proof_bytes: Vec<u8>,
+) -> Result<JsValue, JsValue> {
+    use akd::client::lookup_verify;
+
+    let root = digest_from(&root_hash)?;
+    let proof: LookupProof = bincode::deserialize(&proof_bytes)
+        .map_err(|e| JsValue::from_str(&format!("deserialize lookup proof: {e:?}")))?;
+    match lookup_verify::<Cfg>(&vrf_public_key, root, current_epoch, AkdLabel::from(label.as_str()), proof) {
+        Ok(result) => {
+            let out = VerifiedLookup {
+                value: hex::encode(&result.value.0),
+                version: result.version,
+                epoch: result.epoch,
+            };
+            serde_wasm_bindgen::to_value(&out).map_err(|e| JsValue::from_str(&format!("to_js: {e:?}")))
+        }
+        Err(_) => Ok(JsValue::NULL),
+    }
+}
+
+/// Verify an absence proof from [`DirectoryHandle::prove_absence`]
+/// against a known root hash.
+///
+/// Per spec §6.3 step 7, non-membership needs a valid proof too. Returns
+/// `Ok(true)` for a valid proof, `Ok(false)` for a well-formed proof that
+/// fails, and `Err(_)` for malformed input.
+#[wasm_bindgen]
+pub async fn verify_absence_proof(
+    vrf_public_key: Vec<u8>,
+    root_hash: Vec<u8>,
+    label: String,
+    proof_bytes: Vec<u8>,
+) -> Result<bool, JsValue> {
+    let root = digest_from(&root_hash)?;
+    let proof: AbsenceProof = bincode::deserialize(&proof_bytes)
+        .map_err(|e| JsValue::from_str(&format!("deserialize absence proof: {e:?}")))?;
+    Ok(absence_verify(&vrf_public_key, root, &label, &proof).await.is_ok())
+}
+
+fn digest_from(root_hash: &[u8]) -> Result<Digest, JsValue> {
+    if root_hash.len() != 32 {
+        return Err(JsValue::from_str("root_hash must be 32 bytes"));
+    }
+    let mut root: Digest = [0u8; 32];
+    root.copy_from_slice(root_hash);
+    Ok(root)
+}
+
+async fn absence_verify(
+    vrf_public_key: &[u8],
+    root: Digest,
+    label: &str,
+    proof: &AbsenceProof,
+) -> Result<(), String> {
+    use akd::ecvrf::{Proof, VRFPublicKey};
+    use std::convert::TryFrom;
+
+    let pk = VRFPublicKey::try_from(vrf_public_key).map_err(|e| format!("vrf key: {e:?}"))?;
+    let vrf_proof = Proof::try_from(proof.vrf_proof.as_slice()).map_err(|e| format!("vrf proof: {e:?}"))?;
+    let alpha = Cfg::get_hash_from_label_input(&AkdLabel::from(label), VersionFreshness::Fresh, 1);
+    pk.verify(&vrf_proof, &alpha).map_err(|e| format!("vrf verify: {e:?}"))?;
+    // Turning a VRF proof into its node label needs no private key; the
+    // trait's default method does it, called on the hard-coded instance.
+    let node_label = HardCodedAkdVRF {}.get_node_label_from_vrf_proof(vrf_proof).await;
+    if node_label != proof.non_membership.label {
+        return Err("vrf output does not name the proof's node".to_string());
+    }
+    verify_nonmembership_inline::<Cfg>(root, &proof.non_membership)
+}
+
+// Mirrors akd_core 0.12 verify::base::verify_nonmembership and
+// verify_membership, which are crate-private (exported only under the
+// public_tests feature). The tests compare this copy with upstream.
+fn verify_nonmembership_inline<TC: Configuration>(
+    root_hash: Digest,
+    proof: &NonMembershipProof,
+) -> Result<(), String> {
+    use akd::NodeLabel;
+    if proof.label == proof.longest_prefix_children[0].label
+        || proof.label == proof.longest_prefix_children[1].label
+    {
+        return Err("label equals a child of the longest prefix".to_string());
+    }
+    if !proof.longest_prefix.is_prefix_of(&proof.label) {
+        return Err("longest prefix is not a prefix of the label".to_string());
+    }
+    let mut lcp_children = proof.longest_prefix_children[0]
+        .label
+        .get_longest_common_prefix::<TC>(proof.longest_prefix_children[1].label);
+    if lcp_children == TC::empty_label() {
+        lcp_children = NodeLabel::root();
+    }
+    if proof.longest_prefix != lcp_children {
+        return Err("longest prefix is not the children's common prefix".to_string());
+    }
+    let lcp_hash = TC::compute_parent_hash_from_children(
+        &proof.longest_prefix_children[0].value,
+        &proof.longest_prefix_children[0].label.value::<TC>(),
+        &proof.longest_prefix_children[1].value,
+        &proof.longest_prefix_children[1].label.value::<TC>(),
+    );
+    if lcp_children != proof.longest_prefix_membership_proof.label
+        || lcp_hash != proof.longest_prefix_membership_proof.hash_val
+    {
+        return Err("longest prefix hash does not match".to_string());
+    }
+    verify_membership_inline::<TC>(root_hash, &proof.longest_prefix_membership_proof)
+}
+
+fn verify_membership_inline<TC: Configuration>(
+    root_hash: Digest,
+    proof: &akd::MembershipProof,
+) -> Result<(), String> {
+    use akd::Direction;
+    let mut curr_val = proof.hash_val;
+    let mut curr_label = proof.label;
+    for sibling_proof in proof.sibling_proofs.iter().rev() {
+        let sibling = sibling_proof.siblings[0];
+        let (left_val, left_label, right_val, right_label) = match sibling_proof.direction {
+            Direction::Left => (
+                curr_val,
+                curr_label.value::<TC>(),
+                sibling.value,
+                sibling.label.value::<TC>(),
+            ),
+            Direction::Right => (
+                sibling.value,
+                sibling.label.value::<TC>(),
+                curr_val,
+                curr_label.value::<TC>(),
+            ),
+        };
+        curr_val =
+            TC::compute_parent_hash_from_children(&left_val, &left_label, &right_val, &right_label);
+        curr_label = sibling_proof.label;
+    }
+    if TC::compute_root_hash_from_val(&curr_val) == root_hash {
+        Ok(())
+    } else {
+        Err("membership proof does not reach the root".to_string())
     }
 }
 
@@ -505,6 +757,93 @@ mod tests {
         // rejects when proof.version > current_epoch.
         let result = lookup_verify::<Cfg>(&vrf_pk, root.hash(), 0, AkdLabel::from("alice"), proof);
         assert!(result.is_err(), "lookup_verify should reject epoch < proof.version");
+    }
+
+    /// Build a handle over a fresh directory, the same shape the WASM
+    /// constructor builds, so the absence path runs as it does in JS.
+    async fn fresh_handle() -> (DirectoryHandle, Vec<u8>) {
+        let db = AsyncInMemoryDatabase::new();
+        let manager = StorageManager::new_no_cache(db);
+        let storage = manager.clone();
+        let vrf = HardCodedAkdVRF {};
+        let vrf_pk = vrf.get_vrf_public_key().await.expect("vrf pk").as_bytes().to_vec();
+        let dir = Directory::<Cfg, _, _>::new(manager, vrf.clone(), AzksParallelismConfig::disabled())
+            .await
+            .expect("directory init");
+        (DirectoryHandle { inner: Arc::new(dir), storage, vrf }, vrf_pk)
+    }
+
+    async fn absence(h: &DirectoryHandle, label: &str) -> Option<(u64, AbsenceProof)> {
+        prove_absence_inner(&h.inner, &h.storage, &h.vrf, label).await.expect("prove absence")
+    }
+
+    #[tokio::test]
+    async fn absence_proof_verifies_for_unpublished_label() {
+        let (h, vrf_pk) = fresh_handle().await;
+        h.inner.publish(vec![(AkdLabel::from("alice"), AkdValue::from("v1"))]).await.expect("publish");
+        h.inner.publish(vec![(AkdLabel::from("carol"), AkdValue::from("v1"))]).await.expect("publish");
+        let root = h.inner.get_epoch_hash().await.expect("epoch").hash();
+        let (epoch, proof) = absence(&h, "bob").await.expect("bob is absent");
+        assert_eq!(epoch, 2);
+        assert!(absence_verify(&vrf_pk, root, "bob", &proof).await.is_ok());
+        // The copy of verify_nonmembership agrees with upstream.
+        assert!(akd::verify::verify_nonmembership_for_tests_only::<Cfg>(root, &proof.non_membership).is_ok());
+    }
+
+    #[tokio::test]
+    async fn absence_proof_is_none_for_published_label() {
+        let (h, _) = fresh_handle().await;
+        h.inner.publish(vec![(AkdLabel::from("alice"), AkdValue::from("v1"))]).await.expect("publish");
+        assert!(absence(&h, "alice").await.is_none());
+    }
+
+    #[tokio::test]
+    async fn absence_proof_rejects_other_label_root_or_vrf() {
+        let (h, vrf_pk) = fresh_handle().await;
+        h.inner.publish(vec![(AkdLabel::from("alice"), AkdValue::from("v1"))]).await.expect("publish");
+        let root = h.inner.get_epoch_hash().await.expect("epoch").hash();
+        let (_, proof) = absence(&h, "bob").await.expect("bob is absent");
+        // Presented for a label that is published: the VRF names another node.
+        assert!(absence_verify(&vrf_pk, root, "alice", &proof).await.is_err());
+        let mut tampered = root;
+        tampered[0] ^= 0x01;
+        assert!(absence_verify(&vrf_pk, tampered, "bob", &proof).await.is_err());
+        assert!(absence_verify(&[0xAA; 32], root, "bob", &proof).await.is_err());
+    }
+
+    #[tokio::test]
+    async fn absence_proof_from_before_publication_fails_after_it() {
+        // A proof that a label was absent at an earlier root does not verify
+        // against a later root where the label exists.
+        let (h, vrf_pk) = fresh_handle().await;
+        h.inner.publish(vec![(AkdLabel::from("alice"), AkdValue::from("v1"))]).await.expect("publish");
+        let (_, proof) = absence(&h, "bob").await.expect("bob is absent");
+        h.inner.publish(vec![(AkdLabel::from("bob"), AkdValue::from("v1"))]).await.expect("publish");
+        let later = h.inner.get_epoch_hash().await.expect("epoch").hash();
+        assert!(absence_verify(&vrf_pk, later, "bob", &proof).await.is_err());
+        assert!(absence(&h, "bob").await.is_none());
+    }
+
+    #[tokio::test]
+    async fn replayed_directory_proves_an_earlier_epoch() {
+        // The service answers a lookup at an earlier anchored epoch from a
+        // directory rebuilt by replaying the same publishes. Its root equals
+        // the live root at that epoch, so its proofs verify against the anchor.
+        let (live, vrf_pk) = fresh_handle().await;
+        let mut roots = Vec::new();
+        for (label, value) in [("alice", "v1"), ("bob", "v1"), ("alice", "v2")] {
+            live.inner.publish(vec![(AkdLabel::from(label), AkdValue::from(value))]).await.expect("publish");
+            roots.push(live.inner.get_epoch_hash().await.expect("epoch").hash());
+        }
+        let (replay, _) = fresh_handle().await;
+        for (label, value) in [("alice", "v1"), ("bob", "v1")] {
+            replay.inner.publish(vec![(AkdLabel::from(label), AkdValue::from(value))]).await.expect("publish");
+        }
+        assert_eq!(replay.inner.get_epoch_hash().await.expect("epoch").hash(), roots[1]);
+        let (proof, _) = replay.inner.lookup(AkdLabel::from("alice")).await.expect("lookup");
+        let result = lookup_verify::<Cfg>(&vrf_pk, roots[1], 2, AkdLabel::from("alice"), proof).expect("verifies at epoch 2");
+        assert_eq!(result.value, AkdValue::from("v1"));
+        assert_eq!(result.version, 1);
     }
 
     #[tokio::test]

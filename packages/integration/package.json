@@ -105,6 +105,7 @@
     "@atrib/agent": "workspace:*",
     "@atrib/archive-node": "workspace:*",
     "@atrib/directory": "workspace:*",
+    "@atrib/directory-node": "workspace:*",
     "@atrib/graph-node": "workspace:*",
     "@atrib/log-dev": "workspace:*",
     "@atrib/log-node": "workspace:*",

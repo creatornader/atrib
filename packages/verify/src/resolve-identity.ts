@@ -154,6 +154,22 @@ export interface VerifyLookupProofInput {
   proof: Uint8Array
 }
 
+/** What a valid lookup proof proves. Mirrors `@atrib/directory`'s `VerifiedLookup`. */
+export interface VerifiedLookupProof {
+  /** The value the proof commits to: the claim's canonical JSON as UTF-8. */
+  value: Uint8Array
+  version: number
+  epoch: number
+}
+
+/** Inputs to the verifyAbsenceProof callback. Mirrors `@atrib/directory`'s `verifyAbsenceProof`. */
+export interface VerifyAbsenceProofInput {
+  vrfPublicKey: Uint8Array
+  rootHash: Uint8Array
+  label: string
+  proof: Uint8Array
+}
+
 /**
  * Inputs to the verifyAuditProof callback. Mirrors `@atrib/directory`'s
  * `verifyAuditProof` signature; same dependency-inversion pattern as
@@ -251,6 +267,23 @@ export interface ResolveIdentityOptions {
    * step 7 HARD failure semantics; throw → warning + null).
    */
   verifyLookupProof?: (input: VerifyLookupProofInput) => boolean
+  /**
+   * Like `verifyLookupProof`, but returns what the proof proves (or null
+   * when it fails). Should be `verifyLookupProofValue` from
+   * `@atrib/directory`. When supplied it is used instead of
+   * `verifyLookupProof`, and step 7 also requires the claim the directory
+   * served to be the value the proof commits to; otherwise a directory
+   * could pair a valid proof with a different claim.
+   */
+  verifyLookupProofValue?: (input: VerifyLookupProofInput) => VerifiedLookupProof | null
+  /**
+   * Callback that verifies a directory's proof that the key is not
+   * registered (spec §6.3 step 7, non-membership). Should be
+   * `verifyAbsenceProof` from `@atrib/directory`. When omitted, a
+   * `found: false` answer stays unproved: `lookup_proof_valid` is null and
+   * the step-7 warning remains.
+   */
+  verifyAbsenceProof?: (input: VerifyAbsenceProofInput) => Promise<boolean>
   /**
    * Directory operator's Ed25519 public key (43-char base64url). Required
    * for §6.3 step 1 anchor discovery: the verifier filters
@@ -371,100 +404,6 @@ export async function resolveIdentity(
   )
   warnings.push('step-7-akd-proof-not-validated: AKD lookup proof validation did not complete')
 
-  // Step 6: directory lookup
-  let lookupBody: {
-    found?: boolean
-    claim?: IdentityClaim
-    version?: number
-    proof?: string
-    epoch?: number
-    directory_root?: string
-  } = {}
-  try {
-    const url = `${directoryEndpoint.replace(/\/$/, '')}/lookup/${encodeURIComponent(creatorKey)}`
-    const res = await fetchFn(url, {
-      headers: { accept: 'application/json' },
-      ...(opts.signal ? { signal: opts.signal } : {}),
-    })
-    if (res.status === 404) {
-      // Non-membership. Preserve any proof metadata returned by a
-      // conforming directory, even though the reference service does not
-      // produce an absence proof yet.
-      try {
-        lookupBody = { ...((await res.json()) as typeof lookupBody), found: false }
-      } catch {
-        lookupBody = { found: false }
-      }
-    } else if (!res.ok) {
-      warnings.push(`step-6-directory-error: ${res.status} ${res.statusText}`)
-      const status = applyRevocationOnly(creatorKey, opts, warnings)
-      return {
-        identity_resolved: null,
-        identity_resolution_method: 'rejected',
-        capability_envelope: null,
-        key_revocation_status: status,
-        lookup_proof_valid: null,
-        directory_checkpoint_signature_valid: null,
-        append_only_consistent: null,
-        anchor: null,
-        warnings,
-      }
-    } else {
-      lookupBody = (await res.json()) as typeof lookupBody
-    }
-  } catch (e) {
-    const msg = e instanceof Error ? e.message : String(e)
-    warnings.push(`step-6-directory-error: ${msg}`)
-    const status = applyRevocationOnly(creatorKey, opts, warnings)
-    return {
-      identity_resolved: null,
-      identity_resolution_method: 'rejected',
-      capability_envelope: null,
-      key_revocation_status: status,
-      lookup_proof_valid: null,
-      directory_checkpoint_signature_valid: null,
-      append_only_consistent: null,
-      anchor: null,
-      warnings,
-    }
-  }
-
-  // Non-membership branch
-  if (lookupBody.found === false) {
-    return {
-      identity_resolved: null,
-      identity_resolution_method: 'no_claim_registered',
-      capability_envelope: null,
-      key_revocation_status: applyRevocationOnly(creatorKey, opts, warnings),
-      lookup_proof_valid: null,
-      directory_checkpoint_signature_valid: null,
-      append_only_consistent: null,
-      anchor: null,
-      warnings,
-    }
-  }
-
-  // Step 8: parse claim. The directory already returned a parsed JSON
-  // claim object; spec-conformance check is delegated to the schema
-  // already applied by the directory. We do a minimal sanity check.
-  const claim = lookupBody.claim
-  if (!claim || typeof claim !== 'object' || claim.creator_key !== creatorKey) {
-    warnings.push(
-      'step-8-claim-malformed: lookup returned but claim payload is missing or wrong creator_key',
-    )
-    return {
-      identity_resolved: null,
-      identity_resolution_method: 'rejected',
-      capability_envelope: null,
-      key_revocation_status: applyRevocationOnly(creatorKey, opts, warnings),
-      lookup_proof_valid: null,
-      directory_checkpoint_signature_valid: null,
-      append_only_consistent: null,
-      anchor: null,
-      warnings,
-    }
-  }
-
   // Step 1 (anchor discovery on the log) + Step 2 (anchor freshness threshold).
   // Runs when `directoryOperatorKey` + `logEndpoint` + `fetchAnchorBody` are
   // all supplied. Discovers the most recent directory_anchor record on the
@@ -538,6 +477,55 @@ export async function resolveIdentity(
     }
   }
 
+  // Step 6: directory lookup, at the anchored epoch when step 1 found an
+  // anchor, so step 7 can check the proof against that anchor's root.
+  let lookupBody: {
+    found?: boolean
+    claim?: IdentityClaim
+    version?: number
+    proof?: string
+    absence_proof?: string
+    epoch?: number
+    directory_root?: string
+  } = {}
+  const rejected = (extra: Partial<IdentityResolution> = {}): IdentityResolution => ({
+    identity_resolved: null,
+    identity_resolution_method: 'rejected',
+    capability_envelope: null,
+    key_revocation_status: applyRevocationOnly(creatorKey, opts, warnings),
+    lookup_proof_valid: null,
+    append_only_consistent: null,
+    anchor,
+    directory_checkpoint_signature_valid: directorySignatureValid,
+    warnings,
+    ...extra,
+  })
+  try {
+    const at = anchorBody ? `?at=${anchorBody.metadata.directory_epoch}` : ''
+    const url = `${directoryEndpoint.replace(/\/$/, '')}/lookup/${encodeURIComponent(creatorKey)}${at}`
+    const res = await fetchFn(url, {
+      headers: { accept: 'application/json' },
+      ...(opts.signal ? { signal: opts.signal } : {}),
+    })
+    if (res.status === 404) {
+      // Non-membership. Keep the absence proof and its epoch for step 7.
+      try {
+        lookupBody = { ...((await res.json()) as typeof lookupBody), found: false }
+      } catch {
+        lookupBody = { found: false }
+      }
+    } else if (!res.ok) {
+      warnings.push(`step-6-directory-error: ${res.status} ${res.statusText}`)
+      return rejected()
+    } else {
+      lookupBody = (await res.json()) as typeof lookupBody
+    }
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : String(e)
+    warnings.push(`step-6-directory-error: ${msg}`)
+    return rejected()
+  }
+
   if (
     anchorBody &&
     typeof lookupBody.epoch === 'number' &&
@@ -546,17 +534,19 @@ export async function resolveIdentity(
     warnings.push(
       `step-6-lookup-epoch-mismatch: lookup=${lookupBody.epoch}, anchor=${anchorBody.metadata.directory_epoch}`,
     )
-    return {
-      identity_resolved: null,
-      identity_resolution_method: 'rejected',
-      capability_envelope: null,
-      key_revocation_status: applyRevocationOnly(creatorKey, opts, warnings),
-      lookup_proof_valid: null,
-      append_only_consistent: null,
-      anchor,
-      directory_checkpoint_signature_valid: directorySignatureValid,
-      warnings,
-    }
+    return rejected()
+  }
+
+  // Step 8: parse claim. The directory already returned a parsed JSON
+  // claim object; spec-conformance check is delegated to the schema
+  // already applied by the directory. We do a minimal sanity check.
+  const found = lookupBody.found !== false
+  const claim = found ? lookupBody.claim : undefined
+  if (found && (!claim || typeof claim !== 'object' || claim.creator_key !== creatorKey)) {
+    warnings.push(
+      'step-8-claim-malformed: lookup returned but claim payload is missing or wrong creator_key',
+    )
+    return rejected()
   }
 
   // Step 3 (witness coverage on the log's checkpoint). Soft signal:
@@ -585,41 +575,55 @@ export async function resolveIdentity(
     }
   }
 
-  // Step 7 (AKD lookup proof verification). Only attempted when the
-  // caller supplies both `verifyLookupProof` (the bridge wrapper from
-  // `@atrib/directory`) and `directoryVrfPublicKey`. When supplied AND
-  // the proof is missing/malformed, we surface a warning and proceed
-  // (soft signal). When the proof verifies as invalid, §6.3 step 7
-  // mandates a HARD failure: the result is rejected.
+  // Step 7 (AKD proof verification). Membership needs `verifyLookupProof`
+  // or `verifyLookupProofValue`; non-membership needs `verifyAbsenceProof`;
+  // both need `directoryVrfPublicKey`. A missing or undecodable proof is a
+  // warning. A proof that verifies as invalid is a §6.3 step 7 HARD
+  // failure. With `verifyLookupProofValue`, the claim served must also be
+  // the value the proof commits to.
   //
   // When step 1 surfaced a log-anchored body, step 7 verifies against
   // the LOG-ANCHORED root (stronger; catches directory body forgery).
   // Otherwise it falls back to the directory's self-reported `/anchor`.
   let lookupProofValid: boolean | null = null
-  if (opts.verifyLookupProof && opts.directoryVrfPublicKey) {
-    const stepSevenOutcome = await runStepSeven(
-      creatorKey,
-      directoryEndpoint,
-      lookupBody.proof,
-      opts.verifyLookupProof,
-      opts.directoryVrfPublicKey,
-      fetchFn,
-      opts.signal,
-      warnings,
-      anchorBody, // pass log-anchored body when available; else null → self-report fallback
-    )
-    if (stepSevenOutcome === 'rejected') {
-      return {
-        identity_resolved: null,
-        identity_resolution_method: 'rejected',
-        capability_envelope: null,
-        key_revocation_status: applyRevocationOnly(creatorKey, opts, warnings),
-        lookup_proof_valid: false,
-        append_only_consistent: null,
-        anchor,
-        directory_checkpoint_signature_valid: directorySignatureValid,
-        warnings,
+  const vrfPublicKey = opts.directoryVrfPublicKey
+  let verifyProof: ((root: Uint8Array, epoch: number, proof: Uint8Array) => Promise<boolean>) | null =
+    null
+  if (vrfPublicKey && found && opts.verifyLookupProofValue) {
+    const verifyValue = opts.verifyLookupProofValue
+    verifyProof = async (rootHash, currentEpoch, proof) => {
+      const proved = verifyValue({ vrfPublicKey, rootHash, currentEpoch, label: creatorKey, proof })
+      if (!proved) return false
+      const served = new TextEncoder().encode(canonicalize(claim) ?? '')
+      if (!bytesEqual(proved.value, served)) {
+        warnings.push('step-7-claim-not-proved: the claim served is not the value the proof commits to')
+        return false
       }
+      return true
+    }
+  } else if (vrfPublicKey && found && opts.verifyLookupProof) {
+    const verifyLookup = opts.verifyLookupProof
+    verifyProof = async (rootHash, currentEpoch, proof) =>
+      verifyLookup({ vrfPublicKey, rootHash, currentEpoch, label: creatorKey, proof })
+  } else if (vrfPublicKey && !found && opts.verifyAbsenceProof) {
+    const verifyAbsence = opts.verifyAbsenceProof
+    verifyProof = async (rootHash, _epoch, proof) =>
+      verifyAbsence({ vrfPublicKey, rootHash, label: creatorKey, proof })
+  }
+  if (verifyProof) {
+    const stepSevenOutcome = await runStepSeven({
+      directoryEndpoint,
+      proofB64u: found ? lookupBody.proof : lookupBody.absence_proof,
+      proofField: found ? 'proof' : 'absence_proof',
+      lookupEpoch: lookupBody.epoch,
+      verify: verifyProof,
+      fetchFn,
+      signal: opts.signal,
+      warnings,
+      logAnchoredBody: anchorBody, // log-anchored body when available; else null → self-report fallback
+    })
+    if (stepSevenOutcome === 'rejected') {
+      return rejected({ lookup_proof_valid: false })
     }
     lookupProofValid = stepSevenOutcome // true | null
   }
@@ -677,10 +681,13 @@ export async function resolveIdentity(
   }
 
   return {
-    identity_resolved: claim,
-    identity_resolution_method:
-      anchorDiscoveryAttempted && !anchor ? 'no_anchor_available' : 'directory_lookup',
-    capability_envelope: claim.capabilities ?? null,
+    identity_resolved: claim ?? null,
+    identity_resolution_method: !found
+      ? 'no_claim_registered'
+      : anchorDiscoveryAttempted && !anchor
+        ? 'no_anchor_available'
+        : 'directory_lookup',
+    capability_envelope: claim?.capabilities ?? null,
     key_revocation_status: applyRevocationOnly(creatorKey, opts, warnings),
     lookup_proof_valid: lookupProofValid,
     append_only_consistent: appendOnlyConsistent,
@@ -1333,61 +1340,54 @@ async function verifyAnchorLogInclusion(opts: AnchorLogInclusionInputs): Promise
 }
 
 /**
- * Runs spec §6.3 step 7, AKD lookup proof verification, against the
- * directory's currently-anchored root.
+ * Runs spec §6.3 step 7, AKD proof verification (membership or absence),
+ * against the directory's anchored root.
  *
  * Returns:
  *   - `true`  when the proof verified
  *   - `null`  when verification couldn't be attempted (anchor fetch
- *             failed, proof was missing or undecodable, callback threw)
+ *             failed, proof was missing or undecodable, callback threw,
+ *             or the directory moved to another epoch between the lookup
+ *             and the self-reported `/anchor`)
  *   - `'rejected'` when the proof verified as INVALID, §6.3 step 7
  *                  hard-failure path; caller short-circuits the result
  *
  * On `true`, removes the `step-7-akd-proof-not-validated` warning that
- * was pushed up front; the warning becomes inaccurate once we've
- * actually validated. When step 1 completed, validation uses the
+ * was pushed up front. When step 1 completed, validation uses the
  * log-anchored root. Otherwise it uses the directory's self-reported
  * `/anchor` root and leaves the step-1 warning in place.
  */
-async function runStepSeven(
-  creatorKey: string,
-  directoryEndpoint: string,
-  proofB64u: string | undefined,
-  verifyLookupProof: (input: VerifyLookupProofInput) => boolean,
-  vrfPublicKey: Uint8Array,
-  fetchFn: typeof fetch,
-  signal: AbortSignal | undefined,
-  warnings: string[],
-  /**
-   * Optional log-anchored body from step 1. When supplied, step 7
-   * verifies the lookup proof against the LOG-ANCHORED root + epoch
-   * (stronger; catches directory body forgery). When null, falls back
-   * to the directory's self-reported `/anchor` (still useful but
-   * weaker, depends on the directory being honest about its current
-   * state). The fallback path is tracked by the step-1 warnings
-   * since step 1 is what discovers the log-anchored body in the first
-   * place.
-   */
-  logAnchoredBody: AnchorBody | null,
-): Promise<true | null | 'rejected'> {
-  if (typeof proofB64u !== 'string' || proofB64u.length === 0) {
-    warnings.push('step-7-proof-missing: directory lookup did not return a proof field')
+async function runStepSeven(opts: {
+  directoryEndpoint: string
+  proofB64u: string | undefined
+  proofField: 'proof' | 'absence_proof'
+  /** Epoch the lookup response says its proof is for. */
+  lookupEpoch: number | undefined
+  verify: (rootHash: Uint8Array, epoch: number, proof: Uint8Array) => Promise<boolean>
+  fetchFn: typeof fetch
+  signal: AbortSignal | undefined
+  warnings: string[]
+  logAnchoredBody: AnchorBody | null
+}): Promise<true | null | 'rejected'> {
+  const { warnings } = opts
+  if (typeof opts.proofB64u !== 'string' || opts.proofB64u.length === 0) {
+    warnings.push(`step-7-proof-missing: directory lookup did not return a ${opts.proofField} field`)
     return null
   }
 
   // Source the (root, epoch) pair: prefer log-anchored body when supplied.
   let rootHashHex: string
   let currentEpoch: number
-  if (logAnchoredBody) {
-    rootHashHex = logAnchoredBody.metadata.directory_root
-    currentEpoch = logAnchoredBody.metadata.directory_epoch
+  if (opts.logAnchoredBody) {
+    rootHashHex = opts.logAnchoredBody.metadata.directory_root
+    currentEpoch = opts.logAnchoredBody.metadata.directory_epoch
   } else {
     let anchorResp: { epoch?: number; root_hash?: string }
     try {
-      const url = `${directoryEndpoint.replace(/\/$/, '')}/anchor`
-      const res = await fetchFn(url, {
+      const url = `${opts.directoryEndpoint.replace(/\/$/, '')}/anchor`
+      const res = await opts.fetchFn(url, {
         headers: { accept: 'application/json' },
-        ...(signal ? { signal } : {}),
+        ...(opts.signal ? { signal: opts.signal } : {}),
       })
       if (!res.ok) {
         warnings.push(`step-7-anchor-fetch-error: ${res.status} ${res.statusText}`)
@@ -1403,6 +1403,12 @@ async function runStepSeven(
       warnings.push('step-7-anchor-malformed: anchor response missing epoch or root_hash')
       return null
     }
+    if (typeof opts.lookupEpoch === 'number' && opts.lookupEpoch !== anchorResp.epoch) {
+      warnings.push(
+        `step-7-epoch-moved: lookup proof is for epoch ${opts.lookupEpoch}, directory now reports ${anchorResp.epoch}`,
+      )
+      return null
+    }
     rootHashHex = anchorResp.root_hash
     currentEpoch = anchorResp.epoch
   }
@@ -1414,7 +1420,7 @@ async function runStepSeven(
     if (rootHash.length !== 32) {
       throw new Error(`root_hash must be 32 bytes (got ${rootHash.length})`)
     }
-    proof = base64urlToBytes(proofB64u)
+    proof = base64urlToBytes(opts.proofB64u)
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e)
     warnings.push(`step-7-input-decode-error: ${msg}`)
@@ -1423,13 +1429,7 @@ async function runStepSeven(
 
   let verified: boolean
   try {
-    verified = verifyLookupProof({
-      vrfPublicKey,
-      rootHash,
-      currentEpoch,
-      label: creatorKey,
-      proof,
-    })
+    verified = await opts.verify(rootHash, currentEpoch, proof)
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e)
     warnings.push(`step-7-verify-threw: ${msg}`)
@@ -1438,14 +1438,21 @@ async function runStepSeven(
 
   if (verified) {
     // We did the check; the up-front warning is now inaccurate.
-    const idx = warnings.findIndex((w) => w.startsWith('step-7-akd-proof-not-validated'))
-    if (idx >= 0) warnings.splice(idx, 1)
+    removeWarning(warnings, 'step-7-akd-proof-not-validated')
     return true
   }
   warnings.push(
-    "step-7-akd-proof-invalid: AKD lookup proof did not verify against the directory's anchored root",
+    opts.proofField === 'proof'
+      ? "step-7-akd-proof-invalid: AKD lookup proof did not verify against the directory's anchored root"
+      : "step-7-absence-proof-invalid: absence proof did not verify against the directory's anchored root",
   )
   return 'rejected'
+}
+
+function bytesEqual(a: Uint8Array, b: Uint8Array): boolean {
+  if (a.length !== b.length) return false
+  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false
+  return true
 }
 
 /** Decode a hex string into bytes. Throws on odd-length or non-hex input. */

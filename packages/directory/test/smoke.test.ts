@@ -3,7 +3,7 @@
 // End-to-end exercises:
 //   1. Create empty directory + sign + publish a claim → lookup returns it
 //   2. Publish two versions for one key → history returns both in order
-//   3. Lookup unregistered key → returns null with valid non-membership proof
+//   3. Lookup unregistered key → returns null with an absence proof that verifies
 //   4. currentSnapshot() returns advancing epochs after each publish
 //   5. auditProof between two epochs returns serialized proof bytes
 //   6. verifyLookupProof accepts a fresh lookup proof against the anchored root (§6.3 step 7)
@@ -22,8 +22,11 @@ import {
   verifyClaimSignature,
   verifyLookupProof,
   verifyAuditProof,
+  verifyAbsenceProof,
+  verifyLookupProofValue,
   directoryVrfPublicKey,
 } from '../src/index.js'
+import canonicalize from 'canonicalize'
 import type { IdentityClaim } from '../src/index.js'
 
 /** Helper: hex string → Uint8Array. */
@@ -116,9 +119,63 @@ describe('@atrib/directory smoke', () => {
     const result = await dir.lookup(unregistered)
     expect(result.claim).toBeNull()
     expect(result.version).toBeNull()
-    // AKD returns a non-membership proof; we expect bytes, but currently the
-    // bridge's lookup returns null on miss, proof shape for absence is a
-    // separate code path we'll wire when we add prove_absence to the bridge.
+    expect(result.proof.length).toBeGreaterThan(0)
+
+    const snapshot = await dir.currentSnapshot()
+    expect(result.epoch).toBe(snapshot.epoch)
+    const vrfPublicKey = await directoryVrfPublicKey()
+    const rootHash = new Uint8Array(Buffer.from(snapshot.root_hash, 'hex'))
+    expect(
+      await verifyAbsenceProof({ vrfPublicKey, rootHash, label: unregistered, proof: result.proof }),
+    ).toBe(true)
+    // The same proof does not prove the registered key absent.
+    expect(
+      await verifyAbsenceProof({ vrfPublicKey, rootHash, label: registered, proof: result.proof }),
+    ).toBe(false)
+    expect(await dir.proveAbsence(registered)).toBeNull()
+
+    // Once the key is registered, the old absence proof fails under the new root.
+    await dir.publishAndSign({
+      creator_key: unregistered,
+      claim_type: 'self_attested',
+      claim_method: 'self',
+      claim_subject: {},
+    })
+    const later = await dir.currentSnapshot()
+    expect(
+      await verifyAbsenceProof({
+        vrfPublicKey,
+        rootHash: new Uint8Array(Buffer.from(later.root_hash, 'hex')),
+        label: unregistered,
+        proof: result.proof,
+      }),
+    ).toBe(false)
+  })
+
+  it('verifyLookupProofValue returns the proved claim bytes', async () => {
+    const { privateKey, publicKey } = await genKeypairAsync()
+    const dir = await AtribDirectory.create(privateKey)
+    const signed = await dir.publishAndSign({
+      creator_key: publicKey,
+      claim_type: 'self_attested',
+      claim_method: 'self',
+      claim_subject: { display_name: 'value check' },
+    })
+    const result = await dir.lookup(publicKey)
+    const snapshot = await dir.currentSnapshot()
+    const input = {
+      vrfPublicKey: await directoryVrfPublicKey(),
+      rootHash: new Uint8Array(Buffer.from(snapshot.root_hash, 'hex')),
+      currentEpoch: snapshot.epoch,
+      label: publicKey,
+      proof: result.proof,
+    }
+    const verified = verifyLookupProofValue(input)
+    expect(verified).not.toBeNull()
+    expect(verified!.version).toBe(1)
+    const { epoch: _epoch, ...claim } = signed
+    expect(new TextDecoder().decode(verified!.value)).toBe(canonicalize(claim))
+    expect(verifyLookupProofValue({ ...input, label: 'someone-else' })).toBeNull()
   })
 
   it('currentSnapshot returns advancing epochs', async () => {

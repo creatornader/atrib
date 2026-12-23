@@ -250,6 +250,9 @@ importers:
       '@atrib/directory':
         specifier: workspace:*
         version: link:../directory
+      '@atrib/directory-node':
+        specifier: workspace:*
+        version: link:../../services/directory-node
       '@atrib/graph-node':
         specifier: workspace:*
         version: link:../../services/graph-node

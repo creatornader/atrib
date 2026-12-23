@@ -92,7 +92,11 @@ async function readJsonBody(req: IncomingMessage): Promise<unknown> {
   return JSON.parse(text)
 }
 
-async function replayPersistedClaims(directory: AtribDirectory, path: string): Promise<number> {
+async function replayPersistedClaims(
+  directory: AtribDirectory,
+  path: string,
+  published: PublishedClaims,
+): Promise<number> {
   if (!existsSync(path)) return 0
   const text = await readFile(path, 'utf-8')
   const lines = text.split('\n')
@@ -115,10 +119,133 @@ async function replayPersistedClaims(directory: AtribDirectory, path: string): P
     if (!(await verifyClaimSignature(claim))) {
       throw new Error(`directory claim journal line ${index + 1} has an invalid signature`)
     }
-    await directory.publishSigned(claim)
+    const { epoch } = await directory.publishSigned(claim)
+    published.record(claim, epoch)
     count += 1
   }
   return count
+}
+
+/**
+ * Every claim the directory has applied, in publish order, with the epoch
+ * each one produced. Replaying a prefix of this list rebuilds the
+ * directory as it was at an earlier epoch: AKD publication is
+ * deterministic, which the claim journal replay already relies on.
+ */
+class PublishedClaims {
+  private readonly claims: IdentityClaim[] = []
+  private readonly epochs: number[] = []
+
+  record(claim: IdentityClaim, epoch: number): void {
+    this.claims.push(claim)
+    this.epochs.push(epoch)
+  }
+
+  /** Number of claims that must be replayed to reach `epoch`, or null if no prefix ends there. */
+  prefixLengthFor(epoch: number): number | null {
+    const index = this.epochs.indexOf(epoch)
+    return index === -1 ? null : index + 1
+  }
+
+  at(index: number): IdentityClaim {
+    return this.claims[index]!
+  }
+}
+
+interface LookupAnswer {
+  status: 200 | 404
+  body: Record<string, unknown>
+}
+
+/**
+ * Answers lookups at an earlier epoch (spec §6.2.2 `?at=`, §6.3 step 6)
+ * from a directory rebuilt by replay. akd proves only the latest epoch, so
+ * the rebuilt directory's latest epoch is the requested one. One rebuilt
+ * directory is kept and moved forward when the next request is for a
+ * later epoch; answers are cached, because an epoch's state never changes.
+ */
+class HistoricalLookups {
+  private cursor: { directory: AtribDirectory; replayed: number } | null = null
+  private readonly answers = new Map<string, LookupAnswer>()
+  private tail: Promise<void> = Promise.resolve()
+  private static readonly MAX_ANSWERS = 1024
+
+  constructor(
+    private readonly published: PublishedClaims,
+    private readonly anchoredRoot: (epoch: number) => string | undefined,
+  ) {}
+
+  lookup(key: string, epoch: number): Promise<LookupAnswer | { error: string }> {
+    const run = this.tail.then(() => this.lookupNow(key, epoch))
+    this.tail = run.then(
+      () => undefined,
+      () => undefined,
+    )
+    return run
+  }
+
+  private async lookupNow(key: string, epoch: number): Promise<LookupAnswer | { error: string }> {
+    const cacheKey = `${epoch}:${key}`
+    const cached = this.answers.get(cacheKey)
+    if (cached) return cached
+
+    const length = this.published.prefixLengthFor(epoch)
+    if (length === null) return { error: `no publish produced epoch ${epoch}` }
+    if (!this.cursor || this.cursor.replayed > length) {
+      this.cursor = { directory: await AtribDirectory.create(), replayed: 0 }
+    }
+    while (this.cursor.replayed < length) {
+      await this.cursor.directory.publishSigned(this.published.at(this.cursor.replayed))
+      this.cursor.replayed += 1
+    }
+    const snapshot = await this.cursor.directory.currentSnapshot()
+    if (snapshot.epoch !== epoch) {
+      return { error: `replay reached epoch ${snapshot.epoch}, expected ${epoch}` }
+    }
+    const anchored = this.anchoredRoot(epoch)
+    if (anchored !== undefined && anchored !== snapshot.root_hash) {
+      return { error: `replayed root for epoch ${epoch} does not match its anchor` }
+    }
+    const answer = lookupAnswer(key, await this.cursor.directory.lookup(key), snapshot)
+
+    if (this.answers.size >= HistoricalLookups.MAX_ANSWERS) {
+      const oldest = this.answers.keys().next().value
+      if (oldest !== undefined) this.answers.delete(oldest)
+    }
+    this.answers.set(cacheKey, answer)
+    return answer
+  }
+}
+
+function lookupAnswer(
+  key: string,
+  result: Awaited<ReturnType<AtribDirectory['lookup']>>,
+  snapshot: { epoch: number; root_hash: string },
+): LookupAnswer {
+  const proof = Buffer.from(result.proof).toString('base64url')
+  if (!result.claim) {
+    return {
+      status: 404,
+      body: {
+        found: false,
+        label: key,
+        absence_proof: proof,
+        epoch: snapshot.epoch,
+        directory_root: snapshot.root_hash,
+      },
+    }
+  }
+  return {
+    status: 200,
+    body: {
+      found: true,
+      claim: result.claim,
+      version: result.version,
+      proof,
+      epoch: snapshot.epoch,
+      directory_root: snapshot.root_hash,
+    },
+  }
 }
 
 async function appendClaimDurably(path: string, claim: IdentityClaim): Promise<void> {
@@ -246,9 +373,12 @@ export async function bindDirectoryServer(
     return result
   }
 
+  const published = new PublishedClaims()
+  const historical = new HistoricalLookups(published, (epoch) => anchorHistory.rootForEpoch(epoch))
+
   if (config.persistencePath) {
     await mkdir(dirname(config.persistencePath), { recursive: true })
-    const replayed = await replayPersistedClaims(directory, config.persistencePath)
+    const replayed = await replayPersistedClaims(directory, config.persistencePath, published)
     if (replayed > 0) {
       // eslint-disable-next-line no-console
       console.log(
@@ -271,7 +401,14 @@ export async function bindDirectoryServer(
       return
     }
     const url = new URL(req.url ?? '/', `http://${req.headers.host ?? 'localhost'}`)
-    void handle(req, res, url, directory, config, anchorHistory, serializePublish).catch((e) => {
+    void handle(req, res, url, {
+      directory,
+      config,
+      anchorHistory,
+      serializePublish,
+      published,
+      historical,
+    }).catch((e) => {
       problemResponse(res, 500, 'internal-error', 'Internal Server Error', String(e))
     })
   })
@@ -384,15 +521,22 @@ async function reconcilePendingAnchor(
   }
 }
 
+interface HandlerState {
+  directory: AtribDirectory
+  config: DirectoryServerConfig
+  anchorHistory: AnchorHistory
+  serializePublish: SerialExecutor
+  published: PublishedClaims
+  historical: HistoricalLookups
+}
+
 async function handle(
   req: IncomingMessage,
   res: ServerResponse,
   url: URL,
-  directory: AtribDirectory,
-  config: DirectoryServerConfig,
-  anchorHistory: AnchorHistory,
-  serializePublish: SerialExecutor,
+  state: HandlerState,
 ): Promise<void> {
+  const { directory, config, anchorHistory, serializePublish, published, historical } = state
   // Service-info index. Both the bare hostname (/) and the version-scoped
   // base (/v6) return the same discovery JSON. Without this handler, GET
   // https://directory.atrib.dev/ and /v6 both 404, which is confusing
@@ -419,7 +563,7 @@ async function handle(
       spec: 'https://github.com/creatornader/atrib/blob/main/atrib-spec.md#6-key-directory',
       endpoints: {
         publish: `POST /${v}/publish`,
-        lookup: `GET /${v}/lookup/<creator_key>`,
+        lookup: `GET /${v}/lookup/<creator_key>?at=<epoch>`,
         history: `GET /${v}/history/<creator_key>`,
         anchor: `GET /${v}/anchor`,
         anchors: `GET /${v}/anchors?since=<ms>&limit=<n>`,
@@ -491,6 +635,7 @@ async function handle(
       }
 
       const { epoch } = await directory.publishSigned(claim)
+      published.record(claim, epoch)
       const snapshot = await directory.currentSnapshot()
 
       let anchor: {
@@ -567,20 +712,40 @@ async function handle(
       )
       return
     }
-    const result = await directory.lookup(key)
-    if (!result.claim) {
-      jsonResponse(res, 404, { found: false, label: key, absence_proof: null })
+    const atStr = url.searchParams.get('at')
+    const at = atStr === null ? undefined : Number(atStr)
+    if (at !== undefined && (!Number.isSafeInteger(at) || at < 1)) {
+      problemResponse(res, 400, 'invalid-epoch', 'Bad Request', 'at must be a positive integer epoch')
       return
     }
-    const snapshot = await directory.currentSnapshot()
-    jsonResponse(res, 200, {
-      found: true,
-      claim: result.claim,
-      version: result.version,
-      proof: Buffer.from(result.proof).toString('base64url'),
-      epoch: snapshot.epoch,
-      directory_root: snapshot.root_hash,
-    })
+    const before = await directory.currentSnapshot()
+    if (at !== undefined && at > before.epoch) {
+      problemResponse(
+        res,
+        400,
+        'epoch-not-reached',
+        'Bad Request',
+        `at=${at} is after the directory's latest epoch ${before.epoch}`,
+      )
+      return
+    }
+    let answer: LookupAnswer | { error: string } | undefined
+    if (at === undefined || at === before.epoch) {
+      const result = await directory.lookup(key)
+      const after = await directory.currentSnapshot()
+      // A publish between the two snapshots moved the directory on; answer
+      // for the epoch the request started at instead of mixing the two.
+      if (after.epoch === before.epoch && result.epoch === before.epoch) {
+        answer = lookupAnswer(key, result, before)
+      }
+    }
+    answer ??= await historical.lookup(key, at ?? before.epoch)
+    if ('error' in answer) {
+      problemResponse(res, 500, 'historical-lookup-failed', 'Internal Server Error', answer.error)
+      return
+    }
+    if (at !== undefined) res.setHeader('cache-control', 'public, max-age=3600')
+    jsonResponse(res, answer.status, answer.body)
     return
   }
 
