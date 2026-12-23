@@ -93,12 +93,12 @@ describe('graph outbox', () => {
     return { ...outbox, close }
   }
 
-  it('hands over records in log order and forgets them', async () => {
+  it('hands over records with their log index and forgets them', async () => {
     const outbox = open()
     for (const [i, name] of ['a', 'b', 'c'].entries()) outbox.enqueue(record(name), name, i)
     await vi.waitFor(() => expect(outbox.stats().pending).toBe(0))
-    expect(graph.taken).toEqual(['a', 'b', 'c'])
-    expect(graph.logIndexes).toEqual(['0', '1', '2'])
+    const sent = graph.taken.map((name, i) => `${name} ${graph.logIndexes[i]}`)
+    expect(sent.sort()).toEqual(['a 0', 'b 1', 'c 2'])
   })
 
   it('keeps trying for as long as the graph is failing', async () => {
@@ -128,8 +128,25 @@ describe('graph outbox', () => {
     const outbox = open()
     outbox.enqueue(record('stuck'), 'stuck', 0)
     for (const name of ['a', 'b', 'c']) outbox.enqueue(record(name), name, 1)
-    await vi.waitFor(() => expect(graph.taken).toEqual(['a', 'b', 'c']))
+    await vi.waitFor(() => expect([...graph.taken].sort()).toEqual(['a', 'b', 'c']))
     expect(outbox.stats()).toMatchObject({ pending: 1, rejected: 0, durable: true })
+  })
+
+  it('sends a new record first when older ones have not been tried yet', async () => {
+    graph.answer = (name) => (name === 'new' ? 200 : 500)
+    const outbox = open({ retryDelayMs: 10_000 })
+    for (let i = 0; i < 8; i++) outbox.enqueue(record(`stuck${i}`), `stuck${i}`, i)
+    outbox.enqueue(record('new'), 'new', 8)
+    await vi.waitFor(() => expect(graph.taken).toEqual(['new']))
+    expect(graph.tries.length).toBeLessThanOrEqual(2)
+  })
+
+  it('does not take a redirect for a delivery', async () => {
+    graph.answer = (_, attempt) => (attempt < 3 ? 302 : 200)
+    const outbox = open()
+    outbox.enqueue(record('a'), 'a', 0)
+    await vi.waitFor(() => expect(graph.taken).toEqual(['a']))
+    expect(graph.tries).toHaveLength(3)
   })
 
   it('tries a new record at once while another keeps failing', async () => {

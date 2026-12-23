@@ -79,10 +79,11 @@ export function createGraphOutbox(options: GraphOutboxOptions): GraphOutbox {
     enqueue: db.prepare(`
       INSERT INTO pending (record_hash, log_index, queued_at, body) VALUES (?, ?, ?, ?)
       ON CONFLICT (record_hash) DO UPDATE SET rejected = 0`),
-    // Least tried first, so one record that keeps failing holds up no other.
+    // Least tried first, and of those the newest, so records that keep failing
+    // hold up no new one, not even after a restart.
     next: db.prepare(`
       SELECT seq, record_hash, log_index, body FROM pending
-      WHERE rejected = 0 ORDER BY attempts, seq LIMIT 1`),
+      WHERE rejected = 0 ORDER BY attempts, seq DESC LIMIT 1`),
     delivered: db.prepare('DELETE FROM pending WHERE seq = ?'),
     failed: db.prepare('UPDATE pending SET attempts = attempts + 1 WHERE seq = ?'),
     rejected: db.prepare('UPDATE pending SET rejected = 1 WHERE seq = ?'),
@@ -157,6 +158,8 @@ export function createGraphOutbox(options: GraphOutboxOptions): GraphOutbox {
           'x-atrib-log-index': String(row.log_index),
         },
         body: row.body,
+        // A redirect is not graph-node taking the record.
+        redirect: 'manual',
         signal: AbortSignal.any([closing.signal, AbortSignal.timeout(timeoutMs)]),
       })
       await response.arrayBuffer()

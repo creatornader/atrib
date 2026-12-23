@@ -11113,11 +11113,13 @@ from hours when graph-node was down in July. Nothing compared the two counts.
    gives up: the wait between failures doubles up to 30 seconds. The file is
    capped at 100MB, so it cannot take the space the log's entries need. A record
    the queue cannot take is tried three times from memory, as before.
-2. _One record cannot hold up the rest._ The least tried record goes first, and
-   a new record ends the wait that an earlier failure started. A
-   record that graph-node refuses as invalid (400 or 413) is set aside, counted
-   and tried again after the next restart, since the two services can briefly
-   run different validation rules.
+2. _One record cannot hold up the rest._ The least tried record goes first, the
+   newest of those before older ones, and a new record ends the wait that an
+   earlier failure started. A record that graph-node refuses as invalid (status
+   400 or 413) is set aside, counted and tried again after the next restart,
+   since the two services can briefly run different validation rules. The
+   log now refuses a body that is not valid UTF-8, because repairing it made the
+   body longer than graph-node accepts.
 3. _The queue is not an archive._ [§2.12.1](atrib-spec.md#2121-architectural-position)
    keeps record bodies out of the log's surface. The queue holds a body only
    until graph-node takes it, and graph-node would have had it anyway. SQLite

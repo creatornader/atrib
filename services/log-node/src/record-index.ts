@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
+import { randomInt } from 'node:crypto'
 import type { MerkleTree } from './tree.js'
 
 /**
@@ -13,6 +14,10 @@ export class RecordIndex {
   private slots = new Uint32Array(1024) // entry index + 1, 0 when free
   private indexed = 0
   private repeatedCount = 0
+  // Secret odd multipliers, so nobody can choose records whose hashes share a
+  // slot and make every lookup long.
+  private readonly mixA = randomInt(2 ** 31) * 2 + 1
+  private readonly mixB = randomInt(2 ** 31) * 2 + 1
 
   constructor(private readonly tree: MerkleTree) {}
 
@@ -47,9 +52,11 @@ export class RecordIndex {
   /** The slot that holds this record, or the free one where it belongs. */
   private slotOf(recordHash: Uint8Array): number {
     const mask = this.slots.length - 1
-    // A record hash is uniform, so four of its bytes are hash enough.
-    const start = new DataView(recordHash.buffer, recordHash.byteOffset, 4).getUint32(0)
-    for (let slot = start & mask; ; slot = (slot + 1) & mask) {
+    const words = new DataView(recordHash.buffer, recordHash.byteOffset, 8)
+    let mixed = Math.imul(words.getUint32(0), this.mixA) ^ Math.imul(words.getUint32(4), this.mixB)
+    mixed = Math.imul(mixed ^ (mixed >>> 16), this.mixA)
+    mixed ^= mixed >>> 16
+    for (let slot = mixed & mask; ; slot = (slot + 1) & mask) {
       const entry = this.slots[slot]!
       if (entry === 0 || bytesEqual(this.recordHash(entry - 1), recordHash)) return slot
     }

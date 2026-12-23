@@ -75,6 +75,17 @@ describe('RecordIndex', () => {
     expect(index.repeated).toBe(2)
   })
 
+  it('stays fast when hashes are chosen to share a slot', () => {
+    const tree = createMerkleTree()
+    const index = new RecordIndex(tree)
+    const entries = 60_000
+    // Equal low bits put all of them in one place without a secret in the mix.
+    for (let i = 0; i < entries; i++) tree.append(entry(i, i * 2 ** 16))
+    const start = performance.now()
+    expect(index.find(recordHash(entry(entries - 1, (entries - 1) * 2 ** 16)))).toBe(entries - 1)
+    expect(performance.now() - start).toBeLessThan(2_000)
+  })
+
   it('tells apart records whose hashes start alike', () => {
     const tree = createMerkleTree()
     const index = new RecordIndex(tree)

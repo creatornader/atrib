@@ -1355,14 +1355,17 @@ async function handleSubmit(
   subscribers: Set<LogStreamSubscriber>,
   graphOutbox: GraphOutbox | undefined,
 ): Promise<void> {
-  let body: string
+  let bytes: Buffer
   try {
-    body = await readBody(req)
+    bytes = await readBody(req)
   } catch {
     return reject(res, 413, 'request body too large')
   }
+  let body: string
   let parsed: unknown
   try {
+    // Replacing invalid bytes would make the body longer than graph-node takes.
+    body = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes)
     parsed = JSON.parse(body)
   } catch {
     return reject(res, 400, 'invalid json body')
@@ -1743,7 +1746,7 @@ function reject(res: ServerResponse, status: number, message: string): void {
 
 const MAX_BODY_BYTES = 64 * 1024 // 64 KB. an AtribRecord is always small
 
-async function readBody(req: IncomingMessage): Promise<string> {
+async function readBody(req: IncomingMessage): Promise<Buffer> {
   const chunks: Buffer[] = []
   let total = 0
   for await (const chunk of req) {
@@ -1754,5 +1757,5 @@ async function readBody(req: IncomingMessage): Promise<string> {
     }
     chunks.push(chunk as Buffer)
   }
-  return Buffer.concat(chunks).toString('utf-8')
+  return Buffer.concat(chunks)
 }

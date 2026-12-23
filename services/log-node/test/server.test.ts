@@ -227,6 +227,17 @@ describe('POST /v1/entries', () => {
     expect(first).toEqual(second)
   })
 
+  it('rejects a body that is not valid UTF-8 with 400', async () => {
+    const body = Buffer.concat([
+      Buffer.from('{"note":"'),
+      Buffer.from([0xff, 0xfe]),
+      Buffer.from('"}'),
+    ])
+    const response = await fetch(`${server.url}/v1/entries`, { method: 'POST', body })
+    expect(response.status).toBe(400)
+    expect(await response.json()).toEqual({ error: 'invalid json body' })
+  })
+
   it('rejects invalid spec_version with 400', async () => {
     const record = await makeSignedRecord()
     const { status, json } = await post(server.url, { ...record, spec_version: 'atrib/2.0' })
