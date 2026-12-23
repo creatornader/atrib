@@ -18,6 +18,8 @@ from atrib import (
     verify_record,
 )
 from atrib.canon import jcs
+from atrib.encoding import base64url_decode, base64url_encode
+from atrib.signing import get_public_key, sign_record
 
 REFERENCE_NOW_MS = 1767225600000
 
@@ -70,6 +72,31 @@ def test_normalize_server_url_matches_ts(url: str, expected: str) -> None:
 )
 def test_normalize_server_url_fallback_lowercases_raw(url: str) -> None:
     assert normalize_server_url(url) == url.lower()
+
+
+# ── base64url_decode: strict like base64urlDecode ────────────────────────
+
+
+@pytest.mark.parametrize("value", ["AA==", "A", "AA\n", " AA", "A!A", "AA+/", "AAé"])
+def test_base64url_decode_rejects_what_ts_rejects(value: str) -> None:
+    with pytest.raises(ValueError, match="invalid base64url"):
+        base64url_decode(value)
+
+
+def test_base64url_decode_ignores_trailing_bits_like_ts() -> None:
+    assert base64url_decode("AB") == b"\x00"
+    assert base64url_decode("") == b""
+
+
+def test_verify_record_rejects_a_signature_with_extra_characters() -> None:
+    seed = bytes([7] * 32)
+    unsigned = _record_with_timestamp(1767225600000)
+    unsigned["creator_key"] = base64url_encode(get_public_key(seed))
+    del unsigned["signature"]
+    record = sign_record(unsigned, seed)
+    assert verify_record(record) is True
+    assert verify_record({**record, "signature": record["signature"] + "!"}) is False
+    assert verify_record({**record, "signature": record["signature"] + "=="}) is False
 
 
 # ── is_valid_event_type_uri: UTF-16 length parity ────────────────────────
