@@ -640,6 +640,21 @@ outcome["principal_key"], outcome["cert_valid"], outcome["scope_check"], outcome
 - `build_run_key_revocation_record(...)`, `evaluate_revoker_authorization(...)`
   and `resolve_delegation_revocations(...)`: write a revocation, check who may
   sign it, and collect the ones that count.
+- `verify_emergency_key_registration(revocation, revocation_log_index, evidence, trust)`:
+  [§1.9.2](https://github.com/creatornader/atrib/blob/main/atrib-spec.md#192-signing-rules)
+  rule 2. A `compromise` revocation signed by an emergency key counts when
+  `evidence` holds an operator-signed `directory_anchor`, its log proof from
+  before the revocation, and the lookup of `revoked_key` at that anchor's
+  epoch, whose claim lists the key. `EmergencyKeyTrust` pins the directory
+  operator key and origin, the log key and the VRF key. The package has no
+  AKD verifier, so `trust.verify_lookup_proof_value` checks the lookup proof;
+  `verifyLookupProofValue` in `@atrib/directory` is the reference. Pass
+  `EmergencyRevokerContext` to `evaluate_revoker_authorization`, or the
+  evidence as `emergency_registration` and `emergency_key_trust` to
+  `resolve_delegation_revocations`. Without them a rule 2 revocation is not
+  authorized. Take the revocation's log index from its verified inclusion
+  proof in the log the trust pins, because the anchor must come before it
+  there.
 - `build_revocation_registry(...)` / `apply_revocation(...)`: apply revocations
   to a record's verification state by log index.
 

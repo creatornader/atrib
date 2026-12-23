@@ -7,12 +7,17 @@ Port of ``packages/verify/test/delegation.test.ts`` and the parts of
 
 from __future__ import annotations
 
+import json
+from collections.abc import Callable
+from dataclasses import replace
+from pathlib import Path
 from typing import Any
 
 import pytest
 
 from atrib import (
     apply_revocation,
+    base64url_decode,
     base64url_encode,
     build_revocation_registry,
     build_run_key_revocation_record,
@@ -32,6 +37,10 @@ from atrib import (
     sign_record,
     with_delegation_cert_hash,
 )
+from atrib.canon import jcs
+from atrib.delegation import EmergencyRevokerContext
+from atrib.emergency_key import EmergencyKeyTrust, VerifiedLookup, verify_emergency_key_registration
+from atrib.verify.witness import TrustedCheckpointKey
 
 T0 = 1_767_225_600_000
 HOUR = 3_600_000
@@ -510,3 +519,169 @@ def test_a_window_bound_that_is_an_array_compares_as_in_the_reference() -> None:
     odd = resign(cert(P1_SEED, R1), P1_SEED, not_before=["a", "a"])
     outcome = evaluate_delegation(run_record(R1), None, [odd, other])
     assert outcome["principal_key"] == P2
+
+
+# ── §1.9.2 rule 2: emergency keys ─────────────────────────────────────
+#
+# The real AKD proof check runs against the corpus in
+# tests/cross_impl/test_emergency_key_corpus.py, through node. These use a
+# stand-in proof check, so the rest of the evidence handling runs anywhere.
+
+_EMERGENCY_CASE = (
+    Path(__file__).resolve().parents[2]
+    / "spec"
+    / "conformance"
+    / "1.9"
+    / "cases"
+    / "valid-compromise-emergency.json"
+)
+
+
+def _emergency_inputs(
+    proves: Callable[[bytes, bytes, int, str, bytes], VerifiedLookup | None] | None = None,
+) -> tuple[dict[str, Any], int, dict[str, Any], EmergencyKeyTrust]:
+    inputs = json.loads(_EMERGENCY_CASE.read_text(encoding="utf-8"))["input"]
+    claim = inputs["emergency_registration"]["lookup"]["claim"]
+
+    def stand_in(vrf: bytes, root: bytes, epoch: int, label: str, proof: bytes) -> VerifiedLookup | None:
+        return {"value": jcs(claim), "version": 1} if label == claim["creator_key"] else None
+
+    trust_in = inputs["trust"]
+    trust = EmergencyKeyTrust(
+        directory_operator_key=trust_in["directory_operator_key"],
+        directory_origin=trust_in["directory_origin"],
+        log_checkpoint_key=TrustedCheckpointKey(
+            trust_in["log_checkpoint_key"]["name"],
+            trust_in["log_checkpoint_key"]["public_key_b64u"],
+        ),
+        directory_vrf_public_key=base64url_decode(trust_in["directory_vrf_public_key_b64u"]),
+        verify_lookup_proof_value=proves or stand_in,
+    )
+    return (
+        inputs["revocation"],
+        inputs["revocation_log_index"],
+        inputs["emergency_registration"],
+        trust,
+    )
+
+
+def _emergency(index: object, evidence: object, trust: EmergencyKeyTrust) -> EmergencyRevokerContext:
+    return EmergencyRevokerContext(revocation_log_index=index, evidence=evidence, trust=trust)
+
+
+def test_a_registered_emergency_key_may_revoke_for_a_compromise() -> None:
+    revocation, index, evidence, trust = _emergency_inputs()
+    assert evaluate_revoker_authorization(revocation, [], [], _emergency(index, evidence, trust)) == {
+        "authorized": True,
+        "rule": "emergency_key",
+    }
+    assert verify_emergency_key_registration(revocation, index, evidence, trust) == {
+        "registered": True,
+        "anchor_log_index": evidence["anchor_proof"]["log_index"],
+        "directory_epoch": evidence["anchor"]["metadata"]["directory_epoch"],
+    }
+
+
+def test_an_emergency_revocation_without_evidence_or_trust_is_not_authorized() -> None:
+    revocation, index, evidence, trust = _emergency_inputs()
+    not_resolved = {"authorized": False, "reason": "emergency_registration_not_resolved"}
+    assert evaluate_revoker_authorization(revocation, []) == not_resolved
+    assert evaluate_revoker_authorization(revocation, [], [], _emergency(index, None, trust)) == not_resolved
+    assert (
+        evaluate_revoker_authorization(
+            revocation, [], [], EmergencyRevokerContext(revocation_log_index=index, evidence=evidence, trust=None)
+        )
+        == not_resolved
+    )
+
+
+@pytest.mark.parametrize(
+    "extra",
+    [{"emergency_signed_by": 7}, {"delegation_cert_hash": "sha256:" + "0" * 64}, {"machine_statement_hash": "x"}],
+)
+def test_an_emergency_field_with_another_rule_or_the_wrong_type_is_malformed(extra: dict[str, Any]) -> None:
+    revocation, index, evidence, trust = _emergency_inputs()
+    result = evaluate_revoker_authorization({**revocation, **extra}, [], [], _emergency(index, evidence, trust))
+    assert result == {"authorized": False, "reason": "record_malformed"}
+
+
+def _reason(revocation: dict[str, Any], index: object, evidence: object, trust: EmergencyKeyTrust) -> object:
+    return verify_emergency_key_registration(revocation, index, evidence, trust).get("reason")
+
+
+def test_emergency_evidence_failures_name_their_reason() -> None:
+    revocation, index, evidence, trust = _emergency_inputs()
+    lookup = evidence["lookup"]
+    anchor = evidence["anchor"]
+    claim = lookup["claim"]
+    assert _reason(revocation, -1, evidence, trust) == "revocation_log_index_invalid"
+    assert _reason(revocation, float("nan"), evidence, trust) == "revocation_log_index_invalid"
+    assert _reason(revocation, index, [], trust) == "evidence_malformed"
+    assert _reason(revocation, index, {**evidence, "lookup": {**lookup, "proof": 5}}, trust) == "evidence_malformed"
+    assert (
+        _reason({**revocation, "revocation_reason": "retirement"}, index, evidence, trust) == "reason_not_permitted"
+    )
+    assert (
+        _reason({**revocation, "emergency_signed_by": R1}, index, evidence, trust) == "emergency_signed_by_mismatch"
+    )
+    assert _reason(revocation, index, {**evidence, "anchor": {**anchor, "timestamp": 1}}, trust) == "anchor_invalid"
+    # A whole-number float has the same JCS bytes, so it still counts, as in TypeScript.
+    float_time = {**evidence, "anchor": {**anchor, "timestamp": float(anchor["timestamp"])}}
+    assert verify_emergency_key_registration(revocation, index, float_time, trust)["registered"] is True
+    assert _reason(revocation, index, {**evidence, "anchor": {**anchor, "timestamp": 1.5}}, trust) == "anchor_invalid"
+    assert (
+        _reason(revocation, index, evidence, replace(trust, directory_origin="elsewhere.example/v6"))
+        == "anchor_invalid"
+    )
+    assert _reason(revocation, evidence["anchor_proof"]["log_index"], evidence, trust) == (
+        "anchor_not_before_revocation"
+    )
+    assert _reason(revocation, index, {**evidence, "lookup": {**lookup, "epoch": 999}}, trust) == (
+        "lookup_epoch_mismatch"
+    )
+    assert _reason(revocation, index, {**evidence, "lookup": {**lookup, "epoch": True}}, trust) == (
+        "lookup_epoch_mismatch"
+    )
+    assert _reason(revocation, index, {**evidence, "lookup": {**lookup, "proof": "!!"}}, trust) == (
+        "lookup_proof_invalid"
+    )
+    _, _, _, refusing = _emergency_inputs(lambda *_: None)
+    assert _reason(revocation, index, evidence, refusing) == "lookup_proof_invalid"
+    _, _, _, odd_value = _emergency_inputs(lambda *_: {"value": 10, "version": 1})  # type: ignore[typeddict-item]
+    assert _reason(revocation, index, evidence, odd_value) == "claim_not_proved"
+
+    def raising(*_: object) -> VerifiedLookup | None:
+        raise RuntimeError("bad proof")
+
+    _, _, _, throwing = _emergency_inputs(raising)
+    assert _reason(revocation, index, evidence, throwing) == "lookup_proof_invalid"
+    tampered = {**claim, "emergency_keys": [R1]}
+    assert _reason(revocation, index, {**evidence, "lookup": {**lookup, "claim": tampered}}, trust) == (
+        "claim_not_proved"
+    )
+
+
+def test_a_proved_claim_must_be_the_revoked_keys_own_signed_one_listing_the_emergency_key() -> None:
+    revocation, index, evidence, _ = _emergency_inputs()
+    claim = evidence["lookup"]["claim"]
+
+    def with_claim(served: dict[str, Any]) -> object:
+        def proves(*_: object) -> VerifiedLookup | None:
+            return {"value": jcs(served), "version": 1}
+
+        _, _, _, trust = _emergency_inputs(proves)
+        return _reason(revocation, index, {**evidence, "lookup": {**evidence["lookup"], "claim": served}}, trust)
+
+    assert with_claim({**claim, "creator_key": R1}) == "claim_not_for_revoked_key"
+    assert with_claim({**claim, "display_name": "changed"}) == "claim_signature_invalid"
+
+
+def test_resolve_delegation_revocations_applies_an_emergency_revocation_with_its_evidence() -> None:
+    revocation, index, evidence, trust = _emergency_inputs()
+    entry = {"record": revocation, "log_index": index, "emergency_registration": evidence}
+    applied = resolve_delegation_revocations([entry], [], emergency_key_trust=trust)  # type: ignore[list-item]
+    assert applied["revoked_keys"] == {revocation["revoked_key"]}
+    assert applied["accepted"][0]["rule"] == "emergency_key"
+    refused = resolve_delegation_revocations([entry], [])  # type: ignore[list-item]
+    assert refused["revoked_keys"] == frozenset()
+    assert refused["rejected"][0]["reason"] == "unauthorized_revoker"

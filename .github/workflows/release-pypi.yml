@@ -114,11 +114,12 @@ jobs:
           python-version: '3.12'
           cache: 'pip'
 
-      # The cross-impl judge drives the built TS SDK; a filtered install
+      # The cross-impl judge drives the built TS SDK, and the §1.9.2 rule 2
+      # corpus needs @atrib/directory's lookup-proof check; a filtered install
       # keeps this workflow from paying for the whole workspace.
-      - run: pnpm install --frozen-lockfile --filter @atrib/sdk...
+      - run: pnpm install --frozen-lockfile --filter @atrib/sdk... --filter @atrib/directory...
 
-      - run: pnpm --filter @atrib/sdk... build
+      - run: pnpm --filter @atrib/sdk... --filter @atrib/directory... build
 
       - run: python -m pip install -e "python/[dev]" build twine
 

@@ -18,6 +18,7 @@ from __future__ import annotations
 import re
 import time
 from collections.abc import Collection, Iterable, Mapping, Sequence
+from dataclasses import dataclass
 
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from typing_extensions import NotRequired, TypedDict
@@ -39,6 +40,7 @@ from ._js_parity import (
 from ._warn import warn
 from .canon import canonical_record, canonical_signing_input
 from .chain import genesis_chain_root
+from .emergency_key import EmergencyKeyTrust, verify_emergency_key_registration
 from .encoding import base64url_decode_canonical, base64url_encode, canonical_key, hex_encode
 from .hashes import sha256
 from .person_machine import (
@@ -171,7 +173,7 @@ class DelegationOutcome(TypedDict):
 
 class RevokerAuthorization(TypedDict):
     """§1.9.2 outcome. ``rule`` is ``retired_key`` (rule 1),
-    ``principal_via_delegation_certificate`` (rule 3) or
+    ``emergency_key`` (rule 2), ``principal_via_delegation_certificate`` (rule 3) or
     ``person_via_machine_statement`` (rule 4). ``unresolved`` marks a rule 4
     record whose statement did not resolve but whose signer has standing."""
 
@@ -184,6 +186,17 @@ class RevokerAuthorization(TypedDict):
 class DelegationRevocationEvidence(TypedDict):
     record: Mapping[str, object]
     log_index: int
+    emergency_registration: NotRequired[object]
+    """§1.9.2 rule 2: the anchored directory state that registered the emergency key."""
+
+
+@dataclass(frozen=True)
+class EmergencyRevokerContext:
+    """What §1.9.2 rule 2 needs beyond the revocation record."""
+
+    revocation_log_index: object
+    evidence: object | None
+    trust: EmergencyKeyTrust | None
 
 
 class AcceptedRevocation(TypedDict):
@@ -761,16 +774,22 @@ def evaluate_revoker_authorization(
     revocation: Mapping[str, object],
     certificates: Sequence[Mapping[str, object]],
     statements: Sequence[object] = (),
+    emergency: EmergencyRevokerContext | None = None,
 ) -> RevokerAuthorization:
     """Whether a ``key_revocation``'s signer may revoke its ``revoked_key``
     (§1.9.2): the retired key itself (rule 1), the principal of a valid
     certificate over it (rule 3), or the person of a valid machine statement
-    over it (rule 4). Rule 2, a pre-registered emergency key, needs a
-    directory lookup and is the caller's. So is the record's own signature."""
+    over it (rule 4). Rule 2, a pre-registered emergency key, needs the
+    anchored directory state that registered it and the trust roots to check
+    it, passed as ``emergency``; without them a rule 2 record is not
+    authorized. The record's own signature is the caller's."""
     cert_ref = revocation.get("delegation_cert_hash", MISSING)
     machine_ref = revocation.get("machine_statement_hash", MISSING)
+    emergency_ref = revocation.get("emergency_signed_by", MISSING)
     if (
         (cert_ref is not MISSING and machine_ref is not MISSING)
+        or (emergency_ref is not MISSING and (cert_ref is not MISSING or machine_ref is not MISSING))
+        or (emergency_ref is not MISSING and not isinstance(emergency_ref, str))
         or (cert_ref is not MISSING and not isinstance(cert_ref, str))
         or (machine_ref is not MISSING and not isinstance(machine_ref, str))
     ):
@@ -781,6 +800,18 @@ def evaluate_revoker_authorization(
     revoked_key = canonical_key(_text(revocation.get("revoked_key")))
     if same(creator_key, revoked_key):
         return {"authorized": True, "rule": "retired_key"}
+    if emergency_ref is not MISSING:
+        if emergency is None or not truthy(emergency.evidence) or emergency.trust is None:
+            return _refused("emergency_registration_not_resolved")
+        result = verify_emergency_key_registration(
+            {**revocation, "revoked_key": revoked_key},
+            emergency.revocation_log_index,
+            emergency.evidence,
+            emergency.trust,
+        )
+        if result["registered"]:
+            return {"authorized": True, "rule": "emergency_key"}
+        return _refused(f"emergency_{result.get('reason', 'unknown')}")
     if isinstance(machine_ref, str):
         return _evaluate_machine_statement_revoker(
             {**revocation, "revoked_key": revoked_key}, machine_ref, statements
@@ -882,6 +913,7 @@ def resolve_delegation_revocations(
     *,
     at_log_index: float | None = None,
     statements: Sequence[object] = (),
+    emergency_key_trust: EmergencyKeyTrust | None = None,
 ) -> DelegationRevocationResolution:
     """Check log-carried revocations and reduce them to the key sets
     :func:`evaluate_delegation` takes. Each entry needs a valid record
@@ -889,7 +921,8 @@ def resolve_delegation_revocations(
 
     ``at_log_index`` answers for a record at that position: a later revocation
     cannot affect it. Leave it out for the current view. ``statements`` are the
-    machine statements rule 4 records reference."""
+    machine statements rule 4 records reference. Rule 2 records need their
+    ``emergency_registration`` evidence and ``emergency_key_trust``."""
     accepted_by_key: dict[str, AcceptedRevocation] = {}
     rejected: list[RejectedRevocation] = []
     unresolved: list[UnresolvedRevocation] = []
@@ -913,7 +946,16 @@ def resolve_delegation_revocations(
         else:
             index = int(log_index)
             revocation_reason = str(record["revocation_reason"])
-            authorization = evaluate_revoker_authorization(record, certificates, statements)
+            authorization = evaluate_revoker_authorization(
+                record,
+                certificates,
+                statements,
+                EmergencyRevokerContext(
+                    revocation_log_index=index,
+                    evidence=item.get("emergency_registration"),
+                    trust=emergency_key_trust,
+                ),
+            )
             if authorization.get("unresolved") is True:
                 unresolved.append(
                     {

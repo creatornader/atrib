@@ -10974,8 +10974,9 @@ historical lookup.
   scans the log. The evidence must travel with the revocation.
 - A rule 2 revocation without evidence is not authorized, so callers that
   took emergency revocations on trust now need the evidence and trust roots.
-- The Python package does not check rule 2 yet; it has no AKD verifier, so a
-  port takes the lookup-proof check as an injected function.
+- The Python package has no AKD verifier, so its rule 2 check takes the
+  lookup-proof check as an injected function; `verifyLookupProofValue` in
+  `@atrib/directory` is the reference.
 
 **Cross-references.**
 

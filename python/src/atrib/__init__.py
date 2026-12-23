@@ -150,6 +150,7 @@ from .delegation import (
     DelegationScope,
     DelegationScopeCheck,
     DelegationScopeFacts,
+    EmergencyRevokerContext,
     RevokerAuthorization,
     build_run_key_revocation_record,
     check_cost_policy,
@@ -164,6 +165,12 @@ from .delegation import (
     issue_delegation_certificate,
     resolve_delegation_revocations,
     with_delegation_cert_hash,
+)
+from .emergency_key import (
+    EmergencyKeyRegistrationResult,
+    EmergencyKeyTrust,
+    VerifiedLookup,
+    verify_emergency_key_registration,
 )
 from .person_machine import (
     APPROVAL_ALG,
@@ -307,7 +314,7 @@ from .types import (
 )
 from .validation import ValidationResult, validate_submission
 
-__version__ = "0.4.2"
+__version__ = "0.5.0"
 from .verify import (
     CapabilityCheckAnnotation,
     CapabilityEnvelope,
@@ -414,6 +421,9 @@ __all__ = [
     "DelegationScope",
     "DelegationScopeCheck",
     "DelegationScopeFacts",
+    "EmergencyKeyRegistrationResult",
+    "EmergencyKeyTrust",
+    "EmergencyRevokerContext",
     "Ed25519Jwk",
     "JoinRequest",
     "MachineRevocationClaims",
@@ -529,6 +539,7 @@ __all__ = [
     "StatelessMcpClient",
     "SYNTHETIC_SERVER_URL",
     "ValidationResult",
+    "VerifiedLookup",
     "append_mirror_line",
     "base64url_decode",
     "base64url_decode_canonical",
@@ -575,6 +586,7 @@ __all__ = [
     "sign_transaction_record",
     "signer_socket_from_env",
     "validate_submission",
+    "verify_emergency_key_registration",
     "verify_record",
     "CapabilityCheckAnnotation",
     "CapabilityEnvelope",
