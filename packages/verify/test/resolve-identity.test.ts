@@ -12,6 +12,7 @@ import {
 } from '@atrib/mcp'
 import { resolveIdentity } from '../src/resolve-identity.js'
 import { buildRevocationRegistry } from '../src/revocations.js'
+import { respell } from './respell.js'
 import { checkpointKeyId, createWitnessCosignature } from '../src/witness.js'
 import type { AnchorCommitment, IdentityClaim } from '../src/resolve-identity.js'
 
@@ -113,6 +114,14 @@ describe('resolveIdentity', () => {
     expect(result.key_revocation_status?.order_verifiable).toBe(true)
     expect(result.key_revocation_status?.registry_verified).toBe(true)
     expect(result.key_revocation_status?.reason).toBe('rotation')
+
+    const respelled = await resolveIdentity(respell(KEY), {
+      fetchImpl,
+      revocations,
+      revocationsVerified: true,
+      recordLogIndex: 100,
+    })
+    expect(respelled.key_revocation_status?.since_revocation).toBe(true)
   })
 
   it('surfaces revocation status with since_revocation=false for pre-revocation records', async () => {

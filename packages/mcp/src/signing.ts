@@ -7,7 +7,7 @@
 
 import * as ed from '@noble/ed25519'
 import { sha512 } from '@noble/hashes/sha2.js'
-import { base64urlEncode, base64urlDecode } from './base64url.js'
+import { base64urlEncode, base64urlDecodeCanonical } from './base64url.js'
 import { canonicalCrossAttestationInput, canonicalSigningInput } from './canon.js'
 import { isValidEventTypeUri } from './types.js'
 import type { AtribRecord, SignerEntry } from './types.js'
@@ -103,6 +103,22 @@ export async function signTransactionAttestation(
   }
 }
 
+const MAX_CREATOR_ENTRIES_TRIED = 8
+
+async function signerEntryVerifies(
+  entry: SignerEntry,
+  message: Uint8Array,
+  publicKey: Uint8Array,
+): Promise<boolean> {
+  try {
+    const signature = base64urlDecodeCanonical(entry.signature)
+    if (signature.length !== 64) return false
+    return await ed.verifyAsync(signature, message, publicKey, { zip215: false })
+  } catch {
+    return false
+  }
+}
+
 /**
  * Verify an attribution record (§1.4.3). All 8 steps.
  * Returns true if and only if all steps pass.
@@ -114,26 +130,32 @@ export async function verifyRecord(
 ): Promise<boolean> {
   try {
     // Step 1: Decode creator_key → 32-byte public key
-    const pubKeyBytes = base64urlDecode(record.creator_key)
+    const pubKeyBytes = base64urlDecodeCanonical(record.creator_key)
     if (pubKeyBytes.length !== 32) return false
 
     const isTransaction = record.event_type === 'https://atrib.dev/v1/types/transaction'
     const hasSignersArray = Array.isArray(record.signers) && record.signers.length > 0
 
     if (isTransaction && hasSignersArray) {
-      const creatorSigner = record.signers!.find(
-        (entry) => entry.creator_key === record.creator_key,
-      )
-      if (!creatorSigner) return false
-      const sigBytes = base64urlDecode(creatorSigner.signature)
-      if (sigBytes.length !== 64) return false
+      // §1.7.6: at least one entry for the record's own creator_key verifies.
+      // A broken duplicate entry does not mask a good one, but the record is
+      // untrusted, so the number of entries tried is bounded.
       const verifyInput = canonicalCrossAttestationInput(record)
-      const valid = await ed.verifyAsync(sigBytes, verifyInput, pubKeyBytes, { zip215: false })
-      if (!valid) return false
+      let creatorSigned = false
+      const creatorEntries = record.signers!.filter(
+        (entry) => entry?.creator_key === record.creator_key,
+      )
+      for (const entry of creatorEntries.slice(0, MAX_CREATOR_ENTRIES_TRIED)) {
+        if (await signerEntryVerifies(entry, verifyInput, pubKeyBytes)) {
+          creatorSigned = true
+          break
+        }
+      }
+      if (!creatorSigned) return false
     } else {
       // Step 2: Decode signature → 64-byte signature
       if (typeof record.signature !== 'string') return false
-      const sigBytes = base64urlDecode(record.signature)
+      const sigBytes = base64urlDecodeCanonical(record.signature)
       if (sigBytes.length !== 64) return false
 
       // Step 3: Remove signature, apply JCS → verification input bytes
@@ -162,6 +184,7 @@ export async function verifyRecord(
     if (record.timestamp > fiveMinutesFromNow) return false
 
     // Step 8: context_id must be exactly 32 lowercase hex chars
+    if (typeof record.context_id !== 'string') return false
     if (!/^[0-9a-f]{32}$/.test(record.context_id)) return false
 
     return true

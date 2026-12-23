@@ -233,6 +233,34 @@ describe('signRecord / verifyRecord', () => {
     await expect(verifyRecord(tampered)).resolves.toBe(false)
   })
 
+  it('accepts a good creator signer behind broken entries for the same key', async () => {
+    const signed = await signTransactionRecord(
+      {
+        spec_version: 'atrib/1.0',
+        content_id: 'sha256:3f8a2b0000000000000000000000000000000000000000000000000000000000',
+        creator_key: '',
+        chain_root: 'sha256:7e1f4a0000000000000000000000000000000000000000000000000000000000',
+        event_type: 'https://atrib.dev/v1/types/transaction',
+        context_id: '4bf92f3577b34da6a3ce929d0e0e4736',
+        timestamp: 1743850000000,
+        signature: '',
+        signers: [],
+      } as AtribRecord,
+      privateKey,
+    )
+    const good = signed.signers![0]!
+    const signers = [
+      null,
+      { creator_key: good.creator_key },
+      { ...good, signature: 'A' + good.signature.slice(1) },
+      good,
+    ]
+    await expect(verifyRecord({ ...signed, signers } as AtribRecord)).resolves.toBe(true)
+    // Bounded: a flood of broken entries is refused without checking them all.
+    const flood = [...Array.from({ length: 8 }, () => signers[2]!), good]
+    await expect(verifyRecord({ ...signed, signers: flood } as AtribRecord)).resolves.toBe(false)
+  })
+
   it('rejects a transaction signer when no signer matches creator_key', async () => {
     const signed = await signTransactionRecord(
       {

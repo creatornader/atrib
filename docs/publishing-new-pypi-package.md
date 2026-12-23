@@ -125,6 +125,15 @@ cannot be reached within 30 seconds, and for a version that is not plain
 
 ## Release history
 
+- **0.4.0**: the durable submission outbox
+  ([D191](../DECISIONS.md#d191-a-durable-outbox-carries-unconfirmed-records-across-processes)), on by default beside the write
+  mirror; the daemon-free `state` and `verify` recall shapes; the core
+  verifier (`atrib.verify`); source-bound evidence
+  ([§1.12](../atrib-spec.md#112-source-bound-evidence-statements)); and delegation, person and machine statements
+  ([D193](../DECISIONS.md#d193-person-and-machine-statements-name-the-key-behind-a-delegation-principal) to
+  [D197](../DECISIONS.md#d197-a-machine-key-holder-answers-typed-operations-on-its-own-socket)). Verification is stricter: it refuses
+  small-order public keys, and `base64url_decode` refuses characters it used
+  to skip. Padded seeds in `ATRIB_PRIVATE_KEY` and key files still work.
 - **0.3.0** (December 2026, the first release published on merge): the signer socket client
   (`atrib.signer_socket`, [D190](../DECISIONS.md#d190-a-local-signer-socket-is-a-final-key-source)), which `resolve_key` prefers when
   `ATRIB_SIGNER_SOCK` is set, so a producer can sign without holding the

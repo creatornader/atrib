@@ -30,6 +30,14 @@ const names = ['source', 'binding', 'authority', 'effect', 'coverage', 'publicat
 const object = (value: unknown): Obj =>
   value !== null && typeof value === 'object' && !Array.isArray(value) ? (value as Obj) : {}
 const jcs = (value: unknown): string => canonicalize(value) ?? 'null'
+/** Sort key for a basis ref. A rejected body can hold text JCS cannot encode. */
+const refOrder = (ref: Obj): string => {
+  try {
+    return jcs(ref)
+  } catch {
+    return ''
+  }
+}
 const digest = (value: unknown): string =>
   `sha256:${hexEncode(sha256(new TextEncoder().encode(jcs(value))))}`
 const bytesHash = (value: Uint8Array) => `sha256:${hexEncode(sha256(value))}`
@@ -205,9 +213,11 @@ function validOptionalCarrier(record: Obj): boolean {
     return false
   if ('timestamp_granularity' in record) {
     const units: Record<string, number> = { ms: 1, s: 1000, min: 60000, h: 3600000, d: 86400000 }
-    const unit = Object.hasOwn(units, String(record.timestamp_granularity))
-      ? units[String(record.timestamp_granularity)]
-      : undefined
+    const granularity = record.timestamp_granularity
+    const unit =
+      typeof granularity === 'string' && Object.hasOwn(units, granularity)
+        ? units[granularity]
+        : undefined
     if (unit === undefined || Number(record.timestamp) % unit !== 0) return false
   }
   return true
@@ -217,7 +227,8 @@ export function validEvidenceCarrier(record: Obj): boolean {
     !forbidden.some((key) => key in record) &&
     validOptionalCarrier(record) &&
     requiredCarrier.every((key) => key in record) &&
-    /^sha256:[0-9a-f]{64}$/.test(String(record.chain_root))
+    typeof record.chain_root === 'string' &&
+    /^sha256:[0-9a-f]{64}$/.test(record.chain_root)
   )
 }
 const artifactFailure = (error: unknown): EvidenceDimension =>
@@ -451,7 +462,8 @@ export async function verifyEvidenceSet(
     const recordSchemaOk =
       record.spec_version === 'atrib/1.0' &&
       isValidEventTypeUri(record.event_type) &&
-      /^[0-9a-f]{32}$/.test(String(record.context_id)) &&
+      typeof record.context_id === 'string' &&
+      /^[0-9a-f]{32}$/.test(record.context_id) &&
       Number.isSafeInteger(record.timestamp) &&
       Number(record.timestamp) >= 0 &&
       Number(record.timestamp) <= evaluation.evaluated_at + 300_000
@@ -523,7 +535,7 @@ export async function verifyEvidenceSet(
       }
       const entries = refs(node)
         .filter((ref) => selectedRelations.includes(String(ref.relation)))
-        .sort((a, b) => jcs(a).localeCompare(jcs(b)))
+        .sort((a, b) => refOrder(a).localeCompare(refOrder(b)))
       for (const ref of entries) {
         if (++count > 256) {
           failures.push(dim('unresolved', 'resource_limit'))

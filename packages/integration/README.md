@@ -239,7 +239,7 @@ With those services running, drive the AP2 A2A flow and emit the atrib packet:
 pnpm --filter @atrib/integration ap2-google-live-capture \
   --out-dir /tmp/google-ap2-live-capture \
   --temp-db-dir /tmp/google-ap2-reference/code/samples/python/scenarios/a2a/human-not-present/cards/.temp-db \
-  --context-id google-ap2-live-vertex-20260609
+  --context-id "$(openssl rand -hex 16)"
 ```
 
 The capture script sends the delegated-drop request, approves the mandate, triggers the merchant price-drop endpoint, waits for `purchase_complete`, writes `events.json` and `transcript.json`, then runs the same extractor and interop verifier with counterparty attestation required. If `--temp-db-dir` is omitted, it writes only the captured A2A events and transcript so the operator can inspect them before extraction.

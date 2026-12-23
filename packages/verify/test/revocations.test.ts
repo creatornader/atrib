@@ -4,11 +4,13 @@ import { describe, it, expect } from 'vitest'
 import { buildRevocationRegistry, applyRevocation } from '../src/revocations.js'
 import type { MinimalRecord } from '../src/revocations.js'
 import type { VerificationState } from '../src/types.js'
+import { respell } from './respell.js'
 
+// Canonical spellings: the last character of a 32-byte key has two zero bits.
 const KEY_A = 'A'.repeat(43)
-const KEY_B = 'B'.repeat(43)
-const KEY_C = 'C'.repeat(43)
-const KEY_SUCC = 'S'.repeat(43)
+const KEY_B = 'B'.repeat(42) + 'A'
+const KEY_C = 'C'.repeat(42) + 'A'
+const KEY_SUCC = 'S'.repeat(42) + 'A'
 const URI = 'https://atrib.dev/v1/types/key_revocation'
 
 function rev(overrides: Partial<MinimalRecord> = {}): MinimalRecord {
@@ -115,5 +117,42 @@ describe('applyRevocation', () => {
     const reg = buildRevocationRegistry([rev({ log_index: 5 })])
     expect(applyRevocation(node(null, 10), reg)).toBe('signature_valid')
     expect(applyRevocation(node(KEY_A, null), reg)).toBe('signature_valid')
+  })
+})
+
+describe('key spelling', () => {
+  it('finds a revocation whichever way the record or the revocation spells the key', () => {
+    for (const [revoked, signer] of [
+      [KEY_A, respell(KEY_A)],
+      [respell(KEY_A), KEY_A],
+    ] as const) {
+      const registry = buildRevocationRegistry([rev({ revoked_key: revoked })])
+      expect(
+        applyRevocation(
+          { creator_key: signer, log_index: 9, verification_state: 'signature_valid' },
+          registry,
+        ),
+      ).toBe('revoked_after_revocation')
+    }
+  })
+
+  it('keeps the earliest revocation across spellings of one key', () => {
+    const registry = buildRevocationRegistry([
+      rev({ log_index: 10 }),
+      rev({ log_index: 5, revoked_key: respell(KEY_A) }),
+    ])
+    expect(registry.size).toBe(1)
+    expect(registry.get(KEY_A)?.log_index).toBe(5)
+  })
+
+  it('still finds a key in a registry the caller built with another spelling', () => {
+    const odd = respell(KEY_A)
+    const entry = { revoked_key: odd, log_index: 5, revocation_reason: 'retirement' as const }
+    expect(
+      applyRevocation(
+        { creator_key: odd, log_index: 9, verification_state: 'signature_valid' },
+        new Map([[odd, entry]]),
+      ),
+    ).toBe('revoked_after_revocation')
   })
 })

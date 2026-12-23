@@ -1,0 +1,294 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Inputs an independent review got past the port, each pinned here."""
+
+from __future__ import annotations
+
+import base64
+import os
+import threading
+import time
+from pathlib import Path
+
+import pytest
+import rfc8785
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+
+import atrib
+from atrib import verify
+from atrib._ed25519 import _P, _SMALL_ORDER_Y, ed25519_ok
+from atrib.submission import SubmissionQueue, _TlsContext, normalize_log_endpoint
+
+KEY = bytes(range(32))
+OTHER_KEY = bytes([7] * 32)
+CONTEXT = "ab" * 16
+ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
+
+
+def pub(key: bytes) -> str:
+    return atrib.base64url_encode(atrib.get_public_key(key))
+
+
+def respell(key: str) -> str:
+    """Another base64url spelling of the same bytes."""
+    alias = key[:-1] + ALPHABET[ALPHABET.index(key[-1]) + 1]
+    assert atrib.base64url_decode(alias) == atrib.base64url_decode(key)
+    return alias
+
+
+def record(**fields: object) -> dict[str, object]:
+    return {
+        "spec_version": "atrib/1.0",
+        "content_id": "sha256:" + "ab" * 32,
+        "creator_key": pub(KEY),
+        "chain_root": atrib.genesis_chain_root(CONTEXT),
+        "event_type": atrib.EVENT_TYPE_OBSERVATION_URI,
+        "context_id": CONTEXT,
+        "timestamp": 1_767_225_600_000,
+        **fields,
+    }
+
+
+# ── small-order and non-canonical public keys ────────────────────────────
+
+
+@pytest.mark.parametrize("y", [*sorted(_SMALL_ORDER_Y), _P, _P + 1])
+@pytest.mark.parametrize("sign_bit", [0, 1])
+def test_small_order_keys_never_verify(y: int, sign_bit: int) -> None:
+    key = (y | sign_bit << 255).to_bytes(32, "little")
+    identity = (1).to_bytes(32, "little")
+    for message in (b"", b"a", b"b", b"c", b"d", b"e", b"f", b"g"):
+        assert ed25519_ok(identity + bytes(32), message, key) is False
+
+
+def test_a_record_nobody_signed_is_rejected() -> None:
+    identity = (1).to_bytes(32, "little")
+    forged = record(
+        creator_key=atrib.base64url_encode(identity),
+        signature=atrib.base64url_encode(identity + bytes(32)),
+    )
+    assert atrib.verify_record(forged) is False
+    assert verify.verify_record(forged)["valid"] is False
+
+
+# ── verifier ─────────────────────────────────────────────────────────────
+
+
+@pytest.mark.parametrize("side", ["args", "result"])
+def test_a_null_commitment_matches_no_body(side: str) -> None:
+    signed = atrib.sign_record(record(**{f"{side}_hash": None, f"{side}_salt": 5}), KEY)
+    digest = f"sha256:{atrib.record_hash_hex(signed)}"
+    result = verify.verify_handoff_claims(
+        [{"record_hash": digest, "record": signed, side: {"anything": True}}],
+        require_body=True,
+        require_body_commitment=True,
+    )
+    assert result["all_accepted"] is False
+
+
+@pytest.mark.parametrize(
+    "fields",
+    [
+        {"spec_version": "bogus/9"},
+        {"context_id": "nope"},
+        {"timestamp": 99_999_999_999_999},
+    ],
+)
+def test_transactions_get_every_verification_step(fields: dict[str, object]) -> None:
+    good = atrib.sign_transaction_record(
+        record(event_type=atrib.EVENT_TYPE_TRANSACTION_URI), KEY
+    )
+    assert verify.verify_record(good)["valid"] is True
+    bad = atrib.sign_transaction_record(
+        record(event_type=atrib.EVENT_TYPE_TRANSACTION_URI, **fields), KEY
+    )
+    assert verify.verify_record(bad)["valid"] is False
+
+
+def test_one_key_under_two_spellings_is_one_signer() -> None:
+    unsigned = record(event_type=atrib.EVENT_TYPE_TRANSACTION_URI)
+    mine = atrib.sign_transaction_record(unsigned, KEY)["signers"][0]
+    alias = {"creator_key": respell(mine["creator_key"]), "signature": mine["signature"]}
+    doubled = atrib.sign_transaction_record(unsigned, KEY, [alias])
+    result = verify.verify_record(doubled, trusted_creator_keys=[pub(KEY)])
+    assert result["cross_attestation"]["signers_valid"] == 1
+    assert result["cross_attestation"]["missing"] is True
+
+    other = atrib.sign_transaction_attestation(doubled, OTHER_KEY)
+    genuine = atrib.sign_transaction_record(unsigned, KEY, [other])
+    result = verify.verify_record(genuine, trusted_creator_keys=[pub(KEY), pub(OTHER_KEY)])
+    assert result["cross_attestation"]["signers_valid"] == 2
+    assert verify.is_trusted_cross_attested(result["cross_attestation"]) is True
+
+
+def test_a_respelled_key_does_not_miss_its_revocation() -> None:
+    revocation = {
+        "event_type": "key_revocation",
+        "log_index": 5,
+        "revocation_reason": "compromise",
+    }
+    for revoked, asked in [
+        (pub(KEY), respell(pub(KEY))),
+        (respell(pub(KEY)), pub(KEY)),
+        (pub(KEY), pub(KEY)),
+    ]:
+        registry = atrib.build_revocation_registry([{**revocation, "revoked_key": revoked}])
+        assert atrib.apply_revocation(asked, 9, "ok", registry) == "revoked_after_revocation"
+        assert atrib.apply_revocation(asked, 5, "ok", registry) == "ok"
+        assert atrib.apply_revocation(pub(OTHER_KEY), 9, "ok", registry) == "ok"
+
+
+def _respelled_principal(principal: bytes, run_pubkey: str) -> dict[str, object]:
+    """The principal signs its own certificate, so it can choose the spelling."""
+    cert = atrib.issue_delegation_certificate(
+        principal, run_pubkey=run_pubkey, not_after=4_000_000_000_000
+    )
+    body: dict[str, object] = {k: v for k, v in cert.items() if k != "signature"}
+    body["principal_key"] = respell(pub(principal))
+    signature = Ed25519PrivateKey.from_private_bytes(principal).sign(rfc8785.dumps(body))
+    return {**body, "signature": atrib.base64url_encode(signature)}
+
+
+def test_a_certificate_with_a_respelled_principal_is_malformed() -> None:
+    # Otherwise it would miss the principal's revocation and the depth rule.
+    cert = _respelled_principal(KEY, pub(OTHER_KEY))
+    assert atrib.delegation_cert_errors(cert) == ["principal_key_malformed"]
+    genesis = atrib.sign_record(
+        atrib.with_delegation_cert_hash(record(creator_key=pub(OTHER_KEY)), cert), OTHER_KEY
+    )
+    outcome = atrib.evaluate_delegation(genesis, genesis, [cert], revoked_keys={pub(KEY)})
+    assert outcome["cert_valid"] is False
+
+
+def test_a_revoked_key_counts_in_any_spelling() -> None:
+    cert = atrib.issue_delegation_certificate(
+        KEY, run_pubkey=pub(OTHER_KEY), not_after=4_000_000_000_000
+    )
+    genesis = atrib.sign_record(
+        atrib.with_delegation_cert_hash(record(creator_key=pub(OTHER_KEY)), cert), OTHER_KEY
+    )
+    for name in (pub(KEY), respell(pub(KEY))):
+        outcome = atrib.evaluate_delegation(genesis, genesis, [cert], revoked_keys={name})
+        assert outcome["revoked"] is True
+
+
+def test_deep_nesting_is_an_invalid_record_not_an_exception() -> None:
+    nested: object = 1
+    for _ in range(100_000):
+        nested = [nested]
+    assert atrib.verify_record(record(signature="A" * 86, extra=nested)) is False
+
+
+def test_inclusion_check_never_raises() -> None:
+    assert verify.verify_inclusion(0, 2.0, bytes(32), [bytes(32)], bytes(32)) is False  # type: ignore[arg-type]
+
+
+# ── keys ─────────────────────────────────────────────────────────────────
+
+
+def test_padded_seeds_still_resolve(tmp_path: Path) -> None:
+    padded = base64.urlsafe_b64encode(KEY).decode()
+    assert padded.endswith("=")
+    resolved = atrib.resolve_key({"ATRIB_PRIVATE_KEY": padded})
+    assert resolved is not None and resolved.private_key == KEY
+
+
+# ── submission ───────────────────────────────────────────────────────────
+
+
+@pytest.mark.parametrize(
+    ("given", "posted_to"),
+    [
+        ("https://log.atrib.dev", "https://log.atrib.dev/v1/entries"),
+        ("https://log.atrib.dev/", "https://log.atrib.dev/v1/entries"),
+        ("https://log.atrib.dev/v1", "https://log.atrib.dev/v1/entries"),
+        ("https://log.atrib.dev/v1/", "https://log.atrib.dev/v1/entries"),
+        ("https://log.atrib.dev/v1/entries", "https://log.atrib.dev/v1/entries"),
+        ("https://log.atrib.dev/v1/entries/", "https://log.atrib.dev/v1/entries"),
+        ("http://LOCALHOST:80", "http://localhost/v1/entries"),
+        ("http://h/proxy", "http://h/proxy/v1/entries"),
+        ("http://h/custom/entries?k=1", "http://h/custom/entries?k=1"),
+        ("not a url", "not a url"),
+    ],
+)
+def test_normalize_log_endpoint(given: str, posted_to: str) -> None:
+    assert normalize_log_endpoint(given) == posted_to
+
+
+def test_default_client_posts_to_the_entries_url(tmp_path: Path) -> None:
+    client = atrib.AtribClient(
+        daemon_mode="off",
+        env={"ATRIB_PRIVATE_KEY": atrib.base64url_encode(KEY)},
+        mirror_write_path=str(tmp_path / "m.jsonl"),
+        mirror_read_path=str(tmp_path / "m.jsonl"),
+    )
+    posted: list[str] = []
+    original = SubmissionQueue._post_once
+
+    def capture(self: SubmissionQueue, job: object, hash_hex: str) -> tuple[str, int | None]:
+        posted.append(self._endpoint)
+        return "permanent", 404
+
+    SubmissionQueue._post_once = capture  # type: ignore[method-assign,assignment]
+    try:
+        client.attest({"what": "x"})
+        client.flush(5)
+    finally:
+        SubmissionQueue._post_once = original  # type: ignore[method-assign]
+    assert posted == [atrib.DEFAULT_LOG_ENDPOINT]
+
+
+@pytest.mark.skipif(not hasattr(os, "fork"), reason="needs fork")
+@pytest.mark.filterwarnings("ignore:.*fork.*:DeprecationWarning")
+def test_a_forked_child_can_still_submit(monkeypatch: pytest.MonkeyPatch) -> None:
+    release = threading.Event()
+    busy = threading.Event()
+
+    def post(self: SubmissionQueue, job: object, hash_hex: str) -> tuple[str, int | None]:
+        busy.set()
+        release.wait(10)
+        return "accepted", 200
+
+    monkeypatch.setattr(SubmissionQueue, "_post_once", post)
+    queue = SubmissionQueue("http://log.test")
+    signed = atrib.sign_record(record(), KEY)
+    queue.submit(signed)
+    assert busy.wait(5)  # the parent forks while its sender is mid-request
+    pid = os.fork()
+    if pid == 0:
+        status = 1
+        try:
+            release.set()
+            queue.submit(signed)
+            started = time.monotonic()
+            queue.flush(5)
+            status = 0 if time.monotonic() - started < 4 else 2
+        finally:
+            os._exit(status)
+    _, wait_status = os.waitpid(pid, 0)
+    release.set()
+    queue.flush(5)
+    assert os.waitstatus_to_exitcode(wait_status) == 0
+
+
+def test_no_tls_context_is_loaded_once_exit_begins() -> None:
+    tls = _TlsContext()
+    assert tls.get() is tls.get()
+    loaded = tls.get()
+    tls.close()
+    assert tls.get() is loaded  # an exit handler can still flush
+    never_loaded = _TlsContext()
+    never_loaded.close()
+    with pytest.raises(RuntimeError):
+        never_loaded.get()
+
+
+@pytest.mark.skipif(not hasattr(os, "fork"), reason="needs fork")
+@pytest.mark.filterwarnings("ignore:.*fork.*:DeprecationWarning")
+def test_a_fork_during_a_clients_first_write_does_not_lock_the_child(tmp_path: Path) -> None:
+    client = atrib.AtribClient(daemon_mode="off", env={}, mirror_write_path=str(tmp_path / "m"))
+    with client._queues_lock:
+        pid = os.fork()
+        if pid == 0:
+            os._exit(0 if client._queues_lock.acquire(timeout=2) else 1)
+    _, wait_status = os.waitpid(pid, 0)
+    assert os.waitstatus_to_exitcode(wait_status) == 0

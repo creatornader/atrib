@@ -191,6 +191,9 @@ export async function generateAp2LocalParticipantArtifacts(
   }
 
   const contextId = options.contextId ?? DEFAULT_CONTEXT_ID
+  if (!/^[0-9a-f]{32}$/.test(contextId)) {
+    throw new Error('contextId must be exactly 32 lowercase hex characters')
+  }
   const agentRecord = await signTransactionRecord(
     {
       spec_version: 'atrib/1.0',
