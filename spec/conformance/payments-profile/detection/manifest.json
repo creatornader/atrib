@@ -235,6 +235,21 @@
       "rail": "mpp"
     },
     {
+      "file": "sequences/mpp--session-spend-without-accepted-total.json",
+      "name": "session-spend-without-accepted-total",
+      "rail": "mpp"
+    },
+    {
+      "file": "sequences/mpp--session-spend-under-one-accepted-total.json",
+      "name": "session-spend-under-one-accepted-total",
+      "rail": "mpp"
+    },
+    {
+      "file": "sequences/mpp--session-receipts-without-totals.json",
+      "name": "session-receipts-without-totals",
+      "rail": "mpp"
+    },
+    {
       "file": "sequences/ap2--checkout-receipt-then-payment-receipt.json",
       "name": "checkout-receipt-then-payment-receipt",
       "rail": "ap2"

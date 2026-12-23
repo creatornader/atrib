@@ -99,6 +99,23 @@ const webhook = (data: Record<string, unknown>): Step => ({
   body: { type: 'order_update', data: { type: 'order', status: 'completed', ...data } },
 })
 
+const mppMcp = (timestamp: string, fields: Record<string, unknown> = {}): Step => ({
+  body: {
+    _meta: {
+      'org.paymentauth/receipt': {
+        status: 'success',
+        method: 'tempo',
+        intent: 'session',
+        reference: 'ch',
+        challengeId: 'c',
+        timestamp,
+        ...fields,
+      },
+    },
+  },
+})
+const T1 = '2026-09-02T12:00:15Z'
+const T2 = '2026-09-02T12:00:20Z'
 const checkout = (id: string, permalink?: string) => ({ ...order(1, permalink), id })
 
 describe('a repeated payment signs one transaction', () => {
@@ -140,6 +157,10 @@ describe('a repeated payment signs one transaction', () => {
     [
       'an ACP order webhook with no checkout id, then its completion',
       [webhook({ id: 'ord_1', permalink_url: SHOP }), { body: order(1, SHOP) }],
+    ],
+    [
+      'an MPP session receipt with the same totals',
+      [mppMcp(T1, { spent: '100' }), mppMcp(T1, { spent: '100' })],
     ],
   ])('%s', async (_name, steps) => {
     expect(await run(...steps)).toHaveLength(1)
@@ -222,6 +243,22 @@ describe('different payments are kept apart', () => {
     [
       'an AP2 checkout receipt, its payment, then a second payment for that order',
       [ap2Task(C(1)), ap2Task(P(1), C(1)), ap2Task(P(2), C(1)), ap2Task(C(1))],
+    ],
+    [
+      'MPP session receipts whose spend moved',
+      [mppMcp(T1, { spent: '100' }), mppMcp(T2, { spent: '200' })],
+    ],
+    [
+      'MPP session receipts whose spend moved under one accepted total',
+      [
+        mppMcp(T1, { acceptedCumulative: '500', spent: '100' }),
+        mppMcp(T2, { acceptedCumulative: '500', spent: '200' }),
+      ],
+    ],
+    ['MPP session receipts with no running total', [mppMcp(T1), mppMcp(T2)]],
+    [
+      'MPP session receipts whose totals are not strings or numbers',
+      [mppMcp(T1, { acceptedCumulative: 10n }), mppMcp(T2, { acceptedCumulative: 20n })],
     ],
     ['two AP2 payments', [ap2Task(P(1)), ap2Task(P(1), P(2))]],
     [

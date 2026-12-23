@@ -48,7 +48,7 @@ so a detector that keeps no session can skip them.
 | `acp--*`      | A completion followed by its order webhooks is one payment; one order id at two merchants is two, also when their order pages share a host.               |
 | `ucp--*`      | A checkout read twice is one payment; one order id at two merchants behind one gateway is two.                                                            |
 | `x402--*`     | One transaction id is one payment; empty transaction ids never collapse.                                                                                  |
-| `mpp--*`      | One reference is one payment; session receipts that share a reference are not.                                                                            |
+| `mpp--*`      | One reference is one payment; session receipts that share a reference are not, unless the challenge and both running totals match.                        |
 | `ap2--*`      | A checkout receipt and the payment receipt that joins it are one payment; a new payment receipt in the same task, or for the same order, is a second one. |
 | `a2a-x402--*` | A polled task is one payment; a settlement added to its receipt history is a second one.                                                                  |
 

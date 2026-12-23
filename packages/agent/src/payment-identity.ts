@@ -90,20 +90,29 @@ function x402Receipt(
   return receipt && receipt['success'] !== false ? receipt : findX402McpReceipt(response)
 }
 
+/** True for a running total that can be compared with another receipt's. */
+function isRunningTotal(value: unknown): value is string | number {
+  return isNonEmptyString(value) || (typeof value === 'number' && Number.isFinite(value))
+}
+
 /**
  * MPP: method plus reference, plus challengeId when present. In a session
  * receipt the reference names the channel, which many payments share, so it
- * also needs the challengeId, and the running total tells payments apart.
+ * also needs the challengeId and a running total. Either total moving is a new
+ * payment: several charges can be made under one accepted voucher.
  */
 function mppId(receipt: Record<string, unknown> | null): string | null {
   if (!receipt) return null
-  const { method, reference, challengeId, acceptedCumulative } = receipt
+  const { method, reference, challengeId } = receipt
+  const totals = [receipt['acceptedCumulative'] ?? null, receipt['spent'] ?? null]
+  const reported = totals.filter((total) => total !== null)
   const isSession =
-    receipt['intent'] === 'session' ||
-    ['channelId', 'acceptedCumulative', 'spent'].some((field) => receipt[field] !== undefined)
-  if (isSession && !isNonEmptyString(challengeId)) return null
-  const qualifiers = JSON.stringify([challengeId || null, acceptedCumulative ?? null])
-  return identityKey('MPP', method, reference, qualifiers)
+    receipt['intent'] === 'session' || receipt['channelId'] !== undefined || reported.length > 0
+  if (isSession) {
+    if (!isNonEmptyString(challengeId)) return null
+    if (reported.length === 0 || !reported.every(isRunningTotal)) return null
+  }
+  return identityKey('MPP', method, reference, JSON.stringify([challengeId || null, ...totals]))
 }
 
 /** AP2: issuer plus payment id. An order id only links receipts together. */

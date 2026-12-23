@@ -11231,12 +11231,12 @@ that settles whether a signal is a new, completed payment.
    remembers a bounded set of identities, built from the ids each protocol
    gives: AP2 issuer and payment id; ACP and UCP merchant and checkout id; x402
    and a2a-x402 network and transaction; MPP method and reference, with the
-   challenge id and running total when present. An order id (AP2 issuer and
+   challenge id and both running totals when present. An order id (AP2 issuer and
    order id, ACP and UCP merchant and order id) links a report that lacks the
    first id to one that has it. It never makes two different first ids one
    payment. A payment the merchant recorded on Path 1 is remembered too.
 6. A payment with a missing or empty id is never treated as a repeat, nor is an
-   MPP session receipt that has only its channel reference.
+   MPP session receipt that lacks its challenge id or has neither running total.
 7. A response that reports several payments produces one transaction for each new
    one. Otherwise a settlement added to a receipt history would be hidden behind
    the one already recorded.
