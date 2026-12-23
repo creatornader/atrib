@@ -11,6 +11,8 @@ name: Python SDK conformance and cross-impl determinism
 on:
   merge_group:
   push:
+    # Not tags: an npm release pushes one per package, all on one commit.
+    branches: ['**']
     paths:
       - 'python/**'
       - 'packages/sdk/**'

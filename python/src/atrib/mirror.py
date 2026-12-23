@@ -14,13 +14,13 @@ from __future__ import annotations
 import json
 import math
 import os
-import sys
 import time
 from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from typing import cast
 
+from ._warn import warn
 from .hashes import record_hash_hex
 from .types import EVENT_TYPE_TRANSACTION_URI, AtribRecord
 
@@ -230,4 +230,4 @@ def append_mirror_line(
         with target.open("a", encoding="utf-8") as handle:
             handle.write(json.dumps(envelope, separators=(",", ":")) + "\n")
     except OSError as exc:
-        print(f"atrib: mirror write failed: {exc}", file=sys.stderr)
+        warn(f"atrib: mirror write failed: {exc}")
