@@ -150,6 +150,8 @@ All three layers are necessary. Layer 1 alone is necessary but not sufficient.
 - Real captured payload shapes (decoded JSON for both `PAYMENT-RESPONSE` and `Payment-Receipt`) live under `packages/agent/test/fixtures/{x402,mpp}/` with provenance README files citing the canonical sources.
 - Detection uses **header presence** as the on-wire signal. Decoding the base64 body to validate `success: true` (x402) or `status: "success"` (MPP) is not done in v1. The spec language for both protocols treats the header as the authoritative signal, and the degradation contract ([§5.8](atrib-spec.md#58-degradation-contract)) means false positives from a misconfigured server are preferable to false negatives caused by overly strict shape matching. Higher-fidelity downstream tooling that needs to extract the transaction hash for content_id derivation can decode the body itself.
 
+**Update (2026-12-23):** [D200](#d200-only-a-completed-payment-is-emitted-as-a-transaction) narrows the header-presence rule for x402. The x402 HTTP transport sends the same header on a failed settlement, so a value that decodes to `success: false` is not a detection. A value that does not decode still is.
+
 **Alternatives considered:**
 
 - Decoding the header value and validating `success: true` / `status: "success"` (rejected; tightens detection at the cost of robustness; the degradation contract favors silent passes over silent fails)
@@ -4282,6 +4284,8 @@ This is a pattern-level decision, not a wire-format change. Diagnostic outcomes 
 
 **Date:** 2026-05-27
 
+**Update (2026-12-23):** [D203](#d203-each-completed-payment-is-one-transaction-read-from-a-named-place) names the places a receipt may come from, lets a failed Payment Receipt override a success, and decodes a receipt JWT's payload to see that failure.
+
 **Context.** A May 2026 review of FIDO's Verifiable Intent / AP2 framing and the current `google-agentic-commerce/AP2` repository found that atrib's AP2 model had drifted. [D017](#d017-ap2-v01-uses-a2a-dataparts-not-w3c-verifiable-credentials) was correct for AP2 v0.1: a `parts[].data["ap2.mandates.PaymentMandate"]` A2A DataPart was the best available close signal. AP2 v0.2 now separates authorization from outcome more clearly. Checkout Mandates and Payment Mandates authorize the agent action. Checkout Receipts and Payment Receipts are verifier-signed outcomes.
 
 That distinction matters for atrib because `transaction` is the [§4.6](atrib-spec.md#46-the-calculation-algorithm) closing event. Treating a mandate as the transaction closes the attribution chain before the merchant, payment processor, or verifier has accepted the action. It also blurs AP2's own evidence model: mandates answer "was the agent authorized?", while receipts answer "what did the verifier decide?"
@@ -8373,6 +8377,8 @@ result existed, so enabling `result_hash` could not fix that path.
 6. For a configured transaction tool, the request uses `tool_call`. Only the
    terminal outcome uses `transaction`, so one execution cannot produce two
    settlement-bearing records.
+   [D200](#d200-only-a-completed-payment-is-emitted-as-a-transaction) narrows
+   this: only a completed outcome uses `transaction`.
 
 **Why this shape.** Mutating the pre-call record after execution would
 invalidate its signature and receipt. Delaying request commitment until
@@ -10987,6 +10993,87 @@ historical lookup.
 - [D033](#d033-key-rotation-and-revocation),
   [D034](#d034-public-key-directory-architecture-akd-unblinded-vrf-blinded-mode-available-for-downstream-consumers).
 
+## D200: Only a completed payment is emitted as a transaction
+
+**Date:** 2026-12-23
+
+**Status:** Accepted
+
+**Extends:** [D166](#d166-verifiable-action-mode-commits-request-and-outcome-by-default-in-the-wrapper),
+[D016](#d016-x402-and-mpp-detect-on-different-headers-not-a-shared-one) and
+[D188](#d188-default-payment-detection-requires-published-completion-evidence).
+
+**Context.** A `transaction` record says a payment completed, and the
+[payments profile §8](docs/payments-profile.md#8-the-calculation-algorithm)
+calculation runs from it. Three paths emitted one for a payment that failed or
+had not finished.
+
+- _Paired outcomes._ [D166](#d166-verifiable-action-mode-commits-request-and-outcome-by-default-in-the-wrapper)
+  signs a terminal outcome for failures as well as successes. For a tool in
+  `transactionTools` the outcome used `transaction` either way, so a declined,
+  timed-out or cancelled payment produced one. This needs `verifiable-action`
+  mode, pre-call receipt injection and a configured transaction tool.
+- _Unfinished results._ An MCP result with `resultType: "input_required"`, such
+  as a checkout tool asking the user to confirm, has no `isError`, so every mode
+  read it as success. A result that only hands back a task did the same.
+- _x402 settlement headers._ [D016](#d016-x402-and-mpp-detect-on-different-headers-not-a-shared-one)
+  detects x402 from the header alone, on the reading that the header appears
+  only on success. The
+  [x402 v2 HTTP transport](https://github.com/coinbase/x402/blob/main/specs/transports-v2/http.md)
+  sends the same header with `success: false` on a failed settlement.
+
+**Decision.**
+
+1. `@atrib/mcp` emits `transaction` only when the tool is in `transactionTools`
+   and the call returned a completed result: an object without `isError`, whose
+   `resultType` is absent or `complete`, and which is not a task handle.
+2. A paired outcome that is not completed uses `tool_call`, with the same
+   request link and result commitment as before. On the post-call path an
+   unfinished result uses `tool_call`, and a failure still emits nothing.
+3. An x402 settlement header that decodes to an object with `success: false`
+   is not a detection. Every other value still is, so a misconfigured server
+   does not lose a real payment, which was
+   [D016](#d016-x402-and-mpp-detect-on-different-headers-not-a-shared-one)'s
+   reason for not validating the body.
+
+**Alternatives considered.**
+
+- _Sign the failed outcome as an `observation`._ That would keep it out of the
+  calculation's contributors, but the request half is already a `tool_call`,
+  and [§5.3.3](atrib-spec.md#533-record-construction-and-signing) allows only
+  `tool_call` or `transaction` for the outcome.
+- _Require `success: true` in the x402 header._ It would drop payments whose
+  server sends a malformed value, which
+  [D016](#d016-x402-and-mpp-detect-on-different-headers-not-a-shared-one)
+  chose to keep.
+- _Decode the MPP HTTP receipt too._ Its draft forbids the header on error
+  responses, so presence stays enough.
+- _Add a signed failure field._ It would let a reader tell failures apart, but
+  it is a record-format change and is not needed to stop the false claim.
+
+**Boundary.**
+
+- Records signed before this change keep their bytes. A paired `transaction`
+  outcome has the same signed fields whether the payment succeeded or failed.
+  Telling them apart means checking a known or guessed result body against
+  `result_hash` and `result_salt`. An agent-side x402 record commits nothing
+  about the response, so the record alone cannot settle it.
+- Outside paired mode, pre-call signing still signs a `transaction` before the
+  call and hands its receipt to the tool. If the payment does not complete,
+  that record is never emitted.
+- A call that times out may still have charged the payer, and a payment that
+  completes later inside a task is not seen by this middleware. Neither gets a
+  `transaction` record here; the merchant's own record or agent-side detection
+  has to supply it.
+- A tool that reports a decline inside a result without `isError` is still
+  signed as a `transaction`; the tool must set `isError`.
+- A payment that does not complete is an ordinary `tool_call`, so it can count
+  as a contributor to a later transaction, as other failed paired calls do.
+
+**Cross-references.** [§5.3.3](atrib-spec.md#533-record-construction-and-signing),
+[payments profile §2.3](docs/payments-profile.md#23-x402) and
+[§3](docs/payments-profile.md#3-sdk-transaction-detection).
+
 ---
 
 ## D201: graph-node keeps its records in SQLite, and the archive stays the durable copy
@@ -11164,6 +11251,151 @@ or written never fails one.
 - [§2.10](atrib-spec.md#210-what-the-log-stores-and-what-it-does-not),
   [§2.12](atrib-spec.md#212-record-body-archive-layer),
   [§5.3.5](atrib-spec.md#535-log-submission).
+
+---
+
+## D203: Each completed payment is one transaction, read from a named place
+
+**Date:** 2026-12-23
+
+**Status:** Accepted
+
+**Extends:** [D088](#d088-ap2-v02-transaction-hook-is-the-successful-receipt),
+[D188](#d188-default-payment-detection-requires-published-completion-evidence) and
+[D200](#d200-only-a-completed-payment-is-emitted-as-a-transaction).
+
+**Context.** [D188](#d188-default-payment-detection-requires-published-completion-evidence)
+requires a published completion signal, but the profile did not say everything
+that settles whether a signal is a new, completed payment.
+
+- _Location._ Each payment protocol names where its completion signal lives,
+  except AP2. Its specification defines the receipt types and who receives
+  them, and only its samples show response fields. The detector therefore
+  searched the whole response, and a refund or an order history that quoted an
+  old receipt read as a new payment. The search also stopped after 80 values,
+  so a receipt behind a long task history was missed.
+- _Failure._ AP2 returns separate receipts for the checkout and the payment. A
+  failed payment receipt was skipped, so an accepted checkout beside a declined
+  payment read as a completed payment. A failed receipt sent as a JWT in a
+  `status: "success"` envelope read as a success, because its payload was never
+  decoded.
+- _Repeats._ The same completion is often returned again: a task is polled,
+  a webhook follows the completion response, a retry gets the original result.
+  The agent middleware kept no memory of what it had signed, so each repeat
+  became another transaction.
+
+**Decision.**
+
+1. An AP2 receipt counts only at these places, taken from the AP2 samples or
+   extended from them by atrib: the `ap2.PaymentReceipt` and
+   `ap2.CheckoutReceipt` data parts of A2A artifacts, and `payment_receipt` and
+   `checkout_receipt` at the root of a tool result or of its
+   `structuredContent`. The data-part keys also count at those two roots,
+   because a tool may return the data part's payload directly. The samples show
+   the `ap2.PaymentReceipt` data part and the two tool-result fields. The
+   `ap2.CheckoutReceipt` data part, the `structuredContent` root and the
+   data-part keys at a tool result's root are atrib's additions. There is no
+   limit on how much of the response is read. When the object that holds the
+   receipt has a string `status`, it must be `success` or `Success`, as in the
+   samples, so a refund that says it is one does not count.
+2. A payment receipt with `status: "Error"` cancels a successful payment receipt
+   for the same payment, unless the success has a later `iat`. When no
+   successful payment receipt remains, it also cancels the checkout receipts in
+   the same response. A failed attempt does not cancel a successful payment
+   receipt for another payment.
+3. A receipt JWT's payload is decoded for this check, which narrows
+   [D088](#d088-ap2-v02-transaction-hook-is-the-successful-receipt)'s rule
+   against decoding. A payload that does not decode is still a success on its
+   envelope, as [D200](#d200-only-a-completed-payment-is-emitted-as-a-transaction)
+   does for x402. No signature is checked.
+4. A successful checkout receipt alone still counts, as evidence that the order
+   completed.
+5. The agent middleware signs one transaction per payment and session. It
+   remembers a bounded set of identities, built from the ids each protocol
+   gives: AP2 issuer and payment id; ACP and UCP merchant and checkout id; x402
+   and a2a-x402 network and transaction; MPP method and reference, with the
+   challenge id and both running totals when present. An order id (AP2 issuer and
+   order id, ACP and UCP merchant and order id) links a report that lacks the
+   first id to one that has it. It never makes two different first ids one
+   payment. A payment the merchant recorded on Path 1 is remembered too. The
+   merchant's token is read from the HTTP response headers as well as `_meta`;
+   it was missed there, so the agent signed the merchant's payment again.
+6. A payment with a missing or empty id is never treated as a repeat, nor is an
+   MPP session receipt that lacks its challenge id or has neither running total.
+7. A response that reports several payments produces one transaction for each new
+   one. Otherwise a settlement added to a receipt history would be hidden behind
+   the one already recorded.
+8. An x402 settlement at `result._meta["x402/payment-response"]`, its place on an
+   MCP result, is detected when `success` is `true`. A malformed value there is
+   not, unlike a malformed header: the value is already JSON, so there is no
+   encoding for a server to get wrong.
+
+**Alternatives considered.**
+
+- _Search the whole response and skip refund and history shapes._ No payment
+  specification asks a consumer to search for receipts, and refund types are
+  open strings in some of them, so a skip list cannot be complete.
+- _Always require a payment receipt._ It fits AP2 alone, but ACP and UCP have no
+  payment receipt, and an AP2 tool may return only the checkout receipt.
+- _Leave receipt JWTs undecoded._ The AP2 samples return receipts to the agent
+  as JWTs, so the failure rule would miss its most likely case.
+- _Leave repeats to the calculation._ Records that share a `content_id` can be
+  grouped later, but x402, MPP over HTTP, ACP and UCP derive it from a URL, so
+  different payments share one too.
+- _Use the `content_id` as the identity._ Rejected for the same reason.
+- _Treat a shared order id as a repeat on its own._ It would drop the balance
+  paid after a deposit, and one of two merchants that share a host and an order
+  number.
+- _Treat a payment with no id as a repeat of the last one._ It would drop real
+  payments, such as offchain x402 settlements with an empty transaction.
+
+**Consequences.**
+
+- An AP2 deployment that returns receipts under other fields is no longer
+  detected by default. It can pass its own detector.
+- A session can sign more than one transaction from a single response, when the
+  response reports more than one payment.
+- The conformance corpus gains sequences, which run several responses through
+  one session.
+
+**Boundary.**
+
+- The AP2 places are sample conventions and atrib's extensions of them. If the
+  AP2 specification names a response field, the list has to follow it.
+- AP2 defines no refund message. A refund that reports `success`, or has no
+  status and holds a decoded receipt, reads as a payment when it repeats the
+  original receipt in a named field, unless the session has already seen that
+  payment.
+- A decoded AP2 receipt beside a status other than `success`, such as
+  `completed`, is not detected.
+- An AP2 receipt inside a JSON-RPC envelope (`result.artifacts`,
+  `result.structuredContent`) is not detected, unlike MPP and x402 metadata.
+- A response that reports one payment twice, once with usable ids and once
+  without, is signed twice.
+- A checkout receipt and a payment receipt that arrive in separate responses are
+  signed as two payments, because nothing in either names the other.
+- A webhook that carries an order id but no checkout id reads as the same
+  payment as a completion with that order id on the same host, even when the two
+  belong to different merchants there.
+- AP2 receipts carry no field that ties a checkout to its payment. A response
+  that holds several checkouts and one failed payment detects none of the
+  checkouts that lack a successful payment receipt.
+- One AP2 payment receipt beside one checkout receipt is one payment. With more
+  of either they are not paired, so a checkout receipt from such a response that
+  arrives alone later is signed as another payment.
+- A failure that arrives in a later response does not undo a transaction already
+  emitted.
+- The session boundary is atrib's own. A repeat in another session, or after the
+  bounded memory has dropped the payment, is signed again.
+- ACP sets an Order to `completed` when it is delivered, not when it is paid. The
+  terminal order webhook stays a detection, as
+  [D188](#d188-default-payment-detection-requires-published-completion-evidence)
+  decided, but it is late evidence that the order was placed.
+- A payment reported under two protocols, or first without and then with one of
+  its ids, can be signed twice. x402 and a2a-x402 share an identity.
+
+**Cross-references.** [payments profile §2.5](docs/payments-profile.md#25-ap2-and-a2a-x402)
+and [§3](docs/payments-profile.md#3-sdk-transaction-detection).
 
 ---
 

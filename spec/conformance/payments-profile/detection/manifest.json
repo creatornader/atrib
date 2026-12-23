@@ -1,7 +1,7 @@
 {
   "corpus": "payments-profile/detection",
   "profile": "docs/payments-profile.md",
-  "profile_version": "1.1.0",
+  "profile_version": "1.2.0",
   "profile_sections": ["2", "3"],
   "decision_link": "D147 (payments profile spin-out, promoted from P048)",
   "rails": ["ACP", "UCP", "x402", "MPP", "AP2", "a2a-x402"],
@@ -63,6 +63,26 @@
       "rail": "x402"
     },
     {
+      "file": "cases/x402--failed-settlement.json",
+      "name": "failed-settlement",
+      "rail": "x402"
+    },
+    {
+      "file": "cases/x402--legacy-failed-settlement-v1.json",
+      "name": "legacy-failed-settlement-v1",
+      "rail": "x402"
+    },
+    {
+      "file": "cases/x402--mcp-receipt-metadata.json",
+      "name": "mcp-receipt-metadata",
+      "rail": "x402"
+    },
+    {
+      "file": "cases/x402--mcp-failed-settlement.json",
+      "name": "mcp-failed-settlement",
+      "rail": "x402"
+    },
+    {
       "file": "cases/x402--takes-precedence-over-mpp.json",
       "name": "takes-precedence-over-mpp",
       "rail": "x402"
@@ -93,8 +113,53 @@
       "rail": "ap2"
     },
     {
+      "file": "cases/ap2--receipt-in-structured-content.json",
+      "name": "receipt-in-structured-content",
+      "rail": "ap2"
+    },
+    {
+      "file": "cases/ap2--receipt-after-long-task-history.json",
+      "name": "receipt-after-long-task-history",
+      "rail": "ap2"
+    },
+    {
+      "file": "cases/ap2--checkout-receipt-alone.json",
+      "name": "checkout-receipt-alone",
+      "rail": "ap2"
+    },
+    {
+      "file": "cases/ap2--failed-attempt-then-successful-payment.json",
+      "name": "failed-attempt-then-successful-payment",
+      "rail": "ap2"
+    },
+    {
       "file": "cases/ap2--failed-receipt-not-detected.json",
       "name": "failed-receipt-not-detected",
+      "rail": "ap2"
+    },
+    {
+      "file": "cases/ap2--failed-payment-beside-checkout-not-detected.json",
+      "name": "failed-payment-beside-checkout-not-detected",
+      "rail": "ap2"
+    },
+    {
+      "file": "cases/ap2--failed-payment-jwt-in-success-envelope-not-detected.json",
+      "name": "failed-payment-jwt-in-success-envelope-not-detected",
+      "rail": "ap2"
+    },
+    {
+      "file": "cases/ap2--receipt-quoted-in-refund-not-detected.json",
+      "name": "receipt-quoted-in-refund-not-detected",
+      "rail": "ap2"
+    },
+    {
+      "file": "cases/ap2--receipt-in-named-field-of-refund-not-detected.json",
+      "name": "receipt-in-named-field-of-refund-not-detected",
+      "rail": "ap2"
+    },
+    {
+      "file": "cases/ap2--receipt-in-order-history-not-detected.json",
+      "name": "receipt-in-order-history-not-detected",
       "rail": "ap2"
     },
     {
@@ -126,6 +191,93 @@
       "file": "cases/heuristic--no-signal-no-detection.json",
       "name": "no-signal-no-detection",
       "rail": "none"
+    }
+  ],
+  "sequences": [
+    {
+      "file": "sequences/acp--completion-then-order-webhook.json",
+      "name": "completion-then-order-webhook",
+      "rail": "acp"
+    },
+    {
+      "file": "sequences/acp--same-order-id-at-two-merchants.json",
+      "name": "same-order-id-at-two-merchants",
+      "rail": "acp"
+    },
+    {
+      "file": "sequences/acp--same-order-id-on-a-shared-permalink-host.json",
+      "name": "same-order-id-on-a-shared-permalink-host",
+      "rail": "acp"
+    },
+    {
+      "file": "sequences/ucp--polled-checkout.json",
+      "name": "polled-checkout",
+      "rail": "ucp"
+    },
+    {
+      "file": "sequences/ucp--same-order-id-behind-one-gateway.json",
+      "name": "same-order-id-behind-one-gateway",
+      "rail": "ucp"
+    },
+    {
+      "file": "sequences/x402--same-transaction-twice.json",
+      "name": "same-transaction-twice",
+      "rail": "x402"
+    },
+    {
+      "file": "sequences/x402--empty-transaction-never-collapses.json",
+      "name": "empty-transaction-never-collapses",
+      "rail": "x402"
+    },
+    {
+      "file": "sequences/mpp--same-reference-twice.json",
+      "name": "same-reference-twice",
+      "rail": "mpp"
+    },
+    {
+      "file": "sequences/mpp--session-receipts-share-a-reference.json",
+      "name": "session-receipts-share-a-reference",
+      "rail": "mpp"
+    },
+    {
+      "file": "sequences/mpp--session-spend-without-accepted-total.json",
+      "name": "session-spend-without-accepted-total",
+      "rail": "mpp"
+    },
+    {
+      "file": "sequences/mpp--session-spend-under-one-accepted-total.json",
+      "name": "session-spend-under-one-accepted-total",
+      "rail": "mpp"
+    },
+    {
+      "file": "sequences/mpp--session-receipts-without-totals.json",
+      "name": "session-receipts-without-totals",
+      "rail": "mpp"
+    },
+    {
+      "file": "sequences/ap2--checkout-receipt-then-payment-receipt.json",
+      "name": "checkout-receipt-then-payment-receipt",
+      "rail": "ap2"
+    },
+    {
+      "file": "sequences/ap2--second-payment-in-the-same-task.json",
+      "name": "second-payment-in-the-same-task",
+      "rail": "ap2"
+    },
+    {
+      "file": "sequences/ap2--two-payments-for-one-order.json",
+      "name": "two-payments-for-one-order",
+      "rail": "ap2"
+    },
+    {
+      "file": "sequences/a2a-x402--polled-task.json",
+      "name": "polled-task",
+      "rail": "a2a-x402"
+    },
+    {
+      "file": "sequences/a2a-x402--second-settlement-in-the-receipt-history.json",
+      "name": "second-settlement-in-the-receipt-history",
+      "rail": "a2a-x402"
     }
   ]
 }

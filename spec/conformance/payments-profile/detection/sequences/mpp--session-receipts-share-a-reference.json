@@ -1,0 +1,28 @@
+{
+  "name": "session-receipts-share-a-reference",
+  "corpus": "payments-profile/detection",
+  "rail": "mpp",
+  "profile_section": "3",
+  "description": "Two session receipts whose reference is the channel id, with no challengeId. The reference alone does not identify a payment, so both count.",
+  "input": {
+    "steps": [
+      {
+        "tool_name": "fetch",
+        "response": {},
+        "headers": {
+          "Payment-Receipt": "eyJzdGF0dXMiOiJzdWNjZXNzIiwibWV0aG9kIjoidGVtcG8iLCJ0aW1lc3RhbXAiOiIyMDI2LTA5LTAyVDEyOjAwOjE1WiIsInJlZmVyZW5jZSI6ImNoYW5fMSIsImNoYW5uZWxJZCI6ImNoYW5fMSIsInNwZW50IjoiMTAifQ"
+        }
+      },
+      {
+        "tool_name": "fetch",
+        "response": {},
+        "headers": {
+          "Payment-Receipt": "eyJzdGF0dXMiOiJzdWNjZXNzIiwibWV0aG9kIjoidGVtcG8iLCJ0aW1lc3RhbXAiOiIyMDI2LTA5LTAyVDEyOjAwOjE1WiIsInJlZmVyZW5jZSI6ImNoYW5fMSIsImNoYW5uZWxJZCI6ImNoYW5fMSIsInNwZW50IjoiMjAifQ"
+        }
+      }
+    ]
+  },
+  "expected": {
+    "transactions": 2
+  }
+}

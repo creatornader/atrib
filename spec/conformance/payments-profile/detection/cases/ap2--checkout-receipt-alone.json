@@ -1,0 +1,35 @@
+{
+  "name": "checkout-receipt-alone",
+  "corpus": "payments-profile/detection",
+  "rail": "ap2",
+  "profile_section": "2.5",
+  "description": "A successful CheckoutReceipt with no PaymentReceipt in the response. Detected as AP2: it is evidence that the order completed.",
+  "input": {
+    "tool_name": "agent_checkout",
+    "response": {
+      "kind": "task",
+      "artifacts": [
+        {
+          "parts": [
+            {
+              "kind": "data",
+              "data": {
+                "ap2.CheckoutReceipt": {
+                  "status": "Success",
+                  "iss": "merchant.example",
+                  "iat": 1772020800,
+                  "reference": "closed-checkout-mandate-hash",
+                  "order_id": "order_123"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "expected": {
+    "detected": true,
+    "protocol": "AP2"
+  }
+}

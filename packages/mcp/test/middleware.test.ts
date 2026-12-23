@@ -2531,5 +2531,109 @@ describe('atrib() middleware', () => {
       expect(captured[1]!.record.event_type).toBe('https://atrib.dev/v1/types/transaction')
       expect(captured.map(({ sidecar }) => sidecar?.actionPhase)).toEqual(['request', 'outcome'])
     })
+
+    // An unfinished payment is not a completed one: the tool asked for input,
+    // or started a task (§5.3.3, D200).
+    const UNFINISHED: Array<[string, Record<string, unknown>]> = [
+      ['an input_required round', { resultType: 'input_required', inputRequests: {} }],
+      ['a task handle', { task: { taskId: 't1', status: 'working' } }],
+    ]
+    const PAIRED = {
+      evidenceMode: 'verifiable-action' as const,
+      preCallTransform: ({ args }: { args: Record<string, unknown> }) => ({ ...args }),
+    }
+    const UNPAIRED = { preCallTransform: PAIRED.preCallTransform }
+
+    async function eventTypes(
+      options: Record<string, unknown>,
+      run: () => Promise<unknown>,
+    ): Promise<string[]> {
+      const { mockServer, registerToolHandler, getToolHandler } = createMockServer()
+      const types: string[] = []
+      atrib(mockServer, {
+        creatorKey: TEST_PRIVATE_KEY_B64,
+        serverUrl: 'https://merchant.example.com',
+        transactionTools: ['checkout'],
+        onRecord: (record) => types.push(record.event_type.split('/').pop()!),
+        ...options,
+      })
+      registerToolHandler(vi.fn().mockImplementation(run))
+      await Promise.resolve(getToolHandler()!(createToolCallRequest('checkout'), {})).catch(
+        () => undefined,
+      )
+      return types
+    }
+
+    it.each(UNFINISHED)('does not sign %s as a transaction in any mode', async (_case, result) => {
+      const run = async () => structuredClone(result)
+      expect(await eventTypes({}, run)).toEqual(['tool_call'])
+      expect(await eventTypes(PAIRED, run)).toEqual(['tool_call', 'tool_call'])
+      expect(await eventTypes(UNPAIRED, run)).toEqual([])
+    })
+
+    it('emits nothing for a failed payment outside paired mode', async () => {
+      const fail = async () => ({ isError: true, content: [] })
+      expect(await eventTypes({}, fail)).toEqual([])
+      expect(await eventTypes(UNPAIRED, fail)).toEqual([])
+    })
+
+    it('still signs a completed payment as a transaction in every mode', async () => {
+      const ok = async () => ({ content: [] })
+      const complete = async () => ({ resultType: 'complete', content: [] })
+      const withTask = async () => ({ content: [], task: { taskId: 't1' } })
+      expect(await eventTypes({}, ok)).toEqual(['transaction'])
+      expect(await eventTypes({}, complete)).toEqual(['transaction'])
+      expect(await eventTypes({}, withTask)).toEqual(['transaction'])
+      expect(await eventTypes(PAIRED, ok)).toEqual(['tool_call', 'transaction'])
+      expect(await eventTypes(UNPAIRED, ok)).toEqual(['transaction'])
+    })
+
+    // A transaction record says a payment completed, so a declined, invalid,
+    // timed-out or cancelled payment must not produce one (§5.3.3, D200).
+    it.each([
+      ['an isError result', async () => ({ isError: true, content: [] })],
+      ['a non-object result', async () => undefined],
+      [
+        'a thrown failure',
+        async () => {
+          throw new Error('card declined')
+        },
+      ],
+      [
+        'a cancellation',
+        async () => {
+          throw new DOMException('operator cancelled', 'AbortError')
+        },
+      ],
+    ])('signs a payment that ends in %s as tool_call, never transaction', async (_case, run) => {
+      const { mockServer, registerToolHandler, getToolHandler } = createMockServer()
+      const captured: Array<{ record: AtribRecord; sidecar?: OnRecordSidecar }> = []
+      atrib(mockServer, {
+        creatorKey: TEST_PRIVATE_KEY_B64,
+        serverUrl: 'https://merchant.example.com',
+        evidenceMode: 'verifiable-action',
+        transactionTools: ['checkout'],
+        preCallTransform: ({ args, receiptId }) => ({
+          ...args,
+          atrib_receipt_id: receiptId,
+        }),
+        onRecord: (record, sidecar) => captured.push({ record, sidecar }),
+      })
+      registerToolHandler(vi.fn().mockImplementation(run))
+
+      await Promise.resolve(getToolHandler()!(createToolCallRequest('checkout'), {})).catch(
+        () => undefined,
+      )
+
+      expect(captured.map(({ sidecar }) => sidecar?.actionPhase)).toEqual(['request', 'outcome'])
+      expect(captured.map(({ record }) => record.event_type)).toEqual([
+        'https://atrib.dev/v1/types/tool_call',
+        'https://atrib.dev/v1/types/tool_call',
+      ])
+      const requestHash = `sha256:${hexEncode(sha256(canonicalRecord(captured[0]!.record)))}`
+      expect(captured[1]!.record.chain_root).toBe(requestHash)
+      expect(captured[1]!.record.informed_by).toContain(requestHash)
+      expect(captured[1]!.record.result_hash).toMatch(/^sha256:[0-9a-f]{64}$/)
+    })
   })
 })

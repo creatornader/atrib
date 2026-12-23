@@ -1,0 +1,65 @@
+{
+  "name": "session-spend-without-accepted-total",
+  "corpus": "payments-profile/detection",
+  "rail": "mpp",
+  "profile_section": "3",
+  "description": "Two session receipts on one challenge that report only the amount spent, which moved. Two payments. The second one returned again is a repeat.",
+  "input": {
+    "steps": [
+      {
+        "tool_name": "paid_tool",
+        "response": {
+          "content": [],
+          "_meta": {
+            "org.paymentauth/receipt": {
+              "status": "success",
+              "method": "tempo",
+              "intent": "session",
+              "reference": "channel_1",
+              "challengeId": "challenge_1",
+              "timestamp": "2026-09-02T12:00:15Z",
+              "spent": "100"
+            }
+          }
+        }
+      },
+      {
+        "tool_name": "paid_tool",
+        "response": {
+          "content": [],
+          "_meta": {
+            "org.paymentauth/receipt": {
+              "status": "success",
+              "method": "tempo",
+              "intent": "session",
+              "reference": "channel_1",
+              "challengeId": "challenge_1",
+              "timestamp": "2026-09-02T12:00:20Z",
+              "spent": "200"
+            }
+          }
+        }
+      },
+      {
+        "tool_name": "paid_tool",
+        "response": {
+          "content": [],
+          "_meta": {
+            "org.paymentauth/receipt": {
+              "status": "success",
+              "method": "tempo",
+              "intent": "session",
+              "reference": "channel_1",
+              "challengeId": "challenge_1",
+              "timestamp": "2026-09-02T12:00:20Z",
+              "spent": "200"
+            }
+          }
+        }
+      }
+    ]
+  },
+  "expected": {
+    "transactions": 2
+  }
+}

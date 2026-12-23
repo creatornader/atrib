@@ -1,0 +1,20 @@
+{
+  "name": "failed-payment-jwt-in-success-envelope-not-detected",
+  "corpus": "payments-profile/detection",
+  "rail": "ap2",
+  "profile_section": "2.5",
+  "description": "A tool result with status \"success\", a CheckoutReceipt JWT and a PaymentReceipt JWT whose payload has status \"Error\". The signed failure wins over the envelope.",
+  "input": {
+    "tool_name": "agent_payment",
+    "response": {
+      "status": "success",
+      "order_id": "order_123",
+      "checkout_receipt": "eyJhbGciOiJFUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdGF0dXMiOiJTdWNjZXNzIiwiaXNzIjoibWVyY2hhbnQuZXhhbXBsZSIsImlhdCI6MTc3MjAyMDgwMCwicmVmZXJlbmNlIjoiY2xvc2VkLWNoZWNrb3V0LW1hbmRhdGUtaGFzaCIsIm9yZGVyX2lkIjoib3JkZXJfMTIzIn0.signature",
+      "payment_receipt": "eyJhbGciOiJFUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdGF0dXMiOiJFcnJvciIsImlzcyI6ImV4YW1wbGUtcGlzcC5jb20iLCJpYXQiOjE3NzIwMjA4MDEsInJlZmVyZW5jZSI6ImNsb3NlZC1wYXltZW50LW1hbmRhdGUtaGFzaCIsInBheW1lbnRfaWQiOiJwYXlfMTIzIiwiZXJyb3IiOiJwYXltZW50X2RlY2xpbmVkIiwiZXJyb3JfZGVzY3JpcHRpb24iOiJUaGUgcGF5bWVudCB3YXMgZGVjbGluZWQuIn0.signature"
+    }
+  },
+  "expected": {
+    "detected": false,
+    "protocol": null
+  }
+}

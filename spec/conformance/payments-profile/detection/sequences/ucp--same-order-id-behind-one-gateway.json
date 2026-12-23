@@ -1,0 +1,42 @@
+{
+  "name": "same-order-id-behind-one-gateway",
+  "corpus": "payments-profile/detection",
+  "rail": "ucp",
+  "profile_section": "3",
+  "description": "Two merchants behind one MCP gateway both use the order id 1001 and return no permalink. The checkout ids differ, so these are two payments.",
+  "input": {
+    "steps": [
+      {
+        "tool_name": "complete_checkout",
+        "server_url": "https://gateway.example/mcp",
+        "response": {
+          "ucp": {
+            "version": "2026-08-25"
+          },
+          "id": "cs_1",
+          "status": "completed",
+          "order": {
+            "id": "1001"
+          }
+        }
+      },
+      {
+        "tool_name": "complete_checkout",
+        "server_url": "https://gateway.example/mcp",
+        "response": {
+          "ucp": {
+            "version": "2026-08-25"
+          },
+          "id": "cs_2",
+          "status": "completed",
+          "order": {
+            "id": "1001"
+          }
+        }
+      }
+    ]
+  },
+  "expected": {
+    "transactions": 2
+  }
+}

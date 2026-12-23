@@ -32,7 +32,7 @@ The detector accepts:
   receipt fields;
 - signed receipt JWT fields in the AP2 sample result envelopes, such as
   `payment_receipt` or `checkout_receipt`, when the envelope has
-  `status: "success"`;
+  `status: "success"` and the JWT payload does not say `status: "Error"`;
 - the older v0.1 `ap2.mandates.PaymentMandate` DataPart shape as a negative
   authorization-only fixture. It does not emit a transaction.
 

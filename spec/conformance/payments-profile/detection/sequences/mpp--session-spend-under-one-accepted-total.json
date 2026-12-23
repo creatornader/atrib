@@ -1,0 +1,50 @@
+{
+  "name": "session-spend-under-one-accepted-total",
+  "corpus": "payments-profile/detection",
+  "rail": "mpp",
+  "profile_section": "3",
+  "description": "Two charges against one accepted voucher: acceptedCumulative is unchanged and spent moved. Two payments.",
+  "input": {
+    "steps": [
+      {
+        "tool_name": "paid_tool",
+        "response": {
+          "content": [],
+          "_meta": {
+            "org.paymentauth/receipt": {
+              "status": "success",
+              "method": "tempo",
+              "intent": "session",
+              "reference": "channel_1",
+              "challengeId": "challenge_1",
+              "timestamp": "2026-09-02T12:00:15Z",
+              "acceptedCumulative": "500",
+              "spent": "100"
+            }
+          }
+        }
+      },
+      {
+        "tool_name": "paid_tool",
+        "response": {
+          "content": [],
+          "_meta": {
+            "org.paymentauth/receipt": {
+              "status": "success",
+              "method": "tempo",
+              "intent": "session",
+              "reference": "channel_1",
+              "challengeId": "challenge_1",
+              "timestamp": "2026-09-02T12:00:20Z",
+              "acceptedCumulative": "500",
+              "spent": "200"
+            }
+          }
+        }
+      }
+    ]
+  },
+  "expected": {
+    "transactions": 2
+  }
+}

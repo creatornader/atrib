@@ -35,14 +35,14 @@ These are bordering layers atrib composes with but does not subsume. Previous at
 
 Per [§1.7](../../atrib-spec.md#17-transaction-event-hooks), the trigger is a payment-related system firing its completion signal. Each supported surface has a specific on-wire event atrib watches for:
 
-| Rail           | Trigger event                                                                                      |
-| -------------- | -------------------------------------------------------------------------------------------------- |
-| ACP            | `POST /checkout_sessions/{id}/complete` returns `status: "completed"` with embedded `order` object |
-| UCP            | Synchronous completed checkout with `order.id`, distinguished by the `ucp.version` envelope (v2026-08-25) |
-| x402           | HTTP 200 response carrying a `PAYMENT-RESPONSE` header (v2) or legacy `X-PAYMENT-RESPONSE` (v1)             |
-| AP2            | Successful `PaymentReceipt` or `CheckoutReceipt`, not a mandate alone                                      |
-| MPP            | HTTP 200 response carrying a `Payment-Receipt` header, or MCP `result._meta["org.paymentauth/receipt"]` metadata |
-| a2a-x402       | A2A task metadata with `payment-completed` plus a successful receipt, preserved as the `a2a-x402` extension identity |
+| Rail     | Trigger event                                                                                                                                            |
+| -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ACP      | `POST /checkout_sessions/{id}/complete` returns `status: "completed"` with embedded `order` object                                                       |
+| UCP      | Synchronous completed checkout with `order.id`, distinguished by the `ucp.version` envelope (v2026-08-25)                                                |
+| x402     | HTTP 200 response carrying a `PAYMENT-RESPONSE` header (v2) or legacy `X-PAYMENT-RESPONSE` (v1), or MCP `result._meta["x402/payment-response"]` metadata |
+| AP2      | Successful `PaymentReceipt` or `CheckoutReceipt` at a named place, not a mandate alone                                                                   |
+| MPP      | HTTP 200 response carrying a `Payment-Receipt` header, or MCP `result._meta["org.paymentauth/receipt"]` metadata                                         |
+| a2a-x402 | A2A task metadata with `payment-completed` plus a successful receipt, preserved as the `a2a-x402` extension identity                                     |
 
 Why this particular event: it's the moment the commerce loop closes. Before completion, the agent has taken tool_calls (look up product, compare prices, etc.). The transaction record ties those prior actions to the spend they justified, with a cryptographic chain back through `informed_by` / `provenance_token` edges.
 

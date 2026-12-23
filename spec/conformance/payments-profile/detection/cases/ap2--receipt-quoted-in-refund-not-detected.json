@@ -1,0 +1,27 @@
+{
+  "name": "receipt-quoted-in-refund-not-detected",
+  "corpus": "payments-profile/detection",
+  "rail": "ap2",
+  "profile_section": "2.5",
+  "description": "A refund response that quotes the original PaymentReceipt under a field of its own. The receipt is not at a named place, so no new payment is detected.",
+  "input": {
+    "tool_name": "refund_payment",
+    "response": {
+      "status": "refunded",
+      "refund_id": "re_1",
+      "original_payment": {
+        "status": "Success",
+        "iss": "example-pisp.com",
+        "iat": 1772020800,
+        "reference": "closed-payment-mandate-hash",
+        "payment_id": "pay_123",
+        "psp_confirmation_id": "psp_123",
+        "network_confirmation_id": "net_123"
+      }
+    }
+  },
+  "expected": {
+    "detected": false,
+    "protocol": null
+  }
+}
