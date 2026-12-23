@@ -22,6 +22,11 @@ interface Envelope {
   _local: { content: Record<string, unknown> }
 }
 
+const REFERENCE = `sha256:${'d'.repeat(64)}`
+
+const CIRCULAR: Record<string, unknown> = { id: 1 }
+CIRCULAR['self'] = CIRCULAR
+
 const LONE_SURROGATE = 'cut \ud83d'
 
 let dir: string
@@ -89,6 +94,7 @@ describe('action() with values that cannot be committed', () => {
     ['an unpaired surrogate', { note: LONE_SURROGATE }],
     ['a void result', undefined],
     ['a BigInt', { cents: 500n }],
+    ['a circular reference', CIRCULAR],
   ])('reports and signs success for a result with %s', async (_name, value) => {
     const execute = vi.fn(async () => value as JsonValue)
     const result = await client().action({ name: 'pay', args: { c: 1 }, execute })
@@ -189,7 +195,38 @@ describe('action() when recording throws', () => {
     expect(result).toMatchObject({ ok: true, result: { id: 1 } })
     expect(result[phase]).toMatchObject({ record_hash: null, via: 'none' })
     expect(result[phase].warnings.join()).toContain('signer broke')
+    // eslint-disable-next-line no-console
     expect(console.warn).toHaveBeenCalledWith(expect.stringMatching(/^atrib: /))
+  })
+
+  it.each<[string, unknown]>([
+    ['undefined', undefined],
+    ['null', null],
+    ['an empty object', {}],
+  ])('keeps the result when attest returns %s', async (_name, value) => {
+    const execute = vi.fn(() => NaN)
+    const result = await runVerifiableAction(async () => value as AttestResult, {
+      name: 'pay',
+      args: {},
+      execute,
+    })
+    expect(execute).toHaveBeenCalledTimes(1)
+    expect(result).toMatchObject({
+      ok: true,
+      result: NaN,
+      request: { record_hash: null, via: 'none' },
+      outcome: { record_hash: null, via: 'none' },
+    })
+    expect(result.outcome.warnings.join()).toContain('attest returned no result')
+  })
+
+  it('keeps the record hash when attest returns no warnings list', async () => {
+    const result = await runVerifiableAction(
+      async () => ({ record_hash: REFERENCE, context_id: null }) as unknown as AttestResult,
+      { name: 'pay', args: {}, execute: () => NaN },
+    )
+    expect(result).toMatchObject({ ok: true, outcome: { record_hash: REFERENCE } })
+    expect(result.outcome.warnings).toHaveLength(1)
   })
 
   it('keeps the application error when the outcome throws', async () => {
@@ -219,6 +256,30 @@ describe('action() with values that change later', () => {
     const { record, _local } = signedOutcome()
     expect(_local.content['args']).toEqual({ list: ['a'] })
     expect(opens(_local.content['args'], record.args_hash, record.args_salt)).toBe(true)
+  })
+
+  it('cites the original informed_by when the request was not recorded', async () => {
+    const informedBy = [REFERENCE]
+    const calls: AttestInput[] = []
+    await runVerifiableAction(
+      async (input) => {
+        calls.push(input)
+        throw new Error('signer broke')
+      },
+      {
+        name: 'q',
+        args: {},
+        informed_by: informedBy,
+        allow_unresolved_informed_by: true,
+        execute: () => {
+          informedBy.push(`sha256:${'e'.repeat(64)}`)
+          return 1
+        },
+      },
+    )
+    expect(calls).toHaveLength(2)
+    expect.soft(calls[1]!.informed_by).toEqual([REFERENCE])
+    expect.soft(calls[1]!.allow_unresolved_informed_by).toBe(true)
   })
 
   it('stores the result as it was committed', async () => {

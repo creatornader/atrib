@@ -102,6 +102,20 @@ function notRecorded(warning: string): AttestResult {
   }
 }
 
+/**
+ * The exported runner accepts any `attest`. Reject a value that is not a
+ * result here, so that reading it later cannot throw after execution.
+ */
+function requireAttestResult(value: unknown): AttestResult {
+  const result = value as Partial<AttestResult> | null | undefined
+  if (result?.record_hash !== null && typeof result?.record_hash !== 'string') {
+    throw new TypeError('atrib: attest returned no result')
+  }
+  return Array.isArray(result.warnings)
+    ? (result as AttestResult)
+    : ({ ...result, warnings: [] } as unknown as AttestResult)
+}
+
 /** §5.8: a recording error becomes a warning and never reaches the caller. */
 async function attestSafely(
   attest: AttestActionRecord,
@@ -109,7 +123,7 @@ async function attestSafely(
   input: AttestInput,
 ): Promise<AttestResult> {
   try {
-    return await attest(input)
+    return requireAttestResult(await attest(input))
   } catch (error) {
     return notRecorded(warn(`atrib: action ${phase} not recorded: ${describeError(error)}`))
   }
@@ -138,8 +152,9 @@ async function runExecute<TArgs extends JsonObject, TResult extends JsonValue>(
  *
  * - Arguments that cannot be committed: the action runs and nothing is signed.
  *   The write path would otherwise fill args_hash with a hash of other content.
- * - A result that cannot be committed: the outcome is signed as a success
- *   without result_hash, with a warning.
+ * - A result that cannot be committed: the outcome is signed without
+ *   result_hash, with a warning. Only the unsigned local body then says it
+ *   succeeded, and verifiers report the result as uncommitted.
  */
 export async function runVerifiableAction<TArgs extends JsonObject, TResult extends JsonValue>(
   attest: AttestActionRecord,
@@ -164,6 +179,15 @@ export async function runVerifiableAction<TArgs extends JsonObject, TResult exte
     return { ...execution, request, outcome: notRecorded(warning) }
   }
 
+  // Copied, so that execute cannot change what the outcome cites.
+  const informedBy = Array.isArray(input.informed_by) ? [...input.informed_by] : input.informed_by
+  const references = {
+    ...(informedBy !== undefined ? { informed_by: informedBy } : {}),
+    ...(input.allow_unresolved_informed_by !== undefined
+      ? { allow_unresolved_informed_by: input.allow_unresolved_informed_by }
+      : {}),
+  }
+
   const request = await attestSafely(attest, 'request', {
     event_type: 'tool_call',
     content: {
@@ -175,10 +199,7 @@ export async function runVerifiableAction<TArgs extends JsonObject, TResult exte
     args_hash: args.hash,
     args_salt: args.salt,
     ...(input.context_id !== undefined ? { context_id: input.context_id } : {}),
-    ...(input.informed_by !== undefined ? { informed_by: input.informed_by } : {}),
-    ...(input.allow_unresolved_informed_by !== undefined
-      ? { allow_unresolved_informed_by: input.allow_unresolved_informed_by }
-      : {}),
+    ...references,
   })
 
   const linkedContext = request.context_id ?? input.context_id
@@ -189,11 +210,7 @@ export async function runVerifiableAction<TArgs extends JsonObject, TResult exte
     args_hash: args.hash,
     args_salt: args.salt,
     ...(linkedContext !== undefined && linkedContext !== null ? { context_id: linkedContext } : {}),
-    ...(linkedHash !== null
-      ? { chain_root: linkedHash, informed_by: [linkedHash] }
-      : input.informed_by !== undefined
-        ? { informed_by: input.informed_by }
-        : {}),
+    ...(linkedHash !== null ? { chain_root: linkedHash, informed_by: [linkedHash] } : references),
   } satisfies Omit<AttestInput, 'content'>
 
   const execution = await runExecute(input, request)

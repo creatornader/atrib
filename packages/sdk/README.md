@@ -125,6 +125,9 @@ The helper:
 5. signs a linked success or failure outcome with a fresh salted result
    commitment.
 
+Steps 2, 3 and 5 hold when the values can be committed. The table below lists
+what happens when they cannot.
+
 ```ts
 const result = await client.action({
   name: 'payments.transfer',
@@ -140,21 +143,25 @@ console.log(result.request.record_hash, result.outcome.record_hash)
 ```
 
 `ok` reports only whether `execute` returned or threw. A recording failure
-never changes it, so `ok: true` means the action completed even when
+never changes it, so `ok: true` means `execute` returned, even when
 `result.outcome.record_hash` is null. Do not run the action again to get a
 record. `ok: false` does not prove that nothing happened: `execute` can throw
 after its effect landed, for example on a timeout. Check the effect, or use the
 application's own idempotency key, before retrying.
 
-When something cannot be committed (`NaN`, `Infinity`, a `BigInt`, an
-`undefined` result, or a string with an unpaired surrogate), the helper signs
-only what it can state truthfully:
+When something cannot be committed (`NaN`, `Infinity`, a `BigInt`, a
+circular object, an `undefined` result, or a string with an unpaired
+surrogate), the helper signs only what it can state truthfully:
 
 | What cannot be committed | What is signed                                                                                                     | What the caller gets                                             |
 | ------------------------ | ------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------- |
 | The result               | The outcome, without `result_hash`. The local body has `is_error: false`, `result_committed: false` and no result. | `ok: true`, the result unchanged, a warning on `outcome`         |
 | The thrown error's text  | The failure outcome, committing to `{ isError: true }` without the text                                            | `ok: false` and the original error                               |
 | The arguments            | Nothing. The action still runs.                                                                                    | The action's own result or error, a warning on both attestations |
+
+Without `result_hash`, the signed record does not show whether the action
+succeeded; only the unsigned local body does. Verifiers report the result as
+uncommitted.
 
 Records hold a copy of the arguments made before `execute` runs, so changing
 `args` inside `execute` does not affect them.
@@ -316,8 +323,9 @@ use independent 16-byte salted JCS commitments. A successful execution returns
 `{ ok: false, error, request, outcome }` after signing the failure envelope.
 Signing degradation does not suppress execution or change `ok`. An error
 thrown by either `attest()` call becomes a warning on that attestation with
-`via: 'none'`. Only an empty `name` throws. A result that cannot be committed is signed without
-`result_hash`; see [Explicit action path](#explicit-action-path).
+`via: 'none'`. Only an empty or blank `name` throws. When a result cannot be
+committed, the outcome is signed without `result_hash`; see
+[Explicit action path](#explicit-action-path).
 
 **`recall(query)` semantics.** Resolves the shape (`query.shape`, default
 `'history'`), maps it to the physical tool name via `SHAPE_TO_TOOL`
