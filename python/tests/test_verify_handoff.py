@@ -8,7 +8,7 @@ from __future__ import annotations
 import base64
 import time
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import pytest
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
@@ -31,6 +31,7 @@ from atrib.verify import (
     handoff_claims_from_evidence_packet,
     leaf_hash,
     verify_handoff_claims,
+    verify_proof_bundle,
 )
 
 NOW_MS = int(time.time() * 1000)
@@ -184,6 +185,32 @@ def proof_for(record: dict[str, Any]) -> ProofBundle:
         ],
         "leaf_hash": base64.b64encode(leaf_hash(entry)).decode(),
     }
+
+
+def test_any_checkpoint_signature_line_from_the_log_key_counts() -> None:
+    record = make()
+    proof = proof_for(record)
+    body, line = proof["checkpoint"].split("\n\n")
+    line = line.rstrip("\n")
+    wrong = "\u2014 log.example/v1 " + base64.b64encode(bytes(68)).decode()
+    witness = "\u2014 witness.example " + base64.b64encode(bytes(76)).decode()
+
+    def ok(*lines: str) -> bool | None:
+        note = "\n".join([f"{body}\n", *lines, ""])
+        bundle = cast(ProofBundle, {**proof, "checkpoint": note})
+        return verify_proof_bundle(record, bundle, get_public_key(LOG_SEED))[
+            "checkpoint_signature_ok"
+        ]
+
+    assert ok(line) is True
+    assert ok(witness, "not a signature line", wrong, line) is True
+    assert ok(line, witness) is True
+    assert ok(witness, wrong) is False
+    assert ok() is False
+    # The proof is untrusted, so the number of lines is bounded.
+    assert ok(*[wrong] * 99, line) is True
+    assert ok(*[wrong] * 100, line) is False
+    assert ok(line, *[wrong] * 100) is False
 
 
 def test_proof_bundle_against_a_trusted_log_key() -> None:

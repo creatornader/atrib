@@ -10,6 +10,9 @@ coverage/
 .remember/
 .claude/*
 !.claude/agents/
+!.claude/skills/
+.claude/skills/*
+!.claude/skills/atrib
 supertool
 
 docs/superpowers/

@@ -6,7 +6,7 @@ The bridge exposes the four directory operations spec [§6](../../atrib-spec.md#
 
 WASM was chosen over NAPI per the benchmark dated 2026-04-29, see [D034](../../DECISIONS.md#d034-public-key-directory-architecture-akd-unblinded-vrf-blinded-mode-available-for-downstream-consumers) consequences. Lookup latency at 100K labels: 1.8ms p95. Distribution simplicity (single artifact) and sandboxing made WASM the right tradeoff even though NAPI would be ~5x faster.
 
-akd 0.12 proves only its latest epoch, and its non-membership check is crate-private. Two things here work around that without patching akd ([D198](../../DECISIONS.md#d198-directory-proofs-at-an-anchored-epoch-absence-proofs-and-emergency-key-registration)):
+akd 0.12 proves only its latest epoch, and its non-membership check is crate-private. Two things here work around that without patching akd ([D199](../../DECISIONS.md#d199-directory-proofs-at-an-anchored-epoch-absence-proofs-and-emergency-key-registration)):
 
 - `prove_absence` builds an absence proof from public parts: the VRF proof for the label at version 1 and the AZKS non-membership proof for the node it derives. `verify_absence_proof` checks it with an inline copy of akd's non-membership check; a test (`cargo test`, with akd's `public_tests` feature as a dev-dependency) compares the copy with akd's own.
 - An earlier epoch is proved by a second directory replayed to it (the directory-node does this). `verify_lookup_proof_value` returns the value a lookup proof commits to, so a verifier can compare it with the claim it was served.

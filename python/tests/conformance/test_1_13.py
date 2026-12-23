@@ -3,8 +3,9 @@
 
 Port of ``packages/verify/test/conformance-person-machine.test.ts``. Every
 case in the manifest runs: statement validity, the person walk, rule 4
-revoker authorization, the join code and the approval walk. The corpus files
-are fixtures and are never modified.
+revoker authorization, the join code and the approval walk, except the device
+bindings (§1.13.13, D198), which this package does not check yet. The corpus
+files are fixtures and are never modified.
 """
 
 from __future__ import annotations
@@ -38,15 +39,26 @@ CASES: list[dict[str, Any]] = [
 ]
 BY_NAME = {case["name"]: case for case in CASES}
 FAMILIES = ("statement", "walk", "revoker", "join", "approval")
+# In the README's "Not built yet" table; the port moves it to FAMILIES.
+NOT_BUILT = ("binding",)
 
 
 def family(name: str) -> list[Any]:
     return [pytest.param(case, id=case["name"]) for case in CASES if case["family"] == name]
 
 
-def test_every_case_belongs_to_a_family_that_runs() -> None:
+def test_every_case_belongs_to_a_named_family() -> None:
     assert len(CASES) == len(list((ROOT / "cases").glob("*.json")))
-    assert {case["family"] for case in CASES} == set(FAMILIES)
+    assert {case["family"] for case in CASES} == {*FAMILIES, *NOT_BUILT}
+
+
+def respelled(revocation: dict[str, Any]) -> dict[str, Any]:
+    """The same revocation with another base64url spelling of its revoked_key."""
+    alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
+    key = revocation["revoked_key"]
+    alias = key[:-1] + alphabet[alphabet.index(key[-1]) + 1]
+    assert base64url_decode(alias) == base64url_decode(key)
+    return {**revocation, "revoked_key": alias}
 
 
 def shuffled(case: dict[str, Any], rounds: int) -> list[list[object]]:
@@ -91,15 +103,25 @@ def test_person_walk(case: dict[str, Any]) -> None:
             trusted_time_ms=given["trusted_time_ms"],
         )
         assert outcome == case["expected"]["person"]
+    outcome = evaluate_person(
+        given["record"],
+        given["genesis_record"],
+        given["certificates"],
+        given["statements"],
+        anchors=given["anchors"],
+        revocations=[respelled(r) for r in given["revocations"]],
+        record_log_index=given["record_log_index"],
+        trusted_time_ms=given["trusted_time_ms"],
+    )
+    assert outcome == case["expected"]["person"]
 
 
 @pytest.mark.parametrize("case", family("revoker"))
 def test_rule_4_revoker(case: dict[str, Any]) -> None:
     given = case["input"]
-    result = evaluate_revoker_authorization(
-        given["revocation_record"], [], given["statements"]
-    )
-    assert result == case["expected"]
+    for revocation in (given["revocation_record"], respelled(given["revocation_record"])):
+        result = evaluate_revoker_authorization(revocation, [], given["statements"])
+        assert result == case["expected"]
 
 
 @pytest.mark.parametrize("case", family("join"))

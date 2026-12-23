@@ -84,7 +84,13 @@ from .commitment import (
     verify_json_commitment,
 )
 from .content_id import compute_content_id, normalize_server_url
-from .encoding import base64url_decode, base64url_encode, hex_decode, hex_encode
+from .encoding import (
+    base64url_decode,
+    base64url_decode_canonical,
+    base64url_encode,
+    hex_decode,
+    hex_encode,
+)
 from .evidence_body import (
     DECLARED_METHOD,
     EVIDENCE_KINDS,
@@ -301,7 +307,7 @@ from .types import (
 )
 from .validation import ValidationResult, validate_submission
 
-__version__ = "0.4.0"
+__version__ = "0.4.1"
 from .verify import (
     CapabilityCheckAnnotation,
     CapabilityEnvelope,
@@ -525,6 +531,7 @@ __all__ = [
     "ValidationResult",
     "append_mirror_line",
     "base64url_decode",
+    "base64url_decode_canonical",
     "base64url_encode",
     "build_and_sign_emit_record",
     "build_attribution_request_meta",
