@@ -321,7 +321,7 @@ market measurement system.
 | **UCP**      | Google / Shopify    | Same as ACP + `ucp.version` envelope                                           | [§2.2](docs/payments-profile.md#22-ucp-universal-commerce-protocol) |
 | **x402**     | x402 Foundation     | `PAYMENT-RESPONSE` HTTP header, unless it reports a failed settlement          | [§2.3](docs/payments-profile.md#23-x402)                            |
 | **MPP**      | Tempo Labs / Stripe | `Payment-Receipt` HTTP header or MCP `result._meta["org.paymentauth/receipt"]` | [§2.4](docs/payments-profile.md#24-mpp-machine-payments-protocol)   |
-| **AP2**      | Google              | Successful CheckoutReceipt or PaymentReceipt                                   | [§2.5](docs/payments-profile.md#25-ap2-and-a2a-x402)                |
+| **AP2**      | Google              | Successful CheckoutReceipt or PaymentReceipt at a named place                  | [§2.5](docs/payments-profile.md#25-ap2-and-a2a-x402)                |
 | **a2a-x402** | Google              | A2A task `payment-completed` plus a successful receipt                         | [§2.5](docs/payments-profile.md#25-ap2-and-a2a-x402)                |
 
 x401 is intentionally not in this table. It is a `401` proof-requirement

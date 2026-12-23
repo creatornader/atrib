@@ -11175,6 +11175,59 @@ or one slow read outlasts that.
 
 ---
 
+## D201: Each completed payment is one transaction, read from a named place
+
+**Date:** 2026-12-23
+
+**Status:** Proposed
+
+**Extends:** [D088](#d088-ap2-v02-transaction-hook-is-the-successful-receipt),
+[D188](#d188-default-payment-detection-requires-published-completion-evidence) and
+[D200](#d200-only-a-completed-payment-is-emitted-as-a-transaction).
+
+**Context.** [D188](#d188-default-payment-detection-requires-published-completion-evidence)
+requires a published completion signal, but the profile did not say everything
+that settles whether a signal is a new, completed payment.
+
+- _Location._ Each payment protocol names where its completion signal lives,
+  except AP2. Its specification defines the receipt types and who receives
+  them, and only its samples show response fields. The detector therefore
+  searched the whole response, and a refund or an order history that quoted an
+  old receipt read as a new payment. The search also stopped after 80 values,
+  so a receipt behind a long task history was missed.
+
+**Decision.**
+
+1. An AP2 receipt counts only at the places the AP2 samples use: the
+   `ap2.PaymentReceipt` and `ap2.CheckoutReceipt` data parts of A2A artifacts,
+   and `payment_receipt` and `checkout_receipt` at the root of a tool result or
+   of its `structuredContent`. The data-part keys also count at those two roots,
+   because a tool may return the data part's payload directly. There is no limit
+   on how much of the response is read.
+
+**Alternatives considered.**
+
+- _Search the whole response and skip refund and history shapes._ No payment
+  specification asks a consumer to search for receipts, and refund types are
+  open strings in some of them, so a skip list cannot be complete.
+
+**Consequences.**
+
+- An AP2 deployment that returns receipts under other fields is no longer
+  detected by default. It can pass its own detector.
+
+**Boundary.**
+
+- The AP2 places are sample conventions. If the AP2 specification names a
+  response field, the list has to follow it.
+- A refund that repeats the original receipt in a named field still reads as a
+  payment.
+
+**Cross-references.** [payments profile §2.5](docs/payments-profile.md#25-ap2-and-a2a-x402)
+and [§3](docs/payments-profile.md#3-sdk-transaction-detection).
+
+---
+
 # Pending decisions
 
 These will get full ADRs when we act on them. Recorded here so they remain findable and don't silently drop. Per the global Deferred Decision Logging convention, this section uses the forward-looking pattern (forward-looking decisions that will become numbered ADRs when codified).

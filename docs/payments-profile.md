@@ -251,6 +251,13 @@ Detection MUST fire on either of these AP2 v0.2 success signals:
 1. A Payment Receipt with `status: "Success"` and the AP2 payment receipt fields (`iss`, `iat`, `reference`, `payment_id`, `psp_confirmation_id`, `network_confirmation_id`).
 2. A Checkout Receipt with `status: "Success"` and the AP2 checkout receipt fields (`iss`, `iat`, `reference`, `order_id`).
 
+A receipt counts only at one of these places:
+
+- **A2A artifact data part:** `artifacts[].parts[].data["ap2.PaymentReceipt"]` or `artifacts[].parts[].data["ap2.CheckoutReceipt"]`.
+- **Tool result:** `payment_receipt` or `checkout_receipt`, at the root of the result or at the root of its `structuredContent`. The two data-part keys count at the same two roots, for a tool that returns the data part's payload directly.
+
+These places come from the AP2 samples. The AP2 specification names the receipt types and who receives them, but no response field, so they can change when it names one. Implementations MUST NOT detect a receipt found anywhere else in a response, such as one quoted in a refund, an order history or an A2A task `history`, and MUST NOT miss a receipt at a named place because the rest of the response is large ([D201](../DECISIONS.md#d201-each-completed-payment-is-one-transaction-read-from-a-named-place)).
+
 When the signed receipt is returned as a compact JWT rather than a decoded object, implementations MAY detect the AP2 sample result envelope: `status: "success"` plus a `payment_receipt` or `checkout_receipt` compact JWT field. Detection does not need to decode the JWT. Verification and content extraction belong to a verifier-side evidence stage, not the detector.
 
 For Path 2 agent-side transaction records, AP2 implementations SHOULD derive `content_id` from a stable receipt identity when one is visible on the response. The derivation is `"sha256:" + hex(SHA-256(UTF-8(JCS(identity))))`, where `identity` is one of:
@@ -454,9 +461,11 @@ function detectTransaction(toolName, response, headers):
   // AP2 v0.2: successful CheckoutReceipt or PaymentReceipt.
   // Source: google-agentic-commerce/AP2 receipt schemas and sample agents.
   // Mandate-only payloads are not transaction events.
-  if (containsSuccessfulAp2PaymentReceipt(response)
-      || containsSuccessfulAp2CheckoutReceipt(response)
-      || hasAp2SuccessEnvelopeWithReceiptJwt(response)):
+  // ap2Receipts() reads only the places named in §2.5. A receipt is
+  // successful when it is a decoded receipt with `status: "Success"` or a
+  // receipt JWT in an envelope with `status: "success"`.
+  const receipts = ap2Receipts(response)
+  if (receipts.some(r => r.successful)):
     return { detected: true, protocol: 'AP2' }
 
   // a2a-x402 extension: payment-completed via A2A task status metadata.
@@ -1347,5 +1356,5 @@ Corpus paths are stable identifiers; relocating this profile moved no corpus.
 
 - [`spec/conformance/4.6/`](../spec/conformance/4.6/) stays at its historical path. Its vectors are unchanged; the normative owner is now [§8](#8-the-calculation-algorithm). The determinism requirement continues to hold: two runs on identical input MUST produce identical output.
 - [`spec/conformance/ap2-vi-crypto/`](../spec/conformance/ap2-vi-crypto/) ([D096](../DECISIONS.md#d096-ap2--vi-crypto-conformance-uses-a-pinned-offline-corpus)) is referenced by [§11](#11-ap2--verifiable-intent-evidence-checks), not moved.
-- [`spec/conformance/payments-profile/detection/`](../spec/conformance/payments-profile/detection/) pins positive and negative detection vectors for [§2](#2-transaction-detection-hooks) and [§3](#3-sdk-transaction-detection): ACP completion and non-terminal webhook lifecycle negatives, UCP v2026-08-25 synchronous completion plus asynchronous `complete_in_progress` and `ucp.version` discrimination against an ACP-identical body, x402 v2 and legacy v1 headers with case-insensitivity and failed-settlement negatives, MPP HTTP and MCP receipts with an x402/MPP cross-contamination negative, AP2 v0.2 receipts with mandate-only negatives, the a2a-x402 dual condition, and tool-name false-positive prevention.
+- [`spec/conformance/payments-profile/detection/`](../spec/conformance/payments-profile/detection/) pins positive and negative detection vectors for [§2](#2-transaction-detection-hooks) and [§3](#3-sdk-transaction-detection): ACP completion and non-terminal webhook lifecycle negatives, UCP v2026-08-25 synchronous completion plus asynchronous `complete_in_progress` and `ucp.version` discrimination against an ACP-identical body, x402 v2 and legacy v1 headers with case-insensitivity and failed-settlement negatives, MPP HTTP and MCP receipts with an x402/MPP cross-contamination negative, AP2 v0.2 receipts at each named place with quoted-receipt and mandate-only negatives, the a2a-x402 dual condition, and tool-name false-positive prevention.
 - The evidence-envelope corpus at [`spec/conformance/evidence-envelope/`](../spec/conformance/evidence-envelope/) carries the `payments-detection--*` and `payments-settlement--*` case families for [§12](#12-evidence-profiles), including the degradation family: records verified with no payments profile loaded keep valid signatures and unchanged cross-attestation semantics while each payments block reports `profile_unrecognized: true` at tier `declared`.

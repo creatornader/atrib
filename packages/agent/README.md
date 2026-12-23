@@ -171,6 +171,8 @@ AP2 receipt JWT signatures remain verifier evidence. They are not counted as tra
 
 Decoded receipt objects are detected when they carry `status: "Success"` and the required AP2 fields. Signed receipt JWTs are detected in AP2 sample result envelopes when the envelope has `status: "success"` plus `payment_receipt` or `checkout_receipt`.
 
+A receipt counts only where the AP2 samples put it: the `ap2.PaymentReceipt` or `ap2.CheckoutReceipt` data part of an A2A artifact, or `payment_receipt` / `checkout_receipt` at the root of a tool result or of its `structuredContent`. A receipt quoted elsewhere, such as in a refund or an order history, is not a new payment.
+
 For Path 2 fallback transaction records, AP2 and a2a-x402 detection return a
 protocol-specific `contentId` when stable receipt identity fields are visible.
 Decoded Payment Receipts take priority, then compact payment receipt JWT

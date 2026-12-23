@@ -75,9 +75,16 @@ export type TransactionDetector = (
   headers?: Record<string, string | undefined>,
 ) => TransactionDetection
 
-const AP2_PAYMENT_RECEIPT_KEYS = ['ap2.PaymentReceipt', 'payment_receipt'] as const
-const AP2_CHECKOUT_RECEIPT_KEYS = ['ap2.CheckoutReceipt', 'checkout_receipt'] as const
-const AP2_RECEIPT_SCAN_LIMIT = 80
+// The AP2 spec names the receipt types but no response field for them. These
+// are the places the AP2 samples use (payments profile §2.5).
+const AP2_DATA_PART_KEYS = {
+  payment: ['ap2.PaymentReceipt'],
+  checkout: ['ap2.CheckoutReceipt'],
+} as const
+const AP2_TOOL_RESULT_KEYS = {
+  payment: ['ap2.PaymentReceipt', 'payment_receipt'],
+  checkout: ['ap2.CheckoutReceipt', 'checkout_receipt'],
+} as const
 const textEncoder = new TextEncoder()
 
 interface Ap2ContentIdCandidate {
@@ -234,31 +241,39 @@ function chooseBetterAp2Candidate(
   return current
 }
 
-function findAp2V02ReceiptContentId(value: unknown): string | null {
-  const queue: unknown[] = [value]
-  const seen = new Set<object>()
-  let scanned = 0
-  let best: Ap2ContentIdCandidate | null = null
+interface Ap2ReceiptPlace {
+  fields: Record<string, unknown>
+  keys: { payment: readonly string[]; checkout: readonly string[] }
+}
 
-  while (queue.length > 0 && scanned < AP2_RECEIPT_SCAN_LIMIT) {
-    const current = queue.shift()
-    scanned += 1
-
-    if (Array.isArray(current)) {
-      for (const item of current) queue.push(item)
-      continue
+/**
+ * The places a receipt counts: a tool result (its root and
+ * `structuredContent`) and the data parts of A2A artifacts. A receipt quoted
+ * anywhere else, such as in a refund or an order history, is not looked at.
+ */
+function ap2ReceiptPlaces(response: Record<string, unknown>): Ap2ReceiptPlace[] {
+  const places: Ap2ReceiptPlace[] = [{ fields: response, keys: AP2_TOOL_RESULT_KEYS }]
+  const structured = response['structuredContent']
+  if (isRecord(structured)) places.push({ fields: structured, keys: AP2_TOOL_RESULT_KEYS })
+  const artifacts = response['artifacts']
+  for (const artifact of Array.isArray(artifacts) ? artifacts : []) {
+    const parts = isRecord(artifact) ? artifact['parts'] : undefined
+    for (const part of Array.isArray(parts) ? parts : []) {
+      const data = isRecord(part) ? part['data'] : undefined
+      if (isRecord(data)) places.push({ fields: data, keys: AP2_DATA_PART_KEYS })
     }
-    if (!isRecord(current)) continue
-    if (seen.has(current)) continue
-    seen.add(current)
+  }
+  return places
+}
 
-    best = chooseBetterAp2Candidate(best, ap2PaymentReceiptCandidate(current))
-    best = chooseBetterAp2Candidate(best, ap2CheckoutReceiptCandidate(current))
+function findAp2V02ReceiptContentId(response: Record<string, unknown>): string | null {
+  let best: Ap2ContentIdCandidate | null = null
+  for (const { fields, keys } of ap2ReceiptPlaces(response)) {
     best = chooseBetterAp2Candidate(
       best,
       ap2ReceiptFieldCandidate(
-        current,
-        AP2_PAYMENT_RECEIPT_KEYS,
+        fields,
+        keys.payment,
         ap2PaymentReceiptCandidate,
         'payment_receipt_jwt',
       ),
@@ -266,18 +281,13 @@ function findAp2V02ReceiptContentId(value: unknown): string | null {
     best = chooseBetterAp2Candidate(
       best,
       ap2ReceiptFieldCandidate(
-        current,
-        AP2_CHECKOUT_RECEIPT_KEYS,
+        fields,
+        keys.checkout,
         ap2CheckoutReceiptCandidate,
         'checkout_receipt_jwt',
       ),
     )
-
-    for (const nested of Object.values(current)) {
-      if (isRecord(nested) || Array.isArray(nested)) queue.push(nested)
-    }
   }
-
   return best?.contentId ?? null
 }
 
@@ -470,7 +480,7 @@ export function detectTransaction(
   // Shapes:
   // - { status: "success", payment_receipt: "<signed JWT>" }
   // - { status: "success", checkout_receipt: "<signed JWT>" }
-  // - { parts: [{ kind: "data", data: { "ap2.PaymentReceipt": { status: "Success", ... } } }] }
+  // - { artifacts: [{ parts: [{ kind: "data", data: { "ap2.PaymentReceipt": { status: "Success", ... } } }] }] }
   if (resp) {
     const mppReceipt = findMppMcpReceipt(resp)
     if (isMppMcpReceipt(mppReceipt)) {

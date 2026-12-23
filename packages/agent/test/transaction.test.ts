@@ -325,11 +325,8 @@ describe('detectTransaction', () => {
 
     it('derives a stable AP2 content_id from decoded payment receipt identity', () => {
       const direct = detectTransaction('payment_tool', ap2PaymentReceiptArtifactFixture)
-      const wrapped = detectTransaction('payment_tool', {
-        envelope: {
-          nested: ap2PaymentReceiptArtifactFixture,
-        },
-      })
+      const data = ap2PaymentReceiptArtifactFixture.artifacts[0]!.parts[0]!.data
+      const wrapped = detectTransaction('payment_tool', { structuredContent: data })
 
       expect(direct.contentId).toMatch(/^sha256:[0-9a-f]{64}$/)
       expect(wrapped.contentId).toBe(direct.contentId)
@@ -419,20 +416,24 @@ describe('detectTransaction', () => {
 
     it('does NOT detect an AP2 v0.2 error receipt', () => {
       const errorReceipt = {
-        parts: [
+        artifacts: [
           {
-            kind: 'data',
-            data: {
-              'ap2.PaymentReceipt': {
-                status: 'Error',
-                iss: 'example-pisp.com',
-                iat: 1772020800,
-                reference: 'closed-payment-mandate-hash',
-                payment_id: 'pay_123',
-                error: 'invalid_mandate',
-                error_description: 'The mandate did not authorize this payment.',
+            parts: [
+              {
+                kind: 'data',
+                data: {
+                  'ap2.PaymentReceipt': {
+                    status: 'Error',
+                    iss: 'example-pisp.com',
+                    iat: 1772020800,
+                    reference: 'closed-payment-mandate-hash',
+                    payment_id: 'pay_123',
+                    error: 'invalid_mandate',
+                    error_description: 'The mandate did not authorize this payment.',
+                  },
+                },
               },
-            },
+            ],
           },
         ],
       }

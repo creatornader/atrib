@@ -103,8 +103,28 @@
       "rail": "ap2"
     },
     {
+      "file": "cases/ap2--receipt-in-structured-content.json",
+      "name": "receipt-in-structured-content",
+      "rail": "ap2"
+    },
+    {
+      "file": "cases/ap2--receipt-after-long-task-history.json",
+      "name": "receipt-after-long-task-history",
+      "rail": "ap2"
+    },
+    {
       "file": "cases/ap2--failed-receipt-not-detected.json",
       "name": "failed-receipt-not-detected",
+      "rail": "ap2"
+    },
+    {
+      "file": "cases/ap2--receipt-quoted-in-refund-not-detected.json",
+      "name": "receipt-quoted-in-refund-not-detected",
+      "rail": "ap2"
+    },
+    {
+      "file": "cases/ap2--receipt-in-order-history-not-detected.json",
+      "name": "receipt-in-order-history-not-detected",
       "rail": "ap2"
     },
     {

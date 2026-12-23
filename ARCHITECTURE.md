@@ -268,7 +268,7 @@ atrib detects transaction events from six payment-related completion cases simul
 | UCP                     | Same as ACP + top-level `ucp.version` envelope                                                                      | Checkout completion response                     |
 | x402 (x402 Foundation)  | `PAYMENT-RESPONSE` HTTP header, unless it reports a failed settlement                                               | Tool call response headers                       |
 | MPP (Tempo Labs/Stripe) | `Payment-Receipt` HTTP header or MCP `result._meta["org.paymentauth/receipt"]`                                      | HTTP/MCP tool response                           |
-| AP2 (Google)            | Successful CheckoutReceipt or PaymentReceipt                                                                        | A2A task or tool response                        |
+| AP2 (Google)            | Successful CheckoutReceipt or PaymentReceipt at a named place                                                       | A2A task or tool response                        |
 | a2a-x402 (Google)       | `metadata["x402.payment.status"] === "payment-completed"` plus a successful receipt                                 | A2A task metadata                                |
 
 The design principle: detect, don't implement. atrib pattern-matches on tool call responses to identify when a transaction occurred. It doesn't initiate payments, move money, hold funds, or enforce settlement. The six payment-related completion cases are in `@atrib/agent`'s `transaction.ts` and run simultaneously. You don't choose a payment protocol at install time. Tool-name inference is not part of the default detector.
