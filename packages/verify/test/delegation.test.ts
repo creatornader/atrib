@@ -26,7 +26,13 @@
 import { describe, it, expect } from 'vitest'
 import * as ed from '@noble/ed25519'
 import { sha512 } from '@noble/hashes/sha2.js'
-import { base64urlEncode, computeContentId, genesisChainRoot, signRecord } from '@atrib/mcp'
+import {
+  base64urlEncode,
+  computeContentId,
+  genesisChainRoot,
+  signRecord,
+  type AtribRecord,
+} from '@atrib/mcp'
 import {
   checkDelegationScope,
   checkCostPolicy,
@@ -42,6 +48,7 @@ import {
   type KeyRevocationRecordLike,
 } from '../src/delegation.js'
 import { verifyRecord as verifyRecordAnnotated } from '../src/verify-record.js'
+import { respell } from './respell.js'
 
 // @noble/ed25519 v3 needs sha512 wired (idempotent).
 ed.hashes.sha512 = sha512
@@ -150,6 +157,21 @@ describe('malformed-key certificates (§1.11.2 / §1.4.1)', () => {
       'principal_key_malformed',
       'run_pubkey_malformed',
     ])
+  })
+
+  it('refuses a small-order principal, whose signature anyone can write', async () => {
+    const identity = new Uint8Array(32)
+    identity[0] = 1
+    const forged = new Uint8Array(64)
+    forged[0] = 1
+    const errors = await delegationCertErrors({
+      cert_type: 'atrib/delegation-cert/v1',
+      not_after: T0 + HOUR,
+      principal_key: base64urlEncode(identity),
+      run_pubkey: await pub(R1_SEED),
+      signature: base64urlEncode(forged),
+    })
+    expect(errors).toEqual(['principal_signature_invalid'])
   })
 
   it('degrades a garbage signature to principal_signature_invalid without throwing', async () => {
@@ -470,6 +492,35 @@ describe('revocation inputs and revoker authorization', () => {
     expect(unrelated.revoked).toBe(false)
   })
 
+  it('does not let a respelled key escape the revoked set', async () => {
+    const p1 = await pub(P1_SEED)
+    const r1 = await pub(R1_SEED)
+    const fields = { cert_type: 'atrib/delegation-cert/v1', not_after: T0 + HOUR, run_pubkey: r1 }
+    const respelled = await signCert({ ...fields, principal_key: respell(p1) }, P1_SEED)
+    expect(await delegationCertErrors(respelled)).toEqual(['principal_key_malformed'])
+    const outcome = await evaluateDelegation(runRecord(r1, T0 + 1_000), null, [respelled], {
+      revokedKeys: new Set([p1]),
+    })
+    expect(outcome.depth).toBe(0)
+    expect(outcome.cert_valid).toBe(false)
+
+    const cert = await signCert({ ...fields, principal_key: p1 }, P1_SEED)
+    // A respelled signature would change the hash a revocation names.
+    expect(await delegationCertErrors({ ...cert, signature: respell(cert.signature) })).toEqual([
+      'principal_signature_invalid',
+    ])
+    for (const key of [r1, p1]) {
+      const record = runRecord(r1, T0 + 1_000)
+      const set = new Set([respell(key)])
+      expect((await evaluateDelegation(record, null, [cert], { revokedKeys: set })).revoked).toBe(
+        true,
+      )
+      expect(
+        (await evaluateDelegation(record, null, [cert], { unresolvedKeys: set })).revoked,
+      ).toBe(null)
+    }
+  })
+
   it('authorizes rule 1 (signed by the key being retired) without a certificate', async () => {
     const r1 = await pub(R1_SEED)
     const revocation: KeyRevocationRecordLike = {
@@ -571,6 +622,26 @@ describe('revocation inputs and revoker authorization', () => {
     expect(verified.delegation?.revoked).toBe(true)
     expect(verified.delegation?.revocation_evidence?.accepted).toHaveLength(1)
     expect(verified.delegation?.revocation_evidence?.rejected).toEqual([])
+
+    // A respelled revoked_key still revokes: by the principal, and by the key itself.
+    const { signature: _signature, ...unsigned } = signed as KeyRevocationRecordLike
+    const byPrincipal = await signRecord(
+      { ...unsigned, revoked_key: respell(r1), signature: '' } as AtribRecord,
+      P1_SEED,
+    )
+    const { delegation_cert_hash: _hash, ...plain } = unsigned
+    const bySelf = await signRecord(
+      { ...plain, creator_key: r1, revoked_key: respell(r1), signature: '' } as AtribRecord,
+      R1_SEED,
+    )
+    for (const record of [byPrincipal, bySelf]) {
+      const resolved = await resolveDelegationRevocations(
+        [{ record: record as KeyRevocationRecordLike, log_index: 12 }],
+        [cert],
+      )
+      expect([...resolved.revokedKeys]).toEqual([r1])
+      expect(resolved.accepted[0]?.revoked_key).toBe(r1)
+    }
   })
 })
 

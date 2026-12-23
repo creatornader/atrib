@@ -40,6 +40,7 @@ import {
   type KeyRevocationRecordLike,
 } from '../src/delegation.js'
 import { checkDeviceBinding } from '../src/device-binding.js'
+import { respell } from './respell.js'
 
 const ROOT = join(__dirname, '../../../spec/conformance/person-machine')
 
@@ -205,6 +206,37 @@ describe('§1.9.2 rule 4 revoker authorization', () => {
     expect(resolution.rejected.map((r) => [r.log_index, r.reason])).toEqual([
       [4, 'unauthorized_revoker'],
     ])
+  })
+})
+
+describe('a respelled revoked_key', () => {
+  it('still revokes under rule 4', async () => {
+    const c = cases.find((x) => x.name === 'rule4-authorized')!
+    const revocation = c.input['revocation_record'] as KeyRevocationRecordLike
+    const result = await evaluateRevokerAuthorization(
+      { ...revocation, revoked_key: respell(revocation.revoked_key) },
+      [],
+      c.input['statements'] as unknown[],
+    )
+    expect(result).toEqual(c.expected)
+  })
+
+  it('still revokes the machine in the person walk', async () => {
+    const { input, expected } = cases.find((x) => x.name === 'walk-revoked-log-before')!
+    const revocations = input['revocations'] as PersonRevocationEvidence[]
+    const outcome = await evaluatePerson(
+      input['record'] as DelegatedRecord,
+      input['genesis_record'] as DelegatedRecord | null,
+      input['certificates'] as DelegationCertificate[],
+      input['statements'] as unknown[],
+      {
+        anchors: input['anchors'] as string[],
+        revocations: revocations.map((r) => ({ ...r, revoked_key: respell(r.revoked_key) })),
+        recordLogIndex: input['record_log_index'] as number,
+        trustedTimeMs: input['trusted_time_ms'] as number,
+      },
+    )
+    expect(outcome).toEqual(expected['person'])
   })
 })
 

@@ -64,13 +64,14 @@ class SignerSocket:
     allow_same_owner: bool = False
 
     def __post_init__(self) -> None:
+        creator_key = self.creator_key.strip().rstrip("=")
         try:
-            pinned = base64url_decode(self.creator_key.strip())
+            pinned = base64url_decode(creator_key)
         except ValueError as exc:
             raise ValueError("atrib: signer socket creator key is not valid base64url") from exc
         if len(pinned) != 32:
             raise ValueError("atrib: signer socket creator key must decode to 32 bytes")
-        object.__setattr__(self, "creator_key", self.creator_key.strip())
+        object.__setattr__(self, "creator_key", creator_key)
         if self.timeout_ms <= 0:
             object.__setattr__(self, "timeout_ms", DEFAULT_TIMEOUT_MS)
 
