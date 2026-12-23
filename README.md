@@ -448,9 +448,22 @@ endpoint-aware verifier that binds fetched cosignatures to caller-pinned
 witness keys and endpoints. Its software path has been exercised locally
 against `log.atrib.dev`; no independently operated witness is deployed yet. The
 [independent operator guide](docs/independent-operator.md) supplies the
-deployment and acceptance contract. Multi-log replication also remains
-undeployed. The full enumeration, with spec and decision references, is in
-[`STATUS.md`](STATUS.md).
+deployment and acceptance contract.
+
+### Not built yet
+
+The spec defines these, and the code or services in this repository do not
+cover them yet. A pull request that builds one removes its row here and the
+note in the spec section.
+
+| Spec section                                                                             | What exists                                                                                                                                                                                           | What is missing                                                                                                                                                  |
+| ---------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [§1.9.2](atrib-spec.md#192-signing-rules) emergency-key revocation                       | `@atrib/verify` accepts emergency-key revocations that the caller has already verified                                                                                                                | Proof that the emergency key was registered in a directory state anchored before the revocation's log index, a CLI command that signs one, and conformance cases |
+| [§1.12](atrib-spec.md#112-source-bound-evidence-statements) source-bound evidence        | Closed body schemas in `@atrib/mcp`, `verifyEvidenceSet` in `@atrib/verify`, the same in the Python package, and an [offline corpus](spec/conformance/1.12/README.md) with a synthetic source adapter | Host execution, durable storage of records and openings, runtime capture, and command-line reconstruction                                                        |
+| [§1.13](atrib-spec.md#113-person-and-machine-statements) person and machine statements   | Statement signing and checking, and clients for both key holders, in `@atrib/verify` and the Python package; device bindings ([§1.13.13](atrib-spec.md#11313-device-binding)) in `@atrib/verify`      | A holder program, and a command or app flow that creates the statements; device bindings in the Python package                                                   |
+| [§2.9](atrib-spec.md#29-witnessing-and-cosignatures) witnessing                          | The witness service, its deployment kit and an endpoint-aware verifier                                                                                                                                | A witness run by an independent operator                                                                                                                         |
+| [§2.11](atrib-spec.md#211-cross-log-replication) cross-log replication                   | Submission to several anchors, and verification of bundles with several log proofs                                                                                                                    | A second deployed log, and a producer that gathers the proofs from several logs into one bundle                                                                  |
+| [§6.3](atrib-spec.md#63-verifier-consultation-algorithm) steps 6 and 7, directory lookup | A membership proof for the latest directory epoch; `resolveIdentity()` rejects a known epoch mismatch                                                                                                 | Lookups at an earlier anchored epoch, and proofs that a key is absent                                                                                            |
 
 ## Key generation
 
@@ -500,7 +513,7 @@ To keep the seed in macOS Keychain instead, use the protocol's key tool:
 - [Prior art and standards map](PRIOR-ART.md)
 - [Decision log](DECISIONS.md)
 - [`atrib-log-pp-cli`](https://github.com/creatornader/atrib-log-pp-cli): a [Printing-Press](https://github.com/mvanhorn/cli-printing-press)-generated Go CLI for the public log API (signed checkpoint, recent entries, lookups by hash / context / creator, Merkle tiles, local SQLite mirror). Complementary to the `attest`/`recall` MCP verbs: agents use the verbs, humans and scripts use the CLI.
-- [Implementation status](STATUS.md)
+- [What is not built yet](#not-built-yet)
 - [Contributing](CONTRIBUTING.md)
 
 ## License

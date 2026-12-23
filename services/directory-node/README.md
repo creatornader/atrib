@@ -1,10 +1,10 @@
 # `@atrib/directory-node`
 
 Public reference HTTP service for atrib's AKD-backed public-key directory. It
-validates and publishes signed identity claims, serves current and historical
-lookups, publishes consistency proofs, and anchors each successful operation
-back into the atrib log as a `directory_anchor` record under
-[§6](../../atrib-spec.md#6-key-directory).
+validates and publishes signed identity claims, serves the current claim with a
+membership proof and a key's version history, publishes consistency proofs, and
+anchors each successful operation back into the atrib log as a
+`directory_anchor` record under [§6](../../atrib-spec.md#6-key-directory).
 
 The deployed reference instance is `https://directory.atrib.dev/v6`. The
 service is independently deployable and does not require the public explorer
@@ -13,7 +13,9 @@ or any hosted application.
 ## Endpoints
 
 - `POST /v6/publish`: publish a signed identity claim.
-- `GET /v6/lookup/<creator_key>`: return the current claim for a key.
+- `GET /v6/lookup/<creator_key>`: return the current claim for a key, with a
+  membership proof at the latest epoch. An unknown key gets a `404` with no
+  absence proof.
 - `GET /v6/history/<creator_key>`: return the claim version chain.
 - `GET /v6/anchor`: return the latest anchored directory snapshot.
 - `GET /v6/audit-proof`: return an append-only consistency proof between epochs.
