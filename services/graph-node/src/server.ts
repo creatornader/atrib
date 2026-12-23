@@ -29,8 +29,17 @@ import { buildGraph } from './graph-builder.js'
 import { ResponseCache } from './response-cache.js'
 import { createRecordStore, type RecordStore } from './store.js'
 import type { IngestRecord } from './persistence.js'
-import { buildRevocationRegistry, graphLabelFromEventTypeUri } from '@atrib/verify'
-import type { GraphResponse, MinimalRecord, RevocationEntry } from '@atrib/verify'
+import {
+  buildRevocationRegistry,
+  evaluateRevokerAuthorization,
+  graphLabelFromEventTypeUri,
+} from '@atrib/verify'
+import type {
+  GraphResponse,
+  KeyRevocationRecordLike,
+  MinimalRecord,
+  RevocationEntry,
+} from '@atrib/verify'
 
 // Normalize an event_type query parameter to the short label form used by
 // graph-node nodes. atrib normative URIs map via graphLabelFromEventTypeUri;
@@ -349,28 +358,26 @@ async function handleRequest(
 }
 
 /**
- * Build a §1.9 revocation registry from every key_revocation record the store
+ * Build a §1.9 revocation registry from the key_revocation records the store
  * holds. They can affect any session (a key revoked in one session retires it
  * for ALL sessions), so the lookup is global.
+ *
+ * Only a revocation signed by the key it retires counts (§1.9.2 rule 1). Rules
+ * 2 to 4 (an emergency key, a delegation principal, a person key) need evidence
+ * this service does not hold: an anchored directory state, the certificate, or
+ * the machine statement. §1.9.2 says not to accept those signers without it, so
+ * emergency, principal and person-key revocations stay in the graph as records
+ * but change no other record's state until the service can check their evidence.
  */
-function buildRegistry(store: RecordStore): Map<string, RevocationEntry> {
-  // key_revocation records carry extra fields (revoked_key, revocation_reason,
-  // successor_key, emergency_signed_by) that aren't on the standard AtribRecord
-  // type. Cast to MinimalRecord shape for registry building.
-  const minimal: MinimalRecord[] = store.getRevocationRecords().map(({ record, log_index }) => {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const r = record as any
-    return {
-      event_type_uri: r.event_type ?? null,
-      creator_key: r.creator_key ?? null,
-      log_index,
-      revoked_key: r.revoked_key,
-      revocation_reason: r.revocation_reason,
-      successor_key: r.successor_key,
-      emergency_signed_by: r.emergency_signed_by,
-    }
-  })
-  return buildRevocationRegistry(minimal)
+async function buildRegistry(store: RecordStore): Promise<Map<string, RevocationEntry>> {
+  const accepted: MinimalRecord[] = []
+  for (const { record, log_index } of store.getRevocationRecords()) {
+    const revocation = record as KeyRevocationRecordLike
+    // No certificates, statements or directory evidence: only rule 1 can pass.
+    const { authorized } = await evaluateRevokerAuthorization(revocation, [])
+    if (authorized) accepted.push({ ...revocation, log_index })
+  }
+  return buildRevocationRegistry(accepted)
 }
 
 const GRAPH_RESPONSE_CACHE_MAX_BYTES = 32 * 1024 * 1024
@@ -554,7 +561,7 @@ async function handleGraph(
     includeGapNodes,
     includeCrossSession,
     signatureCheck: signatureCheck(store),
-    revocations: buildRegistry(store),
+    revocations: await buildRegistry(store),
     logIndexLookup: logIndexLookup(store),
     compactIntraSessionEdges,
     resolveRecordReference: recordReferenceLookup(store),
@@ -592,7 +599,7 @@ async function handleNodes(
     // pairwise derivation is quadratic in the session's length.
     compactIntraSessionEdges: true,
     signatureCheck: signatureCheck(store),
-    revocations: buildRegistry(store),
+    revocations: await buildRegistry(store),
     logIndexLookup: logIndexLookup(store),
     resolveRecordReference: recordReferenceLookup(store),
     resolveProvenanceReference: provenanceReferenceLookup(store),
@@ -637,7 +644,7 @@ async function handleTransaction(
     // As in handleNodes: only a node is returned.
     compactIntraSessionEdges: true,
     signatureCheck: signatureCheck(store),
-    revocations: buildRegistry(store),
+    revocations: await buildRegistry(store),
     logIndexLookup: logIndexLookup(store),
     resolveRecordReference: recordReferenceLookup(store),
     resolveProvenanceReference: provenanceReferenceLookup(store),
@@ -805,7 +812,7 @@ async function handleCreatorGraph(
     includeGapNodes: false,
     includeCrossSession: true,
     signatureCheck: signatureCheck(store),
-    revocations: buildRegistry(store),
+    revocations: await buildRegistry(store),
     logIndexLookup: logIndexLookup(store),
     compactIntraSessionEdges: !includeIntraSession,
     resolveRecordReference: recordReferenceLookup(store),
@@ -984,7 +991,7 @@ async function handleTrace(
     includeGapNodes: false,
     includeCrossSession: true,
     signatureCheck: signatureCheck(store),
-    revocations: buildRegistry(store),
+    revocations: await buildRegistry(store),
     logIndexLookup: logIndexLookup(store),
     resolveRecordReference: recordReferenceLookup(store),
     resolveProvenanceReference: provenanceReferenceLookup(store),
@@ -1070,7 +1077,7 @@ async function handleChain(
     includeGapNodes: false,
     includeCrossSession: false,
     signatureCheck: signatureCheck(store),
-    revocations: buildRegistry(store),
+    revocations: await buildRegistry(store),
     logIndexLookup: logIndexLookup(store),
     resolveRecordReference: recordReferenceLookup(store),
     resolveProvenanceReference: provenanceReferenceLookup(store),
