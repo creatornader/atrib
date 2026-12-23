@@ -82,7 +82,7 @@ primary_region = 'iad'
   # unless told. Both settings move together.
   #
   # Raised from 1024mb on 2026-12-23, when the heap stood at 76% of an 816MB
-  # limit with 191k records and no unusual load, past the watchdog's 70% warn.
+  # limit with 191k records, past the watchdog's 70% warn.
   # 2048mb is the most a shared-cpu-1x machine takes; the next step up is a
   # larger CPU preset.
   #
