@@ -4284,7 +4284,7 @@ This is a pattern-level decision, not a wire-format change. Diagnostic outcomes 
 
 **Date:** 2026-05-27
 
-**Update (2026-12-23):** [D201](#d201-each-completed-payment-is-one-transaction-read-from-a-named-place) names the places a receipt may come from, lets a failed Payment Receipt override a success, and decodes a receipt JWT's payload to see that failure.
+**Update (2026-12-23):** [D203](#d203-each-completed-payment-is-one-transaction-read-from-a-named-place) names the places a receipt may come from, lets a failed Payment Receipt override a success, and decodes a receipt JWT's payload to see that failure.
 
 **Context.** A May 2026 review of FIDO's Verifiable Intent / AP2 framing and the current `google-agentic-commerce/AP2` repository found that atrib's AP2 model had drifted. [D017](#d017-ap2-v01-uses-a2a-dataparts-not-w3c-verifiable-credentials) was correct for AP2 v0.1: a `parts[].data["ap2.mandates.PaymentMandate"]` A2A DataPart was the best available close signal. AP2 v0.2 now separates authorization from outcome more clearly. Checkout Mandates and Payment Mandates authorize the agent action. Checkout Receipts and Payment Receipts are verifier-signed outcomes.
 
@@ -11177,7 +11177,7 @@ or one slow read outlasts that.
 
 ---
 
-## D201: Each completed payment is one transaction, read from a named place
+## D203: Each completed payment is one transaction, read from a named place
 
 **Date:** 2026-12-23
 

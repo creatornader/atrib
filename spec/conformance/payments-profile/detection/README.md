@@ -35,7 +35,7 @@ MUST produce the same `detected` and `protocol` result.
 
 `sequences/` pins the one-transaction-per-payment rule of profile
 [§3](../../../../docs/payments-profile.md#3-sdk-transaction-detection)
-([D201](../../../../DECISIONS.md#d201-each-completed-payment-is-one-transaction-read-from-a-named-place)).
+([D203](../../../../DECISIONS.md#d203-each-completed-payment-is-one-transaction-read-from-a-named-place)).
 Each file gives the responses of one agent session, in order, as
 `input.steps`. A step's optional `server_url` is the URL of the MCP server that
 answered. No step carries an attribution token, so every payment is on
