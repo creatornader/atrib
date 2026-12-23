@@ -3,8 +3,9 @@
 
 Port of ``packages/verify/test/conformance-person-machine.test.ts``. Every
 case in the manifest runs: statement validity, the person walk, rule 4
-revoker authorization, the join code and the approval walk. The corpus files
-are fixtures and are never modified.
+revoker authorization, the join code and the approval walk, except the device
+bindings (§1.13.13, D198), which this package does not check yet. The corpus
+files are fixtures and are never modified.
 """
 
 from __future__ import annotations
@@ -38,15 +39,17 @@ CASES: list[dict[str, Any]] = [
 ]
 BY_NAME = {case["name"]: case for case in CASES}
 FAMILIES = ("statement", "walk", "revoker", "join", "approval")
+# In the README's "Not built yet" table; the port moves it to FAMILIES.
+NOT_BUILT = ("binding",)
 
 
 def family(name: str) -> list[Any]:
     return [pytest.param(case, id=case["name"]) for case in CASES if case["family"] == name]
 
 
-def test_every_case_belongs_to_a_family_that_runs() -> None:
+def test_every_case_belongs_to_a_named_family() -> None:
     assert len(CASES) == len(list((ROOT / "cases").glob("*.json")))
-    assert {case["family"] for case in CASES} == set(FAMILIES)
+    assert {case["family"] for case in CASES} == {*FAMILIES, *NOT_BUILT}
 
 
 def shuffled(case: dict[str, Any], rounds: int) -> list[list[object]]:
