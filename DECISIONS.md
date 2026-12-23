@@ -11283,6 +11283,15 @@ that settles whether a signal is a new, completed payment.
   AP2 specification names a response field, the list has to follow it.
 - A refund that repeats the original receipt in a named field still reads as a
   payment.
+- An AP2 receipt inside a JSON-RPC envelope (`result.artifacts`,
+  `result.structuredContent`) is not detected, unlike MPP and x402 metadata.
+- A response that reports one payment twice, once with usable ids and once
+  without, is signed twice.
+- A checkout receipt and a payment receipt that arrive in separate responses are
+  signed as two payments, because nothing in either names the other.
+- A webhook that carries an order id but no checkout id reads as the same
+  payment as a completion with that order id on the same host, even when the two
+  belong to different merchants there.
 - AP2 receipts carry no field that ties a checkout to its payment. A response
   that holds several checkouts and one failed payment detects none of the
   checkouts that lack a successful payment receipt.

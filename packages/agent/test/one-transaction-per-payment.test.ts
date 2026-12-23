@@ -162,6 +162,10 @@ describe('a repeated payment signs one transaction', () => {
       'an MPP session receipt with the same totals',
       [mppMcp(T1, { spent: '100' }), mppMcp(T1, { spent: '100' })],
     ],
+    [
+      'an MPP session total reported as a string, then as a number',
+      [mppMcp(T1, { spent: '100' }), mppMcp(T1, { spent: 100 })],
+    ],
   ])('%s', async (_name, steps) => {
     expect(await run(...steps)).toHaveLength(1)
   })
@@ -260,6 +264,11 @@ describe('different payments are kept apart', () => {
       'MPP session receipts whose totals are not strings or numbers',
       [mppMcp(T1, { acceptedCumulative: 10n }), mppMcp(T2, { acceptedCumulative: 20n })],
     ],
+    [
+      'MPP receipts whose challengeId is not a string',
+      [[1], [2]].map((challengeId) => mpp({ reference: 'r', challengeId })),
+    ],
+    ['an AP2 payment and a checkout receipt that arrive apart', [ap2Task(P(1)), ap2Task(C(1))]],
     ['two AP2 payments', [ap2Task(P(1)), ap2Task(P(1), P(2))]],
     [
       'AP2 payments that differ only by issuer',

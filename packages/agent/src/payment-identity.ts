@@ -103,16 +103,27 @@ function isRunningTotal(value: unknown): value is string | number {
  */
 function mppId(receipt: Record<string, unknown> | null): string | null {
   if (!receipt) return null
-  const { method, reference, challengeId } = receipt
+  const { method, reference } = receipt
+  const challengeId = receipt['challengeId'] || null
+  // A malformed challengeId can't tell two payments apart, so it gives no id.
+  if (challengeId !== null && !isNonEmptyString(challengeId)) return null
   const totals = [receipt['acceptedCumulative'] ?? null, receipt['spent'] ?? null]
   const reported = totals.filter((total) => total !== null)
   const isSession =
     receipt['intent'] === 'session' || receipt['channelId'] !== undefined || reported.length > 0
   if (isSession) {
-    if (!isNonEmptyString(challengeId)) return null
+    if (challengeId === null) return null
     if (reported.length === 0 || !reported.every(isRunningTotal)) return null
   }
-  return identityKey('MPP', method, reference, JSON.stringify([challengeId || null, ...totals]))
+  return identityKey(
+    'MPP',
+    method,
+    reference,
+    JSON.stringify([
+      challengeId,
+      ...totals.map((total) => (total === null ? null : String(total))),
+    ]),
+  )
 }
 
 /** AP2: issuer plus payment id. An order id only links receipts together. */
