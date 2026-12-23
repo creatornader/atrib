@@ -12,7 +12,8 @@ import { z } from 'zod'
 
 /**
  * Per-tool override. When `transactionTool: true`, the named tool emits a
- * transaction record (event_type=transaction) instead of a tool_call record.
+ * transaction record (event_type=transaction) instead of a tool_call record
+ * when a call completes. A failed or unfinished call never does.
  *
  * `injectReceiptId: true` enables the @atrib/mcp preCallTransform hook for
  * this specific tool, useful when the upstream tool writes data to durable

@@ -146,7 +146,7 @@ HTTP/1.1 200 OK
 PAYMENT-RESPONSE: eyJzdWNjZXNzIjp0cnVlfQ==
 ```
 
-The header value is base64-encoded JSON `{success, transaction, network, payer, requirements}` but `detectTransaction()` only checks for the header's _presence_; the surrounding `wrapMcpClient` / framework adapter is responsible for capturing response headers and passing them to the detector.
+The header value is base64-encoded JSON `{success, transaction, network, payer, requirements}`. A failed settlement answers with the same header and `success: false`, so `detectTransaction()` ignores a header that decodes to an explicit failure and otherwise treats the header as the signal; the surrounding `wrapMcpClient` / framework adapter is responsible for capturing response headers and passing them to the detector.
 
 #### MPP: IETF draft `draft-ryan-httpauth-payment-01`
 

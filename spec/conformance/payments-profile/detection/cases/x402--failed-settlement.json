@@ -1,0 +1,18 @@
+{
+  "name": "failed-settlement",
+  "corpus": "payments-profile/detection",
+  "rail": "x402",
+  "profile_section": "2.3",
+  "description": "x402 v2: a failed settlement answers 402 with the same PAYMENT-RESPONSE header, carrying success: false. It is not a completed payment.",
+  "input": {
+    "tool_name": "fetch_paid_resource",
+    "response": {},
+    "headers": {
+      "PAYMENT-RESPONSE": "eyJzdWNjZXNzIjpmYWxzZSwiZXJyb3JSZWFzb24iOiJpbnN1ZmZpY2llbnRfZnVuZHMiLCJ0cmFuc2FjdGlvbiI6IiIsIm5ldHdvcmsiOiJlaXAxNTU6ODQ1MzIiLCJwYXllciI6IjB4ODU3YjA2NTE5RTkxZTNBNTQ1Mzg3OTFiRGJiMEUyMjM3M2UzNmI2NiJ9"
+    }
+  },
+  "expected": {
+    "detected": false,
+    "protocol": null
+  }
+}

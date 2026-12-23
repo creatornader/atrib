@@ -150,6 +150,8 @@ All three layers are necessary. Layer 1 alone is necessary but not sufficient.
 - Real captured payload shapes (decoded JSON for both `PAYMENT-RESPONSE` and `Payment-Receipt`) live under `packages/agent/test/fixtures/{x402,mpp}/` with provenance README files citing the canonical sources.
 - Detection uses **header presence** as the on-wire signal. Decoding the base64 body to validate `success: true` (x402) or `status: "success"` (MPP) is not done in v1. The spec language for both protocols treats the header as the authoritative signal, and the degradation contract ([§5.8](atrib-spec.md#58-degradation-contract)) means false positives from a misconfigured server are preferable to false negatives caused by overly strict shape matching. Higher-fidelity downstream tooling that needs to extract the transaction hash for content_id derivation can decode the body itself.
 
+**Update (2026-12-23):** [D200](#d200-only-a-completed-payment-is-emitted-as-a-transaction) narrows the header-presence rule for x402. The x402 HTTP transport sends the same header on a failed settlement, so a value that decodes to `success: false` is not a detection. A value that does not decode still is.
+
 **Alternatives considered:**
 
 - Decoding the header value and validating `success: true` / `status: "success"` (rejected; tightens detection at the cost of robustness; the degradation contract favors silent passes over silent fails)
@@ -8373,6 +8375,8 @@ result existed, so enabling `result_hash` could not fix that path.
 6. For a configured transaction tool, the request uses `tool_call`. Only the
    terminal outcome uses `transaction`, so one execution cannot produce two
    settlement-bearing records.
+   [D200](#d200-only-a-completed-payment-is-emitted-as-a-transaction) narrows
+   this: only a completed outcome uses `transaction`.
 
 **Why this shape.** Mutating the pre-call record after execution would
 invalidate its signature and receipt. Delaying request commitment until
@@ -10986,6 +10990,87 @@ historical lookup.
   [§6.3](atrib-spec.md#63-verifier-consultation-algorithm).
 - [D033](#d033-key-rotation-and-revocation),
   [D034](#d034-public-key-directory-architecture-akd-unblinded-vrf-blinded-mode-available-for-downstream-consumers).
+
+## D200: Only a completed payment is emitted as a transaction
+
+**Date:** 2026-12-23
+
+**Status:** Proposed
+
+**Extends:** [D166](#d166-verifiable-action-mode-commits-request-and-outcome-by-default-in-the-wrapper),
+[D016](#d016-x402-and-mpp-detect-on-different-headers-not-a-shared-one) and
+[D188](#d188-default-payment-detection-requires-published-completion-evidence).
+
+**Context.** A `transaction` record says a payment completed, and the
+[payments profile §8](docs/payments-profile.md#8-the-calculation-algorithm)
+calculation runs from it. Three paths emitted one for a payment that failed or
+had not finished.
+
+- _Paired outcomes._ [D166](#d166-verifiable-action-mode-commits-request-and-outcome-by-default-in-the-wrapper)
+  signs a terminal outcome for failures as well as successes. For a tool in
+  `transactionTools` the outcome used `transaction` either way, so a declined,
+  timed-out or cancelled payment produced one. This needs `verifiable-action`
+  mode, pre-call receipt injection and a configured transaction tool.
+- _Unfinished results._ An MCP result with `resultType: "input_required"`, such
+  as a checkout tool asking the user to confirm, has no `isError`, so every mode
+  read it as success. A result that only hands back a task did the same.
+- _x402 settlement headers._ [D016](#d016-x402-and-mpp-detect-on-different-headers-not-a-shared-one)
+  detects x402 from the header alone, on the reading that the header appears
+  only on success. The
+  [x402 v2 HTTP transport](https://github.com/coinbase/x402/blob/main/specs/transports-v2/http.md)
+  sends the same header with `success: false` on a failed settlement.
+
+**Decision.**
+
+1. `@atrib/mcp` emits `transaction` only when the tool is in `transactionTools`
+   and the call returned a completed result: an object without `isError`, whose
+   `resultType` is absent or `complete`, and which is not a task handle.
+2. A paired outcome that is not completed uses `tool_call`, with the same
+   request link and result commitment as before. On the post-call path an
+   unfinished result uses `tool_call`, and a failure still emits nothing.
+3. An x402 settlement header that decodes to an object with `success: false`
+   is not a detection. Every other value still is, so a misconfigured server
+   does not lose a real payment, which was
+   [D016](#d016-x402-and-mpp-detect-on-different-headers-not-a-shared-one)'s
+   reason for not validating the body.
+
+**Alternatives considered.**
+
+- _Sign the failed outcome as an `observation`._ That would keep it out of the
+  calculation's contributors, but the request half is already a `tool_call`,
+  and [§5.3.3](atrib-spec.md#533-record-construction-and-signing) allows only
+  `tool_call` or `transaction` for the outcome.
+- _Require `success: true` in the x402 header._ It would drop payments whose
+  server sends a malformed value, which
+  [D016](#d016-x402-and-mpp-detect-on-different-headers-not-a-shared-one)
+  chose to keep.
+- _Decode the MPP HTTP receipt too._ Its draft forbids the header on error
+  responses, so presence stays enough.
+- _Add a signed failure field._ It would let a reader tell failures apart, but
+  it is a record-format change and is not needed to stop the false claim.
+
+**Boundary.**
+
+- Records signed before this change keep their bytes. A paired `transaction`
+  outcome has the same signed fields whether the payment succeeded or failed.
+  Telling them apart means checking a known or guessed result body against
+  `result_hash` and `result_salt`. An agent-side x402 record commits nothing
+  about the response, so the record alone cannot settle it.
+- Outside paired mode, pre-call signing still signs a `transaction` before the
+  call and hands its receipt to the tool. If the payment does not complete,
+  that record is never emitted.
+- A call that times out may still have charged the payer, and a payment that
+  completes later inside a task is not seen by this middleware. Neither gets a
+  `transaction` record here; the merchant's own record or agent-side detection
+  has to supply it.
+- A tool that reports a decline inside a result without `isError` is still
+  signed as a `transaction`; the tool must set `isError`.
+- A payment that does not complete is an ordinary `tool_call`, so it can count
+  as a contributor to a later transaction, as other failed paired calls do.
+
+**Cross-references.** [§5.3.3](atrib-spec.md#533-record-construction-and-signing),
+[payments profile §2.3](docs/payments-profile.md#23-x402) and
+[§3](docs/payments-profile.md#3-sdk-transaction-detection).
 
 ---
 

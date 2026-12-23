@@ -1,7 +1,7 @@
 {
   "corpus": "payments-profile/detection",
   "profile": "docs/payments-profile.md",
-  "profile_version": "1.1.0",
+  "profile_version": "1.2.0",
   "profile_sections": ["2", "3"],
   "decision_link": "D147 (payments profile spin-out, promoted from P048)",
   "rails": ["ACP", "UCP", "x402", "MPP", "AP2", "a2a-x402"],
@@ -60,6 +60,16 @@
     {
       "file": "cases/x402--no-payment-header.json",
       "name": "no-payment-header",
+      "rail": "x402"
+    },
+    {
+      "file": "cases/x402--failed-settlement.json",
+      "name": "failed-settlement",
+      "rail": "x402"
+    },
+    {
+      "file": "cases/x402--legacy-failed-settlement-v1.json",
+      "name": "legacy-failed-settlement-v1",
       "rail": "x402"
     },
     {

@@ -1,6 +1,6 @@
 # atrib Payments Profile
 
-**payments-profile v1.1.0**
+**payments-profile v1.2.0**
 
 Editor: Nader Helmy
 
@@ -44,13 +44,13 @@ published completion signal in a response or protocol message and emitting a
 core `transaction` record. The public packages do not implement payment
 methods, wallets, facilitators, PSP processing, or settlement execution.
 
-| Capability | Current public support |
-|---|---|
-| Runtime completion detection | Six detection cases listed above, shipped in `@atrib/agent` and exposed through `@atrib/agent/payments`. |
-| AP2 / Verifiable Intent evidence | `@atrib/verify` checks supplied AP2 receipts, receipt JWTs, VI credentials, mandate constraints, and bindings. |
-| x401 authorization evidence | `@atrib/verify` treats x401 as verifier-side authorization evidence, never as payment completion. |
-| Protocol-specific payment execution | Out of scope. atrib records and verifies evidence around a host-owned payment flow. |
-| Protocol-wide market measurement | Out of scope for public packages. A protocol adapter is a separate ecosystem-observation project. |
+| Capability                          | Current public support                                                                                         |
+| ----------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| Runtime completion detection        | Six detection cases listed above, shipped in `@atrib/agent` and exposed through `@atrib/agent/payments`.       |
+| AP2 / Verifiable Intent evidence    | `@atrib/verify` checks supplied AP2 receipts, receipt JWTs, VI credentials, mandate constraints, and bindings. |
+| x401 authorization evidence         | `@atrib/verify` treats x401 as verifier-side authorization evidence, never as payment completion.              |
+| Protocol-specific payment execution | Out of scope. atrib records and verifies evidence around a host-owned payment flow.                            |
+| Protocol-wide market measurement    | Out of scope for public packages. A protocol adapter is a separate ecosystem-observation project.              |
 
 **Section map.** Except for [§1](#1-scope-and-position-in-the-protocol), [§12](#12-evidence-profiles), [§14](#14-conformance), and parts of [§13](#13-scope-boundaries), every section of this profile relocated verbatim from the core spec:
 
@@ -159,10 +159,10 @@ UCP is the open standard published at `github.com/universal-commerce-protocol/uc
     // distinguishes UCP from ACP
     "version": "2026-08-25",
     "capabilities": {
-      "dev.ucp.shopping.checkout": [{ "version": "2026-08-25" }]
+      "dev.ucp.shopping.checkout": [{ "version": "2026-08-25" }],
     },
     "payment_handlers": {
-      "dev.ucp.common.payment": [{ "version": "2026-08-25", "id": "handler_1" }]
+      "dev.ucp.common.payment": [{ "version": "2026-08-25", "id": "handler_1" }],
     },
   },
   "id": "chk_123456789",
@@ -184,7 +184,7 @@ UCP does not yet expose a documented free-form metadata field for arbitrary agen
 
 x402 is the open payment protocol maintained by the [x402 Foundation](https://github.com/x402-foundation/x402). It uses HTTP 402 / 200 request-response cycles. The transaction event is the HTTP 200 response containing a **`PAYMENT-RESPONSE`** header (x402 v2), or the legacy **`X-PAYMENT-RESPONSE`** header (x402 v1, deprecated per RFC 6648 but still in deployment). Detection MUST accept both names case-insensitively.
 
-The header value is base64-encoded JSON containing a `SettlementResponse` object: `{ success, transaction, network, payer, requirements }`. atrib treats header presence as the on-wire detection signal; the body is not decoded for detection purposes (decoding is appropriate when extracting `transaction` or `payer` for content_id derivation in higher-fidelity downstream tooling).
+The header value is base64-encoded JSON containing a `SettlementResponse` object: `{ success, transaction, network, payer, requirements }`. A failed settlement answers 402 with the same header and `success: false`, so a header whose value decodes to an object with `success: false` MUST NOT be detected as a transaction. Any other header value is the on-wire detection signal, including one that does not decode ([D016](../DECISIONS.md#d016-x402-and-mpp-detect-on-different-headers-not-a-shared-one), [D200](../DECISIONS.md#d200-only-a-completed-payment-is-emitted-as-a-transaction)). The other fields are not read for detection (decoding them is appropriate when extracting `transaction` or `payer` for content_id derivation in higher-fidelity downstream tooling).
 
 The agent MUST include the context_id as a custom header on the outbound payment request:
 
@@ -437,7 +437,10 @@ function detectTransaction(toolName, response, headers):
   //   x402 v2 → PAYMENT-RESPONSE      (renamed from v1 X-PAYMENT-RESPONSE)
   //   MPP     → Payment-Receipt       (per draft-ryan-httpauth-payment-01 §5.3)
   const lower = lowercaseKeys(headers)
-  if (lower['payment-response'] || lower['x-payment-response']):
+  // A header that decodes to `success: false` is a failed settlement.
+  // decodeBase64Json returns null when the value does not decode.
+  const settlement = lower['payment-response'] || lower['x-payment-response']
+  if (settlement && decodeBase64Json(settlement)?.success !== false):
     return { detected: true, protocol: 'x402' }
   if (lower['payment-receipt']):
     return { detected: true, protocol: 'MPP' }
@@ -473,7 +476,7 @@ function detectTransaction(toolName, response, headers):
 
 When a transaction is detected, the middleware emits a `transaction` attribution record ([§1.2.4](../atrib-spec.md#124-event_type-values)). The `content_id` is derived from the merchant's checkout endpoint URL per [§1.2.2](../atrib-spec.md#122-content_id-derivation), making the transaction identifiable regardless of who signed it. The `creator_key` depends on which emission path is in use:
 
-**Path 1:** Merchant-side emission (preferred).\*\* The merchant configures `@atrib/mcp` with `transactionTools: ['checkout', 'complete_order']` (or equivalent tool names). When a call to one of these tools succeeds, `@atrib/mcp` emits a `transaction` record signed with the merchant's `ATRIB_PRIVATE_KEY` and writes an attribution context token to the response. This is the cleanest model: the merchant's key is on the transaction record, and the agent detects Path 1 by seeing the token in the response.
+**Path 1:** Merchant-side emission (preferred).\*\* The merchant configures `@atrib/mcp` with `transactionTools: ['checkout', 'complete_order']` (or equivalent tool names). When a call to one of these tools completes successfully, and only then, `@atrib/mcp` emits a `transaction` record signed with the merchant's `ATRIB_PRIVATE_KEY` and writes an attribution context token to the response. This is the cleanest model: the merchant's key is on the transaction record, and the agent detects Path 1 by seeing the token in the response.
 
 **Path 2:** Agent-side detection (fallback).\*\* When the merchant has no atrib integration, the agent detects the transaction and emits the record itself. The record carries an agent `signers[]` entry over the [§1.7.6](../atrib-spec.md#176-cross-attestation-requirement-for-transaction-records) canonical transaction bytes. Until a counterparty signs the same bytes, verifiers still report `cross_attestation.missing: true`. The `content_id` is derived as follows by protocol:
 
@@ -1344,5 +1347,5 @@ Corpus paths are stable identifiers; relocating this profile moved no corpus.
 
 - [`spec/conformance/4.6/`](../spec/conformance/4.6/) stays at its historical path. Its vectors are unchanged; the normative owner is now [§8](#8-the-calculation-algorithm). The determinism requirement continues to hold: two runs on identical input MUST produce identical output.
 - [`spec/conformance/ap2-vi-crypto/`](../spec/conformance/ap2-vi-crypto/) ([D096](../DECISIONS.md#d096-ap2--vi-crypto-conformance-uses-a-pinned-offline-corpus)) is referenced by [§11](#11-ap2--verifiable-intent-evidence-checks), not moved.
-- [`spec/conformance/payments-profile/detection/`](../spec/conformance/payments-profile/detection/) pins positive and negative detection vectors for [§2](#2-transaction-detection-hooks) and [§3](#3-sdk-transaction-detection): ACP completion and non-terminal webhook lifecycle negatives, UCP v2026-08-25 synchronous completion plus asynchronous `complete_in_progress` and `ucp.version` discrimination against an ACP-identical body, x402 v2 and legacy v1 headers with case-insensitivity, MPP HTTP and MCP receipts with an x402/MPP cross-contamination negative, AP2 v0.2 receipts with mandate-only negatives, the a2a-x402 dual condition, and tool-name false-positive prevention.
+- [`spec/conformance/payments-profile/detection/`](../spec/conformance/payments-profile/detection/) pins positive and negative detection vectors for [§2](#2-transaction-detection-hooks) and [§3](#3-sdk-transaction-detection): ACP completion and non-terminal webhook lifecycle negatives, UCP v2026-08-25 synchronous completion plus asynchronous `complete_in_progress` and `ucp.version` discrimination against an ACP-identical body, x402 v2 and legacy v1 headers with case-insensitivity and failed-settlement negatives, MPP HTTP and MCP receipts with an x402/MPP cross-contamination negative, AP2 v0.2 receipts with mandate-only negatives, the a2a-x402 dual condition, and tool-name false-positive prevention.
 - The evidence-envelope corpus at [`spec/conformance/evidence-envelope/`](../spec/conformance/evidence-envelope/) carries the `payments-detection--*` and `payments-settlement--*` case families for [§12](#12-evidence-profiles), including the degradation family: records verified with no payments profile loaded keep valid signatures and unchanged cross-attestation semantics while each payments block reports `profile_unrecognized: true` at tier `declared`.

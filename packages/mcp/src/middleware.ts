@@ -524,6 +524,25 @@ function createNoopSubmissionQueue(): SubmissionQueue {
 }
 
 /**
+ * True when a tools/call result is final and successful. An MCP
+ * `input_required` round and a task handle are neither failures nor
+ * completions: the tool has not finished.
+ */
+function isCompletedToolResult(result: Record<string, unknown>): boolean {
+  if (result['isError'] === true) return false
+  const resultType = result['resultType']
+  if (resultType !== undefined && resultType !== 'complete') return false
+  const task = result['task']
+  const isTaskHandle =
+    !Array.isArray(result['content']) &&
+    result['structuredContent'] === undefined &&
+    task !== null &&
+    typeof task === 'object' &&
+    typeof (task as Record<string, unknown>)['taskId'] === 'string'
+  return !isTaskHandle
+}
+
+/**
  * Wrap an MCP server with atrib attribution middleware (§5.3).
  *
  * If creatorKey is not provided, operates in pass-through mode:
@@ -1359,6 +1378,8 @@ export function atrib(
               request,
               failureResult,
               preBuilt.recordHashHex,
+              // A payment that threw is not known to have completed (§5.3.3).
+              EVENT_TYPE_TOOL_CALL_URI,
             )
             commitRecord(failureOutcome, undefined, buildSidecar(failureResult, 'outcome'))
           } catch (attributionError) {
@@ -1399,6 +1420,22 @@ export function atrib(
           return result
         }
 
+        // Only a completed payment is a transaction (§5.3.3). A transaction
+        // tool that failed, or that asked for input or started a task instead
+        // of finishing, stays a tool_call.
+        const eventTypeOverride = isCompletedToolResult(resultObj)
+          ? undefined
+          : EVENT_TYPE_TOOL_CALL_URI
+        // An unpaired pre-call record was signed as a transaction before the
+        // outcome was known. Drop it, as for a failed call.
+        if (
+          !pairedVerifiableMode &&
+          eventTypeOverride !== undefined &&
+          preBuilt?.eventType === EVENT_TYPE_TRANSACTION_URI
+        ) {
+          return result
+        }
+
         // Construct the pre-sign sidecar for onRecord observers. Captures
         // toolName + raw args + raw result so a richer local mirror can
         // surface semantic context alongside the signed bytes. Public log
@@ -1414,7 +1451,12 @@ export function atrib(
           // The request was committed before execution, so only the terminal
           // outcome is committed here.
           await publicKeyReady
-          built = await buildSignedRecord(request, resultObj, preBuilt!.recordHashHex)
+          built = await buildSignedRecord(
+            request,
+            resultObj,
+            preBuilt!.recordHashHex,
+            eventTypeOverride,
+          )
           commitRecord(built, resultIsObject ? resultObj : undefined, {
             ...sidecar,
             actionPhase: 'outcome',
@@ -1426,7 +1468,7 @@ export function atrib(
             preBuilt ??
             (await (async () => {
               await publicKeyReady
-              return buildSignedRecord(request, resultObj)
+              return buildSignedRecord(request, resultObj, undefined, eventTypeOverride)
             })())
           commitRecord(built, resultObj, sidecar)
         }

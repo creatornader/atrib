@@ -29,6 +29,8 @@
  * - x402: github.com/x402-foundation/x402. response header `PAYMENT-RESPONSE` (v2)
  *        or `X-PAYMENT-RESPONSE` (v1 legacy). Value is base64-encoded JSON
  *        with shape { success: bool, transaction, network, payer, requirements }.
+ *        A failed settlement uses the same header with `success: false`
+ *        (specs/transports-v2/http.md), so an explicit failure is not a completion.
  * - MPP: IETF draft-ryan-httpauth-payment-01 ("The 'Payment' HTTP Authentication
  *        Scheme"), per Section 5.3. Response header is `Payment-Receipt` on a
  *        200 success after the client retries with Authorization: Payment.
@@ -41,7 +43,7 @@
  */
 
 import canonicalize from 'canonicalize'
-import { hexEncode, sha256 } from '@atrib/mcp'
+import { base64urlDecode, hexEncode, sha256 } from '@atrib/mcp'
 
 export type TransactionProtocol = 'ACP' | 'UCP' | 'x402' | 'MPP' | 'AP2' | 'a2a-x402' | 'heuristic'
 
@@ -352,6 +354,23 @@ function findMppMcpReceipt(response: Record<string, unknown>): MppMcpReceipt | n
 }
 
 /**
+ * True when an x402 settlement header says the payment completed. A failed
+ * settlement carries the same header with `success: false`. A value that does
+ * not decode keeps the header-presence rule (D016), so a misconfigured server
+ * does not lose a real payment.
+ */
+function isX402Settlement(value: string | undefined): boolean {
+  if (!value) return false
+  try {
+    const base64url = value.trim().replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+    const decoded: unknown = JSON.parse(new TextDecoder().decode(base64urlDecode(base64url)))
+    return !(isRecord(decoded) && decoded['success'] === false)
+  } catch {
+    return true
+  }
+}
+
+/**
  * Detect whether a tool call response contains a transaction signal (§5.4.5).
  */
 export function detectTransaction(
@@ -414,7 +433,7 @@ export function detectTransaction(
       if (typeof v === 'string') lower[k.toLowerCase()] = v
     }
     // x402. accept v2 and v1 names
-    if (lower['payment-response'] || lower['x-payment-response']) {
+    if (isX402Settlement(lower['payment-response'] || lower['x-payment-response'])) {
       return detection('x402')
     }
     // MPP. IETF draft Payment-Receipt header

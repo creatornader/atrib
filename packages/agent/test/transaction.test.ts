@@ -142,6 +142,47 @@ describe('detectTransaction', () => {
       expect(result).toMatchObject({ detected: true, protocol: 'x402' })
     })
 
+    // Source: x402 v2 HTTP transport, "Settlement Response Delivery": a failed
+    // settlement answers 402 with this same header carrying success: false.
+    it.each(['PAYMENT-RESPONSE', 'X-PAYMENT-RESPONSE'])(
+      'does NOT detect a failed settlement in %s',
+      (name) => {
+        const declined = Buffer.from(
+          JSON.stringify({ success: false, errorReason: 'insufficient_funds', transaction: '' }),
+        ).toString('base64')
+        expect(detectTransaction('api_call', {}, { [name]: declined }).detected).toBe(false)
+      },
+    )
+
+    it('reads a failed settlement in base64url, with non-ASCII text', () => {
+      const declined = Buffer.from(
+        JSON.stringify({ success: false, errorReason: 'solde insuffisant: é ÿþ??>>' }),
+      ).toString('base64url')
+      expect(detectTransaction('api_call', {}, { 'PAYMENT-RESPONSE': declined }).detected).toBe(
+        false,
+      )
+    })
+
+    // D016: a misconfigured server's header still counts as a completion.
+    it.each([
+      ['does not decode', 'not a settlement'],
+      ['is not an object', Buffer.from('true').toString('base64')],
+      ['omits success', Buffer.from('{"transaction":"0x1"}').toString('base64')],
+    ])('still detects a settlement header that %s', (_case, value) => {
+      expect(detectTransaction('api_call', {}, { 'PAYMENT-RESPONSE': value })).toMatchObject({
+        detected: true,
+        protocol: 'x402',
+      })
+    })
+
+    it('does not let a failed x402 settlement hide an MPP receipt', () => {
+      const declined = Buffer.from('{"success":false}').toString('base64')
+      expect(
+        detectTransaction('api_call', {}, { 'PAYMENT-RESPONSE': declined, 'Payment-Receipt': 'r2' })
+          .protocol,
+      ).toBe('MPP')
+    })
+
     it('does NOT detect Payment-Receipt as x402 (that is MPP)', () => {
       const result = detectTransaction('api_call', {}, { 'Payment-Receipt': 'r' })
       expect(result.protocol).not.toBe('x402')
