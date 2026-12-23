@@ -2343,7 +2343,7 @@ const EVENT_TYPE_INFO = {
   revision: {
     label: 'revision',
     noun: 'revision record',
-    description: 'The agent replaced an earlier record and gave a reason.',
+    description: 'The agent changed a position it signed earlier. The earlier record stays in the log.',
   },
   system: {
     label: 'atrib system',
@@ -2617,7 +2617,7 @@ async function renderOverview() {
       '.',
     ),
     el('p', { class: 'lede' },
-      'Search by creator key, session id, or record hash. Each record shows who signed it, where it sits in the log, and the earlier records it cites. ',
+      'Search by creator key, session id, or record hash. ',
       el('a', { href: '/about' }, 'How does this work?'),
     ),
     el('div', { class: 'quick-links', id: 'quick-links' }),
@@ -3800,7 +3800,7 @@ async function renderIdentity(creatorKey) {
   }))
 
   root.append(el('section', { class: 'detail-path', 'aria-label': 'Identity page path' },
-    detailPathStep('01', 'Check the claim', 'See whether this key published a directory claim. Missing claims do not invalidate signatures.'),
+    detailPathStep('01', 'Check the claim', 'See whether this key published a directory claim.'),
     detailPathStep('02', 'Review sessions', 'Find the workflows this signer participated in and inspect their records.'),
     detailPathStep('03', 'Map activity', 'Use the cross-session graph to see handoffs and provenance relationships.'),
   ))
@@ -3823,7 +3823,7 @@ async function renderIdentity(creatorKey) {
     {
       label: 'signer key',
       value: 'Ed25519',
-      note: 'The public key is the identity surface for verification.',
+      note: 'Signatures are checked against this key.',
       tone: 'ok',
     },
     {
@@ -3857,7 +3857,7 @@ async function renderIdentity(creatorKey) {
     ),
     el('div', { class: 'panel-body' },
       lookup.found ? el('p', { class: 'meta', style: 'margin: 0 0 14px; color: var(--text-3); font-size: 13px;' },
-        'A directory claim binds a creator_key to a name. Optional per spec [§6.1]; the cryptography works either way. ',
+        'A directory claim binds a creator_key to a name. Optional per spec [§6.1]. ',
         el('strong', {}, 'version'),
         ' increments each time this key publishes (e.g., updating display_name → v2). ',
         el('strong', {}, 'epoch'),
@@ -3928,11 +3928,11 @@ async function renderIdentity(creatorKey) {
       el('p', { class: 'meta', style: 'margin: 0 0 14px; color: var(--text-3); font-size: 13px;' },
         'A ',
         el('strong', {}, 'session'),
-        ' is one logical workflow, a trace, a task, a conversation. Records sharing a ',
+        ' is one run of agent work, such as a task or a conversation. Records sharing a ',
         el('code', {}, 'context_id'),
-        ' are related operations within that workflow per spec ',
+        ' belong to the same session, per spec ',
         el('a', { href: 'https://github.com/creatornader/atrib/blob/main/atrib-spec.md#151-context_id-the-session-anchor', target: '_blank', rel: 'noopener', style: 'color: var(--text-2);' }, '§1.5.1'),
-        '. New workflow → new session. Long-running collaborative work can produce sessions of thousands of records; one-off scripts produce single-record sessions.',
+        '. Long-running collaborative work can produce sessions of thousands of records; one-off scripts produce single-record sessions.',
       ),
       el('table', { class: 'feed' },
         el('thead', {}, el('tr', {},
@@ -4586,7 +4586,7 @@ async function renderSession(contextId) {
     explainer: [
       'A ',
       el('span', { class: 'term' }, 'session'),
-      ' is one chunk of agent work. Every record sharing the same ',
+      ' is one run of agent work. Every record sharing the same ',
       el('code', {}, 'context_id'),
       ' (16-byte hex) belongs to it. The records form a graph: chained in order, sometimes converging on a transaction. The structural graph is built only from what the records themselves contain (§3.2.4). The revision-state panel projects signed ',
       el('code', {}, 'REVISES'),
@@ -6477,7 +6477,7 @@ function appendChainSection(root, chainResult, fullHash) {
         el('code', {}, 'revises'),
         ') alongside substrate-derived structure (',
         el('code', {}, 'chain_precedes'),
-        ' plus session_precedes / session_parallel / cross_session / converges_on / provenance_of when applicable). This section is the linear backbone read from the same chain.',
+        ' plus session_precedes / session_parallel / cross_session / converges_on / provenance_of when applicable). This section lists the same chain in order.',
       ),
       el('p', { style: 'margin: 0 0 12px; color: var(--text-2);' },
         nodes.length - 1, ' substrate-derived predecessor',
@@ -6539,7 +6539,7 @@ async function renderTrace(rawHash) {
       'A ',
       el('span', { class: 'term' }, 'trace'),
       ' is the backward provenance of one signed record, split into two views per spec §3.4.5/§3.4.6 (D068). The ',
-      el('strong', {}, 'graph above'),
+      el('strong', {}, 'graph below'),
       ' merges producer claims (',
       el('code', {}, 'informed_by'),
       ', ',
@@ -6552,7 +6552,7 @@ async function renderTrace(rawHash) {
       el('strong', {}, 'chain timeline below'),
       ' is the linear backbone of the chain, ',
       el('code', {}, 'chain_precedes'),
-      ' only. Every node is a real signed record; every edge is derived from record content alone, no semantic interpretation.',
+      ' only. Both are built only from fields in the records.',
     ],
   }))
 
@@ -6929,7 +6929,7 @@ async function renderAnchoring() {
       el('p', { style: 'color: var(--text-3); font-size: 13px; margin: 16px 0 0;' },
         'Per spec §6.2.4 per-operation anchoring: every directory state change emits a ',
         el('code', {}, 'directory_anchor'),
-        ' record to the log immediately. This binds directory history to log history. A verifier can prove the directory state at any historical checkpoint root.'),
+        ' record to the log immediately. A verifier can prove the directory state at any historical checkpoint root.'),
     ),
   ))
 
@@ -6955,11 +6955,11 @@ function renderAbout() {
       el('p', {},
         'Usually the only record of what an agent did is the logs its operator chose to keep. With atrib protocol, each tool call, transaction, or observation becomes a ',
         el('strong', { style: 'color: var(--text);' }, 'signed record'),
-        ', and a hash of it goes into a ',
+        '. Its hash, signer key, session id, time, and event type go into a ',
         el('strong', { style: 'color: var(--text);' }, 'public, append-only log'),
-        '. Certificate Transparency does the same for the certificates websites use.',
+        '. The rest of the record stays with its signer unless they share it. Certificate Transparency uses the same kind of log for website certificates.',
       ),
-      el('p', {}, 'Anyone who has a record can check who signed it, that it hasn\'t changed, and that it is in the log. A signature doesn\'t show that what the record says is true. The spec covers what can go wrong in ', el('a', { href: 'https://github.com/creatornader/atrib/blob/main/atrib-spec.md#87-adversarial-threat-model', target: '_blank', rel: 'noopener' }, '§8.7'), '.'),
+      el('p', {}, 'Anyone who has a record can check which key signed it, that it hasn\'t changed, and that it is in the log. A signature doesn\'t show that what the record says is true. The spec covers what can go wrong in ', el('a', { href: 'https://github.com/creatornader/atrib/blob/main/atrib-spec.md#87-adversarial-threat-model', target: '_blank', rel: 'noopener' }, '§8.7'), '.'),
 
       el('h2', {}, 'Seven views'),
       el('h3', {}, 'Overview'),
@@ -6986,19 +6986,21 @@ function renderAbout() {
 
       el('h3', {}, 'Trace'),
       el('p', {},
-        'The earlier records behind any record: the ones it says informed it (', el('code', {}, 'informed_by'), '), the record from another session it continues (', el('code', {}, 'provenance_token'), '), and any it annotates or revises, drawn as a graph from top to bottom.'),
+        'The earlier records behind any record: the ones it says informed it (', el('code', {}, 'informed_by'), '), the record from another session that its session follows from (', el('code', {}, 'provenance_token'), '), and any it annotates or revises, drawn as a graph from top to bottom.'),
 
       el('h3', {}, 'Anchoring'),
       el('p', {},
-        'The log\'s latest signed checkpoint (in C2SP signed-note format), and the latest record the key directory wrote to the log.'),
+        'The log\'s latest signed checkpoint (in C2SP signed-note format), and the key directory\'s current epoch and root hash.'),
 
       el('h2', {}, 'How to check a record yourself'),
+      el('p', {}, el('code', {}, '/v1'), ' paths are on ', el('code', {}, 'log.atrib.dev'), ' unless another host is shown, and ', el('code', {}, '/v6'), ' paths are on ', el('code', {}, 'directory.atrib.dev'), '.'),
       el('ul', {},
         el('li', {}, 'Fetch ', el('code', {}, '/v1/log-pubkey'), ' to get the log operator\'s Ed25519 key.'),
         el('li', {}, 'Fetch ', el('code', {}, '/v1/checkpoint'), ' and verify the Ed25519 signature over the body.'),
-        el('li', {}, 'For the record: get the signed JSON from whoever signed it, or from the archive at ', el('code', {}, 'archive.atrib.dev/v1/record/<hash>'), ' if it is there. Serialize it with RFC 8785 JCS, hash it with SHA-256, and compare the hash with the log entry at ', el('code', {}, '/v1/lookup/<hash>'), '.'),
+        el('li', {}, 'For the record: get the signed JSON from whoever signed it, or from the archive at ', el('code', {}, 'archive.atrib.dev/v1/record/<hash>'), ' (its ', el('code', {}, 'record'), ' field) if it is there. Serialize it with RFC 8785 JCS, signature included, hash it with SHA-256, and compare the hash with the log entry at ', el('code', {}, '/v1/lookup/<hash>'), '.'),
+        el('li', {}, 'For its signature: remove ', el('code', {}, 'signature'), ' from the record, serialize the rest the same way, and verify the signature with the key in ', el('code', {}, 'creator_key'), '.'),
         el('li', {}, 'For inclusion proof: fetch ', el('code', {}, '/v1/tile/<level>/<index>'), ' and verify the Merkle path from the record to the checkpoint root.'),
-        el('li', {}, 'For identity: fetch ', el('code', {}, '/v6/lookup/<key>'), ' and check the AKD proof against the directory anchor in the log.'),
+        el('li', {}, 'For identity: fetch ', el('code', {}, '/v6/lookup/<key>'), ' and check the AKD proof against the directory\'s anchor from ', el('code', {}, '/v6/anchors'), ', then check that the anchor\'s hash is in the log.'),
       ),
       el('p', {},
         'All of this is in the ',
