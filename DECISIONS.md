@@ -11021,17 +11021,24 @@ or one slow read outlasts that.
    archive. The `RecordStore` interface stays synchronous, and edge derivation
    ([§3.2.4](atrib-spec.md#324-edge-derivation-rules)) is untouched: it receives
    the same records.
-2. _The archive stays the durable copy._ The database is derived. If it is
-   missing, damaged or from another schema version, startup rebuilds it from the
-   archive. The store remembers how much of the archive it holds, so an ordinary
-   start replays only what follows. An older graph-node can still start from the
-   same archive, so a rollback loses nothing.
+2. _The archive stays the durable copy._ `/v1/ingest` appends a record to the
+   archive first, then stores it in the same transaction that moves the store's
+   place in the archive, so a start replays only what the store never took. A
+   record that cannot be written answers 503 and is not kept, so the sender can
+   try again. If the database is missing, from another schema version, or found
+   damaged when it is opened, startup rebuilds it from the archive. Any other
+   failure to open or write stops the start and leaves the file alone. Damage
+   that SQLite only meets later is not repaired by itself: delete the database
+   file and restart. An older graph-node can still start from the same archive,
+   so a rollback loses nothing, but it needs the 2GB machine back.
 3. _The revocation registry reads only revocations._ The registry stays global
    ([§1.9](atrib-spec.md#19-key-rotation-and-revocation)): a partial index finds
    every `key_revocation` record in any context.
-4. _Signatures are checked once, at ingest._ `/v1/ingest` verifies before storing,
-   and reads no longer verify again. `buildGraph` still verifies for callers that
-   do not set `signaturesVerified`.
+4. _Each signature is checked once._ The result is stored with the record.
+   `/v1/ingest` checks before storing. A record that came from the archive is
+   checked by the first read that returns it, since the archive may predate the
+   current verification rules, and that read gives way to other requests between
+   checks.
 5. _The response cache is bounded by bytes_ (32MB), since one large session's
    graph runs to megabytes.
 6. _The machine returns to 1GB_ from the 2GB stopgap.
@@ -11056,11 +11063,16 @@ or one slow read outlasts that.
 
 - Measured on 193,640 synthetic records with the production log's contexts,
   signers, times and types: heap at rest went from 615MB to 23MB, and resident
-  memory from 697MB to 122MB. A start took 1ms of replay once the database
-  existed, and 8.4 seconds to build it the first time, against 4.9 seconds on
-  every start before.
-- The graph of the largest session (8,891 records) went from 15.2 seconds to 0.6.
-- The old and new builds returned the same bodies for the sampled graph, node,
+  memory from 697MB to 116MB. Building the database took 9.5 seconds, once; a
+  start after that had nothing to replay, against 4.8 seconds on every start
+  before.
+- With five times the records (968,200), heap at rest was 30MB and resident
+  memory 168MB straight after building the database, which took 63 seconds. A
+  build that is interrupted continues where it stopped.
+- The graph of the largest session (8,891 records) took 15.2 seconds on every
+  read. It now takes 13 seconds on the first read of archived records, during
+  which other requests waited at most 0.2 seconds, and 0.7 after that.
+- The old and new builds returned the same bodies for 608 sampled graph, node,
   transaction, creator, trace and chain requests, except that the keys inside
   `count_by_event_type` now come in alphabetical order.
 - Disk is now the resource that grows with the log, at about 2KB per record for

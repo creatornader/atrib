@@ -94,12 +94,12 @@ export interface BuildGraphOptions {
    */
   compactIntraSessionEdges?: boolean
   /**
-   * Set when the caller checked every record's signature before storing it, as
-   * /v1/ingest does. Checking again costs over a millisecond per record on the
-   * thread that also takes ingests: a 9,000-record session held it for about 15
-   * seconds, longer than log-node waits before giving up on a hand-off.
+   * How to decide whether a record's signature is valid, given its hash hex.
+   * Defaults to `verifyRecord`. The server remembers outcomes instead, because
+   * checking costs over a millisecond per record on the thread that also takes
+   * ingests.
    */
-  signaturesVerified?: boolean
+  signatureCheck?: (record: AtribRecord, recordHashHex: string) => Promise<boolean>
   /**
    * Optional global lookup for record-hash references that are outside the
    * current graph response. When supplied, synthetic reference placeholders
@@ -131,6 +131,7 @@ export async function buildGraph(
 ): Promise<GraphResponse> {
   const includeGapNodes = options.includeGapNodes ?? true
   const includeCrossSession = options.includeCrossSession ?? true
+  const signatureCheck = options.signatureCheck ?? ((record) => verifyRecord(record))
 
   const recordInfo = records
     .map((record) => {
@@ -162,13 +163,10 @@ export async function buildGraph(
 
   for (const { record, hash, nodeId } of recordInfo) {
     let verificationState: VerificationState = 'signature_valid'
-    if (!options.signaturesVerified) {
-      try {
-        const valid = await verifyRecord(record)
-        if (!valid) verificationState = 'unsigned'
-      } catch {
-        verificationState = 'unsigned'
-      }
+    try {
+      if (!(await signatureCheck(record, hash))) verificationState = 'unsigned'
+    } catch {
+      verificationState = 'unsigned'
     }
 
     const isGenesis = record.chain_root.startsWith('sha256:') &&

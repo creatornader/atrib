@@ -43,10 +43,10 @@ primary_region = 'iad'
 # ordinary GC jitter without flapping.
 #
 # grace_period MUST exceed archive replay, because main.ts catches the database
-# up BEFORE binding the port. That is normally a few records. A rebuild replays
-# the whole archive: 8.4s for 194k records on a development machine, and a
-# shared CPU is slower. 60s is the ceiling, not a preference: Fly silently
-# clamps a longer value to one minute.
+# up BEFORE binding the port. That is normally nothing. A rebuild replays the
+# whole archive: 9.5s for 194k records on a development machine, and a shared
+# CPU is slower. An interrupted rebuild continues where it stopped. 60s is the
+# ceiling, not a preference: Fly silently clamps a longer value to one minute.
 [[http_service.checks]]
   interval = '30s'
   timeout = '10s'
@@ -60,4 +60,5 @@ primary_region = 'iad'
   # follows the requests being served and not the size of the log. The process
   # rests near 125MB; the rest is room for building large session graphs.
   # If you change this, change NODE_OPTIONS above with it or nothing changes.
+  # Rolling back to a version before D201 needs 2048mb and 1536 again.
   memory = '1024mb'

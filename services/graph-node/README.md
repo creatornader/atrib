@@ -41,7 +41,11 @@ reference configuration, two files hold the records:
 - The archive at that path, an append-only JSONL file and the durable copy.
 - The database beside it (same path plus `.sqlite`), which answers the queries.
   It is derived: startup catches it up from the archive, and rebuilds it if it is
-  missing or unusable. An unusable file is kept as `<name>.unusable`.
+  missing, from another schema version, or found damaged when it is opened. To
+  force a rebuild, stop the service and delete the database file.
+
+`/v1/ingest` writes the archive first and then the database. If either fails it
+answers 503, and the sender should send the record again.
 
 Memory use follows the requests being served, not the number of records; disk
 grows by about 2KB per record. See

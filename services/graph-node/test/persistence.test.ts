@@ -3,9 +3,8 @@
 /**
  * Tests for graph-node's durable record archive (services/graph-node/src/persistence.ts).
  *
- * The archive is graph-node's append-only mirror of the in-memory store,
- * the replay-on-cold-start path that recovers state after an OOM, deploy,
- * or fly machine reboot. log-node persists only the 90-byte log entries
+ * The archive is graph-node's durable copy of its records, and the
+ * database is caught up from it at startup. log-node persists only the 90-byte log entries
  * per spec §2.3.1, so log-node cannot serve as the recovery source for
  * the full record content.
  *
@@ -32,7 +31,13 @@ import {
   sha256,
 } from '@atrib/mcp'
 import type { AtribRecord } from '@atrib/mcp'
-import { catchUpFromArchive, createArchiveAppender, replayArchive } from '../src/persistence.js'
+import {
+  catchUpFromArchive,
+  createArchiveAppender,
+  createArchivedIngest,
+  replayArchive,
+  type ArchiveAppender,
+} from '../src/persistence.js'
 import { createRecordStore } from '../src/store.js'
 
 const TEST_KEY = new Uint8Array(32).fill(11)
@@ -348,5 +353,83 @@ describe('persistence', () => {
       expect(await catchUpFromArchive(store, archivePath)).toMatchObject({ total: 0, end_offset: 0 })
       expect(store.addRecord(await makeRecord(1))).toBe(true)
     })
+  })
+
+  describe('when storing fails', () => {
+    /** A store whose nth addRecord from now throws, as SQLite does on a full disk. */
+    function failingStore(failAt: number) {
+      const store = createRecordStore()
+      let calls = 0
+      return {
+        ...store,
+        addRecord(...args: Parameters<typeof store.addRecord>) {
+          calls += 1
+          if (calls === failAt) throw new Error('database or disk is full')
+          return store.addRecord(...args)
+        },
+      }
+    }
+
+    it('stops catching up, and finishes on the next start', async () => {
+      const records = await Promise.all([1, 2, 3].map((n) => makeRecord(n)))
+      const appender = await createArchiveAppender(archivePath)
+      for (const record of records) await appender.append(record)
+      await appender.close()
+
+      const store = failingStore(2)
+      await expect(catchUpFromArchive(store, archivePath)).rejects.toThrow('disk is full')
+      expect(store.getArchiveOffset()).toBe(0)
+      expect(store.getRecordCount()).toBe(0)
+
+      expect(await catchUpFromArchive(store, archivePath)).toMatchObject({ ingested: 3 })
+      expect(store.getRecordCount()).toBe(3)
+    })
+
+    it('does not store a record it could not archive, and takes it when sent again', async () => {
+      const store = createRecordStore()
+      const real = await createArchiveAppender(archivePath)
+      let broken = true
+      const appender: ArchiveAppender = {
+        ...real,
+        append: (...args) => (broken ? Promise.reject(new Error('ENOSPC')) : real.append(...args)),
+      }
+      const ingest = createArchivedIngest(store, appender)
+      const record = await makeRecord(1)
+
+      await expect(ingest(record, 1)).rejects.toThrow('ENOSPC')
+      expect(store.getRecordCount()).toBe(0)
+      broken = false
+      await ingest(record, 1)
+      expect(store.getRecordCount()).toBe(1)
+      await real.close()
+      expect((await readFile(archivePath, 'utf-8')).trim().split('\n')).toHaveLength(1)
+    })
+
+    it('recovers a record archived just before a crash', async () => {
+      const record = await makeRecord(1)
+      const appender = await createArchiveAppender(archivePath)
+      const store = failingStore(1)
+      await expect(createArchivedIngest(store, appender)(record, 1)).rejects.toThrow('disk is full')
+      await appender.close()
+
+      expect(await catchUpFromArchive(store, archivePath)).toMatchObject({ ingested: 1 })
+      expect(store.getRecordCount()).toBe(1)
+    })
+  })
+
+  it('ingests concurrent records so that a restart has nothing to replay', async () => {
+    const store = createRecordStore()
+    const appender = await createArchiveAppender(archivePath)
+    const ingest = createArchivedIngest(store, appender)
+    const records = await Promise.all([1, 2, 3, 4, 5].map((n) => makeRecord(n)))
+    await Promise.all([...records, records[0]!].map((record, n) => ingest(record, n)))
+    await appender.close()
+
+    expect(store.getRecordCount()).toBe(5)
+    expect(store.getArchiveOffset()).toBe((await readFile(archivePath)).length)
+    expect(await catchUpFromArchive(store, archivePath)).toMatchObject({ total: 0 })
+    const rebuilt = createRecordStore()
+    expect(await catchUpFromArchive(rebuilt, archivePath)).toMatchObject({ total: 5 })
+    expect(rebuilt.getRecordCount()).toBe(5)
   })
 })

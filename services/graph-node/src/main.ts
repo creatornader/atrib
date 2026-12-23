@@ -23,7 +23,7 @@
 
 import { bindGraphServer, type ServiceRuntimeInfo } from './server.js'
 import { createRecordStore } from './store.js'
-import { createArchiveAppender, catchUpFromArchive } from './persistence.js'
+import { catchUpFromArchive, createArchiveAppender, createArchivedIngest } from './persistence.js'
 import { statfs } from 'node:fs/promises'
 import { dirname } from 'node:path'
 import { getHeapStatistics } from 'node:v8'
@@ -34,7 +34,6 @@ import {
   shouldLogHeapTransition,
   type HeapAlertLevel,
 } from './heap-watchdog.js'
-import type { AtribRecord } from '@atrib/mcp'
 
 const port = parseInt(process.env.PORT ?? '3200', 10)
 const host = process.env.HOST ?? '127.0.0.1'
@@ -68,7 +67,7 @@ if (archivePath) {
   appender = await createArchiveAppender(archivePath)
 }
 
-// Conditionally include onRecordIngested and the replay facts, TypeScript
+// Conditionally include the archived ingest and the replay facts, TypeScript
 // strict (`exactOptionalPropertyTypes`) rejects setting an optional property
 // to `undefined` directly.
 const runtimeInfo: ServiceRuntimeInfo =
@@ -76,7 +75,7 @@ const runtimeInfo: ServiceRuntimeInfo =
     ? { replay_ms: replayMs, replayed_records: replayedRecords ?? 0 }
     : {}
 const bindOpts = appender
-  ? { store, runtimeInfo, onRecordIngested: (record: AtribRecord, logIndex: number | undefined) => appender!.append(record, logIndex) }
+  ? { store, runtimeInfo, ingest: createArchivedIngest(store, appender) }
   : { store, runtimeInfo }
 const server = await bindGraphServer(port, host, bindOpts)
 

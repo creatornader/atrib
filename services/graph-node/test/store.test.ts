@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
-import { mkdtemp, rm, stat, writeFile } from 'node:fs/promises'
+import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
@@ -158,6 +158,45 @@ describe('RecordStore queries', () => {
     expect(store.getRecordCount()).toBe(1)
   })
 
+  it('says whether a record would add anything', () => {
+    const store = createRecordStore()
+    const record = fakeRecord(1)
+    expect(store.needsRecord(record)).toBe(true)
+    store.addRecord(record)
+    expect(store.needsRecord(record)).toBe(false)
+    expect(store.needsRecord(record, 7)).toBe(true)
+    store.addRecord(record, 7)
+    expect(store.needsRecord(record, 7)).toBe(false)
+  })
+
+  it('keeps nothing from a transaction that throws, counts included', () => {
+    const store = createRecordStore()
+    store.addRecord(fakeRecord(1))
+    expect(() =>
+      store.transaction(() => {
+        store.addRecord(fakeRecord(2, { context_id: 'b'.repeat(32) }))
+        store.setArchiveOffset(50)
+        throw new Error('disk full')
+      }),
+    ).toThrow('disk full')
+    expect([store.getRecordCount(), store.getContextCount(), store.getArchiveOffset()]).toEqual([
+      1, 1, 0,
+    ])
+    store.transaction(() => store.addRecord(fakeRecord(3)))
+    expect(store.getRecordCount()).toBe(2)
+  })
+
+  it('does not resolve a hash that is not 64 lowercase hex characters', () => {
+    const store = createRecordStore()
+    const record = fakeRecord(1)
+    store.addRecord(record, 1)
+    const hash = hashOf(record)
+    for (const bad of [hash.toUpperCase(), `${hash}zz`, hash.slice(0, 62), '']) {
+      expect(store.getRecordByHash(bad)).toBeNull()
+      expect(store.getLogIndex(bad)).toBeNull()
+    }
+  })
+
   it('returns a record exactly as it was signed', async () => {
     const store = createRecordStore()
     const record = {
@@ -306,13 +345,17 @@ describe('RecordStore on disk', () => {
     ],
     [
       'was written by another schema version',
-      async () => {
+      () => {
+        const store = createRecordStore({ path })
+        store.addRecord(fakeRecord(7))
+        store.setArchiveOffset(99)
+        store.close()
         const db = new DatabaseSync(path)
-        db.exec('CREATE TABLE records (old TEXT); PRAGMA user_version = 999')
+        db.exec('PRAGMA user_version = 999')
         db.close()
       },
     ],
-  ])('starts empty when the file %s, keeping the old one aside', async (_name, damage) => {
+  ])('starts empty when the file %s', async (_name, damage) => {
     await damage()
     const error = vi.spyOn(console, 'error').mockImplementation(() => {})
 
@@ -322,7 +365,17 @@ describe('RecordStore on disk', () => {
     expect(store.getArchiveOffset()).toBe(0)
     expect(store.addRecord(fakeRecord(1))).toBe(true)
     store.close()
-    expect((await stat(`${path}.unusable`)).size).toBeGreaterThan(0)
+  })
+
+  it('creates the directory it is told to use', () => {
+    const store = createRecordStore({ path: join(dir, 'new', 'records.sqlite') })
+    expect(store.addRecord(fakeRecord(1))).toBe(true)
+    store.close()
+  })
+
+  it('leaves the file alone when it fails to open for another reason', () => {
+    // A directory cannot be opened as a database, and is not a damaged one.
+    expect(() => createRecordStore({ path: dir })).toThrow(/unable to open/)
   })
 
   it('does not hold its records in the heap', () => {
@@ -335,11 +388,11 @@ describe('RecordStore on disk', () => {
     gc()
     const before = process.memoryUsage().heapUsed
 
-    store.beginBatch()
+    store.transaction(() => {
     for (let n = 1; n <= 10_000; n++) {
       store.addRecord(fakeRecord(n, { context_id: n.toString(16).padStart(32, '0') }), n)
     }
-    store.commitBatch()
+    })
     gc()
 
     expect(process.memoryUsage().heapUsed - before).toBeLessThan(5 * 1024 * 1024)

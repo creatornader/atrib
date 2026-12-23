@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 
-import { describe, it, expect, beforeAll } from 'vitest'
+import { describe, it, expect, afterEach, beforeAll, vi } from 'vitest'
 import { bindGraphServer } from '../src/server.js'
+import { createRecordStore } from '../src/store.js'
 import {
   base64urlEncode,
   signRecord,
@@ -519,5 +520,79 @@ describe('graph-node server (section 3.4)', () => {
     // unit tests (compactIntraSessionEdges describe block).
     const sessionEdges = body.edges.filter((e: { type: string }) => e.type === 'SESSION_PRECEDES')
     expect(sessionEdges).toHaveLength(1)
+  })
+})
+
+describe('graph-node server over a store that changes or fails', () => {
+  const closers: Array<() => Promise<void>> = []
+  afterEach(async () => {
+    await Promise.all(closers.splice(0).map((close) => close()))
+  })
+
+  async function serve(options: Parameters<typeof bindGraphServer>[2]) {
+    const handle = await bindGraphServer(0, undefined, options)
+    closers.push(handle.close)
+    return handle.url
+  }
+
+  const post = (url: string, record: unknown) =>
+    fetch(`${url}/v1/ingest`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(record),
+    })
+
+  it('shows a record ingested after the same graph was already served', async () => {
+    const url = await serve({ store: createRecordStore() })
+    const graph = async () => (await fetch(`${url}/v1/graph/${CONTEXT_ID}`)).json()
+    await post(url, await makeRecord({ timestamp: 1000 }))
+    expect((await graph()).node_count).toBe(1)
+    expect((await graph()).node_count).toBe(1)
+    await post(url, await makeRecord({ timestamp: 2000 }))
+    expect((await graph()).node_count).toBe(2)
+  })
+
+  it('answers 503 when a record cannot be stored, so the sender knows to try again', async () => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const url = await serve({
+      store: createRecordStore(),
+      ingest: () => Promise.reject(new Error('database or disk is full')),
+    })
+    const res = await post(url, await makeRecord({ timestamp: 1000 }))
+    expect(res.status).toBe(503)
+    const text = await res.text()
+    expect(text).toContain('storage-unavailable')
+    expect(text).not.toContain('disk is full')
+    errorSpy.mockRestore()
+  })
+
+  it('checks an archived signature once, and shows a bad one as unsigned', async () => {
+    const store = createRecordStore()
+    const good = await makeRecord({ timestamp: 1000 })
+    const bad = { ...(await makeRecord({ timestamp: 2000 })), timestamp: 2001 }
+    store.addRecord(good, 1)
+    store.addRecord(bad, 2)
+    let checked = 0
+    const url = await serve({
+      store: {
+        ...store,
+        setSignatureValid(...args: Parameters<typeof store.setSignatureValid>) {
+          checked += 1
+          store.setSignatureValid(...args)
+        },
+      },
+    })
+    const states = async (path: string) => {
+      const res = await fetch(`${url}/v1/graph/${CONTEXT_ID}${path}`)
+      const body = (await res.json()) as {
+        nodes: Array<{ timestamp: number; verification_state: string }>
+      }
+      return Object.fromEntries(body.nodes.map((n) => [n.timestamp, n.verification_state]))
+    }
+    const first = await states('')
+    expect(first[2001]).toBe('unsigned')
+    expect(first[1000]).not.toBe('unsigned')
+    expect(await states('?compact=false')).toEqual(first)
+    expect(checked).toBe(2)
   })
 })

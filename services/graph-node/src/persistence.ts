@@ -14,10 +14,11 @@
  * §1.9.3 still applies after a rebuild (the revocation registry uses
  * log_index for cutoff comparisons).
  *
- * Crash safety: every successful ingest appends a single LF-terminated
- * line via O_APPEND. A mid-write crash leaves at most a torn final line,
- * which the replay's per-line try/catch skips with a warning. The next
- * appender ends that line first, so it cannot swallow the record after it.
+ * Crash safety: a record is appended here before it enters the database, and
+ * the database records how far into this file it has got. A crash between the
+ * two leaves a record that the next startup replays. A mid-write crash leaves
+ * at most a torn final line, which the replay skips with a warning and the
+ * next append ends first, so it cannot swallow the record after it.
  *
  * Startup replays only what follows the store's archive offset, so its time
  * does not grow with the archive. A rebuild replays everything.
@@ -36,17 +37,19 @@ import type { RecordStore } from './store.js'
 const LF = 0x0a
 
 export interface ArchiveAppender {
-  append(record: AtribRecord, logIndex?: number): Promise<void>
+  /**
+   * Append one record and return the size of the archive after it. One call at a
+   * time: a concurrent append would make that size cover a record the caller has
+   * not stored.
+   */
+  append(record: AtribRecord, logIndex?: number): Promise<number>
   close(): Promise<void>
 }
 
 export async function createArchiveAppender(path: string): Promise<ArchiveAppender> {
   await mkdir(dirname(path), { recursive: true })
-  const tornTail = await endsMidLine(path)
-  // 'a' = O_APPEND on POSIX. Concurrent appends from a single process
-  // are safe per the filesystem; we serialize via the file handle.
+  let midLine = await endsMidLine(path)
   const handle = await open(path, 'a')
-  if (tornTail) await handle.write('\n')
   return {
     async append(record, logIndex) {
       const line =
@@ -54,11 +57,39 @@ export async function createArchiveAppender(path: string): Promise<ArchiveAppend
           record,
           log_index: typeof logIndex === 'number' ? logIndex : null,
         }) + '\n'
-      await handle.write(line)
+      const separator = midLine ? '\n' : ''
+      midLine = true
+      await handle.appendFile(separator + line)
+      midLine = false
+      return (await handle.stat()).size
     },
     async close() {
       await handle.close()
     },
+  }
+}
+
+/** Store one verified record. Rejects when it could not be made durable. */
+export type IngestRecord = (record: AtribRecord, logIndex: number | undefined) => Promise<void>
+
+/**
+ * Ingest into the archive first and then the store, one record at a time, so
+ * that the store never holds a record the archive lacks and the stored offset
+ * never passes a record the store lacks.
+ */
+export function createArchivedIngest(store: RecordStore, appender: ArchiveAppender): IngestRecord {
+  let previous: Promise<void> = Promise.resolve()
+  return (record, logIndex) => {
+    const result = previous.then(async () => {
+      if (!store.needsRecord(record, logIndex)) return
+      const offset = await appender.append(record, logIndex)
+      store.transaction(() => {
+        store.addRecord(record, logIndex, true)
+        store.setArchiveOffset(offset)
+      })
+    })
+    previous = result.catch(() => {})
+    return result
   }
 }
 
@@ -97,16 +128,17 @@ export interface ReplayResult {
 
 /**
  * Read the archive from `startOffset` line by line and call `ingest` for each
- * valid record. Streams, so the file size doesn't bound graph-node's startup
- * memory.
+ * record, with the offset up to which every complete line has then been read.
+ * Streams, so the file size doesn't bound graph-node's startup memory.
  *
- * If the file doesn't exist (fresh cold start) returns zeros. Per-line
- * parse failures are logged and skipped, the line counter still advances
- * so the warnings are useful for spotting corruption.
+ * If the file doesn't exist (fresh cold start) returns zeros. Lines that do not
+ * hold a record are logged and skipped, the line counter still advances so the
+ * warnings are useful for spotting corruption. An error from `ingest` is not a
+ * bad line and ends the replay.
  */
 export async function replayArchive(
   path: string,
-  ingest: (record: AtribRecord, logIndex?: number) => void,
+  ingest: (record: AtribRecord, logIndex: number | undefined, endOffset: number) => void,
   startOffset = 0,
 ): Promise<ReplayResult> {
   const result: ReplayResult = { total: 0, ingested: 0, skipped: 0, end_offset: startOffset }
@@ -116,17 +148,19 @@ export async function replayArchive(
     const line = bytes.toString('utf-8').trim()
     if (!line) return
     result.total++
+    let entry: ArchiveEntry
     try {
-      const parsed = JSON.parse(line) as { record: AtribRecord; log_index: number | null }
-      ingest(parsed.record, typeof parsed.log_index === 'number' ? parsed.log_index : undefined)
-      result.ingested++
+      entry = parseEntry(line)
     } catch (err) {
       result.skipped++
       // eslint-disable-next-line no-console
       console.warn(
         `graph-node: replay skipped malformed line ${result.total}: ${(err as Error).message}`,
       )
+      return
     }
+    ingest(entry.record, entry.logIndex, result.end_offset)
+    result.ingested++
   }
 
   // Split on LF bytes rather than with readline, which gives no byte offsets
@@ -149,11 +183,31 @@ export async function replayArchive(
   return result
 }
 
+interface ArchiveEntry {
+  record: AtribRecord
+  logIndex: number | undefined
+}
+
+function parseEntry(line: string): ArchiveEntry {
+  const { record, log_index } = JSON.parse(line) as { record?: AtribRecord; log_index?: unknown }
+  if (
+    typeof record?.context_id !== 'string' ||
+    typeof record.creator_key !== 'string' ||
+    typeof record.event_type !== 'string' ||
+    typeof record.chain_root !== 'string' ||
+    !Number.isSafeInteger(record.timestamp)
+  ) {
+    throw new Error('not a signed record')
+  }
+  return { record, logIndex: typeof log_index === 'number' ? log_index : undefined }
+}
+
 /** Records per transaction while catching up. */
-const REPLAY_BATCH = 5_000
+const REPLAY_BATCH = 2_000
 
 /**
- * Bring a store up to date with its archive, and remember how far it got.
+ * Bring a store up to date with its archive. Each batch is stored together with
+ * the offset it reaches, so an interrupted catch-up resumes where it stopped.
  *
  * An offset past the end of the file means this is not the archive the store
  * was built from, so everything is replayed; records already stored are
@@ -163,21 +217,22 @@ export async function catchUpFromArchive(store: RecordStore, path: string): Prom
   const stored = store.getArchiveOffset()
   const startOffset = stored <= (await fileSize(path)) ? stored : 0
 
-  let pending = 0
-  store.beginBatch()
+  let batch: ArchiveEntry[] = []
+  const flush = (offset: number): void => {
+    store.transaction(() => {
+      for (const { record, logIndex } of batch) store.addRecord(record, logIndex)
+      store.setArchiveOffset(offset)
+    })
+    batch = []
+  }
   const result = await replayArchive(
     path,
-    (record, logIndex) => {
-      store.addRecord(record, logIndex)
-      pending += 1
-      if (pending % REPLAY_BATCH === 0) {
-        store.commitBatch()
-        store.beginBatch()
-      }
+    (record, logIndex, endOffset) => {
+      batch.push({ record, logIndex })
+      if (batch.length === REPLAY_BATCH) flush(endOffset)
     },
     startOffset,
   )
-  store.setArchiveOffset(result.end_offset)
-  store.commitBatch()
+  if (batch.length > 0 || result.end_offset !== stored) flush(result.end_offset)
   return result
 }

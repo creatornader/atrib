@@ -10,13 +10,15 @@
  * of the log (D201 in DECISIONS.md).
  *
  * The database is derived. The JSONL archive (persistence.ts) stays the durable
- * copy, and a missing, damaged or older-format database is rebuilt from it.
+ * copy, and a database that is missing, or found damaged or in another format
+ * when it is opened, is rebuilt from it.
  *
  * `createRecordStore()` with no path keeps the same database in memory. Tests
  * and embedders use that form, so they exercise the same queries as production.
  */
 
-import { renameSync, rmSync } from 'node:fs'
+import { mkdirSync, rmSync } from 'node:fs'
+import { dirname } from 'node:path'
 import { DatabaseSync, type SQLInputValue, type StatementSync } from 'node:sqlite'
 import { canonicalRecord, sha256, hexEncode, base64urlEncode, genesisChainRoot } from '@atrib/mcp'
 import type { AtribRecord } from '@atrib/mcp'
@@ -45,13 +47,21 @@ export interface RecordStore {
    * semantics per §1.9.3 require it. When omitted, revocation cannot
    * be applied to records signed by this creator_key.
    *
+   * Pass `signatureValid` when the caller has just run `verifyRecord`; without
+   * it the first read of the record checks.
+   *
    * Returns `true` when the store learned something: a new record, or the
    * log_index of one it held without. Returns `false` for a plain duplicate.
-   * Callers MAY use the boolean to skip downstream side effects; the
-   * persistence appender skips duplicates to keep the on-disk archive free of
-   * redundancy.
    */
-  addRecord(record: AtribRecord, logIndex?: number): boolean
+  addRecord(record: AtribRecord, logIndex?: number, signatureValid?: boolean): boolean
+  /** Whether `addRecord` with the same arguments would return `true`. */
+  needsRecord(record: AtribRecord, logIndex?: number): boolean
+  /**
+   * The outcome of `verifyRecord` for a stored record, or null when it has not
+   * been checked since this database was built.
+   */
+  getSignatureValid(recordHashHex: string): boolean | null
+  setSignatureValid(recordHashHex: string, valid: boolean): void
   addGapNode(gapNode: GapNode): void
   getRecordsByContextId(contextId: string): AtribRecord[]
   getGapNodesByContextId(contextId: string): GapNode[]
@@ -91,12 +101,8 @@ export interface RecordStore {
   getRecordByHash(recordHashHex: string): StoredRecordReference | null
   /** Stored record whose first 16 hash bytes match a provenance token. */
   getRecordByToken16(token16: string, excludeContextId?: string): StoredRecordReference | null
-  /**
-   * Group the writes made until the next `commitBatch` into one transaction.
-   * For archive replay, where a transaction per record would dominate startup.
-   */
-  beginBatch(): void
-  commitBatch(): void
+  /** Run `write` as one transaction: all of its writes are kept, or none. */
+  transaction(write: () => void): void
   /**
    * How many bytes of the archive are known to be in this store. Startup
    * replays only what follows.
@@ -133,7 +139,11 @@ export interface RecordStoreOptions {
   path?: string
 }
 
-/** Bump when the schema changes; an older database is then rebuilt. */
+/**
+ * Bump when the schema changes, or when `verifyRecord` starts rejecting records
+ * it used to accept (stored outcomes would be stale). The database is then
+ * rebuilt.
+ */
 const SCHEMA_VERSION = 1
 
 /** Page cache ceiling, in KiB. This bounds SQLite's memory at any store size. */
@@ -157,6 +167,7 @@ const SCHEMA = `
     timestamp INTEGER NOT NULL,
     is_genesis INTEGER NOT NULL,
     log_index INTEGER,
+    signature_valid INTEGER,
     body TEXT NOT NULL
   ) STRICT;
   CREATE INDEX records_by_context ON records (context_id, event_type, timestamp, is_genesis);
@@ -172,33 +183,38 @@ interface StoredRow {
 }
 
 /**
- * Open a store. A database file that cannot be opened, or that another schema
- * version wrote, is replaced by an empty one: the caller replays the archive
- * from `getArchiveOffset()`, which is then 0.
+ * Open a store. A database file that is damaged, or that another schema version
+ * wrote, is replaced by an empty one: the caller replays the archive from
+ * `getArchiveOffset()`, which is then 0. Any other failure, such as a full
+ * disk, is thrown and leaves the file alone.
  */
 export function createRecordStore(options: RecordStoreOptions = {}): RecordStore {
   const { path } = options
   if (path === undefined) return bindStore(openDatabase(':memory:'))
+  mkdirSync(dirname(path), { recursive: true })
   try {
     return bindStore(openDatabase(path))
   } catch (err) {
+    if (!isUnusable(err)) throw err
     // eslint-disable-next-line no-console
     console.error(
-      `atrib-graph: record database at ${path} is unusable and will be rebuilt: ${(err as Error).message}`,
+      `atrib-graph: rebuilding the record database at ${path}: ${(err as Error).message}`,
     )
-    setAside(path)
+    for (const suffix of ['', '-wal', '-shm']) rmSync(`${path}${suffix}`, { force: true })
     return bindStore(openDatabase(path))
   }
 }
 
-/** Keep one unusable database for inspection; its WAL files mean nothing alone. */
-function setAside(path: string): void {
-  for (const suffix of ['-wal', '-shm']) rmSync(`${path}${suffix}`, { force: true })
-  try {
-    renameSync(path, `${path}.unusable`)
-  } catch {
-    rmSync(path, { force: true })
-  }
+class SchemaVersionError extends Error {}
+
+const SQLITE_CORRUPT = 11
+const SQLITE_NOTADB = 26
+
+function isUnusable(err: unknown): boolean {
+  if (err instanceof SchemaVersionError) return true
+  const { errcode } = err as { errcode?: number }
+  // The low byte is the primary code; the rest only refines it.
+  return errcode !== undefined && [SQLITE_CORRUPT, SQLITE_NOTADB].includes(errcode & 0xff)
 }
 
 function openDatabase(path: string): DatabaseSync {
@@ -217,7 +233,7 @@ function openDatabase(path: string): DatabaseSync {
     if (version === 0) {
       db.exec(`BEGIN; ${SCHEMA} PRAGMA user_version = ${SCHEMA_VERSION}; COMMIT;`)
     } else if (version !== SCHEMA_VERSION) {
-      throw new Error(`schema version ${version}, expected ${SCHEMA_VERSION}`)
+      throw new SchemaVersionError(`schema version ${version}, expected ${SCHEMA_VERSION}`)
     }
     return db
   } catch (err) {
@@ -230,12 +246,15 @@ function bindStore(db: DatabaseSync): RecordStore {
   const sql = {
     insert: db.prepare(`
       INSERT INTO records
-        (record_hash, context_id, creator_key, event_type, timestamp, is_genesis, log_index, body)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        (record_hash, context_id, creator_key, event_type, timestamp, is_genesis, log_index,
+         signature_valid, body)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT (record_hash) DO NOTHING`),
     learnLogIndex: db.prepare(
       'UPDATE records SET log_index = ? WHERE record_hash = ? AND log_index IS NULL',
     ),
+    signatureValid: db.prepare('SELECT signature_valid FROM records WHERE record_hash = ?'),
+    setSignatureValid: db.prepare('UPDATE records SET signature_valid = ? WHERE record_hash = ?'),
     contextExists: db.prepare('SELECT 1 FROM records WHERE context_id = ? LIMIT 1'),
     creatorExists: db.prepare('SELECT 1 FROM records WHERE creator_key = ? LIMIT 1'),
     byContext: db.prepare('SELECT body FROM records WHERE context_id = ? ORDER BY seq'),
@@ -271,16 +290,21 @@ function bindStore(db: DatabaseSync): RecordStore {
   }
 
   // Counted once at open and kept current here, so /v1/stats stays O(1).
-  let recordCount = count(db, 'SELECT count(*) AS n FROM records')
-  let contextCount = count(db, 'SELECT count(DISTINCT context_id) AS n FROM records')
+  let recordCount = 0
+  let contextCount = 0
   let revision = 0
+  const recount = (): void => {
+    recordCount = count(db, 'SELECT count(*) AS n FROM records')
+    contextCount = count(db, 'SELECT count(DISTINCT context_id) AS n FROM records')
+  }
+  recount()
 
   // Gap nodes are not signed records and were never archived, so they last as
   // long as the process.
   const gapsByContext = new Map<string, GapNode[]>()
 
   return {
-    addRecord(record: AtribRecord, logIndex?: number): boolean {
+    addRecord(record: AtribRecord, logIndex?: number, signatureValid?: boolean): boolean {
       const digest = sha256(canonicalRecord(record))
       const isNewContext = sql.contextExists.get(record.context_id) === undefined
       const inserted = sql.insert.run(
@@ -291,6 +315,7 @@ function bindStore(db: DatabaseSync): RecordStore {
         record.timestamp,
         record.chain_root === genesisChainRoot(record.context_id) ? 1 : 0,
         logIndex ?? null,
+        signatureValid === undefined ? null : Number(signatureValid),
         JSON.stringify(record),
       )
       if (inserted.changes === 0) {
@@ -306,6 +331,24 @@ function bindStore(db: DatabaseSync): RecordStore {
       if (isNewContext) contextCount += 1
       revision += 1
       return true
+    },
+
+    needsRecord(record: AtribRecord, logIndex?: number): boolean {
+      const row = sql.logIndex.get(sha256(canonicalRecord(record))) as
+        { log_index: number | null } | undefined
+      return row === undefined || (row.log_index === null && logIndex !== undefined)
+    },
+
+    getSignatureValid(recordHashHex: string): boolean | null {
+      const hash = hashBytes(recordHashHex)
+      const row =
+        hash && (sql.signatureValid.get(hash) as { signature_valid: number | null } | undefined)
+      return row ? (row.signature_valid === null ? null : row.signature_valid === 1) : null
+    },
+
+    setSignatureValid(recordHashHex: string, valid: boolean): void {
+      const hash = hashBytes(recordHashHex)
+      if (hash) sql.setSignatureValid.run(Number(valid), hash)
     },
 
     addGapNode(gapNode: GapNode): void {
@@ -379,13 +422,14 @@ function bindStore(db: DatabaseSync): RecordStore {
     },
 
     getLogIndex(recordHashHex: string): number | null {
-      const row = sql.logIndex.get(Buffer.from(recordHashHex, 'hex')) as
-        { log_index: number | null } | undefined
+      const hash = hashBytes(recordHashHex)
+      const row = hash && (sql.logIndex.get(hash) as { log_index: number | null } | undefined)
       return row?.log_index ?? null
     },
 
     getRecordByHash(recordHashHex: string): StoredRecordReference | null {
-      return toReference(sql.byHash.get(Buffer.from(recordHashHex, 'hex')))
+      const hash = hashBytes(recordHashHex)
+      return hash && toReference(sql.byHash.get(hash))
     },
 
     getRecordByToken16(token16: string, excludeContextId?: string): StoredRecordReference | null {
@@ -398,12 +442,17 @@ function bindStore(db: DatabaseSync): RecordStore {
       return toReference(sql.byToken.get(from, to, excludeContextId ?? null))
     },
 
-    beginBatch(): void {
+    transaction(write: () => void): void {
       db.exec('BEGIN')
-    },
-
-    commitBatch(): void {
-      db.exec('COMMIT')
+      try {
+        write()
+        db.exec('COMMIT')
+      } catch (err) {
+        // SQLite has already rolled back after some errors, a full disk for one.
+        if (db.isTransaction) db.exec('ROLLBACK')
+        recount()
+        throw err
+      }
     },
 
     getArchiveOffset(): number {
@@ -419,6 +468,15 @@ function bindStore(db: DatabaseSync): RecordStore {
       db.close()
     },
   }
+}
+
+/**
+ * Decode a record hash, or null when it is not 64 lowercase hex characters. The
+ * hex decoder accepts uppercase and stops at the first bad character, and
+ * references inside records are not checked at ingest.
+ */
+function hashBytes(hex: string): Buffer | null {
+  return /^[0-9a-f]{64}$/.test(hex) ? Buffer.from(hex, 'hex') : null
 }
 
 function count(db: DatabaseSync, query: string): number {
