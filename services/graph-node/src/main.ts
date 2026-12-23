@@ -10,21 +10,20 @@
  *   PORT                   TCP port to bind (default: 3200)
  *   HOST                   Bind address (default: 127.0.0.1)
  *   ATRIB_RECORD_ARCHIVE   Optional path to a JSONL append-only archive of
- *                          ingested records. When set, graph-node replays
- *                          the archive on cold-start (rebuilding its
- *                          in-memory store) AND mirrors every successful
- *                          /v1/ingest to the archive. Without this, an
- *                          OOM/restart loses all state, log-node only
- *                          persists 90-byte log entries per spec §2.3.1
- *                          and cannot reconstruct full record content,
- *                          so the producer-local mirror file is the only
- *                          recovery source. With this set, recovery is
- *                          local + automatic.
+ *                          ingested records. When set, graph-node keeps its
+ *                          record database beside it (same path plus
+ *                          `.sqlite`), catches that database up from the
+ *                          archive at startup, and mirrors every successful
+ *                          /v1/ingest to the archive. Without this, records
+ *                          live in an in-memory database and a restart loses
+ *                          them: log-node only persists 90-byte log entries
+ *                          per spec §2.3.1 and cannot reconstruct full record
+ *                          content.
  */
 
 import { bindGraphServer, type ServiceRuntimeInfo } from './server.js'
 import { createRecordStore } from './store.js'
-import { createArchiveAppender, replayArchive } from './persistence.js'
+import { catchUpFromArchive, createArchiveAppender, createArchivedIngest } from './persistence.js'
 import { statfs } from 'node:fs/promises'
 import { dirname } from 'node:path'
 import { getHeapStatistics } from 'node:v8'
@@ -35,13 +34,12 @@ import {
   shouldLogHeapTransition,
   type HeapAlertLevel,
 } from './heap-watchdog.js'
-import type { AtribRecord } from '@atrib/mcp'
 
 const port = parseInt(process.env.PORT ?? '3200', 10)
 const host = process.env.HOST ?? '127.0.0.1'
 const archivePath = process.env.ATRIB_RECORD_ARCHIVE
 
-const store = createRecordStore()
+const store = createRecordStore(archivePath ? { path: `${archivePath}.sqlite` } : {})
 
 let appender: Awaited<ReturnType<typeof createArchiveAppender>> | undefined
 
@@ -55,9 +53,7 @@ if (archivePath) {
   // eslint-disable-next-line no-console
   console.log(`atrib-graph: archive enabled at ${archivePath}`)
   const replayStart = Date.now()
-  const result = await replayArchive(archivePath, (record, logIndex) =>
-    store.addRecord(record, logIndex),
-  )
+  const result = await catchUpFromArchive(store, archivePath)
   replayMs = Date.now() - replayStart
   replayedRecords = result.ingested
   // eslint-disable-next-line no-console
@@ -71,23 +67,24 @@ if (archivePath) {
   appender = await createArchiveAppender(archivePath)
 }
 
-// Conditionally include onRecordIngested and the replay facts, TypeScript
+// Conditionally include the archived ingest and the replay facts, TypeScript
 // strict (`exactOptionalPropertyTypes`) rejects setting an optional property
 // to `undefined` directly.
 const runtimeInfo: ServiceRuntimeInfo =
   typeof replayMs === 'number'
     ? { replay_ms: replayMs, replayed_records: replayedRecords ?? 0 }
     : {}
-const bindOpts = appender
-  ? { store, runtimeInfo, onRecordIngested: (record: AtribRecord, logIndex: number | undefined) => appender!.append(record, logIndex) }
-  : { store, runtimeInfo }
+const bindOpts =
+  archivePath && appender
+    ? { store, runtimeInfo, ingest: createArchivedIngest(store, appender, archivePath) }
+    : { store, runtimeInfo }
 const server = await bindGraphServer(port, host, bindOpts)
 
 // eslint-disable-next-line no-console
 console.log(`atrib-graph listening on ${server.url}`)
 
-// Periodic disk-utilization watchdog. The persistence archive grows linearly
-// with ingest volume, so a slow Fly volume fill will silently degrade the
+// Periodic disk-utilization watchdog. The archive and the record database grow
+// linearly with ingest volume, so a slow Fly volume fill will silently degrade the
 // service. Emit a structured-log warning at 80% utilization, an error at 95%.
 // The check is stateful (last-emitted threshold) so a steady high-utilization
 // state does not spam logs every minute. Disabled when no archive is set.
@@ -146,23 +143,21 @@ if (archivePath) {
 // Periodic heap-utilization watchdog. Mirrors the disk watchdog above, for the
 // resource that actually takes this service down.
 //
-// graph-node keeps every record and every derived index in memory, so the live
-// heap grows linearly and without bound as the log grows. On 2026-07-29 that
-// live set reached the V8 heap ceiling at ~112k records and the process began
-// aborting on any further allocation ("Ineffective mark-compacts near heap
-// limit"), which Fly served as 502s. Nothing warned first: the service had a
-// disk watchdog, but disk was never the constraint (the archive was 68MB on a
-// 1GB volume) while the heap was at 91%.
+// Records live in SQLite, so the heap should follow the requests being served
+// and not the number of records. Until December 2026 every record was held in
+// memory; on 2026-07-29 that live set reached the V8 heap ceiling at ~112k
+// records and the process began aborting on any further allocation ("Ineffective
+// mark-compacts near heap limit"), which Fly served as 502s. Nothing warned
+// first: the service had a disk watchdog, but disk was never the constraint.
 //
 // Thresholds are lower than the disk watchdog's 80/95 because heap has no
 // graceful degradation. Crossing the V8 limit is an immediate process abort,
 // per-request allocation sits on top of the live set so the usable ceiling is
-// below 100%, and recovery costs a full archive replay during which the service
-// serves errors. Warn early enough to act.
+// below 100%, and the service serves errors until it has restarted. Warn early
+// enough to act.
 //
-// record_count is in the message on purpose: heap headroom divided by growth in
-// records per day is the runway, and runway is what decides when the in-memory
-// store has to become the disk-backed store that persistence.ts describes.
+// record_count is in the message on purpose: heap that climbs with it across
+// restarts means something is holding records in memory again.
 const HEAP_CHECK_INTERVAL_MS = 5 * 60 * 1000 // 5 minutes
 let lastHeapAlert: HeapAlertLevel = 'ok'
 
@@ -194,8 +189,8 @@ function checkHeapUtilization(): void {
     const msg =
       `atrib-graph: heap-watchdog ${level.toUpperCase()}: ${usedMb}MB/${limitMb}MB ` +
       `(${pct}%, ${records} records, threshold: ${(threshold * 100).toFixed(0)}%). ` +
-      `Raise --max-old-space-size and the fly.toml [[vm]] memory together, ` +
-      `or move to the disk-backed store described in src/persistence.ts.`
+      `Look for a request holding a large graph, or raise --max-old-space-size ` +
+      `and the fly.toml [[vm]] memory together.`
     if (level === 'error') {
       // eslint-disable-next-line no-console
       console.error(msg)
@@ -209,8 +204,7 @@ function checkHeapUtilization(): void {
 
 {
   // One unconditional line per boot, so every restart leaves a heap datapoint
-  // in the logs even while utilization is healthy. Trending these across
-  // restarts is how the runway above gets measured.
+  // in the logs even while utilization is healthy.
   const { usedMb, limitMb, fraction } = heapUtilization()
   // eslint-disable-next-line no-console
   console.log(
@@ -233,6 +227,7 @@ async function shutdown(signal: string): Promise<void> {
       // Best-effort; the archive is append-only and OS-flushed per write.
     }
   }
+  store.close()
   process.exit(0)
 }
 process.on('SIGTERM', () => void shutdown('SIGTERM'))

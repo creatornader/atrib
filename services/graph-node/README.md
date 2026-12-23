@@ -34,7 +34,21 @@ pnpm --filter @atrib/graph-node test
 pnpm --filter @atrib/graph-node dev
 ```
 
-The service uses an in-memory derived store by default. The deployed reference
-configuration replays its append-only record archive on startup. See
+Records are kept in SQLite through Node's built-in `node:sqlite`. By default the
+database is in memory. With `ATRIB_RECORD_ARCHIVE` set, as in the deployed
+reference configuration, two files hold the records:
+
+- The archive at that path, an append-only JSONL file and the durable copy.
+- The database beside it (same path plus `.sqlite`), which answers the queries.
+  It is derived: startup catches it up from the archive, and rebuilds it if it is
+  missing, from another schema version, or found damaged when it is opened. To
+  force a rebuild, stop the service and delete the database file.
+
+`/v1/ingest` writes the archive first and then the database. If either fails it
+answers 503, and the sender should send the record again.
+
+Memory use follows the requests being served, not the number of records; disk
+grows by about 2KB per record. See
+[D201](../../DECISIONS.md#d201-graph-node-keeps-its-records-in-sqlite-and-the-archive-stays-the-durable-copy),
 [`fly.toml`](fly.toml) and [§3](../../atrib-spec.md#3-graph-query-interface) for
-the deployment and protocol context.
+the design, deployment and protocol context.

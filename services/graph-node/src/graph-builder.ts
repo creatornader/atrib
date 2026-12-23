@@ -94,6 +94,13 @@ export interface BuildGraphOptions {
    */
   compactIntraSessionEdges?: boolean
   /**
+   * How to decide whether a record's signature is valid, given its hash hex.
+   * Defaults to `verifyRecord`. The server remembers outcomes instead, because
+   * checking costs over a millisecond per record on the thread that also takes
+   * ingests.
+   */
+  signatureCheck?: (record: AtribRecord, recordHashHex: string) => Promise<boolean>
+  /**
    * Optional global lookup for record-hash references that are outside the
    * current graph response. When supplied, synthetic reference placeholders
    * can distinguish external records from truly missing records.
@@ -124,6 +131,7 @@ export async function buildGraph(
 ): Promise<GraphResponse> {
   const includeGapNodes = options.includeGapNodes ?? true
   const includeCrossSession = options.includeCrossSession ?? true
+  const signatureCheck = options.signatureCheck ?? ((record) => verifyRecord(record))
 
   const recordInfo = records
     .map((record) => {
@@ -154,11 +162,9 @@ export async function buildGraph(
   const hashToNodeId = new Map<string, string>()
 
   for (const { record, hash, nodeId } of recordInfo) {
-    // Verify signature for verification_state
     let verificationState: VerificationState = 'signature_valid'
     try {
-      const valid = await verifyRecord(record)
-      if (!valid) verificationState = 'unsigned'
+      if (!(await signatureCheck(record, hash))) verificationState = 'unsigned'
     } catch {
       verificationState = 'unsigned'
     }

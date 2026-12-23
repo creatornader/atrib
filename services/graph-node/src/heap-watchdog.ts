@@ -7,17 +7,16 @@
  * whole value is firing at the right moment; an alerting path that quietly
  * never fires is worse than no alert, because it reads as an all-clear.
  *
- * Context: graph-node holds every record and derived index in memory, so the
- * live heap grows linearly and without bound with the log. On 2026-07-29 that
- * live set reached the V8 ceiling at ~112k records and the process began
- * aborting on any further allocation, which Fly served as 502s. Nothing warned
- * first.
+ * Context: until December 2026 graph-node held every record and derived index
+ * in memory. On 2026-07-29 that live set reached the V8 ceiling at ~112k
+ * records and the process began aborting on any further allocation, which Fly
+ * served as 502s. Nothing warned first. Records now live in SQLite, so what is
+ * left to watch is the memory that requests use.
  *
  * Thresholds sit below the disk watchdog's 80/95 because heap has no graceful
  * degradation: crossing the V8 limit aborts the process immediately,
  * per-request allocation sits on top of the live set so the usable ceiling is
- * under 100%, and recovery costs a full archive replay that serves errors
- * throughout.
+ * under 100%, and the service serves errors until it has restarted.
  */
 
 export const HEAP_WARN_FRACTION = 0.7

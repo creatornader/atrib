@@ -22,10 +22,13 @@
 
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import { getHeapStatistics } from 'node:v8'
+import { setImmediate } from 'node:timers/promises'
 import { validateSubmission, verifyRecord, sha256, hexEncode } from '@atrib/mcp'
 import type { AtribRecord } from '@atrib/mcp'
 import { buildGraph } from './graph-builder.js'
+import { ResponseCache } from './response-cache.js'
 import { createRecordStore, type RecordStore } from './store.js'
+import type { IngestRecord } from './persistence.js'
 import { buildRevocationRegistry, graphLabelFromEventTypeUri } from '@atrib/verify'
 import type { GraphResponse, MinimalRecord, RevocationEntry } from '@atrib/verify'
 
@@ -98,24 +101,19 @@ export interface GraphServerHandle {
 
 export interface BindOptions {
   /**
-   * Pre-existing store to bind to. When omitted, bindGraphServer creates
-   * a fresh in-memory store. Callers that want to replay a durable archive
-   * before accepting traffic create the store, replay into it, then pass
-   * it here so the server inherits the rebuilt state.
+   * Pre-existing store to bind to. When omitted, bindGraphServer creates a
+   * fresh store that lives only in memory. Callers with a durable archive catch the store up
+   * from it first, then pass it here so the server inherits the rebuilt state.
    */
   store?: RecordStore
 
   /**
-   * Optional hook invoked AFTER each successful /v1/ingest (post
-   * validateSubmission + verifyRecord + store.addRecord). Used by
-   * persistence.ts to mirror every accepted record to disk.
-   *
-   * Hook errors are logged but do not fail the ingest response, graph-node
-   * is the source of truth for in-memory query state, the archive is a
-   * recovery aid. A failed disk write means the next OOM loses that record;
-   * the producer-local mirror file remains the ultimate fallback (Layer 3).
+   * How /v1/ingest stores a record that passed validateSubmission and
+   * verifyRecord. Defaults to adding it to the store. persistence.ts supplies
+   * one that archives the record first. When it rejects, the sender gets a 503
+   * and should send the record again.
    */
-  onRecordIngested?: (record: AtribRecord, logIndex: number | undefined) => void | Promise<void>
+  ingest?: IngestRecord
 
   /**
    * Facts about this boot that only the entry point knows, surfaced by
@@ -140,7 +138,11 @@ export async function bindGraphServer(
   opts: BindOptions = {},
 ): Promise<GraphServerHandle> {
   const store = opts.store ?? createRecordStore()
-  const onRecordIngested = opts.onRecordIngested
+  const ingest: IngestRecord =
+    opts.ingest ??
+    (async (record, logIndex) => {
+      store.addRecord(record, logIndex, true)
+    })
   const runtimeInfo = opts.runtimeInfo ?? {}
 
   const server = createServer((req, res) => {
@@ -154,7 +156,7 @@ export async function bindGraphServer(
       res.end()
       return
     }
-    handleRequest(req, res, store, onRecordIngested, runtimeInfo).catch((err) => {
+    handleRequest(req, res, store, ingest, runtimeInfo).catch((err) => {
       console.error('graph-node: request handler crashed', err)
       if (!res.headersSent) {
         sendProblem(res, 500, 'internal-error', 'Internal server error', '')
@@ -188,7 +190,7 @@ async function handleRequest(
   req: IncomingMessage,
   res: ServerResponse,
   store: RecordStore,
-  onRecordIngested?: (record: AtribRecord, logIndex: number | undefined) => void | Promise<void>,
+  ingest: IngestRecord,
   runtimeInfo: ServiceRuntimeInfo = {},
 ): Promise<void> {
   const url = req.url ?? ''
@@ -240,11 +242,11 @@ async function handleRequest(
   // so it must never walk the store. record_count and context_count are counter
   // reads; heap comes from V8 directly.
   //
-  // heap is here because graph-node holds every record in memory, so heap
-  // headroom divided by growth in records per day IS the service's runway. That
-  // number used to exist only in Fly logs; on 2026-07-29 the live set reached
-  // the V8 ceiling and the process began aborting with nothing watching. See
-  // P059 in DECISIONS.md.
+  // heap is here because running out of it takes the whole service down, and on
+  // 2026-07-29 it did, with nothing watching. Records live in SQLite since
+  // December 2026, so heap should follow request load and not record_count; if
+  // the two climb together again, something is holding records in memory. See
+  // D201 in DECISIONS.md.
   if (method === 'GET' && urlPath === '/v1/stats') {
     const heap = getHeapStatistics()
     const usedMb = heap.used_heap_size / 1024 / 1024
@@ -276,7 +278,7 @@ async function handleRequest(
 
   // POST /v1/ingest
   if (method === 'POST' && url === '/v1/ingest') {
-    return handleIngest(req, res, store, onRecordIngested)
+    return handleIngest(req, res, ingest)
   }
 
   // GET /v1/graph/:context_id/transaction
@@ -347,17 +349,15 @@ async function handleRequest(
 }
 
 /**
- * Build a §1.9 revocation registry from every record the store has seen.
- * key_revocation records can affect any session (a key revoked in one
- * session retires it for ALL sessions), so the scan must be global.
+ * Build a §1.9 revocation registry from every key_revocation record the store
+ * holds. They can affect any session (a key revoked in one session retires it
+ * for ALL sessions), so the lookup is global.
  */
 function buildRegistry(store: RecordStore): Map<string, RevocationEntry> {
-  const all = store.getAllRecords()
-  // The store holds AtribRecord objects, but key_revocation records
-  // carry extra fields (revoked_key, revocation_reason, successor_key,
-  // emergency_signed_by) that aren't on the standard AtribRecord type.
-  // Cast to MinimalRecord shape for registry building.
-  const minimal: MinimalRecord[] = all.map(({ record, log_index }) => {
+  // key_revocation records carry extra fields (revoked_key, revocation_reason,
+  // successor_key, emergency_signed_by) that aren't on the standard AtribRecord
+  // type. Cast to MinimalRecord shape for registry building.
+  const minimal: MinimalRecord[] = store.getRevocationRecords().map(({ record, log_index }) => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const r = record as any
     return {
@@ -373,53 +373,17 @@ function buildRegistry(store: RecordStore): Map<string, RevocationEntry> {
   return buildRevocationRegistry(minimal)
 }
 
-const revocationRegistryCache = new WeakMap<
-  RecordStore,
-  {
-    recordCount: number
-    registry: Map<string, RevocationEntry>
+const GRAPH_RESPONSE_CACHE_MAX_BYTES = 32 * 1024 * 1024
+
+const graphResponseCaches = new WeakMap<RecordStore, ResponseCache>()
+
+function graphResponseCache(store: RecordStore): ResponseCache {
+  let cache = graphResponseCaches.get(store)
+  if (!cache) {
+    cache = new ResponseCache(GRAPH_RESPONSE_CACHE_MAX_BYTES)
+    graphResponseCaches.set(store, cache)
   }
->()
-
-function buildRegistryCached(store: RecordStore): Map<string, RevocationEntry> {
-  const recordCount = store.getRecordCount()
-  const cached = revocationRegistryCache.get(store)
-  if (cached && cached.recordCount === recordCount) return cached.registry
-
-  const registry = buildRegistry(store)
-  revocationRegistryCache.set(store, { recordCount, registry })
-  return registry
-}
-
-const GRAPH_RESPONSE_CACHE_MAX = 50
-const graphResponseCache = new WeakMap<
-  RecordStore,
-  Map<
-    string,
-    {
-      recordCount: number
-      graph: unknown
-    }
-  >
->()
-
-function getCachedGraph(store: RecordStore, key: string): unknown | null {
-  const cached = graphResponseCache.get(store)?.get(key)
-  if (!cached) return null
-  return cached.recordCount === store.getRecordCount() ? cached.graph : null
-}
-
-function setCachedGraph(store: RecordStore, key: string, graph: unknown): void {
-  let byKey = graphResponseCache.get(store)
-  if (!byKey) {
-    byKey = new Map()
-    graphResponseCache.set(store, byKey)
-  }
-  if (!byKey.has(key) && byKey.size >= GRAPH_RESPONSE_CACHE_MAX) {
-    const oldest = byKey.keys().next().value
-    if (oldest) byKey.delete(oldest)
-  }
-  byKey.set(key, { recordCount: store.getRecordCount(), graph })
+  return cache
 }
 
 function compactGraphForExplorer(graph: GraphResponse): unknown {
@@ -479,6 +443,31 @@ function compactGraphForExplorer(graph: GraphResponse): unknown {
       if (edge.reason !== undefined) compactEdge.reason = edge.reason
       return compactEdge
     }),
+  }
+}
+
+/**
+ * Check a stored record's signature once and remember the outcome. Ingest has
+ * already done so for records that arrived since the database was built; those
+ * replayed from the archive are checked on first read, because the rules may
+ * have tightened since they were ingested.
+ */
+function signatureCheck(store: RecordStore) {
+  return async (record: AtribRecord, recordHashHex: string): Promise<boolean> => {
+    const known = store.getSignatureValid(recordHashHex)
+    if (known !== null) return known
+    const valid = await verifyRecord(record)
+    try {
+      store.setSignatureValid(recordHashHex, valid)
+    } catch (err) {
+      // Only the memory of it is lost; the next read checks again.
+      // eslint-disable-next-line no-console
+      console.warn('graph-node: could not remember a signature check', err)
+    }
+    // Verification never leaves the thread, so a long session's first read would
+    // otherwise hold up every ingest and health check until it finished.
+    await setImmediate()
+    return valid
   }
 }
 
@@ -556,22 +545,28 @@ async function handleGraph(
     compactIntraSessionEdges,
     shape,
   })
-  const cachedGraph = getCachedGraph(store, cacheKey)
-  if (cachedGraph) return sendJson(res, 200, cachedGraph)
+  const cache = graphResponseCache(store)
+  const revision = store.getRevision()
+  const cachedGraph = cache.get(revision, cacheKey)
+  if (cachedGraph) return sendJsonBytes(res, 200, cachedGraph)
 
   const graph = await buildGraph(records, gapNodes, {
     includeGapNodes,
     includeCrossSession,
-    revocations: buildRegistryCached(store),
+    signatureCheck: signatureCheck(store),
+    revocations: buildRegistry(store),
     logIndexLookup: logIndexLookup(store),
     compactIntraSessionEdges,
     resolveRecordReference: recordReferenceLookup(store),
     resolveProvenanceReference: provenanceReferenceLookup(store),
   })
-  const body = shape === 'compact' ? compactGraphForExplorer(graph) : graph
-  setCachedGraph(store, cacheKey, body)
+  const body = Buffer.from(
+    JSON.stringify(shape === 'compact' ? compactGraphForExplorer(graph) : graph),
+  )
+  // A record that arrived while this was being built makes it stale already.
+  if (revision === store.getRevision()) cache.set(revision, cacheKey, body)
 
-  sendJson(res, 200, body)
+  sendJsonBytes(res, 200, body)
 }
 
 async function handleNodes(
@@ -593,7 +588,11 @@ async function handleNodes(
   const records = store.getRecordsByContextId(contextId)
   const gapNodes = store.getGapNodesByContextId(contextId)
   const graph = await buildGraph(records, gapNodes, {
-    revocations: buildRegistryCached(store),
+    // Only the nodes are returned, and compaction changes edges alone. The full
+    // pairwise derivation is quadratic in the session's length.
+    compactIntraSessionEdges: true,
+    signatureCheck: signatureCheck(store),
+    revocations: buildRegistry(store),
     logIndexLookup: logIndexLookup(store),
     resolveRecordReference: recordReferenceLookup(store),
     resolveProvenanceReference: provenanceReferenceLookup(store),
@@ -635,7 +634,10 @@ async function handleTransaction(
 
   const records = store.getRecordsByContextId(contextId)
   const graph = await buildGraph(records, [], {
-    revocations: buildRegistryCached(store),
+    // As in handleNodes: only a node is returned.
+    compactIntraSessionEdges: true,
+    signatureCheck: signatureCheck(store),
+    revocations: buildRegistry(store),
     logIndexLookup: logIndexLookup(store),
     resolveRecordReference: recordReferenceLookup(store),
     resolveProvenanceReference: provenanceReferenceLookup(store),
@@ -732,11 +734,7 @@ async function handleCreatorGraph(
     ),
   )
 
-  // Pull every record this creator signed across all sessions, then apply the
-  // time window. The store already indexes by creator_key → context_ids; we
-  // walk those.
-  const sessions = store.getSessionsByCreatorKey(creatorKey)
-  if (sessions.length === 0) {
+  if (!store.hasCreator(creatorKey)) {
     return sendProblem(
       res,
       404,
@@ -746,39 +744,25 @@ async function handleCreatorGraph(
     )
   }
 
-  const allRecords: AtribRecord[] = []
-  for (const s of sessions) {
-    for (const r of store.getRecordsByContextId(s.context_id)) {
-      if (r.creator_key !== creatorKey) continue
-      if (window.since !== null && r.timestamp < window.since) continue
-      if (window.until !== null && r.timestamp > window.until) continue
-      allRecords.push(r)
-    }
-  }
-
   // Slice direction. Two valid orderings depending on user intent:
   //
-  //   - 'newest' (default): sort newest-first, slice [0..limit]. Right
-  //     for preset windows like "last 24h" / "last 7d", the window is
-  //     anchored to NOW; truncation drops the oldest tail.
+  //   - 'newest' (default): keep the newest `limit` records. Right for preset
+  //     windows like "last 24h" / "last 7d", the window is anchored to NOW;
+  //     truncation drops the oldest tail.
   //
-  //   - 'oldest': sort oldest-first, slice [0..limit]. Right for custom
-  //     ranges where the user explicitly bounded both ends, truncation
-  //     should preserve the start of the window so the user sees what
-  //     happened from their picked start time forward, even if the
-  //     entire range overflows.
+  //   - 'oldest': keep the oldest `limit` records. Right for custom ranges
+  //     where the user explicitly bounded both ends, truncation should preserve
+  //     the start of the window so the user sees what happened from their
+  //     picked start time forward, even if the entire range overflows.
   //
   // Either way, the slice is contiguous (graph integrity preserved,
   // CHAIN_PRECEDES edges stay intact). Stratified sampling would break
   // the chain so it's not an option.
   const direction = params.get('direction') === 'oldest' ? 'oldest' : 'newest'
-  const totalInWindow = allRecords.length
-  if (direction === 'oldest') {
-    allRecords.sort((a, b) => a.timestamp - b.timestamp)
-  } else {
-    allRecords.sort((a, b) => b.timestamp - a.timestamp)
-  }
-  const windowedRecords = allRecords.slice(0, limit)
+  const { records: windowedRecords, total: totalInWindow } = store.getRecordsByCreatorKey(
+    creatorKey,
+    { since: window.since, until: window.until, direction, limit },
+  )
 
   const eventTypeFilter = params.get('event_type')
   const filteredRecords = eventTypeFilter
@@ -820,7 +804,8 @@ async function handleCreatorGraph(
   const graph = await buildGraph(filteredRecords, [], {
     includeGapNodes: false,
     includeCrossSession: true,
-    revocations: buildRegistryCached(store),
+    signatureCheck: signatureCheck(store),
+    revocations: buildRegistry(store),
     logIndexLookup: logIndexLookup(store),
     compactIntraSessionEdges: !includeIntraSession,
     resolveRecordReference: recordReferenceLookup(store),
@@ -894,8 +879,8 @@ async function handleTrace(
   const includeRevisions = params.get('include_revisions') !== 'false'
 
   // Resolve records by record_hash through the store's own index. The store
-  // hashes each record exactly once at ingest (see createRecordStore's
-  // recordByHash map), so this is an O(1) lookup.
+  // hashes each record exactly once at ingest and looks it up by a unique
+  // index, so this is a point lookup.
   //
   // This used to rebuild the whole index per request: getAllRecords() followed
   // by canonicalRecord -> sha256 -> hexEncode over every record in the store.
@@ -904,8 +889,8 @@ async function handleTrace(
   // against a V8 heap already ~450MB full of the resident record set. The
   // allocation could not be satisfied, so V8 aborted the process
   // ("Ineffective mark-compacts near heap limit") on every trace request,
-  // which Fly served as a 502. Keep hash resolution O(1); the walk below
-  // only ever does point lookups.
+  // which Fly served as a 502. Keep hash resolution a point lookup; the walk
+  // below does nothing else.
   const recordByHash = (hashHex: string): AtribRecord | null =>
     store.getRecordByHash(hashHex)?.record ?? null
 
@@ -998,7 +983,8 @@ async function handleTrace(
   const graph = await buildGraph(collected, [], {
     includeGapNodes: false,
     includeCrossSession: true,
-    revocations: buildRegistryCached(store),
+    signatureCheck: signatureCheck(store),
+    revocations: buildRegistry(store),
     logIndexLookup: logIndexLookup(store),
     resolveRecordReference: recordReferenceLookup(store),
     resolveProvenanceReference: provenanceReferenceLookup(store),
@@ -1034,7 +1020,7 @@ async function handleChain(
   )
 
   // Resolve chain_root references back to records through the store's own
-  // hash index. Mirrors handleTrace: an O(1) point lookup, not a per-request
+  // hash index. Mirrors handleTrace: a point lookup, not a per-request
   // rebuild of the whole index (see the note in handleTrace for why the
   // rebuild was fatal at production log size).
   const recordByHash = (hashHex: string): AtribRecord | null =>
@@ -1083,7 +1069,8 @@ async function handleChain(
   const graph = await buildGraph(collected, [], {
     includeGapNodes: false,
     includeCrossSession: false,
-    revocations: buildRegistryCached(store),
+    signatureCheck: signatureCheck(store),
+    revocations: buildRegistry(store),
     logIndexLookup: logIndexLookup(store),
     resolveRecordReference: recordReferenceLookup(store),
     resolveProvenanceReference: provenanceReferenceLookup(store),
@@ -1102,8 +1089,7 @@ async function handleChain(
 async function handleIngest(
   req: IncomingMessage,
   res: ServerResponse,
-  store: RecordStore,
-  onRecordIngested?: (record: AtribRecord, logIndex: number | undefined) => void | Promise<void>,
+  ingest: IngestRecord,
 ): Promise<void> {
   let body: string
   try {
@@ -1153,38 +1139,36 @@ async function handleIngest(
   const headerIdx = req.headers['x-atrib-log-index']
   let logIndex: number | undefined
   if (typeof headerIdx === 'string' && /^\d+$/.test(headerIdx)) {
-    logIndex = parseInt(headerIdx, 10)
+    const parsedIdx = Number(headerIdx)
+    if (Number.isSafeInteger(parsedIdx)) logIndex = parsedIdx
   }
-  const wasNew = store.addRecord(record, logIndex)
 
-  // Persistence hook (optional). The archive append is best-effort: a
-  // failure here means the record stays in the in-memory store but won't
-  // survive a restart. Logged but not surfaced to the caller, log-node's
-  // fanout retries on 5xx, and the producer-local mirror remains the ultimate
-  // recovery source. Awaiting the hook serializes appends per ingest, which
-  // is what we want (the order the in-memory store accepted records is the
-  // order they're durably recorded).
-  //
-  // Skip the hook on dedup hits: re-appending an already-archived record
-  // bloats the archive with duplicates and slows replay-on-cold-start. The
-  // store's dedup index (seenRecordHashes) is the source of truth.
-  if (onRecordIngested && wasNew) {
-    try {
-      await onRecordIngested(record, logIndex)
-    } catch (err) {
-      console.error('graph-node: persistence hook failed', err)
-    }
+  try {
+    await ingest(record, logIndex)
+  } catch (err) {
+    // eslint-disable-next-line no-console
+    console.error('graph-node: could not store an ingested record', err)
+    return sendProblem(
+      res,
+      503,
+      'storage-unavailable',
+      'The record could not be stored. Send it again later.',
+      '/v1/ingest',
+    )
   }
 
   sendJson(res, 200, { ok: true })
 }
 
 function sendJson(res: ServerResponse, status: number, body: unknown): void {
-  const json = JSON.stringify(body)
+  sendJsonBytes(res, status, Buffer.from(JSON.stringify(body)))
+}
+
+function sendJsonBytes(res: ServerResponse, status: number, body: Buffer): void {
   res.statusCode = status
   res.setHeader('content-type', 'application/json')
-  res.setHeader('content-length', Buffer.byteLength(json))
-  res.end(json)
+  res.setHeader('content-length', body.length)
+  res.end(body)
 }
 
 function sendProblem(
