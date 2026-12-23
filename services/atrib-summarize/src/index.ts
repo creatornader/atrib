@@ -147,13 +147,8 @@ async function handleSummarize(input: z.infer<typeof SummarizeInput>): Promise<S
     return emptyOutput(warnings)
   }
 
-  const llmCfg = resolveLlmConfig(input.model)
-  if (!llmCfg) {
-    warnings.push(
-      'no LLM API key resolved (set ATRIB_SUMMARIZE_API_KEY, NVIDIA_API_KEY, or ~/.atrib/secrets/nvidia-api-key); cannot synthesize',
-    )
-    return emptyOutput(warnings)
-  }
+  const llmCfg = await resolveLlmConfig(input.model, warnings)
+  if (!llmCfg) return emptyOutput(warnings)
 
   // Load local mirror once; filter to the requested set.
   const { byHash, newestFirst } = loadAllRecords()
