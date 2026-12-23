@@ -264,7 +264,7 @@ This inventory is grounded in `apps/dashboard/index.html` as of 2026-07-23. Upda
 - [x] Add a public header with explorer, spec, and GitHub routes.
 - [x] Make explorer the primary public CTA.
 - [x] Tighten landing copy around signed receipts and verifier checks.
-- [x] Add explorer overview verification path: find claim, read receipt, trace chain.
+- [x] Add explorer overview verification path: find a record, read it, follow its links.
 - [x] Add action-detail receipt panel before raw JSON.
 - [x] Add identity and session page paths so detail views explain how to read themselves.
 - [x] Define event-chip colors, labels, and density rules for every record type.

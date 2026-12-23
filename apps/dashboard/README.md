@@ -51,7 +51,7 @@ returns a JSON 404 hint at `/`. The dashboard is also accessible at
 so direct links and browser reloads do not fall through to the API 404
 response.
 
-The walkthrough is hosted as a separate stable artifact at `https://explore.atrib.dev/walkthrough`. It is a scripted scenario and deliberately does not replace `/replay`, the live recent-action replay: one is staged so it can teach, the other stakes its claim on nothing being staged. `/yc-demo`, `/yc-demo/` and `/yc-demo.html` redirect here, as do `/demo` and `/demo/` to `/replay`.
+The walkthrough is hosted as a separate stable artifact at `https://explore.atrib.dev/walkthrough`. It is a scripted scenario and deliberately does not replace `/replay`, the live recent-action replay: the walkthrough is staged so it can teach, and the replay shows real recent activity. `/yc-demo`, `/yc-demo/` and `/yc-demo.html` redirect here, as do `/demo` and `/demo/` to `/replay`.
 
 `explore.atrib.dev` (not `dashboard.atrib.dev`) is intentional: `explore` reads as block-explorer; `dashboard.atrib.dev` is reserved for the auth-gated personal dashboard product that ships separately.
 

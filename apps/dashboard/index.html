@@ -2323,7 +2323,7 @@ const EVENT_TYPE_INFO = {
   transaction: {
     label: 'transaction',
     noun: 'transaction record',
-    description: 'Commerce or settlement activity closed over the chain.',
+    description: 'A payment or checkout completed.',
   },
   observation: {
     label: 'observation',
@@ -2333,7 +2333,7 @@ const EVENT_TYPE_INFO = {
   directory_anchor: {
     label: 'directory anchor',
     noun: 'directory anchor record',
-    description: 'The identity directory committed a new state anchor.',
+    description: 'The key directory wrote its latest state to the log.',
   },
   annotation: {
     label: 'annotation',
@@ -2343,7 +2343,7 @@ const EVENT_TYPE_INFO = {
   revision: {
     label: 'revision',
     noun: 'revision record',
-    description: 'The agent superseded an earlier position with a stated reason.',
+    description: 'The agent replaced an earlier record and gave a reason.',
   },
   system: {
     label: 'atrib system',
@@ -2609,7 +2609,7 @@ async function renderOverview() {
   root.append(el('section', { class: 'hero' },
     el('span', { class: 'eyebrow' },
       el('span', { class: 'pulse' }),
-      'live · public · verifiable',
+      'public log, live',
     ),
     el('h1', {},
       'Inspect ',
@@ -2617,7 +2617,7 @@ async function renderOverview() {
       '.',
     ),
     el('p', { class: 'lede' },
-      'Search by creator key, session id, or record hash. Open a receipt, check the signature and log entry, then trace what informed it. ',
+      'Search by creator key, session id, or record hash. Each record shows who signed it, where it sits in the log, and the earlier records it cites. ',
       el('a', { href: '/about' }, 'How does this work?'),
     ),
     el('div', { class: 'quick-links', id: 'quick-links' }),
@@ -2631,9 +2631,9 @@ async function renderOverview() {
   ))
 
   root.append(el('section', { class: 'verification-path', 'aria-label': 'Verification path' },
-    verificationPathStep('01', 'Find the claim', 'Paste a creator key, session id, or record hash to land on the right evidence surface.'),
-    verificationPathStep('02', 'Read the receipt', 'Each record shows event type, signer identity, session, timestamp, and log index.'),
-    verificationPathStep('03', 'Trace the chain', 'Walk backward through informed_by, annotations, revisions, and provenance edges.'),
+    verificationPathStep('01', 'Find a record', 'Search below, or open one from the list of recent records.'),
+    verificationPathStep('02', 'Read it', 'The page shows its event type, signer, session, time, and place in the log.'),
+    verificationPathStep('03', 'Follow its links', 'Go back through the records it says informed it, and any it annotates or revises.'),
   ))
 
   root.append(el('section', { style: 'margin-bottom: 32px;' },
@@ -2657,7 +2657,7 @@ async function renderOverview() {
       el('code', {}, '32-hex session id'),
       ', or ',
       el('code', {}, 'sha256:… record hash'),
-      '. We\'ll route you to the right view.',
+      '.',
     ),
   ))
 
@@ -3795,7 +3795,7 @@ async function renderIdentity(creatorKey) {
       el('span', { class: 'term' }, 'identity'),
       ' here is an Ed25519 public key (',
       el('code', {}, '43-char base64url'),
-      '). It\'s the thing doing the signing. Identities can publish a directory claim that binds their key to a person, org, or service, but it\'s optional. A missing claim doesn\'t invalidate the signature; the cryptography works either way.',
+      ') that signs records. Its owner can publish a directory claim that ties the key to a person, org, or service. The claim is optional, and signatures are valid without one.',
     ],
   }))
 
@@ -4597,7 +4597,7 @@ async function renderSession(contextId) {
   root.append(el('section', { class: 'detail-path', 'aria-label': 'Session page path' },
     detailPathStep('01', 'Check readiness', 'Start with source, graph availability, transaction state, and references.'),
     detailPathStep('02', 'Inspect state and structure', 'Check revision heads, then use the graph to inspect chain, convergence, annotation, and revision edges.'),
-    detailPathStep('03', 'Open records', 'Drop into individual receipts when a row needs proof or raw JSON.'),
+    detailPathStep('03', 'Open records', 'Open a record to see its proof or raw JSON.'),
   ))
 
   // Try graph first; fall back to log-derived nodes when graph-node either
@@ -6860,7 +6860,7 @@ async function renderAnchoring() {
     title: 'Anchoring',
     explainer: [
       el('span', { class: 'term' }, 'Anchoring'),
-      ' is the unforgery story. The Merkle log emits signed checkpoints in C2SP signed-note format (§2.4). The directory writes back into that log on every operation (§6.2.4). Together that means any retroactive change to the log would invalidate every signature that came after.',
+      ' lets you detect changes to the log and the key directory. The log signs checkpoints of its size and Merkle root (§2.4). If an old entry were changed, the log would no longer match the checkpoints people had saved. The directory writes a record to the log each time it changes (§6.2.4), so its history can be checked the same way.',
     ],
   }))
 
@@ -6945,35 +6945,35 @@ function renderAbout() {
     crumb: 'about',
     title: 'What you\'re looking at',
     explainer: [
-      'This is the public surface for atrib, the protocol that makes AI agent actions cryptographically provable. Below: how it works, what each view shows, and how to verify any of it yourself.',
+      'The explorer shows the public log of atrib protocol, an open format for signing what AI agents do. This page explains how the log works, what each view shows, and how to check a record yourself.',
     ],
   }))
 
   root.append(el('section', { class: 'panel' },
     el('div', { class: 'prose' },
-      el('h2', {}, 'What atrib does'),
+      el('h2', {}, 'What the protocol does'),
       el('p', {},
-        'AI agents make decisions and take actions on behalf of real people and organizations. Today, the only record of what an agent did is whatever logs the operator chose to keep. atrib changes that. Every tool call, transaction, and observation an agent takes becomes a ',
+        'Usually the only record of what an agent did is the logs its operator chose to keep. With atrib protocol, each tool call, transaction, or observation becomes a ',
         el('strong', { style: 'color: var(--text);' }, 'signed record'),
-        ' committed to a ',
+        ', and a hash of it goes into a ',
         el('strong', { style: 'color: var(--text);' }, 'public, append-only log'),
-        '. Same pattern as Certificate Transparency for SSL certs, applied to agent behavior instead of TLS handshakes.',
+        '. Certificate Transparency does the same for the certificates websites use.',
       ),
-      el('p', {}, 'Agents prove what they did. Consumers verify what was actually done. Auditors don\'t have to trust any operator.'),
+      el('p', {}, 'Anyone who has a record can check who signed it, that it hasn\'t changed, and that it is in the log. A signature doesn\'t show that what the record says is true. The spec covers what can go wrong in ', el('a', { href: 'https://github.com/creatornader/atrib/blob/main/atrib-spec.md#87-adversarial-threat-model', target: '_blank', rel: 'noopener' }, '§8.7'), '.'),
 
       el('h2', {}, 'Seven views'),
-      el('h3', {}, 'Overview (this page)'),
-      el('p', {}, 'A live feed of the most recent signed actions. It follows the log stream in real time and falls back to polling when EventSource is unavailable. Every row is a real record from a real atrib-instrumented agent.'),
+      el('h3', {}, 'Overview'),
+      el('p', {}, 'A live feed of the most recent signed actions. It follows the log stream in real time and falls back to polling when EventSource is unavailable.'),
 
       el('h3', {}, 'Identity'),
       el('p', {},
-        'An identity is an Ed25519 public key (43 chars of base64url) that signs records. Identities can publish a directory claim binding their key to a person, org, or service. The claim is optional and the cryptography doesn\'t depend on it. The identity view shows the claim (if any), the claim history, and every session the identity participated in.'),
+        'An identity is an Ed25519 public key (43 chars of base64url) that signs records. Identities can publish a directory claim binding their key to a person, org, or service. The claim is optional, and signatures are valid without one. The identity view shows the claim (if any), the claim history, and every session the identity participated in.'),
 
       el('h3', {}, 'Session'),
       el('p', {},
-        'A session is one chunk of agent work, tied together by a shared 16-byte ',
+        'A session is one run of agent work. Its records share a 16-byte ',
         el('code', {}, 'context_id'),
-        '. The records inside form a graph: chained in order, sometimes converging on a transaction. The session view shows that graph, built only from what the records themselves contain. No semantic interpretation.'),
+        '. The records inside form a graph: chained in order, sometimes converging on a transaction. The session view builds that graph only from fields in the records.'),
 
       el('h3', {}, 'Action'),
       el('p', {},
@@ -6981,22 +6981,22 @@ function renderAbout() {
 
       el('h3', {}, 'Live replay'),
       el('p', {},
-        'A view of the public log as it moves: a recent-action timeline beside a graph that builds from the same records. Nothing here is staged. It prefers graph-node data for the busiest recent session, then falls back to a log-derived replay when graph data is unavailable. For a scripted scenario instead, see the ',
+        'A view of the public log as it moves: a recent-action timeline beside a graph that builds from the same records. It shows the busiest recent session, and uses the log alone when graph data is unavailable. For a scripted example, see the ',
         el('a', { href: '/walkthrough' }, 'walkthrough'), '.'),
 
       el('h3', {}, 'Trace'),
       el('p', {},
-        'Provenance ancestry for any record: the chain of prior records that informed it (', el('code', {}, 'informed_by'), '), the cross-session anchor it builds on (', el('code', {}, 'provenance_token'), '), and the records it annotates or revises. Rendered as a top-to-bottom DAG so you can see what the agent was reasoning from when it signed.'),
+        'The earlier records behind any record: the ones it says informed it (', el('code', {}, 'informed_by'), '), the record from another session it continues (', el('code', {}, 'provenance_token'), '), and any it annotates or revises, drawn as a graph from top to bottom.'),
 
       el('h3', {}, 'Anchoring'),
       el('p', {},
-        'The substrate. Log checkpoints (signed C2SP note format) plus directory anchors (per-operation cross-references back into the log). This is the unforgery story.'),
+        'The log\'s latest signed checkpoint (in C2SP signed-note format), and the latest record the key directory wrote to the log.'),
 
-      el('h2', {}, 'How to verify any of this yourself'),
+      el('h2', {}, 'How to check a record yourself'),
       el('ul', {},
         el('li', {}, 'Fetch ', el('code', {}, '/v1/log-pubkey'), ' to get the log operator\'s Ed25519 key.'),
         el('li', {}, 'Fetch ', el('code', {}, '/v1/checkpoint'), ' and verify the Ed25519 signature over the body.'),
-        el('li', {}, 'For any record: fetch ', el('code', {}, '/v1/lookup/<hash>'), ', re-canonicalize it with RFC 8785 JCS, hash it, and confirm the hash matches.'),
+        el('li', {}, 'For the record: get the signed JSON from whoever signed it, or from the archive at ', el('code', {}, 'archive.atrib.dev/v1/record/<hash>'), ' if it is there. Serialize it with RFC 8785 JCS, hash it with SHA-256, and compare the hash with the log entry at ', el('code', {}, '/v1/lookup/<hash>'), '.'),
         el('li', {}, 'For inclusion proof: fetch ', el('code', {}, '/v1/tile/<level>/<index>'), ' and verify the Merkle path from the record to the checkpoint root.'),
         el('li', {}, 'For identity: fetch ', el('code', {}, '/v6/lookup/<key>'), ' and check the AKD proof against the directory anchor in the log.'),
       ),
@@ -7006,17 +7006,6 @@ function renderAbout() {
         '. The reference verifier is the ',
         el('code', {}, '@atrib/verify'),
         ' package.'),
-
-      el('h2', {}, 'A few things this isn\'t'),
-      el('p', {},
-        'It\'s not a personal dashboard. There\'s no logged-in user concept here; personal management is a separate product behind auth.',
-      ),
-      el('p', {},
-        'It\'s not a build artifact either. The file is the dashboard. No bundler, no framework. View source if you want to see what it does.',
-      ),
-      el('p', {},
-        'And it\'s not "trust the operator." atrib certifies signing, not truth. The full threat model lives in §8.7 of the spec.',
-      ),
 
       el('h2', {}, 'Override endpoints (for local dev)'),
       el('p', {},

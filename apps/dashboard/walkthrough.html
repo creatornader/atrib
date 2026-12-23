@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>atrib walkthrough · one goal, followed end to end</title>
-  <meta name="description" content="A scripted walkthrough: one goal followed end to end, showing how signed context changes what the next agent does.">
+  <meta name="description" content="A scripted example where one agent reads another's signed records before it acts.">
   <script
     defer
     data-website-id="dfid_eCRQJsGnCpiAPYRlrCH4a"
@@ -822,8 +822,8 @@
             <span style="color: #a7c7ff"><i class="swatch"></i>signed by B</span>
           </div>
           <div class="metric" id="metric">
-            <strong>Signed context changes action</strong>
-            <p>Agent B reads the verified past, selects Policy v2, then writes new signed records from that context.</p>
+            <strong>Agent B uses the current policy</strong>
+            <p>Agent B reads agent A's signed records, picks Policy v2, and signs its own decision and memory update.</p>
           </div>
           <div class="node-card" id="node-card" aria-hidden="true"></div>
         </div>
