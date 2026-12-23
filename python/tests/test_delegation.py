@@ -625,6 +625,10 @@ def test_emergency_evidence_failures_name_their_reason() -> None:
         _reason({**revocation, "emergency_signed_by": R1}, index, evidence, trust) == "emergency_signed_by_mismatch"
     )
     assert _reason(revocation, index, {**evidence, "anchor": {**anchor, "timestamp": 1}}, trust) == "anchor_invalid"
+    # A whole-number float has the same JCS bytes, so it still counts, as in TypeScript.
+    float_time = {**evidence, "anchor": {**anchor, "timestamp": float(anchor["timestamp"])}}
+    assert verify_emergency_key_registration(revocation, index, float_time, trust)["registered"] is True
+    assert _reason(revocation, index, {**evidence, "anchor": {**anchor, "timestamp": 1.5}}, trust) == "anchor_invalid"
     assert (
         _reason(revocation, index, evidence, replace(trust, directory_origin="elsewhere.example/v6"))
         == "anchor_invalid"
