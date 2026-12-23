@@ -1,6 +1,6 @@
 {
   "name": "atrib",
-  "description": "Verifiable agent actions. An open protocol that lets people and agents verify the work they build on. Ed25519 signatures, Merkle log proofs, independently verifiable by anyone.",
+  "description": "Verifiable agent actions. An open protocol that lets people and agents verify each other's work. Ed25519 signatures, Merkle log proofs, independently verifiable by anyone.",
   "private": true,
   "license": "Apache-2.0",
   "homepage": "https://atrib.dev",

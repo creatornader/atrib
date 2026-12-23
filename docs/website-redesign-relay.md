@@ -16,7 +16,7 @@ where this brief and the ADR drafts conflict, the drafts win.
    system" section).
 2. **The canonical protocol identity is centrally governed.** Headline
    "Verifiable agent actions."; sub-line "An open protocol that lets people and
-   agents verify the work they build on." (changed December 23, 2026); tagline "Agents that reason from a past they can prove."
+   agents verify each other's work." (changed December 23, 2026); tagline "Agents that reason from a past they can prove."
    These live in four synchronized places (README top, spec abstract, root
    package metadata, GitHub repo description). The approved redesign does NOT
    change the protocol identity; evolve framing *around* these lines, don't

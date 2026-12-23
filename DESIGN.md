@@ -38,7 +38,7 @@ Do not treat this as only an inventory. A useful design system preserves the cur
 This direction synthesizes six input streams:
 
 - Current atrib surfaces: `atrib.dev`, `explore.atrib.dev`, protocol docs, package docs, the public explorer, and CI/deploy status surfaces.
-- atrib protocol language: "Verifiable agent actions", "An open protocol that lets people and agents verify the work they build on", "Agents that reason from a past they can prove", and "A verifiable action layer for agents: control what runs, coordinate what carries forward, and prove what happened."
+- atrib protocol language: "Verifiable agent actions", "An open protocol that lets people and agents verify each other's work", "Agents that reason from a past they can prove", and "A verifiable action layer for agents: control what runs, coordinate what carries forward, and prove what happened."
 - Design-reference synthesis from 2026-05-25, reduced to product principles rather than copied references.
 - Public writing about agent-readable design rules, including Google Labs' Stitch `DESIGN.md` notes.
 - Prior work in the sibling website repo, where the first website-oriented atrib design contract was drafted.
@@ -78,7 +78,7 @@ Verifiable agent actions.
 Canonical sub-line:
 
 ```text
-An open protocol that lets people and agents verify the work they build on.
+An open protocol that lets people and agents verify each other's work.
 ```
 
 Canonical tagline:

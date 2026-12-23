@@ -1,6 +1,6 @@
 # atrib
 
-**Verifiable agent actions.** An open protocol that lets people and agents verify the work they build on.
+**Verifiable agent actions.** An open protocol that lets people and agents verify each other's work.
 
 atrib signs agent actions as records that later agents, teams, and verifiers can
 check. A record can describe a tool call, browser click, desktop action, policy
