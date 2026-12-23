@@ -1,0 +1,21 @@
+{
+  "name": "binding-join-too-long",
+  "spec_section": "1.13.13",
+  "family": "binding",
+  "description": "join has 257 characters.",
+  "input": {
+    "binding": {
+      "payload": "eyJiaW5kaW5nX3R5cGUiOiJhdHJpYi9kZXZpY2UtYmluZGluZy92MSIsImJveCI6Ik1URXhNVEV4TVRFeE1URXhNVEV4TVRFeE1URXhNVEV4TVRFeE1URXhNVEUiLCJkZXZpY2UiOiJaTU1JRmY4bTFjU3YtT0VTZEtPTzF0MEZVd1NkcE1FRGNxbFhXM3AzYVFrIiwiam9pbiI6ImpqampqampqampqampqampqampqampqampqampqampqampqampqampqampqampqampqampqampqampqampqampqampqampqampqampqampqampqampqampqampqampqampqampqampqampqampqampqampqampqampqampqampqampqampqampqampqampqampqampqampqampqampqampqampqampqampqampqampqampqampqampqampqampqampqampqampqampqampqampqampqampqampqampqampqampqampqampqampqampqampqampqampqampqampqampqIiwibWFjaGluZV9rZXkiOnsiY3J2IjoiRWQyNTUxOSIsImt0eSI6Ik9LUCIsIngiOiJaczFnaTVLTGlPVU9EdjZxTV9yeHhEenY0SEtVc0xoLW4tQ3JwcVBQZGpNIn0sIndvcmtzcGFjZSI6IndvcmtzcGFjZS0xIn0",
+      "signatures": [
+        {
+          "protected": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiZ0hhaEJIUXRfNTJfWUxqMzloVzh3U05yQW9rTGIxYzZKZG9PbGdLWVJlayIsInR5cCI6ImF0cmliLWRldmljZS1iaW5kaW5nK2pzb24ifQ",
+          "signature": "nof3I7gSIqrEsPPhNKksbQXIBH6N9x3jbEtfq183W-9V7JV33rr5__Vve9CbSjlxDDU7ao1q_S4sfIUSHVXgCw"
+        }
+      ]
+    },
+    "machine_key": "Zs1gi5KLiOUODv6qM_rxxDzv4HKUsLh-n-CrpqPPdjM"
+  },
+  "expected": {
+    "valid": false
+  }
+}

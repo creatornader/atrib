@@ -1,0 +1,21 @@
+{
+  "name": "binding-not-jcs",
+  "spec_section": "1.13.13",
+  "family": "binding",
+  "description": "The payload is JSON but not JCS.",
+  "input": {
+    "binding": {
+      "payload": "ewogImJpbmRpbmdfdHlwZSI6ICJhdHJpYi9kZXZpY2UtYmluZGluZy92MSIsCiAiYm94IjogIk1URXhNVEV4TVRFeE1URXhNVEV4TVRFeE1URXhNVEV4TVRFeE1URXhNVEUiLAogImRldmljZSI6ICJaTU1JRmY4bTFjU3YtT0VTZEtPTzF0MEZVd1NkcE1FRGNxbFhXM3AzYVFrIiwKICJqb2luIjogImpvaW4tMSIsCiAibWFjaGluZV9rZXkiOiB7CiAgImNydiI6ICJFZDI1NTE5IiwKICAia3R5IjogIk9LUCIsCiAgIngiOiAiWnMxZ2k1S0xpT1VPRHY2cU1fcnh4RHp2NEhLVXNMaC1uLUNycHFQUGRqTSIKIH0sCiAid29ya3NwYWNlIjogIndvcmtzcGFjZS0xIgp9",
+      "signatures": [
+        {
+          "protected": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiZ0hhaEJIUXRfNTJfWUxqMzloVzh3U05yQW9rTGIxYzZKZG9PbGdLWVJlayIsInR5cCI6ImF0cmliLWRldmljZS1iaW5kaW5nK2pzb24ifQ",
+          "signature": "E-fSmUucb0X3yqIxBsh0aqvlJqYkzBXrVUkjA0oUCyVdsPx_JE17pt4uHYA5VYcfNbcJWYB-BO4M5s8-LohzAQ"
+        }
+      ]
+    },
+    "machine_key": "Zs1gi5KLiOUODv6qM_rxxDzv4HKUsLh-n-CrpqPPdjM"
+  },
+  "expected": {
+    "valid": false
+  }
+}

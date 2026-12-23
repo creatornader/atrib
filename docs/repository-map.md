@@ -165,7 +165,7 @@ atrib/
       evidence-envelope/       # Universal evidence envelope conformance corpus (P042). Envelope schema, profile registry, unknown-profile preservation, legacy protocol-string mapping, tier semantics cases consumed by @atrib/verify.
       session-checkpoint/      # session_checkpoint conformance corpus (P044). Checkpoint object schema, RFC 6962 session roots, append-only consistency and equivocation pairs, retroactive backfill, extension-URI event-type cases consumed by @atrib/verify.
       delegation-certificates/ # Delegation-certificate conformance corpus (P045). Certificate schema and signature, verifier walk, depth-0 identity, delegation_cert_hash canonical form, run-key revocation cases consumed by @atrib/verify.
-      person-machine/          # Person and machine statement corpus (D193, §1.13). Statement signing and validity, the person walk, §1.9.2 rule 4 revoker authorization, and the join code, consumed by @atrib/verify.
+      person-machine/          # Person and machine statement corpus (D193, §1.13). Statement signing and validity, the person walk, §1.9.2 rule 4 revoker authorization, the join code, the approval walk, and device bindings (D198), consumed by @atrib/verify.
       mcp-extension/           # dev.atrib/attribution extension conformance corpus (P049). Capability declaration, negotiation gating, token and context-identity precedence, receipt integrity, degradation cases consumed by @atrib/verify.
       2.6.1/                   # Submission API conformance corpus (consumed by @atrib/log-dev and log-node)
       3.2.4/                   # Full graph edge derivation conformance corpus (§3.2.4, D101). Covers all nine edge types, all-pairs session edges, and dangling producer-declared references.

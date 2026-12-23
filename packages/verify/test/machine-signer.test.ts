@@ -5,10 +5,12 @@ import { createHash } from 'node:crypto'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import * as ed from '@noble/ed25519'
+import canonicalize from 'canonicalize'
 import { base64urlEncode, canonicalSigningInput, type AtribRecord } from '@atrib/mcp'
 import {
   MACHINE_STATEMENT_TYPE,
   ed25519Jwk,
+  jwkThumbprint,
   signStatement,
   statementErrors,
   type MachineStatementClaims,
@@ -19,6 +21,12 @@ import {
   delegationCertSigningInput,
   type DelegationCertificate,
 } from '../src/delegation.js'
+import {
+  DEVICE_BINDING_TYP,
+  DEVICE_BINDING_TYPE,
+  checkDeviceBinding,
+  type MachineDevice,
+} from '../src/device-binding.js'
 import {
   MachineSignerRefusal,
   createMachineSigner,
@@ -52,6 +60,8 @@ interface Holder {
   signature: (sig: string) => string
   /** Rewrites the statement `cosign` answers with. */
   cosigned: (s: Statement) => unknown
+  /** Rewrites the binding `bind-device` answers with. */
+  bound: (b: Statement) => unknown
   publicKey: () => string
   refuse?: { error: string; retryable?: boolean }
 }
@@ -116,9 +126,47 @@ async function handle(socket: Socket, req: Record<string, unknown>): Promise<voi
       })
       return
     }
+    case 'bind-device': {
+      const binding = await bindingOf(req['device'] as MachineDevice)
+      reply(socket, { ok: true, binding: holder.bound(binding) })
+      return
+    }
     default:
       reply(socket, { ok: false, error: 'unknown op', retryable: false })
   }
+}
+
+const b64 = (text: string) => Buffer.from(text, 'utf-8').toString('base64url')
+
+/** A device binding by `seed`, with claims and header a test may change. */
+async function bindingOf(
+  device: MachineDevice,
+  changes: {
+    claims?: Record<string, unknown>
+    header?: Record<string, unknown>
+    seed?: Uint8Array
+  } = {},
+): Promise<Statement> {
+  const seed = changes.seed ?? machineSeed
+  const key = await x(seed)
+  const payload = b64(
+    canonicalize({
+      binding_type: DEVICE_BINDING_TYPE,
+      ...device,
+      machine_key: ed25519Jwk(key),
+      ...changes.claims,
+    })!,
+  )
+  const header = b64(
+    canonicalize({
+      alg: 'Ed25519',
+      kid: jwkThumbprint(key),
+      typ: DEVICE_BINDING_TYP,
+      ...changes.header,
+    })!,
+  )
+  const sig = await ed.signAsync(new TextEncoder().encode(`${header}.${payload}`), seed)
+  return { payload, signatures: [{ protected: header, signature: base64urlEncode(sig) }] }
 }
 
 async function startHolder(): Promise<void> {
@@ -176,6 +224,7 @@ beforeEach(async () => {
     certSeed: machineSeed,
     signature: (s) => s,
     cosigned: (s) => s,
+    bound: (b) => b,
     publicKey: () => machineX,
   }
   await startHolder()
@@ -185,6 +234,51 @@ afterEach(async () => {
   await new Promise<void>((resolve) => (server ? server.close(() => resolve()) : resolve()))
   server = undefined
   rmSync(dir, { recursive: true, force: true })
+})
+
+async function someDevice(): Promise<MachineDevice> {
+  return { box: await x(otherSeed), device: await x(runSeed), join: 'j-1', workspace: 'w-1' }
+}
+
+describe('checkDeviceBinding (§1.13.13, D198)', () => {
+  it('refuses another shape, type, header or key', async () => {
+    const device = await someDevice()
+    const good = await bindingOf(device)
+    const reason = async (binding: unknown) => checkDeviceBinding(binding, machineX)
+    expect(typeof (await reason(good))).toBe('object')
+    const cases: Array<[unknown, RegExp]> = [
+      [null, /JWS object/],
+      [await bindingOf({ ...device, device: base64urlEncode(new Uint8Array(32)) }), /Ed25519/],
+      [{ ...good, assertions: [] }, /JWS object/],
+      [{ ...good, signatures: [...good.signatures, ...good.signatures] }, /exactly one/],
+      [
+        { ...good, signatures: [{ ...good.signatures[0]!, header: {} }] },
+        /malformed signature entry/,
+      ],
+      [
+        await bindingOf(device, { header: { typ: 'atrib-machine-statement+json' } }),
+        /not by the machine key/,
+      ],
+      [await bindingOf(device, { header: { alg: 'EdDSA' } }), /not by the machine key/],
+      [await bindingOf(device, { claims: { note: 'x' } }), /not exactly/],
+      [await bindingOf(device, { claims: { binding_type: 'other' } }), /binding_type/],
+      [
+        await bindingOf(device, { claims: { machine_key: ed25519Jwk(personX) } }),
+        /another machine key/,
+      ],
+      [
+        await bindingOf(device, { claims: { machine_key: { ...ed25519Jwk(machineX), d: 'x' } } }),
+        /another machine key/,
+      ],
+      [await bindingOf(device, { claims: { device: machineX } }), /is the machine key/],
+      [{ ...good, payload: `${good.payload}=` }, /canonical base64url/],
+      [{ ...good, payload: b64('{"b":1, "a":2}') }, /JCS form/],
+      [{ ...good, payload: b64('nope') }, /not JSON/],
+      [{ ...good, signatures: [{ ...good.signatures[0]!, signature: 'AAAA' }] }, /not 64 bytes/],
+    ]
+    for (const [binding, why] of cases) expect(await reason(binding)).toMatch(why)
+    expect(await checkDeviceBinding(good, 'nope')).toMatch(/machine key/)
+  })
 })
 
 describe('runContextId (§1.13.12)', () => {
@@ -417,6 +511,58 @@ describe('createMachineSigner (D197)', () => {
     await expect(
       signer().loadStatement(await machineStatementByPerson(await x(otherSeed)), []),
     ).rejects.toThrow(/another machine key/)
+  })
+
+  it('returns the binding of the device it asked for, by the pinned key', async () => {
+    const device = await someDevice()
+    const extra = { ...device, seed: 'never sent' }
+    const binding = await signer().bindDevice(extra)
+    expect(requests).toEqual([{ v: 1, op: 'bind-device', device }])
+    expect(await checkDeviceBinding(binding, machineX)).toEqual({
+      ...device,
+      binding_type: DEVICE_BINDING_TYPE,
+      machine_key: ed25519Jwk(machineX),
+    })
+    // Not a statement: §1.13.1 rejects it, so no person walk ever reads it.
+    expect(await statementErrors(binding)).not.toEqual([])
+  })
+
+  it('refuses a binding of another device, by another key, or one that does not verify', async () => {
+    const device = await someDevice()
+    const other = await bindingOf({ ...device, workspace: 'another' })
+    for (const change of [
+      { box: await x(personSeed) },
+      { device: await x(personSeed) },
+      { join: 'j-2' },
+      { workspace: 'another' },
+    ]) {
+      const swapped = await bindingOf({ ...device, ...change })
+      holder.bound = () => swapped
+      await expect(signer().bindDevice(device)).rejects.toThrow(/of another device/)
+    }
+    const byOther = await bindingOf(device, { seed: otherSeed })
+    holder.bound = () => byOther
+    await expect(signer().bindDevice(device)).rejects.toThrow(/not by the machine key/)
+    holder.bound = (b) => ({ ...b, payload: other.payload })
+    await expect(signer().bindDevice(device)).rejects.toThrow(/does not verify/)
+    holder.bound = () => undefined
+    await expect(signer().bindDevice(device)).rejects.toThrow(/not a JWS object/)
+  })
+
+  it('refuses a device that can’t be bound before asking', async () => {
+    const device = await someDevice()
+    for (const change of [
+      { box: 'short' },
+      { device: `${device.device}=` },
+      { device: machineX },
+      { workspace: '' },
+      { workspace: 'a b' },
+      { join: 'x'.repeat(257) },
+    ]) {
+      await expect(signer().bindDevice({ ...device, ...change })).rejects.toThrow(/not valid/)
+    }
+    expect(requests).toHaveLength(0)
+    await expect(signer().bindDevice({ ...device, join: '' })).resolves.toBeDefined()
   })
 
   it('surfaces whether a refusal is retryable', async () => {

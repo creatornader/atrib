@@ -1,0 +1,21 @@
+{
+  "name": "binding-claims-other-machine",
+  "spec_section": "1.13.13",
+  "family": "binding",
+  "description": "The claims name another machine key.",
+  "input": {
+    "binding": {
+      "payload": "eyJiaW5kaW5nX3R5cGUiOiJhdHJpYi9kZXZpY2UtYmluZGluZy92MSIsImJveCI6Ik1URXhNVEV4TVRFeE1URXhNVEV4TVRFeE1URXhNVEV4TVRFeE1URXhNVEUiLCJkZXZpY2UiOiJaTU1JRmY4bTFjU3YtT0VTZEtPTzF0MEZVd1NkcE1FRGNxbFhXM3AzYVFrIiwiam9pbiI6ImpvaW4tMSIsIm1hY2hpbmVfa2V5Ijp7ImNydiI6IkVkMjU1MTkiLCJrdHkiOiJPS1AiLCJ4IjoiTWQ2LVZkTjhjaWRvc1RjVEhLcGdod2dMTGd0Z3VVdlhoZEZGZGMta21MdyJ9LCJ3b3Jrc3BhY2UiOiJ3b3Jrc3BhY2UtMSJ9",
+      "signatures": [
+        {
+          "protected": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiZ0hhaEJIUXRfNTJfWUxqMzloVzh3U05yQW9rTGIxYzZKZG9PbGdLWVJlayIsInR5cCI6ImF0cmliLWRldmljZS1iaW5kaW5nK2pzb24ifQ",
+          "signature": "NDrnHPlzLS4UAmR3UCAy4d7TudIApnprE1hTWkB9QN_qXf7_r1nJLGk7hy6T09LPseIHkiAREMxgFPAtUmPGCg"
+        }
+      ]
+    },
+    "machine_key": "Zs1gi5KLiOUODv6qM_rxxDzv4HKUsLh-n-CrpqPPdjM"
+  },
+  "expected": {
+    "valid": false
+  }
+}
