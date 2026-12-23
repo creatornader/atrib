@@ -157,10 +157,12 @@ graph-node. A submission never waits for this. Until graph-node takes a record,
 its signed body waits in a queue file on the log's volume (`ATRIB_LOG_PERSIST`
 plus `.graph-queue.sqlite`), across restarts, and is deleted once delivered. No
 endpoint serves the queue. A record that graph-node refuses as invalid stays
-queued and is tried again after a restart.
+queued and is tried again after a restart. The file is capped at 100MB; a record
+that does not fit, or that the file cannot take, gets three tries from memory.
 
-`GET /v1/stats` reports it as `graph_handoff`: `pending`, `rejected`, and
-`durable`, which is false when the queue file could not be opened. The daily
+`GET /v1/stats` reports it as `graph_handoff`: `pending`, `rejected`,
+`oldest_queued_at_ms`, and `durable`, which is false once the queue file could
+not be opened, failed or filled up, until the next restart. The daily
 `verify-log` workflow compares `distinct_records` with the graph's
 `record_count` (`.github/scripts/check-graph-complete.mjs`). To put back a record
 the graph lacks, submit it to the log again: the log returns the existing proof

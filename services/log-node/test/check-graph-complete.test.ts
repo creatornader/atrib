@@ -21,6 +21,13 @@ describe('check-graph-complete', () => {
     expect(findProblems(log({}, { pending: 5 }), { record_count: 94 }, 0)).toHaveLength(1)
   })
 
+  it('fails when a record has waited for more than an hour', () => {
+    const waiting = (minutes: number) =>
+      log({}, { pending: 1, oldest_queued_at_ms: 10_000_000 - minutes * 60_000 })
+    expect(findProblems(waiting(59), { record_count: 99 }, 0, 10_000_000)).toEqual([])
+    expect(findProblems(waiting(60), { record_count: 99 }, 0, 10_000_000)).toHaveLength(1)
+  })
+
   it('allows only the known gap', () => {
     expect(findProblems(log(), { record_count: 90 }, 10)).toEqual([])
     expect(findProblems(log(), { record_count: 89 }, 10)).toHaveLength(1)

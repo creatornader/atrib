@@ -17,13 +17,16 @@
 
 import { pathToFileURL } from 'node:url'
 
+const MAX_WAIT_MINUTES = 60
+
 /**
  * @param log log-node's /v1/stats, read before the graph's so that a record
  *   arriving in between cannot look missing
  * @param graph graph-node's /v1/stats
+ * @param now the current time in milliseconds
  * @returns the problems found, empty when the graph is complete
  */
-export function findProblems(log, graph, knownMissing) {
+export function findProblems(log, graph, knownMissing, now = Date.now()) {
   const handoff = log.graph_handoff
   if (![log.distinct_records, graph.record_count, handoff?.pending].every(Number.isInteger)) {
     return ['a count is absent from /v1/stats, so nothing was compared']
@@ -36,7 +39,11 @@ export function findProblems(log, graph, knownMissing) {
     )
   }
   if (handoff.rejected > 0) problems.push(`the graph refused ${handoff.rejected} records`)
-  if (!handoff.durable) problems.push('records waiting for the graph would not survive a restart')
+  if (!handoff.durable) problems.push('the queue of records for the graph has failed or is full')
+  const waitedMinutes = Math.floor((now - (handoff.oldest_queued_at_ms ?? now)) / 60_000)
+  if (waitedMinutes >= MAX_WAIT_MINUTES) {
+    problems.push(`the graph has not taken a record in ${waitedMinutes} minutes of trying`)
+  }
   return problems
 }
 

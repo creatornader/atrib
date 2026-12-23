@@ -632,7 +632,8 @@ function handleLogPubkey(res: ServerResponse, signer: CheckpointSigner): void {
  *     "graph_handoff": {               // only when a graph endpoint is configured
  *       "pending": <int>,              // records graph-node has not taken yet
  *       "rejected": <int>,             // of those, refused as invalid
- *       "durable": <bool>              // whether they survive a restart
+ *       "oldest_queued_at_ms": <int> | null,
+ *       "durable": <bool>              // false when the queue file has failed
  *     }
  *   }
  *
@@ -1398,7 +1399,7 @@ async function handleSubmit(
   if (cached !== undefined) {
     sendJson(res, 200, cached)
     // The graph may lack a record the log has, so a resubmission repairs it.
-    graphOutbox?.enqueue(fullRecord, recordHashHex, cached.log_index)
+    graphOutbox?.enqueue(body, recordHashHex, cached.log_index)
     return
   }
 
@@ -1436,13 +1437,13 @@ async function handleSubmit(
     }
     if (cachedInLock !== undefined) {
       sendJson(res, 200, cachedInLock)
-      graphOutbox?.enqueue(fullRecord, recordHashHex, cachedInLock.log_index)
+      graphOutbox?.enqueue(body, recordHashHex, cachedInLock.log_index)
       return // finally block releases the lock
     }
     const logIndex = tree.append(entryBytes)
-    // Queued before anything can yield, so a crash cannot leave a record in the
-    // log that the graph will never be sent.
-    graphOutbox?.enqueue(fullRecord, recordHashHex, logIndex)
+    // Queued before anything can yield. A crash between these two lines leaves
+    // the producer without an answer, and its retry queues the record.
+    graphOutbox?.enqueue(body, recordHashHex, logIndex)
     appendedEntry = decodeEntry(entryBytes, logIndex)
     proof = await makeProofBundle(tree, signer, logIndex)
 

@@ -6,7 +6,6 @@ import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { AtribRecord } from '@atrib/mcp'
 import { base64urlEncode, genesisChainRoot, getPublicKey, signRecord } from '@atrib/mcp'
 import { createGraphOutbox, type GraphOutboxOptions } from '../src/graph-outbox.js'
 import { startLogServer } from '../src/index.js'
@@ -54,7 +53,7 @@ class FakeGraph {
   }
 }
 
-const record = (name: string) => ({ content_id: name }) as unknown as AtribRecord
+const record = (name: string) => JSON.stringify({ content_id: name })
 
 describe('graph outbox', () => {
   let dir: string
@@ -130,7 +129,27 @@ describe('graph outbox', () => {
     outbox.enqueue(record('stuck'), 'stuck', 0)
     for (const name of ['a', 'b', 'c']) outbox.enqueue(record(name), name, 1)
     await vi.waitFor(() => expect(graph.taken).toEqual(['a', 'b', 'c']))
-    expect(outbox.stats()).toEqual({ pending: 1, rejected: 0, durable: true })
+    expect(outbox.stats()).toMatchObject({ pending: 1, rejected: 0, durable: true })
+  })
+
+  it('tries a new record at once while another keeps failing', async () => {
+    graph.answer = (name) => (name === 'stuck' ? 500 : 200)
+    const outbox = open({ retryDelayMs: 10_000 })
+    outbox.enqueue(record('stuck'), 'stuck', 0)
+    await vi.waitFor(() => expect(graph.tries).toEqual(['stuck']))
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    outbox.enqueue(record('a'), 'a', 1)
+    await vi.waitFor(() => expect(graph.taken).toEqual(['a']))
+  })
+
+  it('still tries to hand over a record that its full queue would not take', async () => {
+    graph.answer = (name) => (name.startsWith('stuck') ? 500 : 200)
+    const outbox = open({ maxBytes: 64 * 1024, retryDelayMs: 10_000 })
+    for (let i = 0; outbox.stats().durable; i++) {
+      outbox.enqueue(record(`stuck${i}`.padEnd(4_000)), `stuck${i}`, i)
+    }
+    outbox.enqueue(record('a'.padEnd(4_000)), 'a', 99)
+    await vi.waitFor(() => expect(graph.taken.map((name) => name.trim())).toEqual(['a']))
   })
 
   it('sets a refused record aside, and tries it again after a restart', async () => {
@@ -139,7 +158,7 @@ describe('graph outbox', () => {
     before.enqueue(record('bad'), 'bad', 0)
     before.enqueue(record('a'), 'a', 1)
     await vi.waitFor(() => expect(graph.taken).toEqual(['a']))
-    expect(before.stats()).toEqual({ pending: 1, rejected: 1, durable: true })
+    expect(before.stats()).toMatchObject({ pending: 1, rejected: 1, durable: true })
     expect(graph.tries.filter((t) => t === 'bad')).toHaveLength(1)
     await before.close()
 
@@ -181,6 +200,23 @@ describe('graph outbox', () => {
     await vi.waitFor(() => expect(graph.taken).toEqual(['a']))
     expect(outbox.stats().durable).toBe(false)
     expect((await readFile(broken, 'utf-8')).startsWith('not a database')).toBe(true)
+  })
+
+  it('does not trust a queue file that is damaged inside', async () => {
+    graph.answer = () => 503
+    const before = open({ retryDelayMs: 10_000 })
+    for (let i = 0; i < 50; i++) before.enqueue(record(`${i}`.padEnd(500)), `${i}`, i)
+    await before.close()
+    const bytes = await readFile(path)
+    bytes.fill(0xab, 8 * 1024, 16 * 1024)
+    await writeFile(path, bytes)
+
+    graph.answer = () => 200
+    const after = open()
+    expect(after.stats()).toMatchObject({ pending: 0, durable: false })
+    after.enqueue(record('new'), 'new', 99)
+    await vi.waitFor(() => expect(graph.taken).toEqual(['new']))
+    expect(await readFile(path)).toEqual(bytes)
   })
 
   it('delivers, after a restart, what the log accepted while the graph was down', async () => {
@@ -233,6 +269,13 @@ describe('graph outbox', () => {
     const after = await start()
     cleanups.push(() => after.close())
     await vi.waitFor(() => expect(graph.taken).toEqual([contentId]))
+    // Resubmitting hands a record over again, first by the entry in the tree and
+    // then by the cached proof. That is how a gap in the graph is refilled.
+    for (const times of [2, 3]) {
+      await fetch(`${after.url}/v1/entries`, { method: 'POST', body: JSON.stringify(signed) })
+      await vi.waitFor(() => expect(graph.taken).toHaveLength(times))
+    }
+    expect(graph.logIndexes).toEqual(['0', '0', '0'])
     await vi.waitFor(async () =>
       expect(await stats(after.url)).toMatchObject({
         tree_size: 2,

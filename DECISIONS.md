@@ -11110,18 +11110,23 @@ from hours when graph-node was down in July. Nothing compared the two counts.
 1. _Undelivered records wait in a queue on the log's volume._ `src/graph-outbox.ts`
    writes a record to a SQLite file directly after appending its entry, before
    the request can yield, and deletes it when graph-node answers 2xx. It never
-   gives up: the wait between failures doubles up to 30 seconds.
-2. _One record cannot hold up the rest._ The least tried record goes first. A
+   gives up: the wait between failures doubles up to 30 seconds. The file is
+   capped at 100MB, so it cannot take the space the log's entries need. A record
+   the queue cannot take is tried three times from memory, as before.
+2. _One record cannot hold up the rest._ The least tried record goes first, and
+   a new record ends the wait that an earlier failure started. A
    record that graph-node refuses as invalid (400 or 413) is set aside, counted
    and tried again after the next restart, since the two services can briefly
    run different validation rules.
 3. _The queue is not an archive._ [§2.12.1](atrib-spec.md#2121-architectural-position)
    keeps record bodies out of the log's surface. The queue holds a body only
-   until it is delivered, to a service that would have had it anyway, and no
-   endpoint serves it.
+   until graph-node takes it, and graph-node would have had it anyway. SQLite
+   overwrites a deleted body in the file, though a copy can stay in the
+   write-ahead log until that is reused. No endpoint serves the queue.
 4. _The counts are compared daily._ `/v1/stats` gains `distinct_records` and
    `graph_handoff`, and the `verify-log` workflow fails when the graph lacks a
-   record that is not queued.
+   record that is not queued, when a record has waited an hour, or when the
+   queue has failed or filled up.
 
 Submissions still never wait for the graph
 ([§5.3.5](atrib-spec.md#535-log-submission)), and a queue that cannot be opened
@@ -11140,9 +11145,15 @@ or written never fails one.
 
 **Consequences.**
 
-- A graph outage of any length delays records instead of losing them.
+- A graph outage delays records instead of losing them, up to about 90,000 of
+  them. Later ones are lost to the graph until they are submitted again.
+- A crash of the log between storing an entry and queuing its record leaves the
+  record unqueued. The producer got no answer, so its retry queues it.
+- The hand-off ends at graph-node's 2xx. What graph-node then loses is its own
+  to prevent, and the daily count is what would show it.
 - The log's volume holds signed bodies, about 1KB each, for as long as the graph
-  is unreachable. They contain hashes and signatures, not tool content.
+  is unreachable, and one that graph-node refuses for as long as it is refused.
+  They contain hashes and signatures, not tool content.
 - Resubmitting a logged record queues it again, so a gap can be refilled through
   the log, which supplies the original index.
 
