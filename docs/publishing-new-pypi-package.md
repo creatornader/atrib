@@ -125,6 +125,9 @@ cannot be reached within 30 seconds, and for a version that is not plain
 
 ## Release history
 
+- **0.4.2**: a process that exits while a background submission prints a
+  warning no longer aborts with `_enter_buffered_busy`. Warnings from
+  background threads after exit begins are dropped.
 - **0.4.1**: verification matches the fixes in `@atrib/mcp` and
   `@atrib/verify`. A key or signature in a record, signer entry or
   delegation certificate must be in canonical base64url. A revocation whose

@@ -5,6 +5,8 @@ from __future__ import annotations
 
 import base64
 import os
+import subprocess
+import sys
 import threading
 import time
 from pathlib import Path
@@ -16,7 +18,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 import atrib
 from atrib import verify
 from atrib._ed25519 import _P, _SMALL_ORDER_Y, ed25519_ok
-from atrib.submission import SubmissionQueue, _TlsContext, normalize_log_endpoint
+from atrib.submission import SubmissionQueue, _TlsContext, _Warnings, normalize_log_endpoint
 
 KEY = bytes(range(32))
 OTHER_KEY = bytes([7] * 32)
@@ -381,3 +383,62 @@ def test_a_fork_during_a_clients_first_write_does_not_lock_the_child(tmp_path: P
             os._exit(0 if client._queues_lock.acquire(timeout=2) else 1)
     _, wait_status = os.waitpid(pid, 0)
     assert os.waitstatus_to_exitcode(wait_status) == 0
+
+
+_EXIT_WHILE_WARNING = """
+import atexit, threading
+
+exiting = threading.Event()
+queues = []
+
+
+@atexit.register  # before atrib is imported, so it runs after atrib's handlers
+def fail_every_submission():
+    exiting.set()
+    for queue in queues:
+        queue.flush(1)
+
+
+import urllib.request
+import atrib
+from atrib import submission
+
+
+def offline(*args, **kwargs):
+    exiting.wait()
+    raise OSError("offline")
+
+
+urllib.request.urlopen = offline
+submission._TLS.get()
+submission._INITIAL_BACKOFF_S = 0
+queues.append(atrib.SubmissionQueue("http://log.test"))
+for _ in range(2000):  # their warnings overfill a pipe nobody reads
+    queues[0].submit({"event_type": "x"})
+"""
+
+
+def test_exit_does_not_abort_while_a_background_thread_warns() -> None:
+    env = {k: v for k, v in os.environ.items() if k != "PYTHONUNBUFFERED"}
+    env["PYTHONPATH"] = os.pathsep.join(p for p in sys.path if p)
+    child = subprocess.Popen(
+        [sys.executable, "-c", _EXIT_WHILE_WARNING], stderr=subprocess.PIPE, env=env
+    )
+    try:
+        assert child.wait(timeout=20) == 0
+    finally:
+        child.kill()
+        child.communicate()
+
+
+def test_warnings_from_background_threads_stop_once_exit_begins(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    warn = _Warnings()
+    warn("before")
+    warn.close()
+    thread = threading.Thread(target=warn, args=("background",))
+    thread.start()
+    thread.join()
+    warn("exit handler")
+    assert capsys.readouterr().err == "before\nexit handler\n"

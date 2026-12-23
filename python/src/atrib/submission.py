@@ -125,6 +125,39 @@ class _TlsContext:
 _TLS = _TlsContext()
 atexit.register(_TLS.close)
 
+
+class _Warnings:
+    """Prints this module's warnings, from any thread.
+
+    A daemon thread that is inside ``print`` when the interpreter finalizes
+    keeps the lock on stderr's buffer, and Python then aborts the process. So
+    exit waits for a warning being printed, and later ones from background
+    threads are dropped.
+    """
+
+    def __init__(self) -> None:
+        # Reentrant: a host's own stderr object may call back into atrib.
+        self._lock = threading.RLock()
+        self._closed = False
+
+    def __call__(self, message: str) -> None:
+        with self._lock:
+            if self._closed and threading.current_thread() is not threading.main_thread():
+                return
+            print(message, file=sys.stderr)
+
+    def close(self) -> None:
+        with self._lock:
+            self._closed = True
+
+    def reset_after_fork(self) -> None:
+        self._lock = threading.RLock()
+
+
+_WARN = _Warnings()
+atexit.register(_WARN.close)
+
+
 class _ForkAware(Protocol):
     def _reset_after_fork(self) -> None: ...
 
@@ -140,6 +173,7 @@ def reset_after_fork(item: _ForkAware) -> None:
 
 def _after_fork_in_child() -> None:
     _TLS.reset_after_fork()
+    _WARN.reset_after_fork()
     for item in list(_fork_aware):
         item._reset_after_fork()
 
@@ -211,7 +245,7 @@ class SubmissionQueue:
                         ).start()
                         self._writing = True
         except Exception as exc:  # noqa: BLE001 — degradation contract
-            print(f"atrib: submission enqueue failed: {exc}", file=sys.stderr)
+            _WARN(f"atrib: submission enqueue failed: {exc}")
         # A long-lived queue looks for records other processes left behind
         # whenever it has work of its own.
         self._resend_if_due()
@@ -251,7 +285,7 @@ class SubmissionQueue:
                 with self._cond:
                     self._enqueue_send(job)
             except Exception as exc:  # noqa: BLE001 — degradation contract
-                print(f"atrib: submission worker error: {exc}", file=sys.stderr)
+                _WARN(f"atrib: submission worker error: {exc}")
                 self._finish_one()
 
     def _send_loop(self) -> None:
@@ -264,7 +298,7 @@ class SubmissionQueue:
             try:
                 self._submit_with_retry(job)
             except Exception as exc:  # noqa: BLE001 — degradation contract
-                print(f"atrib: submission worker error: {exc}", file=sys.stderr)
+                _WARN(f"atrib: submission worker error: {exc}")
             finally:
                 self._finish_one()
 
@@ -295,7 +329,7 @@ class SubmissionQueue:
                 self._last_resend_at = now
                 self._start_background(self._resend_unconfirmed)
         except Exception as exc:  # noqa: BLE001 — degradation contract
-            print(f"atrib: outbox resend failed to start: {exc}", file=sys.stderr)
+            _WARN(f"atrib: outbox resend failed to start: {exc}")
 
     def _start_background(self, work: Callable[[], None]) -> None:
         """Run ``work`` on a daemon thread that flush() waits for."""
@@ -304,7 +338,7 @@ class SubmissionQueue:
             try:
                 work()
             except Exception as exc:  # noqa: BLE001 — degradation contract
-                print(f"atrib: outbox resend error: {exc}", file=sys.stderr)
+                _WARN(f"atrib: outbox resend error: {exc}")
             finally:
                 self._finish_one()
 
@@ -356,10 +390,7 @@ class SubmissionQueue:
                     self._forget(hash_hex)
                 # 4xx: permanent reject; drop per §5.3.5.
                 priority_note = " (transaction)" if job.priority == "high" else ""
-                print(
-                    f"atrib: log rejected record{priority_note}; dropping",
-                    file=sys.stderr,
-                )
+                _WARN(f"atrib: log rejected record{priority_note}; dropping")
                 return
             if attempt == max_attempts:
                 break
@@ -370,10 +401,7 @@ class SubmissionQueue:
             backoff *= 2
         if job.resend:
             return
-        print(
-            f"atrib: log submission failed after {_MAX_RETRIES} attempts; record kept locally",
-            file=sys.stderr,
-        )
+        _WARN(f"atrib: log submission failed after {_MAX_RETRIES} attempts; record kept locally")
 
     def _post_once(self, job: _Job, hash_hex: str) -> tuple[str, int | None]:
         record = job.record

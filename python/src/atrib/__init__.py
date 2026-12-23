@@ -307,7 +307,7 @@ from .types import (
 )
 from .validation import ValidationResult, validate_submission
 
-__version__ = "0.4.1"
+__version__ = "0.4.2"
 from .verify import (
     CapabilityCheckAnnotation,
     CapabilityEnvelope,
