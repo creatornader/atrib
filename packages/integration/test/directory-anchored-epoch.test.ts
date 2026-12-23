@@ -183,4 +183,25 @@ describe('§6.3 steps 6 and 7 at an anchored epoch (real log + real directory)',
     expect(result.lookup_proof_valid).toBe(false)
     expect(result.warnings.some((w) => w.startsWith('step-7-absence-proof-invalid'))).toBe(true)
   })
+
+  it('rejects a "not found" with the absence proof left out or garbled', async () => {
+    const vrf = await directoryVrfPublicKey()
+    for (const absence_proof of [null, 'not-a-proof']) {
+      const hiding: typeof fetch = async (input, init) => {
+        const url = typeof input === 'string' ? input : input.toString()
+        if (url.includes(`/lookup/${alice.publicKey}`)) {
+          return new Response(
+            JSON.stringify({ found: false, label: alice.publicKey, absence_proof, epoch: 1 }),
+            { status: 404, headers: { 'content-type': 'application/json' } },
+          )
+        }
+        return fetch(input, init)
+      }
+      const result = await resolveIdentity(
+        alice.publicKey,
+        options({ recordTimestamp: between, directoryVrfPublicKey: vrf, fetchImpl: hiding }),
+      )
+      expect(result.identity_resolution_method, String(absence_proof)).toBe('rejected')
+    }
+  })
 })

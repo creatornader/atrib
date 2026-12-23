@@ -10892,9 +10892,20 @@ historical lookup.
 
 **Consequences.**
 
-- An earlier-epoch lookup costs a replay up to that epoch on a cache miss;
-  requests queue behind one replay directory. Answers with `?at` are
-  immutable and cacheable.
+- An earlier-epoch lookup costs a replay up to that epoch on a cache miss.
+  The directory keeps three replay directories and reuses the one furthest
+  along, yields to other requests between replayed claims, and answers 503
+  past 32 waiting lookups, so replay cannot stall publishes or health checks.
+  Answers with `?at` are immutable and cacheable.
+- Step 1 picks the anchor by the record's own timestamp, so a key holder who
+  backdates a record is judged by the claim current at that earlier time, for
+  example a wider `capabilities` envelope. Revocation is unaffected: it is
+  ordered by log index.
+- Against a log-anchored root, a missing or undecodable proof is a rejection,
+  not an unknown; a directory cannot downgrade a failed check.
+- The registration evidence is not on the log and the revocation carries no
+  hash of it, so a rule 2 revocation does nothing for a verifier that only
+  scans the log. The evidence must travel with the revocation.
 - A rule 2 revocation without evidence is not authorized, so callers that
   took emergency revocations on trust now need the evidence and trust roots.
 - The Python package does not check rule 2 yet; it has no AKD verifier, so a

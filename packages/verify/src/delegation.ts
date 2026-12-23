@@ -252,7 +252,7 @@ export interface RevokerAuthorization {
    * Rejection reason: 'certificate_not_resolved', 'certificate_invalid',
    * 'certificate_does_not_cover_revoked_key',
    * 'signer_is_not_certificate_principal', 'no_authorization_path',
-   * 'record_malformed' (both rule 3 and rule 4 fields),
+   * 'record_malformed' (the fields of two of rules 2, 3 and 4),
    * 'reason_not_permitted' (rule 4 with 'rotation' or a successor),
    * 'machine_statement_not_resolved', 'machine_statement_invalid',
    * 'machine_statement_does_not_cover_revoked_key',
@@ -758,12 +758,14 @@ export async function evaluateRevokerAuthorization(
   statements: readonly unknown[] = [],
   emergency?: EmergencyRevokerContext,
 ): Promise<RevokerAuthorization> {
-  // §1.9.2: a record carrying both rule 3 and rule 4 fields is malformed,
-  // as is either field present with a value that is not a string.
+  // §1.9.2: a record carrying the fields of two of rules 2, 3 and 4 is
+  // malformed, as is any of them present with a value that is not a string.
   const certField = (revocation as { delegation_cert_hash?: unknown }).delegation_cert_hash
   const machineField = (revocation as { machine_statement_hash?: unknown }).machine_statement_hash
+  const emergencyField = (revocation as { emergency_signed_by?: unknown }).emergency_signed_by
   if (
     (certField !== undefined && machineField !== undefined) ||
+    (emergencyField !== undefined && (certField !== undefined || machineField !== undefined)) ||
     (certField !== undefined && typeof certField !== 'string') ||
     (machineField !== undefined && typeof machineField !== 'string')
   ) {
@@ -778,12 +780,8 @@ export async function evaluateRevokerAuthorization(
     return { authorized: true, rule: 'retired_key' }
   }
   // Rule 2: a pre-registered emergency key, for a compromise only.
-  if (
-    revocation.emergency_signed_by !== undefined &&
-    certField === undefined &&
-    machineField === undefined
-  ) {
-    if (typeof revocation.emergency_signed_by !== 'string') {
+  if (emergencyField !== undefined) {
+    if (typeof emergencyField !== 'string') {
       return { authorized: false, reason: 'record_malformed' }
     }
     if (!emergency?.evidence || !emergency.trust) {

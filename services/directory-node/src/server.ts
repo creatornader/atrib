@@ -65,6 +65,30 @@ export interface DirectoryServerHandle {
 
 const CREATOR_KEY_RE = /^[A-Za-z0-9_-]{43}$/ // base64url Ed25519 pubkey (no padding)
 
+/** True for the one canonical base64url spelling of 32 bytes. */
+function isCanonicalKey(value: unknown): value is string {
+  if (typeof value !== 'string' || !CREATOR_KEY_RE.test(value)) return false
+  return Buffer.from(Buffer.from(value, 'base64url')).toString('base64url') === value
+}
+
+/**
+ * Spec §6.1.1: `emergency_keys`, when present, lists canonical 32-byte
+ * keys other than `creator_key`. Checked at publish only; boot replay
+ * accepts what the journal already holds.
+ */
+function emergencyKeysProblem(claim: IdentityClaim): string | null {
+  const keys = (claim as { emergency_keys?: unknown }).emergency_keys
+  if (keys === undefined) return null
+  if (!Array.isArray(keys)) return 'emergency_keys must be an array'
+  for (const key of keys) {
+    if (!isCanonicalKey(key))
+      return 'each emergency key must be a canonical base64url Ed25519 pubkey'
+    if (key === claim.creator_key) return "an emergency key cannot be the claim's own creator_key"
+  }
+  if (new Set(keys).size !== keys.length) return 'emergency_keys lists a key twice'
+  return null
+}
+
 type SerialExecutor = <T>(task: () => Promise<T>) => Promise<T>
 
 function jsonResponse(res: ServerResponse, status: number, body: unknown): void {
@@ -157,31 +181,77 @@ interface LookupAnswer {
   body: Record<string, unknown>
 }
 
+type HistoricalAnswer = LookupAnswer | { error: string } | { busy: true }
+
+interface ReplayCursor {
+  directory: AtribDirectory
+  replayed: number
+  lastUsed: number
+}
+
 /**
  * Answers lookups at an earlier epoch (spec §6.2.2 `?at=`, §6.3 step 6)
  * from a directory rebuilt by replay. akd proves only the latest epoch, so
- * the rebuilt directory's latest epoch is the requested one. One rebuilt
- * directory is kept and moved forward when the next request is for a
- * later epoch; answers are cached, because an epoch's state never changes.
+ * the rebuilt directory's latest epoch is the requested one.
+ *
+ * A few rebuilt directories (cursors) are kept; a request uses the one
+ * furthest along that has not passed its epoch, and moves it forward. A
+ * request no cursor can serve rebuilds the least recently used one from
+ * the start. Answers are cached, because an epoch's state never changes.
+ * Requests run one at a time, the replay yields to other I/O between
+ * claims, and past MAX_PENDING waiting requests new ones are refused, so
+ * replay cannot stall the rest of the service.
  */
 class HistoricalLookups {
-  private cursor: { directory: AtribDirectory; replayed: number } | null = null
+  private readonly cursors: ReplayCursor[] = []
   private readonly answers = new Map<string, LookupAnswer>()
   private tail: Promise<void> = Promise.resolve()
+  private pending = 0
+  private clock = 0
   private static readonly MAX_ANSWERS = 1024
+  private static readonly MAX_CURSORS = 3
+  private static readonly MAX_PENDING = 32
 
   constructor(
     private readonly published: PublishedClaims,
     private readonly anchoredRoot: (epoch: number) => string | undefined,
   ) {}
 
-  lookup(key: string, epoch: number): Promise<LookupAnswer | { error: string }> {
+  lookup(key: string, epoch: number): Promise<HistoricalAnswer> {
+    const cached = this.answers.get(`${epoch}:${key}`)
+    if (cached) return Promise.resolve(cached)
+    if (this.pending >= HistoricalLookups.MAX_PENDING) return Promise.resolve({ busy: true })
+    this.pending += 1
     const run = this.tail.then(() => this.lookupNow(key, epoch))
     this.tail = run.then(
       () => undefined,
       () => undefined,
     )
-    return run
+    return run.finally(() => {
+      this.pending -= 1
+    })
+  }
+
+  private async cursorFor(length: number): Promise<ReplayCursor> {
+    let best: ReplayCursor | undefined
+    for (const cursor of this.cursors) {
+      if (cursor.replayed <= length && (!best || cursor.replayed > best.replayed)) best = cursor
+    }
+    if (best) return best
+    const fresh: ReplayCursor = {
+      directory: await AtribDirectory.create(),
+      replayed: 0,
+      lastUsed: 0,
+    }
+    if (this.cursors.length >= HistoricalLookups.MAX_CURSORS) {
+      let oldest = 0
+      for (let i = 1; i < this.cursors.length; i++) {
+        if (this.cursors[i]!.lastUsed < this.cursors[oldest]!.lastUsed) oldest = i
+      }
+      this.cursors.splice(oldest, 1)
+    }
+    this.cursors.push(fresh)
+    return fresh
   }
 
   private async lookupNow(key: string, epoch: number): Promise<LookupAnswer | { error: string }> {
@@ -191,14 +261,15 @@ class HistoricalLookups {
 
     const length = this.published.prefixLengthFor(epoch)
     if (length === null) return { error: `no publish produced epoch ${epoch}` }
-    if (!this.cursor || this.cursor.replayed > length) {
-      this.cursor = { directory: await AtribDirectory.create(), replayed: 0 }
+    const cursor = await this.cursorFor(length)
+    cursor.lastUsed = ++this.clock
+    while (cursor.replayed < length) {
+      await cursor.directory.publishSigned(this.published.at(cursor.replayed))
+      cursor.replayed += 1
+      // WASM promises resolve at once; let health checks and publishes through.
+      await new Promise<void>((resolve) => setImmediate(resolve))
     }
-    while (this.cursor.replayed < length) {
-      await this.cursor.directory.publishSigned(this.published.at(this.cursor.replayed))
-      this.cursor.replayed += 1
-    }
-    const snapshot = await this.cursor.directory.currentSnapshot()
+    const snapshot = await cursor.directory.currentSnapshot()
     if (snapshot.epoch !== epoch) {
       return { error: `replay reached epoch ${snapshot.epoch}, expected ${epoch}` }
     }
@@ -206,7 +277,7 @@ class HistoricalLookups {
     if (anchored !== undefined && anchored !== snapshot.root_hash) {
       return { error: `replayed root for epoch ${epoch} does not match its anchor` }
     }
-    const answer = lookupAnswer(key, await this.cursor.directory.lookup(key), snapshot)
+    const answer = lookupAnswer(key, await cursor.directory.lookup(key), snapshot)
 
     if (this.answers.size >= HistoricalLookups.MAX_ANSWERS) {
       const oldest = this.answers.keys().next().value
@@ -600,6 +671,11 @@ async function handle(
       )
       return
     }
+    const emergencyKeysError = emergencyKeysProblem(claim)
+    if (emergencyKeysError) {
+      problemResponse(res, 400, 'invalid-emergency-keys', 'Bad Request', emergencyKeysError)
+      return
+    }
     if (!(await verifyClaimSignature(claim))) {
       problemResponse(
         res,
@@ -735,17 +811,36 @@ async function handle(
       )
       return
     }
-    let answer: LookupAnswer | { error: string } | undefined
+    let answer: HistoricalAnswer | undefined
     if (at === undefined || at === before.epoch) {
-      const result = await directory.lookup(key)
-      const after = await directory.currentSnapshot()
-      // A publish between the two snapshots moved the directory on; answer
-      // for the epoch the request started at instead of mixing the two.
-      if (after.epoch === before.epoch && result.epoch === before.epoch) {
-        answer = lookupAnswer(key, result, before)
+      // A publish between the snapshot and the lookup moves the directory
+      // on. Without `at`, any one consistent latest state will do, so try
+      // again; with `at`, answer for that epoch from replay.
+      let snapshot = before
+      for (let attempt = 0; attempt < 3 && answer === undefined; attempt++) {
+        const result = await directory.lookup(key)
+        const after = await directory.currentSnapshot()
+        if (after.epoch === snapshot.epoch && result.epoch === snapshot.epoch) {
+          answer = lookupAnswer(key, result, snapshot)
+        } else if (at !== undefined) {
+          break
+        } else {
+          snapshot = after
+        }
       }
     }
     answer ??= await historical.lookup(key, at ?? before.epoch)
+    if ('busy' in answer) {
+      res.setHeader('retry-after', '5')
+      problemResponse(
+        res,
+        503,
+        'historical-lookup-busy',
+        'Service Unavailable',
+        'too many earlier-epoch lookups are waiting; retry shortly',
+      )
+      return
+    }
     if ('error' in answer) {
       problemResponse(res, 500, 'historical-lookup-failed', 'Internal Server Error', answer.error)
       return

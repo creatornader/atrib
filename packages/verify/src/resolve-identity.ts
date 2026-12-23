@@ -520,7 +520,9 @@ export async function resolveIdentity(
       warnings.push(`step-6-directory-error: ${res.status} ${res.statusText}`)
       return rejected()
     } else {
-      lookupBody = (await res.json()) as typeof lookupBody
+      const parsed: unknown = await res.json()
+      lookupBody =
+        parsed !== null && typeof parsed === 'object' ? (parsed as typeof lookupBody) : {}
     }
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e)
@@ -528,6 +530,11 @@ export async function resolveIdentity(
     return rejected()
   }
 
+  if (anchorBody && typeof lookupBody.epoch !== 'number') {
+    warnings.push(
+      'step-6-lookup-epoch-not-stated: the directory did not say which epoch it answered for; step 7 checks the proof against the anchored root',
+    )
+  }
   if (
     anchorBody &&
     typeof lookupBody.epoch === 'number' &&
@@ -1400,11 +1407,16 @@ async function runStepSeven(opts: {
   logAnchoredBody: AnchorBody | null
 }): Promise<true | null | 'rejected'> {
   const { warnings } = opts
+  // Against a log-anchored root, the directory's answer is supplied
+  // evidence: a missing or undecodable proof is a hard failure, so a
+  // directory cannot turn a failed check into an unknown one (§6.3 failure
+  // semantics). Against the directory's self-reported root it stays soft.
+  const unproved = opts.logAnchoredBody ? ('rejected' as const) : null
   if (typeof opts.proofB64u !== 'string' || opts.proofB64u.length === 0) {
     warnings.push(
       `step-7-proof-missing: directory lookup did not return a ${opts.proofField} field`,
     )
-    return null
+    return unproved
   }
 
   // Source the (root, epoch) pair: prefer log-anchored body when supplied.
@@ -1456,7 +1468,7 @@ async function runStepSeven(opts: {
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e)
     warnings.push(`step-7-input-decode-error: ${msg}`)
-    return null
+    return unproved
   }
 
   let verified: boolean
@@ -1465,7 +1477,7 @@ async function runStepSeven(opts: {
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e)
     warnings.push(`step-7-verify-threw: ${msg}`)
-    return null
+    return unproved
   }
 
   if (verified) {

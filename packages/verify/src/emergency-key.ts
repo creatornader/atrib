@@ -86,6 +86,8 @@ export type EmergencyKeyRegistrationResult =
   | {
       registered: false
       reason:
+        | 'revocation_log_index_invalid'
+        | 'evidence_malformed'
         | 'reason_not_permitted'
         | 'emergency_signed_by_mismatch'
         | 'anchor_invalid'
@@ -99,10 +101,14 @@ export type EmergencyKeyRegistrationResult =
       warnings: string[]
     }
 
+type FailureReason = Extract<EmergencyKeyRegistrationResult, { registered: false }>['reason']
+
 /**
  * Check §1.9.2 rule 2 for one revocation. The revocation record's own
  * Ed25519 signature is the caller's job (`verifyRecord`, §1.4.3); this
  * decides whether its signer was a registered emergency key.
+ *
+ * Never throws (§5.8): malformed evidence is a failure with a reason.
  */
 export async function verifyEmergencyKeyRegistration(
   revocation: EmergencyRevocationLike,
@@ -111,10 +117,49 @@ export async function verifyEmergencyKeyRegistration(
   trust: EmergencyKeyTrust,
 ): Promise<EmergencyKeyRegistrationResult> {
   const warnings: string[] = []
-  const fail = (
-    reason: Extract<EmergencyKeyRegistrationResult, { registered: false }>['reason'],
-  ): EmergencyKeyRegistrationResult => ({ registered: false, reason, warnings })
+  try {
+    return await checkRegistration(revocation, revocationLogIndex, evidence, trust, warnings)
+  } catch (e) {
+    warnings.push(`emergency-evidence-malformed: ${e instanceof Error ? e.message : String(e)}`)
+    return { registered: false, reason: 'evidence_malformed', warnings }
+  }
+}
 
+function isObject(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value)
+}
+
+async function checkRegistration(
+  revocation: EmergencyRevocationLike,
+  revocationLogIndex: number,
+  evidence: EmergencyKeyRegistrationEvidence,
+  trust: EmergencyKeyTrust,
+  warnings: string[],
+): Promise<EmergencyKeyRegistrationResult> {
+  const fail = (reason: FailureReason): EmergencyKeyRegistrationResult => ({
+    registered: false,
+    reason,
+    warnings,
+  })
+
+  // The order check below compares against this; a missing or NaN index
+  // would make every comparison false and skip it.
+  if (!Number.isSafeInteger(revocationLogIndex) || revocationLogIndex < 0) {
+    return fail('revocation_log_index_invalid')
+  }
+  if (
+    !isObject(evidence) ||
+    !isObject(evidence.anchor) ||
+    !isObject(evidence.anchor.metadata) ||
+    !isObject(evidence.anchor_proof) ||
+    !isObject(evidence.lookup) ||
+    !isObject(evidence.lookup.claim) ||
+    typeof evidence.lookup.proof !== 'string' ||
+    typeof evidence.anchor.metadata.directory_root !== 'string' ||
+    !Number.isSafeInteger(evidence.anchor.metadata.directory_epoch)
+  ) {
+    return fail('evidence_malformed')
+  }
   if (revocation.revocation_reason !== 'compromise') return fail('reason_not_permitted')
   if (
     typeof revocation.emergency_signed_by !== 'string' ||
@@ -187,7 +232,10 @@ export async function verifyEmergencyKeyRegistration(
   }
   if (!proved) return fail('lookup_proof_invalid')
   const served = canonicalize(lookup.claim)
-  if (typeof served !== 'string' || Buffer.from(proved.value).toString('utf8') !== served) {
+  if (
+    typeof served !== 'string' ||
+    !Buffer.from(proved.value).equals(Buffer.from(new TextEncoder().encode(served)))
+  ) {
     return fail('claim_not_proved')
   }
 

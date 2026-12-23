@@ -308,4 +308,43 @@ describe('§1.9.2 rule 2, emergency-key revocation (real log + real directory)',
     // Sanity: the record hash helper agrees with what the log stored.
     expect(canonicalRecordHash(record)).toMatch(/^sha256:[0-9a-f]{64}$/)
   })
+  it('fails safely on a bad revocation index, malformed evidence, or mixed rule fields', async () => {
+    const registered = await publishClaim(owner, { emergency_keys: [emergency.publicKey] })
+    const { record, logIndex } = await revoke(emergency, owner.publicKey, 'compromise')
+    const evidence = await evidenceFor(registered.anchorHash, registered.epoch, owner.publicKey)
+
+    for (const index of [Number.NaN, undefined as unknown as number, -1, 1.5]) {
+      expect(
+        await evaluateRevokerAuthorization(record, [], [], {
+          revocationLogIndex: index,
+          evidence,
+          trust,
+        }),
+      ).toEqual({ authorized: false, reason: 'emergency_revocation_log_index_invalid' })
+    }
+
+    const malformed = [
+      {},
+      { anchor: { creator_key: trust.directoryOperatorKey }, anchor_proof: { log_index: 0 } },
+      { anchor: evidence.anchor, anchor_proof: evidence.anchor_proof },
+      { ...evidence, lookup: { ...evidence.lookup, claim: null } },
+    ] as unknown as EmergencyKeyRegistrationEvidence[]
+    for (const bad of malformed) {
+      const result = await evaluateRevokerAuthorization(record, [], [], {
+        revocationLogIndex: logIndex,
+        evidence: bad,
+        trust,
+      })
+      expect(result).toEqual({ authorized: false, reason: 'emergency_evidence_malformed' })
+    }
+
+    const mixed = { ...record, delegation_cert_hash: `sha256:${'0'.repeat(64)}` }
+    expect(
+      await evaluateRevokerAuthorization(mixed, [], [], {
+        revocationLogIndex: logIndex,
+        evidence,
+        trust,
+      }),
+    ).toEqual({ authorized: false, reason: 'record_malformed' })
+  })
 })

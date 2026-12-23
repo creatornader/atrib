@@ -808,7 +808,9 @@ Steps 6 and 7 run after the anchor is selected: the lookup asks for the anchor's
 
 - For a registered key, `verifyLookupProofValue` returns what the proof proves, and the claim served must be exactly those bytes (`step-7-claim-not-proved` otherwise, a hard failure). The older `verifyLookupProof` checks the proof alone and adds `step-7-claim-not-bound`.
 - For an absent key, `verifyAbsenceProof` checks the `absence_proof`. A valid one gives `identity_resolution_method: "no_claim_registered"` with `lookup_proof_valid: true`; an invalid one is a hard failure (`step-7-absence-proof-invalid`).
-- An answer for an epoch other than the anchor's is rejected (`step-7-epoch-moved`).
+- An answer for an epoch other than the anchor's is rejected (`step-6-lookup-epoch-mismatch`); one that states no epoch adds `step-6-lookup-epoch-not-stated`.
+- Against a log-anchored root, a missing or undecodable proof is rejected too. Without one (no anchor found), it stays a warning with `lookup_proof_valid: null`.
+- A key with no claim now goes through steps 1 to 5 like a registered one, so a hard failure there gives `rejected` rather than `no_claim_registered`.
 
 ### Emergency-key revocations
 
@@ -837,7 +839,7 @@ const resolved = await resolveDelegationRevocations(
 )
 ```
 
-The anchor must be signed by the pinned operator key and included in a checkpoint signed by the pinned log key, at a log index below the revocation's. The lookup must be at the anchor's epoch, its proof must commit to exactly the claim presented, and that claim must be signed by `revoked_key` and list the signer. Any one such state is enough: a later claim that drops the key does not undo it, since a thief holding the owner's key could publish one. A rejection reason is prefixed `emergency_`, such as `emergency_emergency_key_not_registered` or `emergency_anchor_not_before_revocation`. The revocation record's own signature is still checked by `verifyRecord`.
+The anchor must be signed by the pinned operator key and included in a checkpoint signed by the pinned log key, at a log index below the revocation's. The lookup must be at the anchor's epoch, its proof must commit to exactly the claim presented, and that claim must be signed by `revoked_key` and list the signer. Any one such state is enough: a later claim that drops the key does not undo it, since a thief holding the owner's key could publish one. A rejection reason is prefixed `emergency_`, such as `emergency_emergency_key_not_registered`, `emergency_anchor_not_before_revocation` or `emergency_evidence_malformed`; a revocation index that is not a non-negative integer gives `emergency_revocation_log_index_invalid`. A record carrying `emergency_signed_by` with `delegation_cert_hash` or `machine_statement_hash` is `record_malformed`. The revocation record's own signature is still checked by `verifyRecord`, whose `delegationRevocations` option takes no emergency evidence and so rejects every rule 2 record; resolve those with `resolveDelegationRevocations` first.
 
 ### Lower-level primitives
 
