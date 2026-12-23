@@ -8,14 +8,15 @@ primary_region = 'iad'
   PORT = '3200'
   HOST = '0.0.0.0'
   # Node caps its old-space heap at roughly half of a small machine's RAM,
-  # independent of what [[vm]] memory says. On this 1024mb machine V8 reported
+  # independent of what [[vm]] memory says. On the 1024mb machine V8 reported
   # heap_size_limit = 493MB, so the 2026-05-06 bump from 256mb never reached
   # the heap that was actually running out: on 2026-07-29 the resident record
   # set (~112k records, ~450MB) filled that 493MB ceiling and any further
   # allocation aborted the process with "Ineffective mark-compacts near heap
-  # limit". This makes the RAM the machine already has usable. Leaves ~200MB
-  # for non-heap RSS (node binary, buffers, archive replay stream).
-  NODE_OPTIONS = '--max-old-space-size=768'
+  # limit". This makes the RAM the machine already has usable. Leaves 512MB of
+  # the 2048mb machine for non-heap RSS (node binary, buffers, archive replay
+  # stream) and the guest OS.
+  NODE_OPTIONS = '--max-old-space-size=1536'
   # Append-only archive of every successful /v1/ingest. Replayed on
   # cold-start so graph-node rebuilds its in-memory store after OOM /
   # deploy / fly machine reboot. Mounts on the [mounts] volume below.
@@ -80,12 +81,16 @@ primary_region = 'iad'
   # alone is not enough: see NODE_OPTIONS above, V8 will not use the extra RAM
   # unless told. Both settings move together.
   #
-  # Headroom is finite and the log only grows (~4k to 7k records/day at
-  # 2026-07-29, ~3.4KB each in heap, so ~15-22MB/day). At a 768MB heap that is
-  # weeks, not quarters. The durable fix is the disk-backed graph store already
-  # flagged in src/persistence.ts, which notes this in-memory shape is
+  # Raised from 1024mb on 2026-12-23, when the heap stood at 76% of an 816MB
+  # limit with 191k records and no unusual load, past the watchdog's 70% warn.
+  # 2048mb is the most a shared-cpu-1x machine takes; the next step up is a
+  # larger CPU preset.
+  #
+  # Headroom is finite and the log only grows (~700 records/day in December
+  # 2026, ~3.3KB each in heap). The durable fix is the disk-backed graph store
+  # already flagged in src/persistence.ts, which notes this in-memory shape is
   # sustainable to ~10^5 records; the log passed that in July 2026. Choosing
   # the successor is tracked as P059 in DECISIONS.md, and the heap watchdog
   # (src/heap-watchdog.ts) warns at 70% so the runway is observed, not guessed.
   # If you raise this, raise NODE_OPTIONS above with it or nothing changes.
-  memory = '1024mb'
+  memory = '2048mb'
