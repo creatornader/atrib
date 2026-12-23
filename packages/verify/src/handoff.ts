@@ -400,19 +400,32 @@ function parseCheckpointRoot(checkpoint: string): { treeSize: number; rootHash: 
   }
 }
 
+const MAX_CHECKPOINT_SIGNATURE_LINES = 100
+
 async function verifyCheckpointSignature(
   checkpoint: string,
   logPublicKey: Uint8Array,
 ): Promise<boolean> {
   const parts = checkpoint.split('\n\n')
   const body = checkpointBody(checkpoint)
-  const sigLine = parts[1]?.trim()
-  if (sigLine === undefined || sigLine.length === 0) return false
-  const match = sigLine.match(/^\S+ \S+ (\S+)\s*$/)
-  if (match === null) return false
-  const decoded = decodeBase64Bytes(match[1]!, 68)
-  const signature = decoded.slice(4)
-  return ed.verifyAsync(signature, new TextEncoder().encode(body), logPublicKey)
+  const message = new TextEncoder().encode(body)
+  // §2.4.3: a note carries one or more signature lines, in any order. The
+  // proof stands when the pinned log key signed one of them. Witness
+  // cosignatures decode to 76 bytes (§2.9.2) and are not the log's.
+  // The proof is untrusted, so the number of lines checked is bounded.
+  const lines = (parts[1] ?? '').split('\n').filter((line) => line.length > 0)
+  if (lines.length > MAX_CHECKPOINT_SIGNATURE_LINES) return false
+  for (const line of lines) {
+    const token = line.match(/^\S+ \S+ (\S+)\s*$/)?.[1]
+    if (token === undefined) continue
+    try {
+      const signature = decodeBase64Bytes(token, 68).slice(4)
+      if (await ed.verifyAsync(signature, message, logPublicKey)) return true
+    } catch {
+      // Not a log signature: try the next line.
+    }
+  }
+  return false
 }
 
 function expectedLeafHash(record: AtribRecord, computedRecordHash: string): Uint8Array {

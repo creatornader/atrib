@@ -212,6 +212,13 @@ describe('delegationCertErrors (§1.11.2 evidence validity)', () => {
     expect(
       await delegationCertErrors({ ...base, principal_key: 'short', run_pubkey: '!!!' }),
     ).toEqual(['principal_key_malformed', 'run_pubkey_malformed'])
+    // Another spelling of a real key: base64url has unused trailing bits.
+    const last = principalKey.at(-1)!
+    const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_'
+    const respelled = principalKey.slice(0, -1) + alphabet[alphabet.indexOf(last) + 1]!
+    expect(await delegationCertErrors({ ...base, principal_key: respelled })).toEqual([
+      'principal_key_malformed',
+    ])
   })
 
   it('accepts a freshly issued certificate and rejects a tampered one', async () => {

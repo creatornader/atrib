@@ -21,11 +21,13 @@ import {
   sha256,
   signRecord,
   type AtribRecord,
+  canonicalSigningInput,
 } from '@atrib/mcp'
 import { verifyRecord } from '../src/verify-record.js'
 import type { Ap2ViEvidenceBundle } from '../src/ap2-vi-evidence.js'
 import autonomousFixture from '../../agent/test/fixtures/ap2/vi_autonomous_success_evidence.json'
 import splitAgentFixture from '../../agent/test/fixtures/ap2/vi_autonomous_split_agent_evidence.json'
+import { respell } from './respell.js'
 
 async function buildOAuthJwt(): Promise<{ token: string; jwk: JWK }> {
   const { publicKey, privateKey } = await generateKeyPair('ES256')
@@ -587,6 +589,84 @@ describe('verifyRecord, cross_attestation (D052 / §1.7.6)', () => {
     expect(result.cross_attestation!.signers_count).toBe(3)
     expect(result.cross_attestation!.signers_valid).toBe(2)
     expect(result.cross_attestation!.missing).toBe(false)
+  })
+
+  it.each([
+    ['spec_version', { spec_version: 'atrib/9.9' }],
+    ['context_id', { context_id: 'B'.repeat(32) }],
+    ['a context_id in an array', { context_id: ['b'.repeat(32)] as unknown as string }],
+    ['a future timestamp', { timestamp: Date.now() + 6 * 60 * 1000 }],
+    ['a fractional timestamp', { timestamp: 1_000_000_000_000.5 }],
+    ['a negative timestamp', { timestamp: -1000 }],
+  ])('checks %s on a correctly signed transaction (§1.4.3 steps 5-8)', async (_name, fields) => {
+    const record = await buildTransaction(
+      [altSeed(0x10), altSeed(0x20)],
+      fields as Partial<AtribRecord>,
+    )
+    const result = await verifyRecord(record)
+    expect(result.signatureOk).toBe(false)
+    expect(result.valid).toBe(false)
+    expect(result.warnings).toContain('creator signer verification failed')
+  })
+
+  it('counts one signer key once when it is spelled two ways', async () => {
+    const record = await buildTransaction([altSeed(0x10)])
+    const mine = record.signers![0]!
+    const twice = {
+      ...record,
+      signers: [mine, { ...mine, creator_key: respell(mine.creator_key) }],
+    } as AtribRecord
+
+    const result = await verifyRecord(twice, {
+      trustedCreatorKeys: [mine.creator_key, respell(mine.creator_key)],
+    })
+
+    expect(result.valid).toBe(true)
+    expect(result.cross_attestation).toEqual({
+      signers_count: 2,
+      signers_valid: 1,
+      missing: true,
+      trust_evaluated: true,
+      signers_trusted: 1,
+      sybil_suspected: false,
+    })
+
+    // The only signature on the record, spelled another way.
+    const respelled = { ...mine, signature: respell(mine.signature) }
+    const refused = await verifyRecord({ ...record, signers: [respelled] } as AtribRecord)
+    expect(refused.valid).toBe(false)
+    expect(refused.cross_attestation!.signers_valid).toBe(0)
+  })
+
+  it('rejects a record whose creator_key or signature is respelled', async () => {
+    const seed = altSeed(0x10)
+    const observation = await buildRecord(seed)
+    expect((await verifyRecord(observation)).valid).toBe(true)
+    const respelledSignature = { ...observation, signature: respell(observation.signature) }
+    expect((await verifyRecord(respelledSignature)).valid).toBe(false)
+
+    const { signature: _signature, ...rest } = observation
+    const unsigned = { ...rest, creator_key: respell(observation.creator_key) } as AtribRecord
+    const signature = await ed.signAsync(canonicalSigningInput(unsigned), seed)
+    const respelledKey = { ...unsigned, signature: base64urlEncode(signature) }
+    expect((await verifyRecord(respelledKey)).valid).toBe(false)
+  })
+
+  it('does not count a small-order key, whose signature anyone can write', async () => {
+    const record = await buildTransaction([altSeed(0x10)])
+    const identity = new Uint8Array(32)
+    identity[0] = 1
+    const forged = new Uint8Array(64)
+    forged[0] = 1
+    const result = await verifyRecord({
+      ...record,
+      signers: [
+        ...record.signers!,
+        { creator_key: base64urlEncode(identity), signature: base64urlEncode(forged) },
+      ],
+    } as AtribRecord)
+    expect(result.cross_attestation!.signers_valid).toBe(1)
+    expect(result.cross_attestation!.missing).toBe(true)
   })
 
   it('counts only valid signers when one signature is tampered', async () => {

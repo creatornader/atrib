@@ -26,7 +26,7 @@ import {
   verifyInclusion,
 } from '@atrib/mcp'
 import canonicalize from 'canonicalize'
-import type { RevocationEntry } from './revocations.js'
+import { findRevocation, type RevocationEntry } from './revocations.js'
 import {
   verifyCheckpointWitnessThreshold,
   verifyOperatorCheckpoint,
@@ -1480,7 +1480,7 @@ function applyRevocationOnly(
     warnings.push('step-9-revocation-not-checked: no revocation registry supplied')
     return null
   }
-  const entry = opts.revocations.get(creatorKey)
+  const entry = findRevocation(opts.revocations, creatorKey)
   if (!entry) return null
   const orderVerifiable =
     typeof opts.recordLogIndex === 'number' &&

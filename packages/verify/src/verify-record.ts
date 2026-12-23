@@ -29,7 +29,7 @@
  */
 
 import {
-  base64urlDecode,
+  base64urlDecodeCanonical,
   base64urlEncode,
   canonicalCrossAttestationInput,
   canonicalRecord,
@@ -554,26 +554,19 @@ export async function verifyRecord(
   // transaction records that carry the `signers[]` array. For that shape,
   // the creator's signer entry is the record's base signature path. Other
   // signers stay cross-attestation evidence and do not make a record valid
-  // on behalf of the top-level creator.
+  // on behalf of the top-level creator. Both shapes get all eight §1.4.3
+  // steps; only the warning label differs.
   const isTransaction = record.event_type === 'https://atrib.dev/v1/types/transaction'
   const hasSignersArray = Array.isArray(record.signers) && record.signers.length > 0
   const useCreatorSignerSignature = isTransaction && hasSignersArray
 
+  const signatureLabel = useCreatorSignerSignature ? 'creator signer' : 'signature'
   let signatureOk = false
-  if (useCreatorSignerSignature) {
-    try {
-      signatureOk = await verifyCreatorSignerSignature(record)
-      if (!signatureOk) warnings.push('creator signer verification failed')
-    } catch (err) {
-      warnings.push(`creator signer verification error: ${(err as Error).message}`)
-    }
-  } else {
-    try {
-      signatureOk = await verifyRecordSignature(record)
-      if (!signatureOk) warnings.push('signature verification failed')
-    } catch (err) {
-      warnings.push(`signature verification error: ${(err as Error).message}`)
-    }
+  try {
+    signatureOk = await verifyRecordSignature(record)
+    if (!signatureOk) warnings.push(`${signatureLabel} verification failed`)
+  } catch (err) {
+    warnings.push(`${signatureLabel} verification error: ${(err as Error).message}`)
   }
 
   const result: RecordVerificationResult = {
@@ -1043,9 +1036,9 @@ async function resolveCrossAttestation(
   for (const entry of signers as SignerEntry[]) {
     if (typeof entry?.creator_key !== 'string' || typeof entry?.signature !== 'string') continue
     try {
-      const pubKey = base64urlDecode(entry.creator_key)
-      const sig = base64urlDecode(entry.signature)
-      const ok = await ed.verifyAsync(sig, canonicalBytes, pubKey)
+      const pubKey = base64urlDecodeCanonical(entry.creator_key)
+      const sig = base64urlDecodeCanonical(entry.signature)
+      const ok = await ed.verifyAsync(sig, canonicalBytes, pubKey, { zip215: false })
       if (ok) validSignerKeys.add(entry.creator_key)
     } catch {
       // Malformed key/sig bytes: skip without counting.
@@ -1061,25 +1054,6 @@ async function resolveCrossAttestation(
     },
     validSignerKeys,
   )
-}
-
-async function verifyCreatorSignerSignature(record: AtribRecord): Promise<boolean> {
-  const signers = Array.isArray(record.signers) ? record.signers : []
-  const creatorSigners = signers.filter((entry) => entry.creator_key === record.creator_key)
-  if (creatorSigners.length === 0) return false
-
-  const verifyInput = canonicalCrossAttestationInput(record)
-  for (const creatorSigner of creatorSigners) {
-    try {
-      const pubKey = base64urlDecode(creatorSigner.creator_key)
-      const sig = base64urlDecode(creatorSigner.signature)
-      if (pubKey.length !== 32 || sig.length !== 64) continue
-      if (await ed.verifyAsync(sig, verifyInput, pubKey)) return true
-    } catch {
-      // Try the next matching signer entry.
-    }
-  }
-  return false
 }
 
 function detectPosture(record: AtribRecord, warnings: string[]): PostureAnnotation {
@@ -1134,5 +1108,4 @@ export const __test_only__ = {
   resolveCapabilityCheck,
   resolveCrossAttestation,
   detectPosture,
-  base64urlDecode,
 }

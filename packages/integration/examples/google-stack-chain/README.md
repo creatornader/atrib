@@ -149,7 +149,7 @@ packet and point the runtime at the generated files:
 pnpm --filter @atrib/integration ap2-google-live-capture \
   --out-dir /tmp/google-ap2-live \
   --temp-db-dir /path/to/google-agentic-commerce/AP2/code/samples/python/scenarios/a2a/human-not-present/cards/.temp-db \
-  --context-id google-ap2-live-demo
+  --context-id "$(openssl rand -hex 16)"
 
 ATRIB_AP2_INTEROP_RESULT_JSON=/tmp/google-ap2-live/atrib-packet/ap2-result.json \
 ATRIB_AP2_INTEROP_EVIDENCE_JSON=/tmp/google-ap2-live/atrib-packet/ap2-vi-evidence.json \
