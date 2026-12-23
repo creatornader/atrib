@@ -128,8 +128,27 @@ function hasAp2SuccessStatus(record: Record<string, unknown>): boolean {
   return record['status'] === 'Success' || record['status'] === 'success'
 }
 
+const BASE64URL_SEGMENT = /^[A-Za-z0-9_-]+$/
+
+/**
+ * A compact JWS has three non-empty base64url segments and a protected
+ * header that is a JSON object naming its algorithm. Counting dots alone
+ * also matches URLs, file names and version strings. The payload is not
+ * read and the signature is not checked here.
+ */
 function looksLikeCompactJwt(value: unknown): value is string {
-  return isNonEmptyString(value) && value.split('.').length === 3
+  if (!isNonEmptyString(value)) return false
+  const segments = value.split('.')
+  if (segments.length !== 3) return false
+  if (!segments.every((segment) => BASE64URL_SEGMENT.test(segment))) return false
+  try {
+    const header: unknown = JSON.parse(
+      new TextDecoder('utf-8', { fatal: true }).decode(base64urlDecode(segments[0]!)),
+    )
+    return isRecord(header) && isNonEmptyString(header['alg'])
+  } catch {
+    return false
+  }
 }
 
 function isAp2PaymentReceiptObject(value: unknown): boolean {
