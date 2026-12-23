@@ -8818,7 +8818,7 @@ ordering cannot enforce revocation.
    missing order evidence into a pre-revocation result.
 5. A shape-only registry reports `registry_verified: false` unless the caller
    confirms it checked source-record signatures and
-   [§1.9.2](atrib-spec.md#192-revocation-authority) revoker authority. Parsing
+   [§1.9.2](atrib-spec.md#192-signing-rules) revoker authority. Parsing
    a claim is not verification.
 6. The directory may index revocations, but the public log remains the source
    of truth.

@@ -422,8 +422,8 @@ function checkDashboardViewCount() {
     }
   }
 
-  // Check the README + STATUS claims.
-  const targets = ['README.md', 'STATUS.md', 'apps/dashboard/README.md']
+  // Check the README claims.
+  const targets = ['README.md', 'apps/dashboard/README.md']
   const numberWordPattern = NUMBER_WORDS.slice(1, 16).join('|')
   const re = new RegExp(`\\b(${numberWordPattern})(\\s+|-)views?\\b`, 'gi')
   let mismatchCount = 0
@@ -625,23 +625,20 @@ function checkPublishedPackageCount() {
 
   // Current/deprecated split. Ground truth: a public package is deprecated
   // when its package.json description leads with "Legacy home" (the D164
-  // re-export shims) or "Deprecated" (summarize). Any doc claiming
+  // re-export shims) or "Deprecated" (summarize). A README claim of
   // "<word> current ... and <word> deprecated" must match both counts.
   const deprecatedCount = publicPkgs.filter((p) => /^(Legacy home|Deprecated)/.test(p.description)).length
   const currentCount = publicCount - deprecatedCount
   const splitRe = /\b([a-z]+)\s+current(?:\s+packages)?\s+and\s+([a-z]+)\s+deprecated\b/gi
-  for (const t of ['README.md', 'STATUS.md']) {
-    const matches = findLineMatches(t, splitRe)
-    for (const sm of matches) {
-      const foundCurrent = sm.match[1].toLowerCase()
-      const foundDeprecated = sm.match[2].toLowerCase()
-      if (foundCurrent !== NUMBER_WORDS[currentCount] || foundDeprecated !== NUMBER_WORDS[deprecatedCount]) {
-        fail(
-          check,
-          `${t}:${sm.lineNo} says "${sm.match[0]}", expected "${NUMBER_WORDS[currentCount]} current and ${NUMBER_WORDS[deprecatedCount]} deprecated" (split from package.json descriptions)`,
-          { file: t, line: sm.lineNo, expectedCurrent: currentCount, expectedDeprecated: deprecatedCount },
-        )
-      }
+  for (const sm of findLineMatches('README.md', splitRe)) {
+    const foundCurrent = sm.match[1].toLowerCase()
+    const foundDeprecated = sm.match[2].toLowerCase()
+    if (foundCurrent !== NUMBER_WORDS[currentCount] || foundDeprecated !== NUMBER_WORDS[deprecatedCount]) {
+      fail(
+        check,
+        `README.md:${sm.lineNo} says "${sm.match[0]}", expected "${NUMBER_WORDS[currentCount]} current and ${NUMBER_WORDS[deprecatedCount]} deprecated" (split from package.json descriptions)`,
+        { file: 'README.md', line: sm.lineNo, expectedCurrent: currentCount, expectedDeprecated: deprecatedCount },
+      )
     }
   }
 }
@@ -1408,7 +1405,7 @@ function checkClaudeMdSize() {
 //
 // skills/atrib/SKILL.md loads whenever a session in this repo invokes it, and
 // before its December 2026 cut it had grown to 67,000 characters, most of it
-// restating the code, the spec and STATUS.md. Three checks hold what a script
+// restating the code and the spec. Three checks hold what a script
 // can: its size, its allowed-tools against atribd's own tools, and a single
 // version, in the frontmatter.
 
@@ -1440,7 +1437,7 @@ function checkSkillSize() {
   if (chars > SKILL_MAX_CHARS) {
     fail(
       check,
-      `${SKILL_PATH} is ${chars} characters, over the ${SKILL_MAX_CHARS} limit; keep only when-to-act guidance and point to the code, spec or STATUS.md for the rest`,
+      `${SKILL_PATH} is ${chars} characters, over the ${SKILL_MAX_CHARS} limit; keep only when-to-act guidance and point to the code or spec for the rest`,
       { chars, max: SKILL_MAX_CHARS },
     )
     return

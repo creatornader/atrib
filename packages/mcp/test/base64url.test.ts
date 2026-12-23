@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { base64urlEncode, base64urlDecode } from '../src/base64url.js'
+import { base64urlEncode, base64urlDecode, base64urlDecodeCanonical } from '../src/base64url.js'
 
 describe('base64url', () => {
   it('round-trips 32-byte values', () => {
@@ -31,6 +31,14 @@ describe('base64url', () => {
     const bytes = new Uint8Array(64).fill(0xab)
     const encoded = base64urlEncode(bytes)
     expect(encoded.length).toBe(86)
+  })
+
+  it('has a strict decoder that takes only the canonical spelling', () => {
+    const key = base64urlEncode(new Uint8Array(32))
+    const respelled = key.slice(0, -1) + 'B'
+    expect(base64urlDecode(respelled)).toEqual(base64urlDecode(key))
+    expect(base64urlDecodeCanonical(key)).toEqual(new Uint8Array(32))
+    expect(() => base64urlDecodeCanonical(respelled)).toThrow('non-canonical')
   })
 
   it('round-trips empty array', () => {

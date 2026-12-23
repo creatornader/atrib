@@ -32,7 +32,7 @@ allowed-tools:
 
 This skill is for developers who run the `atribd` daemon, or a host that serves the same tools. It says when to use atrib's two verbs. The tool schemas say how: read them for arguments, shapes and filters.
 
-If your host serves these tools and you do not use them during consequential work, the substrate is fine but the practice is broken. Before relying on them, run `atrib-attest-cli doctor --json` (exits 0 when the key, log and local mirror are all usable for in-process signing); for the daemon itself, check its `/health` endpoint. See [STATUS.md](../../STATUS.md) for what is implemented.
+If your host serves these tools and you do not use them during consequential work, the substrate is fine but the practice is broken. Before relying on them, run `atrib-attest-cli doctor --json` (exits 0 when the key, log and local mirror are all usable for in-process signing); for the daemon itself, check its `/health` endpoint. The README lists [what is not built yet](../../README.md#not-built-yet).
 
 ## The two verbs
 

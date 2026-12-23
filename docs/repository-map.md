@@ -12,7 +12,6 @@ atrib/
     scripts/check-log-smoke.mjs # Shared public log smoke checker for deploy and scheduled workflows. Checks response shape plus TTFB/total latency budgets for pubkey, stats, recent, feed, explorer shell, and public website/explorer asset parity.
   .claude/skills/atrib         # Link to skills/atrib, so the atrib skill is project-level in this repo
   README.md                    # Public-facing project description (developer entry point)
-  STATUS.md                    # Implementation status: deployed services, published/deprecated package census, protocol surface implemented vs spec-defined-only. README carries the summary; this file is the enumeration.
   CLAUDE.md                    # The hub doc: conventions, invariants and rules; points here for the tree
   DESIGN.md                    # Product design system source of truth: current state, target state, tokens, components, surface backlog
   atrib-spec.md                # The single source of truth for the protocol
@@ -126,7 +125,7 @@ atrib/
         trace-repair-suspect/  # Offline trace-repair proof: verify current packet, reject stale prior evidence, rank suspect, and sign diagnostic outcome.
         graphiti/              # Graphiti MCP-shaped add/search/get episodes boundary proof through @atrib/mcp-wrap, plus optional real Graphiti core + Ollama proof.
         signer-proxy/          # D102 sandboxed-execution signer proxy example. Sandbox requests signatures, host signer keeps the key outside the sandbox.
-  python/                       # atrib Python SDK (PyPI distribution `atrib`, published). First non-TypeScript implementation of §1/§5: JCS via rfc8785, Ed25519 via cryptography, bit-for-bit resolve_chain_root port, §5.9 mirror conventions, §2.6.1 client-side validation, AtribClient attest/recall verbs under the §5.8 degradation contract. Byte-identity with the TS implementation is enforced by the shared conformance corpora and python/tests/cross_impl/ (D136). Not a pnpm workspace member; publishing follows docs/publishing-new-pypi-package.md.
+  python/                       # atrib Python SDK (PyPI distribution `atrib`, published). First non-TypeScript implementation of §1/§5: JCS via rfc8785, Ed25519 via cryptography, bit-for-bit resolve_chain_root port, §5.9 mirror conventions, §2.6.1 client-side validation, AtribClient attest/recall verbs under the §5.8 degradation contract, the durable submission outbox (D191), source-bound evidence (§1.12), delegation, person and machine statements (§1.11, §1.13), and the core record, checkpoint and handoff verifier (`atrib.verify`). Byte-identity with the TS implementation is enforced by the shared conformance corpora and python/tests/cross_impl/ (D136). Not a pnpm workspace member; publishing follows docs/publishing-new-pypi-package.md.
   proof-packets/                # External-facing proof artifacts and draft-only contact copy generated from integration examples. Browserbase Stagehand, Firecrawl web ingestion, Cloudflare x402 paid agent, Cloudflare x402 Path B reference, OpenETR transfer, x401 open credential, and UCP and ACP checkout reference proofs keep public evidence narrow and private upstream payloads hash-only.
   policies/                     # Attribution policy templates and guide (6 templates + README)
   skills/

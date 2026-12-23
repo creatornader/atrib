@@ -14,6 +14,7 @@
  * full log; consult it per record.
  */
 
+import { canonicalKey } from './canonical-key.js'
 import type { VerificationState } from './types.js'
 
 /** Reasons per §1.9.1. */
@@ -64,9 +65,9 @@ function isRevocationRecord(r: MinimalRecord): boolean {
 
 /**
  * Scan a list of records for well-shaped key_revocation claims and return a
- * registry indexed by revoked_key. When the same key is revoked more
- * than once (which the spec doesn't strictly forbid but is unusual),
- * the EARLIEST revocation wins, once retired, a key cannot be
+ * registry indexed by the canonical spelling of revoked_key. When the same
+ * key is revoked more than once (which the spec doesn't strictly forbid but
+ * is unusual), the EARLIEST revocation wins, once retired, a key cannot be
  * un-retired by a later record.
  *
  * Records that look like revocations but lack required fields, or have
@@ -83,10 +84,11 @@ export function buildRevocationRegistry(records: MinimalRecord[]): Map<string, R
     if (typeof logIndex !== 'number' || !Number.isSafeInteger(logIndex) || logIndex < 0) continue
     const reason = r.revocation_reason
     if (reason !== 'rotation' && reason !== 'retirement' && reason !== 'compromise') continue
-    const existing = registry.get(r.revoked_key)
+    const revokedKey = canonicalKey(r.revoked_key)
+    const existing = registry.get(revokedKey)
     if (existing && existing.log_index <= logIndex) continue // earlier revocation wins
-    registry.set(r.revoked_key, {
-      revoked_key: r.revoked_key,
+    registry.set(revokedKey, {
+      revoked_key: revokedKey,
       log_index: logIndex,
       revocation_reason: reason,
       ...(r.successor_key ? { successor_key: r.successor_key } : {}),
@@ -94,6 +96,14 @@ export function buildRevocationRegistry(records: MinimalRecord[]): Map<string, R
     })
   }
   return registry
+}
+
+/** Look a key up in the registry, whichever way the record spells it. */
+export function findRevocation(
+  registry: ReadonlyMap<string, RevocationEntry>,
+  key: string,
+): RevocationEntry | undefined {
+  return registry.get(canonicalKey(key)) ?? registry.get(key)
 }
 
 /**
@@ -116,7 +126,7 @@ export function applyRevocation(
 ): VerificationState {
   if (!node.creator_key) return node.verification_state
   if (node.log_index === null) return node.verification_state
-  const entry = registry.get(node.creator_key)
+  const entry = findRevocation(registry, node.creator_key)
   if (!entry) return node.verification_state
   if (node.log_index < entry.log_index) return node.verification_state
   // The revocation record itself is the one at log_index === entry.log_index;

@@ -44,6 +44,7 @@ import {
   type DelegationScopeFacts,
   delegationCertHash,
 } from './delegation.js'
+import { canonicalKey } from './canonical-key.js'
 
 ed.hashes.sha512 = sha512
 ed.hashes.sha512Async = (m) => Promise.resolve(sha512(m))
@@ -2079,7 +2080,7 @@ export async function evaluatePerson(
     typeof v === 'number' && Number.isSafeInteger(v) && v >= 0
   const rIndex = isIndex(options.recordLogIndex) ? options.recordLogIndex : undefined
   const logRevocations = (options.revocations ?? []).filter(
-    (r) => isRecord(r) && r.revoked_key === P,
+    (r) => isRecord(r) && typeof r.revoked_key === 'string' && canonicalKey(r.revoked_key) === P,
   )
   const accepted = logRevocations
     .filter((r) => r.status === 'accepted')
