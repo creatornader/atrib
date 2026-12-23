@@ -1,7 +1,7 @@
 # atrib (Python SDK)
 
 Python client SDK for [atrib](https://atrib.dev): verifiable agent
-actions. Every action becomes signed context for the next.
+actions. An open protocol that lets people and agents verify the work they build on.
 
 This is the first non-TypeScript implementation of the atrib record layer
 (spec [§1](https://github.com/creatornader/atrib/blob/main/atrib-spec.md#1-attribution-record-format)) and SDK contract (spec [§5](https://github.com/creatornader/atrib/blob/main/atrib-spec.md#5-sdk-specification)). The guarantee that matters:

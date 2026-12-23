@@ -21,7 +21,7 @@ The canonical protocol identity used across the README top, spec abstract, root
 package metadata, and GitHub repo description:
 
 - **Headline:** Verifiable agent actions.
-- **Sub-line:** Every action becomes signed context for the next.
+- **Sub-line:** An open protocol that lets people and agents verify the work they build on.
 - **Tagline:** Agents that reason from a past they can prove.
 
 The GitHub repo description adds the concrete proof mechanism: `Ed25519
