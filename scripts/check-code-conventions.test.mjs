@@ -10,6 +10,7 @@ import {
   checkAdapterTests,
   checkAgentFrameworkDeps,
   checkCryptoLibraries,
+  checkTestIsolation,
   checkTypescriptStrict,
   listWorkspaceDirs,
   runtimeFrameworkImports,
@@ -169,5 +170,29 @@ test('listWorkspaceDirs skips comments and throws on forms it cannot expand', ()
     assert.throws(() => listWorkspaceDirs(negated), /!packages\/b/)
   } finally {
     for (const r of [ok, flow, deep, negated]) rmSync(r, { recursive: true, force: true })
+  }
+})
+
+test('test-isolation fails for a package whose tests do not load the shared guard', () => {
+  const root = fixture({
+    'pnpm-workspace.yaml': workspace,
+    'packages/a/package.json': { name: 'a' },
+    'packages/a/test/a.test.ts': '',
+    'packages/a/vitest.config.ts': "export { default } from '../../vitest.shared.js'",
+    'packages/b/package.json': { name: 'b' },
+    'packages/b/test/deep/b.test.ts': '',
+    'packages/c/package.json': { name: 'c' },
+    'packages/c/test/c.test.ts': '',
+    'packages/c/vitest.config.ts': 'export default {}',
+    'packages/d/package.json': { name: 'd' },
+  })
+  try {
+    const { checked, problems } = checkTestIsolation(root, listWorkspaceDirs(root))
+    assert.equal(checked, 3)
+    assert.equal(problems.length, 2)
+    assert.match(problems[0], /packages\/b has tests/)
+    assert.match(problems[1], /packages\/c has tests/)
+  } finally {
+    rmSync(root, { recursive: true, force: true })
   }
 })

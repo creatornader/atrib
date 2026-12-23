@@ -342,7 +342,7 @@ Both line shapes are accepted at read time: bare `AtribRecord` (the wrapper's co
 
 ## Test strategy
 
-`test/setup.ts` installs a fetch guard that refuses any submission to a production atrib endpoint (log/graph/directory/explore.atrib.dev). Same pattern as `@atrib/mcp` and `@atrib/agent`.
+`vitest.config.ts` loads the repository's shared guard ([`scripts/no-production-hosts.mjs`](../../scripts/no-production-hosts.mjs)), which refuses any connection from a test to `*.atrib.dev`.
 
 ## Part of atrib
 
