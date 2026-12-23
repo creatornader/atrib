@@ -2571,7 +2571,7 @@ The `context_id` is visible in the log and is the same value used in OTel traces
 
 _This section is normative; the replication itself is OPTIONAL._
 
-_Informative: only one public log is deployed today. See [Not built yet](README.md#not-built-yet)._
+_Informative: only one public log is deployed today, and no producer here builds a bundle with proofs from several logs yet. See [Not built yet](README.md#not-built-yet)._
 
 [§2.9](#29-witnessing-and-cosignatures) (witnessing) defends against single-log-operator equivocation at the checkpoint level by requiring multiple operator-independent witnesses to cosign each checkpoint. Witnessing secures the root, not the records the root commits to. A log operator can still selectively censor records (refuse to commit them while returning success), equivocate at the record level when colluding with witnesses, or lose data after commitment.
 

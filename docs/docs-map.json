@@ -53,6 +53,12 @@
     },
     {
       "doc": "README.md",
+      "section": "Status",
+      "covers": [".github/workflows/deploy-services.yml", "services/*/fly.toml"],
+      "mode": "warn"
+    },
+    {
+      "doc": "README.md",
       "section": "Framework support",
       "covers": ["packages/agent/src/adapters/**", "packages/agent/src/index.ts"]
     },

@@ -220,6 +220,10 @@ keeps the local path and transcript body out of portable output, reports
 partial, malformed, oversized, truncated, replaced, and anchor-mismatch cases,
 and carries compaction markers across adjacent batches.
 
+It is the only source here that attaches to a running session. There is no such
+source for Claude and no universal harness adapter; the host finds and manages
+its sources.
+
 The output proves only that the host observed the reported telemetry under the
 stated coverage. It does not establish tool execution, runtime-vendor
 provenance, accepted application state, effect outcome, or complete history
