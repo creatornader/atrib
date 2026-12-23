@@ -1,5 +1,14 @@
 # @atrib/recall
 
+## 6.1.4
+
+### Patch Changes
+
+- Updated dependencies [c50cc20]
+- Updated dependencies [de060f4]
+  - @atrib/verify@0.19.0
+  - @atrib/mcp@0.30.1
+
 ## 6.1.3
 
 ### Patch Changes
