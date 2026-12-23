@@ -19,6 +19,8 @@ import canonicalize from 'canonicalize'
 import {
   DirectoryHandle,
   verify_lookup_proof as wasmVerifyLookupProof,
+  verify_lookup_proof_value as wasmVerifyLookupProofValue,
+  verify_absence_proof as wasmVerifyAbsenceProof,
   verify_audit_proof as wasmVerifyAuditProof,
   vrf_public_key as wasmVrfPublicKey,
 } from '../wasm/atrib_directory_bridge.js'
@@ -159,23 +161,36 @@ export class AtribDirectory {
   }
 
   /**
-   * Look up a `creator_key` and return the active claim with a verifiable
-   * AKD lookup proof.
+   * Look up a `creator_key` at the directory's latest epoch.
    *
-   * Returns `claim: null` for verified non-membership (the key has never
-   * been registered). The proof is valid in both cases; verifiers
-   * distinguish membership from non-membership by checking the proof type.
+   * For a registered key, returns the active claim and an AKD lookup proof
+   * ({@link verifyLookupProof}). For a key that has never been registered,
+   * returns `claim: null` and an absence proof ({@link verifyAbsenceProof}).
    */
   async lookup(creatorKey: string): Promise<LookupResult> {
     const result = await this.inner.lookup(creatorKey) as { value: string; version: number; proof: Uint8Array } | null
     if (!result) {
-      return { claim: null, version: null, proof: new Uint8Array() }
+      const absence = await this.proveAbsence(creatorKey)
+      if (!absence) throw new Error('lookup found no claim but the absence proof found one')
+      return { claim: null, version: null, proof: absence.proof, epoch: absence.epoch }
     }
     return {
       claim: decodeClaim(result.value),
       version: Number(result.version),
       proof: result.proof,
+      epoch: Number(await this.inner.current_epoch()),
     }
+  }
+
+  /**
+   * Prove that `creatorKey` has never been registered, as of the latest
+   * epoch. Returns null when the key has a claim; {@link lookup} proves
+   * that case instead.
+   */
+  async proveAbsence(creatorKey: string): Promise<{ epoch: number; proof: Uint8Array } | null> {
+    const result = await this.inner.prove_absence(creatorKey) as { epoch: bigint | number; proof: Uint8Array } | null
+    if (!result) return null
+    return { epoch: Number(result.epoch), proof: result.proof }
   }
 
   /**
@@ -264,6 +279,73 @@ export function verifyLookupProof(input: VerifyLookupProofInput): boolean {
     input.label,
     input.proof,
   )
+}
+
+/** What a valid lookup proof proves. */
+export interface VerifiedLookup {
+  /** The AKD value the proof commits to: the claim's canonical JSON as UTF-8. */
+  value: Uint8Array
+  /** Version of the label at the proved epoch. */
+  version: number
+  /** Epoch at which that version was published. */
+  epoch: number
+}
+
+/**
+ * Verify an AKD lookup proof and return what it proves, or null when it
+ * fails. A verifier compares `value` with the claim the directory served,
+ * so a directory cannot pair a valid proof with a different claim.
+ * Throws only on malformed input, like {@link verifyLookupProof}.
+ */
+export function verifyLookupProofValue(input: VerifyLookupProofInput): VerifiedLookup | null {
+  if (input.rootHash.length !== 32) {
+    throw new Error(`rootHash must be 32 bytes (got ${input.rootHash.length})`)
+  }
+  if (input.vrfPublicKey.length !== 32) {
+    throw new Error(`vrfPublicKey must be 32 bytes (got ${input.vrfPublicKey.length})`)
+  }
+  const result = wasmVerifyLookupProofValue(
+    input.vrfPublicKey,
+    input.rootHash,
+    BigInt(input.currentEpoch),
+    input.label,
+    input.proof,
+  ) as { value: string; version: bigint | number; epoch: bigint | number } | null
+  if (!result) return null
+  return {
+    value: new Uint8Array(Buffer.from(result.value, 'hex')),
+    version: Number(result.version),
+    epoch: Number(result.epoch),
+  }
+}
+
+/** Inputs to verifyAbsenceProof. */
+export interface VerifyAbsenceProofInput {
+  /** Operator's VRF public key (32 bytes). */
+  vrfPublicKey: Uint8Array
+  /** Anchored root hash (32 bytes) of the epoch the proof claims. */
+  rootHash: Uint8Array
+  /** The `creator_key` that was looked up. */
+  label: string
+  /** Bincode-serialized absence proof from `GET /v6/lookup/:key` (`absence_proof`). */
+  proof: Uint8Array
+}
+
+/**
+ * Verify a proof that `label` was never registered as of `rootHash`
+ * (spec §6.3 step 7: non-membership needs a valid proof too).
+ *
+ * Returns `true` for a valid proof, `false` for a proof that decodes but
+ * fails. Throws only on malformed input.
+ */
+export async function verifyAbsenceProof(input: VerifyAbsenceProofInput): Promise<boolean> {
+  if (input.rootHash.length !== 32) {
+    throw new Error(`rootHash must be 32 bytes (got ${input.rootHash.length})`)
+  }
+  if (input.vrfPublicKey.length !== 32) {
+    throw new Error(`vrfPublicKey must be 32 bytes (got ${input.vrfPublicKey.length})`)
+  }
+  return await wasmVerifyAbsenceProof(input.vrfPublicKey, input.rootHash, input.label, input.proof)
 }
 
 /** Inputs to verifyAuditProof. */

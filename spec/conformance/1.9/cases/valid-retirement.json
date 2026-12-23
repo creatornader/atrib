@@ -1,0 +1,34 @@
+{
+  "name": "valid-retirement",
+  "spec_section": "1.9",
+  "kind": "revoker_authorization",
+  "description": "Rule 1: a retirement signed by the key being retired, with no successor.",
+  "input": {
+    "trust": {
+      "directory_operator_key": "xoImN8fTEOxXYnvgC6JZ0lN0n0qvZERwz_vlOjX3MkI",
+      "directory_origin": "directory.conformance.atrib.test/v6",
+      "log_checkpoint_key": {
+        "name": "log.conformance.atrib.test/v1",
+        "public_key_b64u": "NLTZBDFWy23PC-sKKUm3VZyUDSvLbb6MU6mzAnjjp0Y"
+      },
+      "directory_vrf_public_key_b64u": "9uxJyAhfTUvmnbjiSL8RziiAJvW4xfZZne_lgwPQcC0"
+    },
+    "revocation": {
+      "spec_version": "atrib/1.0",
+      "content_id": "sha256:c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2",
+      "creator_key": "0EqyMnQrtKs6E2i9RhXk5tAiSrcaAWuvhSCjMsl3hzc",
+      "chain_root": "sha256:8a83665f3798727f14f92ad0e6c99fdab08ee731d6cd644c131223fd2f4fed2a",
+      "event_type": "https://atrib.dev/v1/types/key_revocation",
+      "context_id": "11111111111111111111111111111111",
+      "timestamp": 1767225620000,
+      "revoked_key": "0EqyMnQrtKs6E2i9RhXk5tAiSrcaAWuvhSCjMsl3hzc",
+      "revocation_reason": "retirement",
+      "signature": "5tueFDTr2t7GuCgBVYTYcXPYFwsEqiXsbVB_ZP_goqlvbIl_jklfegWF70hkQMukf6yj8qW6OkV09lyywaNGAA"
+    },
+    "revocation_log_index": 2
+  },
+  "expected": {
+    "authorized": true,
+    "rule": "retired_key"
+  }
+}

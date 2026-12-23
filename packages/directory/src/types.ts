@@ -21,6 +21,11 @@ export interface IdentityClaim {
   claim_subject: Record<string, unknown>
   /** Optional capability envelope (D051). */
   capabilities?: CapabilityEnvelope
+  /**
+   * Optional emergency keys (§1.9.2 rule 2): base64url Ed25519 public keys
+   * allowed to sign a `compromise` revocation of `creator_key`.
+   */
+  emergency_keys?: string[]
   /** Operator's signature over the JCS canonicalization of the claim with `signature: ""`. */
   signature: string
 }
@@ -31,8 +36,13 @@ export interface LookupResult {
   claim: IdentityClaim | null
   /** Version number of the resolved claim (1 for first publication, increments on each rotation). */
   version: number | null
-  /** AKD lookup proof; verifiers re-validate against the anchored checkpoint root. */
+  /**
+   * AKD lookup proof when `claim` is set, absence proof when it is null;
+   * verifiers re-validate either against the anchored checkpoint root.
+   */
   proof: Uint8Array
+  /** Epoch the proof is for. */
+  epoch: number
 }
 
 /** Single version entry in a key's history. */

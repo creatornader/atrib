@@ -1204,15 +1204,15 @@ A `key_revocation` record MUST be signed by one of:
 
 1. **The key being retired.** The `creator_key` field equals `revoked_key`. This is the standard path for `rotation` and `retirement`. The signing proves the legitimate owner authorized the retirement.
 
-2. **A pre-registered emergency key.** Permitted ONLY when `revocation_reason='compromise'`. The `creator_key` field is the emergency key's public key; `emergency_signed_by` MUST equal `creator_key`. The emergency key MUST have been registered in a directory state anchored to the log BEFORE the revocation record's log index under the same identity claim as `revoked_key`. A signer-controlled record timestamp is not registration-order evidence. This is the only path that survives the case where the legitimate owner has lost access to `revoked_key`.
+2. **A pre-registered emergency key.** Permitted ONLY when `revocation_reason='compromise'`. The `creator_key` field is the emergency key's public key; `emergency_signed_by` MUST equal `creator_key`. The emergency key MUST have been registered in a directory state anchored to the log BEFORE the revocation record's log index under the same identity claim as `revoked_key`: the identity claim for `revoked_key` in that state, signed by `revoked_key`, lists the emergency key in its `emergency_keys` field ([§6.1.1](#611-field-semantics)). A record carrying `emergency_signed_by` together with `delegation_cert_hash` or `machine_statement_hash` is malformed. A signer-controlled record timestamp is not registration-order evidence. This is the only path that survives the case where the legitimate owner has lost access to `revoked_key`.
+
+   A verifier establishes registration from one anchored directory state, and needs no other: a `directory_anchor` body ([§6.2.4](#624-anchor-cross-reference-into-the-tessera-log)) signed by the caller-pinned directory operator key, its inclusion in a log checkpoint signed by the caller-pinned log key at a log index below the revocation's, and the directory's lookup of `revoked_key` at that anchor's epoch ([§6.2.2](#622-lookup)). The lookup proof MUST verify against the anchored root and MUST commit to exactly the JCS bytes of the claim presented ([§6.3](#63-verifier-consultation-algorithm) step 7). A later claim version that drops the emergency key does not withdraw the registration, because a holder of a stolen `revoked_key` could publish that version. A verifier without this evidence MUST NOT accept the revoker.
 
 3. **The principal key of a delegation certificate covering `revoked_key`.** Permitted per [§1.11.5](#1115-run-key-revocation); the record MUST carry `delegation_cert_hash` referencing the certificate, which verifiers MUST resolve before accepting the revoker.
 
 4. **The person key of a machine statement covering `revoked_key`.** Permitted per [§1.13.5](#1135-machine-revocation) ONLY when `revocation_reason` is `'retirement'` or `'compromise'`, with no `successor_key`. The record MUST carry `machine_statement_hash` and MUST NOT carry `delegation_cert_hash`; a record carrying both, or carrying either with a value that is not a string, is malformed. Verifiers MUST resolve the referenced machine statement before accepting the revoker: it must be valid per [§1.13.4](#1134-machine-statement), whatever its window, its `machine_key` must equal `revoked_key`, and its `person_key` must equal the record's `creator_key`, each compared by the JWK's `x` ([§1.13.1](#1131-common-rules)). A verifier that cannot resolve it never accepts it; [§1.9.3](#193-verifier-semantics) says when it is rejected and when it is reported as unresolved.
 
 A revocation signed by any other key is invalid and MUST be rejected by verifiers as `'unsigned'`.
-
-_Informative: the reference implementation does not check rule 2 (emergency key) registration yet. See [Not built yet](README.md#not-built-yet)._
 
 #### 1.9.3 Verifier Semantics
 
@@ -1233,8 +1233,12 @@ Implementations MUST pass all vectors in `spec/conformance/1.9/`:
 - `valid-retirement`: revocation signed by retired key, no successor.
 - `valid-compromise-emergency`: revocation signed by an emergency key whose directory registration was anchored before the revocation log index.
 - `invalid-wrong-signer`: revocation signed by an unrelated key (rejected).
-- `invalid-emergency-not-registered`: emergency-key registration was not anchored before the revocation log index (rejected).
+- `invalid-emergency-wrong-signer`: an unrelated key claims rule 2; the anchored claim does not list it (rejected).
+- `invalid-emergency-not-registered`: the anchored claim for `revoked_key` lists no emergency key (rejected).
+- `invalid-emergency-registered-after-revocation`: the anchor whose claim lists the emergency key is at a log index after the revocation (rejected).
 - `invalid-emergency-for-non-compromise`: emergency-key signing attempted with `revocation_reason='rotation'` (rejected).
+- `invalid-emergency-claim-not-proved`: the served claim lists the emergency key, but the lookup proof commits to other claim bytes (rejected).
+- `invalid-emergency-no-evidence`: a rule 2 record presented without registration evidence (not accepted).
 - `post-revocation-record`: a record signed by the retired key after the revocation log index (flagged `'revoked_after_revocation'`).
 - `pre-revocation-record`: a record signed by the retired key before the revocation log index (still `'signature_valid'`).
 
@@ -4636,6 +4640,7 @@ An identity claim is the directory's leaf payload:
   - `did_resolved`: the subject is a DID; the claim's metadata includes a `did_document` reference. Verifiers MAY resolve the DID and confirm `creator_key` is listed as a `verificationMethod`.
 - **`claim.registered_at` / `claim.expires_at`**: unix milliseconds. Claims with `expires_at < now` are treated as expired and not returned by lookup unless explicitly requested with `include_expired=true`.
 - **`claim.metadata`**: extensible. Contains method-specific verification data (TXT proof, DID document URL) and optional human-readable info (display name, logo URL, contact). The metadata MUST NOT contain anything that would distinguish active claims from honeypot claims by structure alone. Verifiers should make trust decisions on the verification method, not on metadata richness.
+- **`emergency_keys`**: OPTIONAL array of base64url 32-byte Ed25519 public keys, none equal to `creator_key`. Each may sign a `compromise` revocation of `creator_key` under [§1.9.2](#192-signing-rules) rule 2 once a directory state holding this claim is anchored. Absent means no emergency key is registered.
 - **`signature`**: Ed25519 signature over the JCS-canonical serialization of the claim with `signature: ""`. Signed by `creator_key` itself (self-attestation) regardless of `method`.
 
 ### 6.2 Directory Operations
@@ -4672,36 +4677,37 @@ On success, the directory returns:
 #### 6.2.2 Lookup
 
 ```
-GET /v6/lookup/<base64url-creator-key>?at=<directory_tree_size>
+GET /v6/lookup/<base64url-creator-key>?at=<epoch>
 ```
 
-Returns the active claim for the key at the specified directory tree size (or the latest if `at` is omitted), with an authenticated proof. Response:
+Returns the active claim for the key at the specified directory epoch (or the latest if `at` is omitted), with an authenticated proof. A verifier passes the epoch of the anchor it selected ([§6.3](#63-verifier-consultation-algorithm) step 1). Response (HTTP 200):
 
 ```json
 {
   "found": true,
   "claim": <IdentityClaim>,
-  "label": "<base64url creator_key>",
   "version": <integer>,
-  "lookup_proof": "<base64url AKD lookup proof>",
-  "directory_root": "<base64url root commitment>",
-  "directory_tree_size": <integer>
+  "proof": "<base64url AKD lookup proof>",
+  "epoch": <integer>,
+  "directory_root": "<hex root hash at epoch>"
 }
 ```
 
-If no claim exists, the response is a non-membership proof:
+If no claim exists at that epoch, the response (HTTP 404) carries an absence proof:
 
 ```json
 {
   "found": false,
   "label": "<base64url creator_key>",
-  "absence_proof": "<base64url AKD non-membership proof>",
-  "directory_root": "<base64url root commitment>",
-  "directory_tree_size": <integer>
+  "absence_proof": "<base64url absence proof>",
+  "epoch": <integer>,
+  "directory_root": "<hex root hash at epoch>"
 }
 ```
 
-A verifier MUST validate the proof against `directory_root`. The directory operator cannot return "no entry" without a cryptographic proof of absence.
+An `at` that is not a positive integer, or names an epoch the directory has not reached, is refused with HTTP 400. A directory that cannot reproduce the anchored root for an earlier epoch refuses rather than answering from another state. A directory MAY answer HTTP 503 with `Retry-After` when too many earlier-epoch lookups are waiting.
+
+The lookup proof commits to the claim's JCS bytes as the AKD value. The absence proof is the bincode encoding of a VRF proof for the label at version 1 and an AZKS non-membership proof for the node label that VRF proof derives: no version 1 means the label has never had a value. A verifier MUST validate either proof against the anchored root, not against `directory_root` as served. The directory operator cannot return "no entry" without a cryptographic proof of absence.
 
 #### 6.2.3 History
 
@@ -4751,8 +4757,6 @@ multiple anchor children or silently skipping a directory state.
 
 _This section is normative._
 
-_Informative: for steps 6 and 7, the reference directory proves membership at its latest epoch only. See [Not built yet](README.md#not-built-yet)._
-
 A verifier resolving identity for an attribution record `R` with `creator_key = K` and `timestamp = T` against directory `D` MUST execute the following nine steps in order. Each step's failure produces a warning surfaced in the output; the verifier never throws (per [§5.8](#58-degradation-contract) degradation contract).
 
 **Step 1: Fetch latest anchor.** Query the Tessera log for the most recent `directory_anchor` entry where `directory_origin = D.origin` and `timestamp <= T + tolerance` (tolerance = consumer-configurable; default 0). If no anchor exists, surface `directory_unanchored: true` and proceed with the directory's current state, BUT mark `identity_resolution_method: "no_anchor_available"`. If an anchor exists, capture its checkpoint root, version, and witnesses.
@@ -4796,9 +4800,9 @@ or AKD proof is inconsistent, surface `directory_append_only_violation: true`
 AND reject all queries against this directory until the operator resolves the
 inconsistency.
 
-**Step 6: AKD lookup.** Query the directory for `K` at the anchor's checkpoint version. The directory returns either `(claim, version, lookup_proof)` for membership or `(null, lookup_proof)` for non-membership. Both forms include a verifiable proof.
+**Step 6: AKD lookup.** Query the directory for `K` at the anchor's epoch ([§6.2.2](#622-lookup) `?at=`). The directory returns either `(claim, version, proof)` for membership or `(null, absence_proof)` for non-membership. Both forms include a verifiable proof and SHOULD name the epoch they answer for; a named epoch MUST equal the anchor's.
 
-**Step 7: Verify AKD proof.** Validate the lookup_proof against the anchored checkpoint root. If invalid, surface `directory_proof_invalid: true` AND reject the result. Membership and non-membership are distinguished outputs, both REQUIRE valid proofs.
+**Step 7: Verify AKD proof.** Validate the proof against the anchored root. For membership, the value the proof commits to MUST equal the JCS bytes of the served claim; a valid proof served beside a different claim is invalid. Against a log-anchored root, a missing or undecodable proof is invalid too, so a directory cannot turn a failed check into an unknown one. If invalid, surface `directory_proof_invalid: true` AND reject the result. Membership and non-membership are distinguished outputs, both REQUIRE valid proofs.
 
 **Step 8: Resolve identity claim.** Parse the claim object per [§6.1](#61-identity-claim-format). If malformed, surface `claim_malformed: true`. The claim is a SIGNED CLAIM by the operator, not a fact; verifier surfaces it without judging truthfulness (per [§3.1](#31-design-principles-and-rationale) and [§8.7.1](#871-the-fundamental-limit)).
 

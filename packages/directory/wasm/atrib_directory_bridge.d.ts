@@ -42,15 +42,21 @@ export class DirectoryHandle {
      * membership, or `null` for an unregistered label (when the AKD
      * returns a NotFound storage error, indicating no claim exists).
      *
-     * A future `prove_absence` method will return a verifiable
-     * non-membership proof; this method's null-on-miss is a soft
-     * fallback for callers that only need binary membership.
+     * A miss returns null; [`DirectoryHandle::prove_absence`] proves it.
      */
     lookup(label: string): Promise<any>;
     /**
      * Create a new empty directory.
      */
     constructor();
+    /**
+     * Prove that a label has no value at the latest epoch.
+     *
+     * Returns `{ epoch, proof }` (proof is the bincode of
+     * [`AbsenceProof`]), or `null` when the label has a value: a lookup
+     * proves that case instead.
+     */
+    prove_absence(label: string): Promise<any>;
     /**
      * Publish a batch of (label, value) pairs as a single epoch.
      *
@@ -64,6 +70,16 @@ export class DirectoryHandle {
 }
 
 export function init(): void;
+
+/**
+ * Verify an absence proof from [`DirectoryHandle::prove_absence`]
+ * against a known root hash.
+ *
+ * Per spec §6.3 step 7, non-membership needs a valid proof too. Returns
+ * `Ok(true)` for a valid proof, `Ok(false)` for a well-formed proof that
+ * fails, and `Err(_)` for malformed input.
+ */
+export function verify_absence_proof(vrf_public_key: Uint8Array | number[], root_hash: Uint8Array | number[], label: string, proof_bytes: Uint8Array | number[]): Promise<boolean>;
 
 /**
  * Verify an AKD audit (append-only) proof against a sequence of root hashes.
@@ -84,7 +100,7 @@ export function init(): void;
  *
  * Async because the underlying AKD storage backend is async; no actual I/O.
  */
-export function verify_audit_proof(hashes_concat: Uint8Array, proof_bytes: Uint8Array): Promise<boolean>;
+export function verify_audit_proof(hashes_concat: Uint8Array | number[], proof_bytes: Uint8Array | number[]): Promise<boolean>;
 
 /**
  * Verify an AKD lookup proof against a known root hash.
@@ -98,7 +114,17 @@ export function verify_audit_proof(hashes_concat: Uint8Array, proof_bytes: Uint8
  *
  * Wraps [`akd_core::verify::lookup_verify`] which is `pub fn` and pure.
  */
-export function verify_lookup_proof(vrf_public_key: Uint8Array, root_hash: Uint8Array, current_epoch: bigint, label: string, proof_bytes: Uint8Array): boolean;
+export function verify_lookup_proof(vrf_public_key: Uint8Array | number[], root_hash: Uint8Array | number[], current_epoch: bigint, label: string, proof_bytes: Uint8Array | number[]): boolean;
+
+/**
+ * Verify an AKD lookup proof and return what it proves.
+ *
+ * Same checks as [`verify_lookup_proof`]. Returns
+ * `{ value: hex, version, epoch }` for a valid proof and `null` for one
+ * that fails, so a caller can compare the claim the directory served with
+ * the value the proof commits to.
+ */
+export function verify_lookup_proof_value(vrf_public_key: Uint8Array | number[], root_hash: Uint8Array | number[], current_epoch: bigint, label: string, proof_bytes: Uint8Array | number[]): any;
 
 /**
  * Return the VRF public key for the bridge's `HardCodedAkdVRF`.

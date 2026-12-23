@@ -10879,6 +10879,115 @@ binding, and its devices would go on naming the old key.
 
 ---
 
+## D199: Directory proofs at an anchored epoch, absence proofs, and emergency-key registration
+
+**Date:** 2026-12-23
+
+**Status:** Accepted
+
+**Extends:** [D033](#d033-key-rotation-and-revocation) and
+[D034](#d034-public-key-directory-architecture-akd-unblinded-vrf-blinded-mode-available-for-downstream-consumers)
+([§1.9.2](atrib-spec.md#192-signing-rules),
+[§6.2.2](atrib-spec.md#622-lookup),
+[§6.3](atrib-spec.md#63-verifier-consultation-algorithm) steps 6 and 7).
+
+**Context.** [§6.3](atrib-spec.md#63-verifier-consultation-algorithm) asks a
+verifier to look a key up at the epoch of the anchor it selected and to
+verify membership or absence against that anchored root. The reference
+directory proved membership at its latest epoch only, returned no proof for a
+missing key, and served the claim beside the proof without binding the two: a
+directory could pair a valid proof for one claim with another claim.
+[§1.9.2](atrib-spec.md#192-signing-rules) rule 2 lets a pre-registered
+emergency key revoke a compromised key, but no claim field registered one and
+no verifier checked registration. The AKD library (akd 0.12) proves only its
+latest epoch, keeps its non-membership check crate-private, and exposes no
+historical lookup.
+
+**Decision.**
+
+1. _Earlier epochs by replay._ The directory keeps the claims it published,
+   with the epoch each produced, and answers `?at=<epoch>` by replaying the
+   prefix that ends at that epoch into a second AKD, which it advances in
+   order and caches. Replay is deterministic, so the replayed root must equal
+   the anchored root for that epoch; when it does not, the directory refuses
+   (`historical-lookup-failed`) rather than answer from another state. No
+   stored state changes: the same published claims and anchor journal serve
+   both paths.
+2. _Absence proofs from public AKD parts._ An absence proof is the VRF proof
+   for `(label, Fresh, version 1)` and the AZKS non-membership proof for the
+   node label it derives, bincode-encoded. No version 1 at a root means the
+   label never had a value there. The verifier checks the VRF proof, derives
+   the node label, and runs a copy of akd's non-membership check; a test
+   compares the copy with akd's own (exported under its test feature).
+3. _Value binding._ The verifier takes the value the lookup proof commits to
+   and requires it to equal the JCS bytes of the served claim.
+   `resolveIdentity()` runs steps 1, 2 and 4 before the lookup so step 6 can
+   ask for the anchor's epoch, and step 7 covers membership and absence.
+4. _Emergency keys._ An identity claim gains OPTIONAL `emergency_keys`. Rule 2
+   holds when one anchored directory state, at a log index below the
+   revocation's, has a claim for `revoked_key`, signed by `revoked_key`, that
+   lists the signer. The evidence is portable: the anchor body, its log proof
+   bundle and the lookup at the anchor's epoch. Any one such state is enough;
+   a later claim that drops the key does not withdraw it.
+5. The CLI gains `publish-claim --emergency-keys` and
+   `revoke --revoked-key <key> --reason compromise`, which signs with the
+   emergency key and sets `emergency_signed_by`. The
+   [§6.3](atrib-spec.md#63-verifier-consultation-algorithm) corpus gains
+   earlier-epoch and absence cases, and the
+   [§1.9](atrib-spec.md#19-key-rotation-and-revocation) corpus gains the
+   revoker-authorization cases.
+
+**Alternatives considered.**
+
+- _Fork akd, or wait for upstream historical proofs._ Rejected for now. A
+  fork carries a cryptographic library we would maintain alone; replay gets
+  the same proofs from the current library.
+- _Persist a directory snapshot per epoch._ Rejected. It changes the live
+  directory's stored state and grows with every publish; replay needs only
+  what is already kept.
+- _Prove absence with an AKD lookup of a placeholder value._ Rejected. It
+  would write to the directory to answer a read.
+- _Require the emergency key in the claim current at the revocation._
+  Rejected. A thief holding `revoked_key` could publish a claim without it
+  first, and rule 2 exists for that case.
+- _Take an emergency key's registration from the claim's own timestamp._
+  Rejected. The signer controls it; only a log position orders the two.
+
+**Consequences.**
+
+- An earlier-epoch lookup costs a replay up to that epoch on a cache miss.
+  The directory keeps three replay directories and reuses the one furthest
+  along, yields to other requests between replayed claims, and answers 503
+  past 32 waiting lookups, so replay cannot stall publishes or health checks.
+  A client cycling through four or more old epochs with fresh keys can still
+  force rebuilds and fill the queue; verifiers wait once for a short
+  `Retry-After`, and per-client limits are left to the deployment. Answers
+  with `?at` are immutable and cacheable.
+- Step 1 picks the anchor by the record's own timestamp, so a key holder who
+  backdates a record is judged by the claim current at that earlier time, for
+  example a wider `capabilities` envelope. Revocation is unaffected: it is
+  ordered by log index.
+- Against a log-anchored root, a missing or undecodable proof is a rejection,
+  not an unknown; a directory cannot downgrade a failed check.
+- The registration evidence is not on the log and the revocation carries no
+  hash of it, so a rule 2 revocation does nothing for a verifier that only
+  scans the log. The evidence must travel with the revocation.
+- A rule 2 revocation without evidence is not authorized, so callers that
+  took emergency revocations on trust now need the evidence and trust roots.
+- The Python package does not check rule 2 yet; it has no AKD verifier, so a
+  port takes the lookup-proof check as an injected function.
+
+**Cross-references.**
+
+- [§1.9.2](atrib-spec.md#192-signing-rules),
+  [§6.1.1](atrib-spec.md#611-field-semantics),
+  [§6.2.2](atrib-spec.md#622-lookup),
+  [§6.3](atrib-spec.md#63-verifier-consultation-algorithm).
+- [D033](#d033-key-rotation-and-revocation),
+  [D034](#d034-public-key-directory-architecture-akd-unblinded-vrf-blinded-mode-available-for-downstream-consumers).
+
+---
+
 # Pending decisions
 
 These will get full ADRs when we act on them. Recorded here so they remain findable and don't silently drop. Per the global Deferred Decision Logging convention, this section uses the forward-looking pattern (forward-looking decisions that will become numbered ADRs when codified).

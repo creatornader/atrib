@@ -16,7 +16,7 @@ js-sys = "0.3"
 serde = { version = "1", features = ["derive"] }
 serde-wasm-bindgen = "0.6"
 console_error_panic_hook = { version = "0.1", optional = true }
-getrandom = { version = "0.4", features = ["js"] }
+getrandom = { version = "0.2", features = ["js"] }
 bincode = "1"
 hex = "0.4"
 
@@ -25,6 +25,9 @@ hex = "0.4"
 # them through tokio::test in the test module. Only used for
 # `cargo test`; never in the WASM build.
 tokio = { version = "1", features = ["macros", "rt"] }
+# Exposes akd_core's crate-private non-membership check so a test can
+# compare the bridge's copy of it with upstream. Test builds only.
+akd = { version = "0.12", default-features = false, features = ["public_auditing", "whatsapp_v1", "serde_serialization", "public_tests"] }
 
 [features]
 default = ["console_error_panic_hook"]

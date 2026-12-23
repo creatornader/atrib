@@ -9,11 +9,61 @@
     {
       "file": "cases/post-revocation-record.json",
       "name": "post-revocation-record"
+    },
+    {
+      "file": "cases/valid-rotation.json",
+      "name": "valid-rotation",
+      "kind": "revoker_authorization"
+    },
+    {
+      "file": "cases/valid-retirement.json",
+      "name": "valid-retirement",
+      "kind": "revoker_authorization"
+    },
+    {
+      "file": "cases/valid-compromise-emergency.json",
+      "name": "valid-compromise-emergency",
+      "kind": "revoker_authorization"
+    },
+    {
+      "file": "cases/invalid-wrong-signer.json",
+      "name": "invalid-wrong-signer",
+      "kind": "revoker_authorization"
+    },
+    {
+      "file": "cases/invalid-emergency-wrong-signer.json",
+      "name": "invalid-emergency-wrong-signer",
+      "kind": "revoker_authorization"
+    },
+    {
+      "file": "cases/invalid-emergency-not-registered.json",
+      "name": "invalid-emergency-not-registered",
+      "kind": "revoker_authorization"
+    },
+    {
+      "file": "cases/invalid-emergency-registered-after-revocation.json",
+      "name": "invalid-emergency-registered-after-revocation",
+      "kind": "revoker_authorization"
+    },
+    {
+      "file": "cases/invalid-emergency-for-non-compromise.json",
+      "name": "invalid-emergency-for-non-compromise",
+      "kind": "revoker_authorization"
+    },
+    {
+      "file": "cases/invalid-emergency-claim-not-proved.json",
+      "name": "invalid-emergency-claim-not-proved",
+      "kind": "revoker_authorization"
+    },
+    {
+      "file": "cases/invalid-emergency-no-evidence.json",
+      "name": "invalid-emergency-no-evidence",
+      "kind": "revoker_authorization"
     }
   ],
   "keys": {
     "alice_pubkey": "0EqyMnQrtKs6E2i9RhXk5tAiSrcaAWuvhSCjMsl3hzc",
     "successor_pubkey": "oJql9HpnWYAv-VX43C0qFKXJnSO-l_hkEn_5ODRVpPA"
   },
-  "note": "pre-revocation-record and post-revocation-record share an identical input sequence; they exist as two named cases so an implementation can identify which expected verification_state contract it failed to satisfy. Other cases enumerated in README.md (valid-rotation, valid-retirement, valid-compromise-emergency, invalid-* signers) will be generated when the live directory + revocation handling matures past the initial implementation."
+  "note": "pre-revocation-record and post-revocation-record share an identical input sequence; they exist as two named cases so an implementation can identify which expected verification_state contract it failed to satisfy. The revoker_authorization cases check §1.9.2 rules 1 and 2; each carries its own trust roots, and rule 2 cases carry one anchored directory state as evidence. They check who may sign a revocation, not the record's own signature (§1.4.3)."
 }

@@ -36,6 +36,41 @@
       "kind": "lookup"
     },
     {
+      "file": "cases/lookup-verify-accept-earlier-epoch.json",
+      "name": "lookup-verify-accept-earlier-epoch",
+      "kind": "lookup"
+    },
+    {
+      "file": "cases/lookup-verify-reject-later-root.json",
+      "name": "lookup-verify-reject-later-root",
+      "kind": "lookup"
+    },
+    {
+      "file": "cases/absence-verify-accept.json",
+      "name": "absence-verify-accept",
+      "kind": "absence"
+    },
+    {
+      "file": "cases/absence-verify-reject-root.json",
+      "name": "absence-verify-reject-root",
+      "kind": "absence"
+    },
+    {
+      "file": "cases/absence-verify-reject-vrf.json",
+      "name": "absence-verify-reject-vrf",
+      "kind": "absence"
+    },
+    {
+      "file": "cases/absence-verify-reject-label.json",
+      "name": "absence-verify-reject-label",
+      "kind": "absence"
+    },
+    {
+      "file": "cases/absence-verify-reject-after-registration.json",
+      "name": "absence-verify-reject-after-registration",
+      "kind": "absence"
+    },
+    {
       "file": "cases/audit-verify-accept-2.json",
       "name": "audit-verify-accept-2",
       "kind": "audit"
@@ -66,5 +101,5 @@
       "kind": "audit"
     }
   ],
-  "note": "These eleven cases exercise the verifier-side primitives at the heart of §6.3 steps 5 + 7. The other §6.3 steps (anchor fetch, freshness, witness coverage, checkpoint signature, revocation) surface as warnings or output fields rather than single deterministic input/output pairs and are not fixture-replayable. A third-party implementation can decode each input field, run lookup_verify or audit_verify against the AKD configuration declared in `backend`, and assert the boolean matches `expected.verifies`. Re-run the generator when akd 0.x bumps; the proof byte format is version-coupled."
+  "note": "These eighteen cases exercise the verifier-side primitives at the heart of §6.3 steps 5 + 7: lookup proofs (including one at an earlier epoch, from a directory replayed to that epoch), absence proofs, and audit proofs. The other §6.3 steps (anchor fetch, freshness, witness coverage, checkpoint signature, revocation) surface as warnings or output fields rather than single deterministic input/output pairs and are not fixture-replayable. A third-party implementation can decode each input field, run lookup_verify, the absence check (VRF proof for the label at version 1, then AZKS non-membership of that node) or audit_verify against the AKD configuration declared in `backend`, and assert the boolean matches `expected.verifies`. Re-run the generator when akd 0.x bumps; the proof byte format is version-coupled."
 }

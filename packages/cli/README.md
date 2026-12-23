@@ -163,9 +163,19 @@ atrib-id publish-claim --keychain \
 
 Capability envelope fields are optional; an empty envelope means "any tool, any event_type, no payment limits, no expiry."
 
+`--emergency-keys CSV` lists public keys allowed to sign a `compromise` revocation of this key ([§1.9.2](https://github.com/creatornader/atrib/blob/main/atrib-spec.md#192-signing-rules) rule 2). Register them before you need them: a verifier accepts an emergency revocation only when the key was in this claim in a directory state anchored before the revocation. Keep each emergency seed offline and apart from the key it protects.
+
 ### `revoke --keychain`
 
 Revoke a key per spec [§1.9](https://github.com/creatornader/atrib/blob/main/atrib-spec.md#19-key-rotation-and-revocation) (key rotation and revocation). Emits a `key_revocation` record to the log endpoint, signed by the key being retired.
+
+If the key was stolen and you no longer hold it, sign with an emergency key registered through `publish-claim --emergency-keys` and name the stolen key:
+
+```bash
+atrib-id revoke --key-file emergency.b64 --revoked-key <stolen pubkey> --reason compromise
+```
+
+The record carries `emergency_signed_by`. Verifiers accept it with the anchored directory state that listed the emergency key (`verifyEmergencyKeyRegistration` in `@atrib/verify`).
 
 ## macOS Keychain integration
 

@@ -250,6 +250,9 @@ importers:
       '@atrib/directory':
         specifier: workspace:*
         version: link:../directory
+      '@atrib/directory-node':
+        specifier: workspace:*
+        version: link:../../services/directory-node
       '@atrib/graph-node':
         specifier: workspace:*
         version: link:../../services/graph-node
@@ -787,6 +790,9 @@ importers:
         specifier: 6.2.12
         version: 6.2.12
     devDependencies:
+      '@atrib/directory':
+        specifier: workspace:*
+        version: link:../directory
       '@types/node':
         specifier: ^26.6.5
         version: 26.6.5

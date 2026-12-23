@@ -1,0 +1,35 @@
+{
+  "name": "invalid-emergency-no-evidence",
+  "spec_section": "1.9",
+  "kind": "revoker_authorization",
+  "description": "A rule 2 record with no registration evidence is not authorized.",
+  "input": {
+    "trust": {
+      "directory_operator_key": "xoImN8fTEOxXYnvgC6JZ0lN0n0qvZERwz_vlOjX3MkI",
+      "directory_origin": "directory.conformance.atrib.test/v6",
+      "log_checkpoint_key": {
+        "name": "log.conformance.atrib.test/v1",
+        "public_key_b64u": "NLTZBDFWy23PC-sKKUm3VZyUDSvLbb6MU6mzAnjjp0Y"
+      },
+      "directory_vrf_public_key_b64u": "9uxJyAhfTUvmnbjiSL8RziiAJvW4xfZZne_lgwPQcC0"
+    },
+    "revocation": {
+      "spec_version": "atrib/1.0",
+      "content_id": "sha256:e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0",
+      "creator_key": "F8t5-ytBIPKx7GXkGY1uCLKOgT_rAeSkAIObheGAgM4",
+      "chain_root": "sha256:8a83665f3798727f14f92ad0e6c99fdab08ee731d6cd644c131223fd2f4fed2a",
+      "event_type": "https://atrib.dev/v1/types/key_revocation",
+      "context_id": "11111111111111111111111111111111",
+      "timestamp": 1767225620000,
+      "revoked_key": "0EqyMnQrtKs6E2i9RhXk5tAiSrcaAWuvhSCjMsl3hzc",
+      "revocation_reason": "compromise",
+      "emergency_signed_by": "F8t5-ytBIPKx7GXkGY1uCLKOgT_rAeSkAIObheGAgM4",
+      "signature": "I2_s5aqwo7CkqkFo5TtYfkPWMzE7f8DY5asJyVXjZj-KR16vhO5umu8ny-aSYFIXcYljAYB-VHKiLmfBamvvBA"
+    },
+    "revocation_log_index": 2
+  },
+  "expected": {
+    "authorized": false,
+    "reason": "emergency_registration_not_resolved"
+  }
+}

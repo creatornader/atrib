@@ -2,7 +2,9 @@
 //
 // Replays every case in spec/conformance/6.3/verifier/ against the
 // @atrib/directory verifier surface and asserts the boolean matches
-// expected.verifies. The corpus is the contract; this test is the
+// expected.verifies. Lookup cases that also pin `expected.version` and
+// `expected.value_utf8` check the proved value through
+// verifyLookupProofValue. The corpus is the contract; this test is the
 // reference implementation that proves the contract is met by the
 // shipped surface.
 
@@ -11,7 +13,9 @@ import { join, resolve } from 'node:path'
 import { describe, it, expect } from 'vitest'
 
 import {
+  verifyAbsenceProof,
   verifyLookupProof,
+  verifyLookupProofValue,
   verifyAuditProof,
 } from '../src/index.js'
 
@@ -21,7 +25,7 @@ const CASES_DIR = join(CORPUS_ROOT, 'cases')
 interface ManifestCase {
   file: string
   name: string
-  kind: 'lookup' | 'audit'
+  kind: 'lookup' | 'absence' | 'audit'
 }
 
 interface Manifest {
@@ -37,6 +41,18 @@ interface LookupCase {
     vrf_public_key_b64u: string
     root_hash_hex: string
     current_epoch: number
+    label: string
+    proof_b64u: string
+  }
+  expected: { verifies: boolean; version?: number; value_utf8?: string }
+}
+
+interface AbsenceCase {
+  kind: 'absence'
+  description: string
+  input: {
+    vrf_public_key_b64u: string
+    root_hash_hex: string
     label: string
     proof_b64u: string
   }
@@ -70,9 +86,11 @@ function loadManifest(): Manifest {
   return JSON.parse(readFileSync(join(CORPUS_ROOT, 'manifest.json'), 'utf8')) as Manifest
 }
 
-function loadCase(file: string): LookupCase | AuditCase {
+type CorpusCase = LookupCase | AbsenceCase | AuditCase
+
+function loadCase(file: string): CorpusCase {
   const path = join(CORPUS_ROOT, file)
-  return JSON.parse(readFileSync(path, 'utf8')) as LookupCase | AuditCase
+  return JSON.parse(readFileSync(path, 'utf8')) as CorpusCase
 }
 
 describe('§6.3 verifier conformance corpus', () => {
@@ -90,10 +108,26 @@ describe('§6.3 verifier conformance corpus', () => {
       expect(c.kind).toBe(entry.kind)
 
       if (c.kind === 'lookup') {
-        const result = verifyLookupProof({
+        const input = {
           vrfPublicKey: b64uToBytes(c.input.vrf_public_key_b64u),
           rootHash: hexToBytes(c.input.root_hash_hex),
           currentEpoch: c.input.current_epoch,
+          label: c.input.label,
+          proof: b64uToBytes(c.input.proof_b64u),
+        }
+        expect(verifyLookupProof(input)).toBe(c.expected.verifies)
+        const proved = verifyLookupProofValue(input)
+        expect(proved !== null).toBe(c.expected.verifies)
+        if (proved && c.expected.version !== undefined) {
+          expect(proved.version).toBe(c.expected.version)
+        }
+        if (proved && c.expected.value_utf8 !== undefined) {
+          expect(Buffer.from(proved.value).toString('utf8')).toBe(c.expected.value_utf8)
+        }
+      } else if (c.kind === 'absence') {
+        const result = await verifyAbsenceProof({
+          vrfPublicKey: b64uToBytes(c.input.vrf_public_key_b64u),
+          rootHash: hexToBytes(c.input.root_hash_hex),
           label: c.input.label,
           proof: b64uToBytes(c.input.proof_b64u),
         })
