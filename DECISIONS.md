@@ -11688,6 +11688,14 @@ both.
 when the watchdog first warns, and treat that warning as the deadline for
 choosing among the three structural options rather than as the fix.
 
+**Stopgap taken (2026-12-23).** The heap stood at 620MB of an 816MB limit (76%)
+with 191,401 records, so the machine moves from 1GB to 2GB and the old-space
+ceiling from 768MB to 1536MB. This is the one raise this entry allowed for, and
+it is meant to be temporary: the disk-backed store comes next, and the machine
+goes back down once that is live. If it slipped, the watchdog's 70% warning would
+return at about 340k records, roughly seven months out at December's 700 records
+a day.
+
 **ADR number** will be assigned when the decision is acted on. Do not pre-allocate.
 
 ## P060: credential-release evidence waits for a broker artifact a verifier can check
