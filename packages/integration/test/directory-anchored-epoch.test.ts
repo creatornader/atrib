@@ -204,7 +204,7 @@ describe('§6.3 steps 6 and 7 at an anchored epoch (real log + real directory)',
       expect(result.identity_resolution_method, String(absence_proof)).toBe('rejected')
     }
   })
-  it('waits once on a busy directory, and skips step 7 for a malformed pinned VRF key', async () => {
+  it('waits once on a busy directory, and refuses a malformed pinned VRF key', async () => {
     const vrf = await directoryVrfPublicKey()
     let busy = 1
     const busyOnce: typeof fetch = async (input, init) => {
@@ -225,8 +225,7 @@ describe('§6.3 steps 6 and 7 at an anchored epoch (real log + real directory)',
       alice.publicKey,
       options({ recordTimestamp: between, directoryVrfPublicKey: vrf.slice(0, 31) }),
     )
-    expect(badKey.identity_resolution_method).toBe('directory_lookup')
-    expect(badKey.lookup_proof_valid).toBe(null)
+    expect(badKey.identity_resolution_method).toBe('rejected')
     expect(badKey.warnings.some((w) => w.startsWith('step-7-vrf-key-invalid'))).toBe(true)
   })
 })

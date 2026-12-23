@@ -27,7 +27,8 @@ or any hosted application.
   at a time from up to three replayed directories, each holding a full AKD,
   so memory grows to about four times the live directory's; past 32
   waiting, the service answers `503 historical-lookup-busy` with
-  `Retry-After`.
+  `Retry-After`. A latest lookup that three publishes in a row overtake gets
+  `503 lookup-busy`.
 - `GET /v6/history/<creator_key>`: return the claim version chain.
 - `GET /v6/anchor`: return the latest anchored directory snapshot.
 - `GET /v6/audit-proof`: return an append-only consistency proof between epochs.

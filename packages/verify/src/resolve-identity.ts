@@ -514,8 +514,10 @@ export async function resolveIdentity(
     // A directory busy with earlier-epoch replays answers 503; wait once
     // for a short Retry-After rather than rejecting an honest identity.
     if (res.status === 503) {
-      const retryAfter = Number(res.headers?.get?.('retry-after'))
-      if (Number.isFinite(retryAfter) && retryAfter >= 0 && retryAfter <= 5) {
+      const header = res.headers?.get?.('retry-after') ?? ''
+      const retryAfter = /^\d+$/.test(header) ? Number(header) : Number.NaN
+      if (retryAfter <= 5 && !opts.signal?.aborted) {
+        await res.body?.cancel().catch(() => undefined)
         await new Promise((resolve) => setTimeout(resolve, retryAfter * 1000))
         res = await request()
       }
@@ -606,14 +608,14 @@ export async function resolveIdentity(
   // the LOG-ANCHORED root (stronger; catches directory body forgery).
   // Otherwise it falls back to the directory's self-reported `/anchor`.
   let lookupProofValid: boolean | null = null
-  let vrfPublicKey = opts.directoryVrfPublicKey
-  // A malformed pinned key is the caller's mistake, not the directory's:
-  // skip step 7 rather than reject every answer.
+  const vrfPublicKey = opts.directoryVrfPublicKey
+  // A malformed pinned key is the caller's mistake. The caller asked for
+  // step 7, so refuse with that reason rather than skip the check.
   if (vrfPublicKey && vrfPublicKey.length !== 32) {
     warnings.push(
       `step-7-vrf-key-invalid: directoryVrfPublicKey must be 32 bytes (got ${vrfPublicKey.length})`,
     )
-    vrfPublicKey = undefined
+    return rejected()
   }
   let verifyProof:
     ((root: Uint8Array, epoch: number, proof: Uint8Array) => Promise<boolean>) | null = null

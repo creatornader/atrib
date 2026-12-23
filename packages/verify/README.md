@@ -809,6 +809,7 @@ Steps 6 and 7 run after the anchor is selected: the lookup asks for the anchor's
 - For a registered key, `verifyLookupProofValue` returns what the proof proves, and the claim served must be exactly those bytes (`step-7-claim-not-proved` otherwise, a hard failure). The older `verifyLookupProof` checks the proof alone and adds `step-7-claim-not-bound`.
 - For an absent key, `verifyAbsenceProof` checks the `absence_proof`. A valid one gives `identity_resolution_method: "no_claim_registered"` with `lookup_proof_valid: true`; an invalid one is a hard failure (`step-7-absence-proof-invalid`).
 - An answer for an epoch other than the anchor's is rejected (`step-6-lookup-epoch-mismatch`); one that states no epoch adds `step-6-lookup-epoch-not-stated`.
+- A pinned `directoryVrfPublicKey` that is not 32 bytes is rejected (`step-7-vrf-key-invalid`) rather than skipped. A `503` lookup with a `Retry-After` of at most 5 seconds is retried once.
 - Against a log-anchored root, a missing or undecodable proof is rejected too. Without one (no anchor found), it stays a warning with `lookup_proof_valid: null`.
 - A key with no claim now goes through steps 1 to 5 like a registered one, so a hard failure there gives `rejected` rather than `no_claim_registered`.
 

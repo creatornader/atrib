@@ -831,7 +831,17 @@ async function handle(
     }
     // Without `at`, three publishes racing three lookups is load, not an
     // error: ask the client to come back.
-    if (answer === undefined && at === undefined) answer = { busy: true }
+    if (answer === undefined && at === undefined) {
+      res.setHeader('retry-after', '1')
+      problemResponse(
+        res,
+        503,
+        'lookup-busy',
+        'Service Unavailable',
+        'publishes kept moving the directory during the lookup; retry shortly',
+      )
+      return
+    }
     answer ??= await historical.lookup(key, at ?? before.epoch)
     if ('busy' in answer) {
       res.setHeader('retry-after', '5')
