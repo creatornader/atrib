@@ -1,0 +1,36 @@
+{
+  "name": "same-order-id-on-a-shared-permalink-host",
+  "corpus": "payments-profile/detection",
+  "rail": "acp",
+  "profile_section": "3",
+  "description": "Two merchants whose order pages share one host both use the order id 1001. The checkout ids differ, so these are two payments.",
+  "input": {
+    "steps": [
+      {
+        "tool_name": "complete_checkout",
+        "response": {
+          "id": "cs_1",
+          "status": "completed",
+          "order": {
+            "id": "1001",
+            "permalink_url": "https://m.example/a/1001"
+          }
+        }
+      },
+      {
+        "tool_name": "complete_checkout",
+        "response": {
+          "id": "cs_2",
+          "status": "completed",
+          "order": {
+            "id": "1001",
+            "permalink_url": "https://m.example/b/1001"
+          }
+        }
+      }
+    ]
+  },
+  "expected": {
+    "transactions": 2
+  }
+}

@@ -37,19 +37,20 @@ MUST produce the same `detected` and `protocol` result.
 [§3](../../../../docs/payments-profile.md#3-sdk-transaction-detection)
 ([D201](../../../../DECISIONS.md#d201-each-completed-payment-is-one-transaction-read-from-a-named-place)).
 Each file gives the responses of one agent session, in order, as
-`input.steps`. No step carries an attribution token, so every payment is on
+`input.steps`. A step's optional `server_url` is the URL of the MCP server that
+answered. No step carries an attribution token, so every payment is on
 Path 2. `expected.transactions` is the number of `transaction` records the
 agent signs. The manifest lists them under `sequences`, apart from `cases`,
 so a detector that keeps no session can skip them.
 
-| Rail          | Sequences pin                                                                                                                     |
-| ------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| `acp--*`      | A completion followed by its order webhooks is one payment; one order id at two merchants is two.                                 |
-| `ucp--*`      | A checkout read twice is one payment.                                                                                             |
-| `x402--*`     | One transaction id is one payment; empty transaction ids never collapse.                                                          |
-| `mpp--*`      | One reference is one payment; session receipts that share a reference are not.                                                    |
-| `ap2--*`      | A checkout receipt and the payment receipt that joins it are one payment; a new payment receipt in the same task is a second one. |
-| `a2a-x402--*` | A polled task is one payment; a settlement added to its receipt history is a second one.                                          |
+| Rail          | Sequences pin                                                                                                                                             |
+| ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `acp--*`      | A completion followed by its order webhooks is one payment; one order id at two merchants is two, also when their order pages share a host.               |
+| `ucp--*`      | A checkout read twice is one payment; one order id at two merchants behind one gateway is two.                                                            |
+| `x402--*`     | One transaction id is one payment; empty transaction ids never collapse.                                                                                  |
+| `mpp--*`      | One reference is one payment; session receipts that share a reference are not.                                                                            |
+| `ap2--*`      | A checkout receipt and the payment receipt that joins it are one payment; a new payment receipt in the same task, or for the same order, is a second one. |
+| `a2a-x402--*` | A polled task is one payment; a settlement added to its receipt history is a second one.                                                                  |
 
 ## Reference consumer
 

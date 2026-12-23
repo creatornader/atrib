@@ -11229,10 +11229,12 @@ that settles whether a signal is a new, completed payment.
    completed.
 5. The agent middleware signs one transaction per payment and session. It
    remembers a bounded set of identities, built from the ids each protocol
-   gives: AP2 issuer and payment id, else issuer and order id; ACP and UCP
-   merchant and checkout or order id; x402 and a2a-x402 network and transaction;
-   MPP method and reference, with the challenge id and running total when
-   present. A payment the merchant recorded on Path 1 is remembered too.
+   gives: AP2 issuer and payment id; ACP and UCP merchant and checkout id; x402
+   and a2a-x402 network and transaction; MPP method and reference, with the
+   challenge id and running total when present. An order id (AP2 issuer and
+   order id, ACP and UCP merchant and order id) links a report that lacks the
+   first id to one that has it. It never makes two different first ids one
+   payment. A payment the merchant recorded on Path 1 is remembered too.
 6. A payment with a missing or empty id is never treated as a repeat, nor is an
    MPP session receipt that has only its channel reference.
 7. A response that reports several payments produces one transaction for each new
@@ -11256,6 +11258,9 @@ that settles whether a signal is a new, completed payment.
   grouped later, but x402, MPP over HTTP, ACP and UCP derive it from a URL, so
   different payments share one too.
 - _Use the `content_id` as the identity._ Rejected for the same reason.
+- _Treat a shared order id as a repeat on its own._ It would drop the balance
+  paid after a deposit, and one of two merchants that share a host and an order
+  number.
 - _Treat a payment with no id as a repeat of the last one._ It would drop real
   payments, such as offchain x402 settlements with an empty transaction.
 
@@ -11277,6 +11282,9 @@ that settles whether a signal is a new, completed payment.
 - AP2 receipts carry no field that ties a checkout to its payment. A response
   that holds several checkouts and one failed payment detects none of the
   checkouts that lack a successful payment receipt.
+- One AP2 payment receipt beside one checkout receipt is one payment. With more
+  of either they are not paired, so a checkout receipt from such a response that
+  arrives alone later is signed as another payment.
 - A failure that arrives in a later response does not undo a transaction already
   emitted.
 - The session boundary is atrib's own. A repeat in another session, or after the

@@ -44,7 +44,7 @@ interface SequenceCase {
   name: string
   corpus: string
   rail: string
-  input: { steps: DetectionCase['input'][] }
+  input: { steps: (DetectionCase['input'] & { server_url?: string })[] }
   expected: { transactions: number }
 }
 
@@ -116,7 +116,10 @@ describe('payments profile detection conformance: sequences', () => {
         step.tool_name,
         step.response,
         {},
-        step.headers ? { headers: step.headers } : {},
+        {
+          ...(step.headers ? { headers: step.headers } : {}),
+          ...(step.server_url ? { serverUrl: step.server_url } : {}),
+        },
       )
     }
     await session.flush()

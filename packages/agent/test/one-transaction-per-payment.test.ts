@@ -99,6 +99,8 @@ const webhook = (data: Record<string, unknown>): Step => ({
   body: { type: 'order_update', data: { type: 'order', status: 'completed', ...data } },
 })
 
+const checkout = (id: string, permalink?: string) => ({ ...order(1, permalink), id })
+
 describe('a repeated payment signs one transaction', () => {
   const tx = { network: 'eip155:8453', transaction: '0xabc' }
   it.each<[string, Step[]]>([
@@ -131,6 +133,14 @@ describe('a repeated payment signs one transaction', () => {
     ],
     ['an AP2 checkout receipt, then its payment receipt', [ap2Task(C(1)), ap2Task(C(1), P(1))]],
     ['an AP2 payment, then its checkout receipt', [ap2Task(C(1), P(1)), ap2Task(C(1))]],
+    [
+      'an AP2 payment, then both receipts, then the checkout receipt',
+      [ap2Task(P(1)), ap2Task(P(1), C(1)), ap2Task(C(1))],
+    ],
+    [
+      'an ACP order webhook with no checkout id, then its completion',
+      [webhook({ id: 'ord_1', permalink_url: SHOP }), { body: order(1, SHOP) }],
+    ],
   ])('%s', async (_name, steps) => {
     expect(await run(...steps)).toHaveLength(1)
   })
@@ -197,6 +207,22 @@ describe('different payments are kept apart', () => {
       ],
     ],
     ['orders with no known merchant', [{ body: order(1) }, { body: order(1) }]],
+    [
+      'one order id at two merchants on one permalink host',
+      [
+        { body: checkout('cs_a', 'https://m.example/a/1') },
+        { body: checkout('cs_b', 'https://m.example/b/1') },
+      ],
+    ],
+    [
+      'one order id at two merchants behind one gateway',
+      ['cs_a', 'cs_b'].map((id) => ({ body: checkout(id), serverUrl: 'https://agg.example' })),
+    ],
+    ['two AP2 payments for one order', [ap2Task(P(1), C(1)), ap2Task(P(2), C(1))]],
+    [
+      'an AP2 checkout receipt, its payment, then a second payment for that order',
+      [ap2Task(C(1)), ap2Task(P(1), C(1)), ap2Task(P(2), C(1)), ap2Task(C(1))],
+    ],
     ['two AP2 payments', [ap2Task(P(1)), ap2Task(P(1), P(2))]],
     [
       'AP2 payments that differ only by issuer',
@@ -257,7 +283,7 @@ describe('payment memory', () => {
 
   it('is bounded and forgets the payment seen longest ago', () => {
     const seen = new SeenPayments(2)
-    const payment = (key: string) => ({ contentId: null, keys: [key] })
+    const payment = (key: string) => ({ contentId: null, id: key, orderKeys: [] })
     expect(seen.add(payment('a'))).toBe(true)
     expect(seen.add(payment('b'))).toBe(true)
     expect(seen.add(payment('a'))).toBe(false)
@@ -268,9 +294,29 @@ describe('payment memory', () => {
 
   it('forgets a payment whose record was not signed', () => {
     const seen = new SeenPayments()
-    const payment = { contentId: null, keys: ['a'] }
+    const payment = { contentId: null, id: 'a', orderKeys: ['order'] }
     seen.add(payment)
     seen.forget(payment)
     expect(seen.add(payment)).toBe(true)
+  })
+
+  it('forgets the payment that was skipped as a repeat of an unsigned order', () => {
+    const seen = new SeenPayments()
+    const orderOnly = { contentId: null, id: null, orderKeys: ['order'] }
+    const payment = { contentId: null, id: 'a', orderKeys: ['order'] }
+    expect(seen.add(orderOnly)).toBe(true)
+    expect(seen.add(payment)).toBe(false)
+    seen.forget(orderOnly)
+    expect(seen.add(payment)).toBe(true)
+  })
+
+  it('keeps an order known when a second payment for it was not signed', () => {
+    const seen = new SeenPayments()
+    const payment = (id: string) => ({ contentId: null, id, orderKeys: ['order'] })
+    expect(seen.add(payment('a'))).toBe(true)
+    expect(seen.add(payment('b'))).toBe(true)
+    seen.forget(payment('b'))
+    expect(seen.add({ contentId: null, id: null, orderKeys: ['order'] })).toBe(false)
+    expect(seen.add(payment('b'))).toBe(true)
   })
 })

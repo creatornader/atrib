@@ -200,8 +200,18 @@
       "rail": "acp"
     },
     {
+      "file": "sequences/acp--same-order-id-on-a-shared-permalink-host.json",
+      "name": "same-order-id-on-a-shared-permalink-host",
+      "rail": "acp"
+    },
+    {
       "file": "sequences/ucp--polled-checkout.json",
       "name": "polled-checkout",
+      "rail": "ucp"
+    },
+    {
+      "file": "sequences/ucp--same-order-id-behind-one-gateway.json",
+      "name": "same-order-id-behind-one-gateway",
       "rail": "ucp"
     },
     {
@@ -232,6 +242,11 @@
     {
       "file": "sequences/ap2--second-payment-in-the-same-task.json",
       "name": "second-payment-in-the-same-task",
+      "rail": "ap2"
+    },
+    {
+      "file": "sequences/ap2--two-payments-for-one-order.json",
+      "name": "two-payments-for-one-order",
       "rail": "ap2"
     },
     {
