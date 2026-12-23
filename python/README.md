@@ -751,20 +751,19 @@ only one implementation can reproduce is worse than an error. Keep attest
 `content` within I-JSON. The rejection contract is pinned in
 `tests/test_port_parity.py`.
 
+## One spelling per key
+
+One key has several base64url spellings, because the last character has
+unused bits. Keys and signatures in records, signer entries and delegation
+certificates must use the canonical spelling, as in `@atrib/mcp` and `@atrib/verify`.
+`base64url_decode_canonical` is the decoder. A revocation still applies when
+its `revoked_key` is written another way.
+
 ## Where the verifier is stricter than TypeScript
 
-`atrib.verify` follows the spec where `@atrib/verify` is looser:
-
-- A transaction record gets all eight
-  [§1.4.3](https://github.com/creatornader/atrib/blob/main/atrib-spec.md#143-verification-procedure)
-  steps. TypeScript stops after the creator's signature.
-- One key has several base64url spellings, because the last character has
-  unused bits. Cross-attestation and revocation compare decoded bytes, so a
-  key written two ways counts once and cannot miss its revocation. A
-  delegation certificate must use the canonical spelling.
-- OpenSSL checks signatures without clearing the cofactor. A signature
-  crafted with a torsion component verifies in TypeScript and fails here.
-  Ordinary signatures verify the same in both.
+OpenSSL checks signatures without clearing the cofactor. A signature
+crafted with a torsion component verifies in TypeScript and fails here.
+Ordinary signatures verify the same in both.
 
 ## Tests
 

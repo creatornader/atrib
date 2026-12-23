@@ -109,8 +109,9 @@ def test_one_key_under_two_spellings_is_one_signer() -> None:
     mine = atrib.sign_transaction_record(unsigned, KEY)["signers"][0]
     alias = {"creator_key": respell(mine["creator_key"]), "signature": mine["signature"]}
     doubled = atrib.sign_transaction_record(unsigned, KEY, [alias])
-    result = verify.verify_record(doubled, trusted_creator_keys=[pub(KEY)])
+    result = verify.verify_record(doubled, trusted_creator_keys=[pub(KEY), alias["creator_key"]])
     assert result["cross_attestation"]["signers_valid"] == 1
+    assert result["cross_attestation"]["signers_trusted"] == 1
     assert result["cross_attestation"]["missing"] is True
 
     other = atrib.sign_transaction_attestation(doubled, OTHER_KEY)
@@ -118,6 +119,63 @@ def test_one_key_under_two_spellings_is_one_signer() -> None:
     result = verify.verify_record(genuine, trusted_creator_keys=[pub(KEY), pub(OTHER_KEY)])
     assert result["cross_attestation"]["signers_valid"] == 2
     assert verify.is_trusted_cross_attested(result["cross_attestation"]) is True
+
+
+def signature_ok(candidate: dict[str, object]) -> bool:
+    plain = atrib.verify_record(candidate)
+    assert verify.verify_record(candidate)["signatureOk"] is plain
+    return plain
+
+
+def test_a_record_signed_under_a_respelled_key_does_not_verify() -> None:
+    signed = atrib.sign_record(record(), KEY)
+    assert signature_ok(signed)
+    assert not signature_ok({**signed, "signature": respell(str(signed["signature"]))})
+
+    body = record(creator_key=respell(pub(KEY)))
+    raw = Ed25519PrivateKey.from_private_bytes(KEY).sign(rfc8785.dumps(body))
+    assert not signature_ok({**body, "signature": atrib.base64url_encode(raw)})
+
+
+def test_a_respelled_signer_entry_does_not_count() -> None:
+    unsigned = record(event_type=atrib.EVENT_TYPE_TRANSACTION_URI)
+    other = atrib.sign_transaction_attestation(unsigned, OTHER_KEY)
+    respelled = {**other, "signature": respell(str(other["signature"]))}
+    signed = atrib.sign_transaction_record(unsigned, KEY, [respelled])
+    assert verify.verify_record(signed)["cross_attestation"]["signers_valid"] == 1
+
+    mine = signed["signers"][0]
+    broken = {**mine, "signature": respell(mine["signature"])}
+    assert not signature_ok({**signed, "signers": [broken]})
+
+
+def test_a_broken_creator_entry_does_not_mask_a_good_one() -> None:
+    signed = atrib.sign_transaction_record(
+        record(event_type=atrib.EVENT_TYPE_TRANSACTION_URI), KEY
+    )
+    good = signed["signers"][0]
+    broken: list[object] = [
+        {"creator_key": good["creator_key"], "signature": "A" * 86},
+        {"creator_key": good["creator_key"], "signature": 5},
+        {"creator_key": good["creator_key"]},
+    ]
+    assert signature_ok({**signed, "signers": [None, *broken, good]})
+    # The record is untrusted, so only the first eight creator entries count.
+    assert signature_ok({**signed, "signers": [broken[0]] * 7 + [good]})
+    assert not signature_ok({**signed, "signers": [broken[0]] * 8 + [good]})
+    assert not signature_ok({**signed, "signers": broken})
+
+
+def test_a_respelled_certificate_signature_does_not_verify() -> None:
+    # It would give the certificate a second hash that no revocation names.
+    cert = atrib.issue_delegation_certificate(
+        KEY, run_pubkey=pub(OTHER_KEY), not_after=4_000_000_000_000
+    )
+    assert atrib.delegation_cert_errors(cert) == []
+    alias = {**cert, "signature": respell(str(cert["signature"]))}
+    assert atrib.delegation_cert_hash(alias) != atrib.delegation_cert_hash(cert)
+    assert atrib.delegation_cert_signature_verifies(alias) is False
+    assert atrib.delegation_cert_errors(alias) != []
 
 
 def test_a_respelled_key_does_not_miss_its_revocation() -> None:

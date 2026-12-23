@@ -18,7 +18,7 @@ from typing import Final
 from typing_extensions import TypeGuard
 
 from .canon import jcs
-from .encoding import base64url_decode, base64url_encode
+from .encoding import base64url_decode_canonical
 
 MAX_SAFE_INTEGER = 2**53 - 1
 
@@ -155,10 +155,9 @@ def canonical_base64url(value: object) -> bytes | None:
     if not isinstance(value, str):
         return None
     try:
-        data = base64url_decode(value)
+        return base64url_decode_canonical(value)
     except ValueError:
         return None
-    return data if base64url_encode(data) == value else None
 
 
 def _parse_int(text: str) -> int | float:

@@ -20,11 +20,10 @@ from typing import TypedDict
 
 from typing_extensions import NotRequired
 
-from .._ed25519 import ed25519_ok
 from ..canon import canonical_cross_attestation_input, canonical_record
-from ..encoding import base64url_decode, base64url_encode
+from ..encoding import base64url_decode, base64url_decode_canonical, base64url_encode
 from ..hashes import sha256
-from ..signing import record_fields_ok
+from ..signing import signer_entry_ok
 from ..signing import verify_record as verify_record_signature
 from ._common import (
     SHA256_REF_RE,
@@ -184,22 +183,11 @@ def _signer_entries(record: Mapping[str, object]) -> list[object]:
 def _check_signature(record: Mapping[str, object], warnings: list[str]) -> bool:
     # §1.2.1 + §1.7.6: a transaction carrying signers[] may omit the
     # top-level signature. The creator's signer entry is then the base path.
+    # Both shapes get all eight §1.4.3 steps; only the warning label differs.
     creator_path = record.get("event_type") == TRANSACTION and bool(_signer_entries(record))
     label = "creator signer" if creator_path else "signature"
     try:
-        if creator_path:
-            # TypeScript stops at the signature here. §1.4.3 requires every step.
-            ok = _verify_creator_signer(record) and record_fields_ok(record)
-        else:
-            signature = record.get("signature")
-            creator_key = record.get("creator_key")
-            ok = (
-                isinstance(signature, str)
-                and isinstance(creator_key, str)
-                and _is_base64url(signature)
-                and _is_base64url(creator_key)
-                and verify_record_signature(record)
-            )
+        ok = verify_record_signature(record)
     except Exception as error:
         warnings.append(f"{label} verification error: {error}")
         return False
@@ -213,27 +201,13 @@ def _verify_entry(entry: object, message: bytes) -> str | None:
     if not isinstance(entry, dict):
         return None
     creator_key = entry.get("creator_key")
-    signature = entry.get("signature")
-    if not isinstance(creator_key, str) or not isinstance(signature, str):
+    if not isinstance(creator_key, str):
         return None
     try:
-        public_key = base64url_decode(creator_key)
-        decoded = base64url_decode(signature)
+        public_key = base64url_decode_canonical(creator_key)
     except ValueError:
         return None
-    return creator_key if ed25519_ok(decoded, message, public_key) else None
-
-
-def _verify_creator_signer(record: Mapping[str, object]) -> bool:
-    mine = [
-        entry
-        for entry in _signer_entries(record)
-        if isinstance(entry, dict) and entry.get("creator_key") == record.get("creator_key")
-    ]
-    if not mine:
-        return False
-    message = canonical_cross_attestation_input(record)
-    return any(_verify_entry(entry, message) is not None for entry in mine)
+    return creator_key if signer_entry_ok(entry, message, public_key) else None
 
 
 def _record_hash_bytes(record: Mapping[str, object]) -> bytes | None:
@@ -365,9 +339,7 @@ def _cross_attestation(
 ) -> CrossAttestationAnnotation:
     """§1.7.6 (D052). A signal: it never adds a warning or flips ``valid``."""
     signers = _signer_entries(record)
-    # Keyed by decoded bytes: base64url has unused trailing bits, so one key
-    # has several spellings and must still count once.
-    valid_keys: dict[bytes, set[str]] = {}
+    valid_keys: set[str] = set()
     if signers:
         try:
             message = canonical_cross_attestation_input(record)
@@ -377,7 +349,7 @@ def _cross_attestation(
             for entry in signers:
                 key = _verify_entry(entry, message)
                 if key is not None:
-                    valid_keys.setdefault(base64url_decode(key), set()).add(key)
+                    valid_keys.add(key)
     count = len(valid_keys)
     annotation: CrossAttestationAnnotation = {
         "signers_count": len(signers),
@@ -386,8 +358,7 @@ def _cross_attestation(
         "trust_evaluated": trusted_creator_keys is not None,
     }
     if trusted_creator_keys is not None:
-        allowed = set(trusted_creator_keys)
-        trusted = sum(1 for names in valid_keys.values() if names & allowed)
+        trusted = len(valid_keys & set(trusted_creator_keys))
         annotation["signers_trusted"] = trusted
         annotation["sybil_suspected"] = count >= 2 and trusted < 2
     return annotation

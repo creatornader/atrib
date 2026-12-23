@@ -39,7 +39,7 @@ from ._js_parity import (
 )
 from .canon import canonical_record, canonical_signing_input
 from .chain import genesis_chain_root
-from .encoding import base64url_decode, base64url_encode, canonical_key, hex_encode
+from .encoding import base64url_decode_canonical, base64url_encode, canonical_key, hex_encode
 from .hashes import sha256
 from .person_machine import (
     MACHINE_STATEMENT_TYPE,
@@ -246,18 +246,19 @@ def delegation_cert_signature_verifies(cert: Mapping[str, object]) -> bool:
         return False
     try:
         return ed25519_ok(
-            base64url_decode(signature),
+            # Another spelling of the signature would give the certificate
+            # another hash, and a revocation names the certificate by its hash.
+            base64url_decode_canonical(signature),
             delegation_cert_signing_input(cert),
-            base64url_decode(principal),
+            base64url_decode_canonical(principal),
         )
     except (ValueError, TypeError, RecursionError):
         return False
 
 
 def _is_well_formed_key(value: object) -> bool:
-    """A 32-byte key in its one canonical base64url spelling. TypeScript also
-    takes spellings with stray trailing bits. Refusing them here lets every
-    rule below compare keys as strings."""
+    """A 32-byte key in its one canonical base64url spelling, so every rule
+    below can compare keys as strings."""
     data = canonical_base64url(value)
     return data is not None and len(data) == 32
 

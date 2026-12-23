@@ -37,6 +37,7 @@ _CONTENT_ID_REQUIRED = (
 )
 _MISSING = object()
 _SIG_LINE_RE = re.compile(r"\S+ \S+ (\S+)\s*")
+_MAX_CHECKPOINT_SIGNATURE_LINES = 100
 
 
 class ProofBundle(TypedDict):
@@ -316,11 +317,25 @@ def _checkpoint_root(checkpoint: str) -> tuple[int, bytes]:
 def _checkpoint_signature_ok(checkpoint: str, log_public_key: bytes) -> bool:
     parts = checkpoint.split("\n\n")
     body = _checkpoint_body(checkpoint)
-    match = _SIG_LINE_RE.fullmatch(parts[1].strip()) if len(parts) > 1 else None
-    if match is None:
+    message = body.encode("utf-8")
+    # §2.4.3: a note carries one or more signature lines, in any order. The
+    # proof stands when the pinned log key signed one of them. Witness
+    # cosignatures decode to 76 bytes (§2.9.2) and are not the log's. The
+    # proof is untrusted, so the number of lines checked is bounded.
+    lines = [line for line in parts[1].split("\n") if line] if len(parts) > 1 else []
+    if len(lines) > _MAX_CHECKPOINT_SIGNATURE_LINES:
         return False
-    signature = _decode_bytes(match.group(1), 68)[4:]
-    return ed25519_ok(signature, body.encode("utf-8"), log_public_key)
+    for line in lines:
+        match = _SIG_LINE_RE.fullmatch(line)
+        if match is None:
+            continue
+        try:
+            signature = _decode_bytes(match.group(1), 68)[4:]
+        except ValueError:  # not a log signature: try the next line
+            continue
+        if ed25519_ok(signature, message, log_public_key):
+            return True
+    return False
 
 
 def verify_proof_bundle(

@@ -125,6 +125,12 @@ cannot be reached within 30 seconds, and for a version that is not plain
 
 ## Release history
 
+- **0.4.1**: verification matches the fixes in `@atrib/mcp` and
+  `@atrib/verify`. A key or signature in a record, signer entry or
+  delegation certificate must be in canonical base64url. A good creator
+  signature behind broken entries for the same key counts, up to eight
+  entries. A handoff checkpoint passes when any of its signature lines, up
+  to 100, is from the pinned log key.
 - **0.4.0**: the durable submission outbox
   ([D191](../DECISIONS.md#d191-a-durable-outbox-carries-unconfirmed-records-across-processes)), on by default beside the write
   mirror; the daemon-free `state` and `verify` recall shapes; the core
