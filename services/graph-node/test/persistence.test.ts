@@ -497,6 +497,8 @@ describe('persistence', () => {
 
     expect(store.getRecordCount()).toBe(5)
     expect(store.getArchiveOffset()).toBe((await readFile(archivePath)).length)
+    // Ingest has just verified these, so no read needs to.
+    expect(store.getSignatureValid(hexEncode(sha256(canonicalRecord(records[0]!))))).toBe(true)
     expect(await catchUpFromArchive(store, archivePath)).toMatchObject({ total: 0 })
     const rebuilt = createRecordStore()
     expect(await catchUpFromArchive(rebuilt, archivePath)).toMatchObject({ total: 5 })
