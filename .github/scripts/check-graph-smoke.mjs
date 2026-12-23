@@ -15,11 +15,10 @@
  *  1. Contract regressions. /v1/stats is the Fly health-check target, so if its
  *     shape drifts the liveness signal silently degrades with it.
  *
- *  2. The runway. graph-node holds every record in memory, so heap headroom is
- *     how much room the current machine size has left. Before 2026-07-29 that
- *     number existed only in Fly logs; the live set reached the V8 ceiling and
- *     the process began aborting with nothing watching. See P059 in
- *     DECISIONS.md.
+ *  2. Heap headroom. Running out of heap takes the whole service down, and on
+ *     2026-07-29 it did with nothing watching. Records have lived in SQLite
+ *     since December 2026 (D201 in DECISIONS.md), so a high reading now points
+ *     at the requests being served, not at the size of the log.
  *
  * Deliberately separate from check-log-smoke.mjs. That script runs in the
  * log-node deploy job, and folding graph checks into it would re-couple a
@@ -131,36 +130,14 @@ function validateShape(parsed) {
   return problems
 }
 
-// Below this, per-record heap attribution is meaningless: Node's own baseline
-// (~25MB) dominates a small store, so dividing total heap by record count
-// reports tens of KB per record and a wildly wrong headroom. Headroom in MB is
-// exact at any size, so that is always reported; the record-denominated view is
-// gated on having enough records for the baseline to be noise.
-const MIN_RECORDS_FOR_PER_RECORD_ESTIMATE = 10_000
-
-function reportRunway(parsed) {
+function report(parsed) {
   const { used_mb: used, limit_mb: limit, used_pct: pct } = parsed.heap
-  const records = parsed.record_count
   const toMb = (targetPct) => Math.max(0, Math.round(limit * (targetPct / 100) - used))
 
   console.log(`graph-node /v1/stats @ ${origin}`)
-  console.log(`  records      ${records.toLocaleString()} across ${parsed.context_count.toLocaleString()} contexts`)
+  console.log(`  records      ${parsed.record_count.toLocaleString()} across ${parsed.context_count.toLocaleString()} contexts`)
   console.log(`  heap         ${used}MB / ${limit}MB (${pct}%)`)
   console.log(`  headroom     ${toMb(WARN_PCT)}MB to ${WARN_PCT}% warn, ${toMb(ERROR_PCT)}MB to ${ERROR_PCT}% error`)
-
-  if (records >= MIN_RECORDS_FOR_PER_RECORD_ESTIMATE) {
-    // Attributes all heap to records, so it absorbs Node's fixed baseline and
-    // slightly overstates cost per record. That biases the headroom estimate
-    // low, which is the safe direction for a runway number. Divide by your own
-    // records/day to get days.
-    const kbPerRecord = (used * 1024) / records
-    const toRecords = (targetPct) => Math.max(0, Math.round((toMb(targetPct) * 1024) / kbPerRecord))
-    console.log(`  per record   ~${kbPerRecord.toFixed(2)} KB (incl. fixed overhead, so conservative)`)
-    console.log(`  runway       ~${toRecords(WARN_PCT).toLocaleString()} records to warn, ~${toRecords(ERROR_PCT).toLocaleString()} to error`)
-  } else {
-    console.log(`  runway       not estimated below ${MIN_RECORDS_FOR_PER_RECORD_ESTIMATE.toLocaleString()} records (fixed overhead dominates)`)
-  }
-
   console.log(`  uptime       ${parsed.uptime_s}s`)
   if (parsed.replay) {
     console.log(`  last replay  ${parsed.replay.records.toLocaleString()} records in ${parsed.replay.ms}ms`)
@@ -182,7 +159,7 @@ async function main() {
     throw new Error(`/v1/stats contract violations:\n  - ${problems.join('\n  - ')}`)
   }
 
-  reportRunway(parsed)
+  report(parsed)
 
   // A slow /v1/stats is itself the signal. This endpoint is O(1); when the
   // process is thrashing GC it stays up but stops answering promptly, which is
@@ -196,13 +173,13 @@ async function main() {
     throw new Error(
       `heap at ${pct}% is at or over the ${failHeapPct}% fail threshold. ` +
         `Raise NODE_OPTIONS --max-old-space-size AND fly.toml [[vm]] memory together, ` +
-        `or act on P059. Override for a remediation deploy with GRAPH_SMOKE_FAIL_HEAP_PCT.`,
+        `or find the request holding it. Override for a remediation deploy with GRAPH_SMOKE_FAIL_HEAP_PCT.`,
     )
   }
   if (pct >= ERROR_PCT) {
-    console.error(`::error::graph-node heap at ${pct}%, over the ${ERROR_PCT}% error threshold. See P059.`)
+    console.error(`::error::graph-node heap at ${pct}%, over the ${ERROR_PCT}% error threshold.`)
   } else if (pct >= WARN_PCT) {
-    console.warn(`::warning::graph-node heap at ${pct}%, over the ${WARN_PCT}% warn threshold. See P059.`)
+    console.warn(`::warning::graph-node heap at ${pct}%, over the ${WARN_PCT}% warn threshold.`)
   }
 
   console.log(`ok: /v1/stats healthy in ${totalMs}ms`)

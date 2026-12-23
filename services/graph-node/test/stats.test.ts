@@ -5,11 +5,10 @@
  *
  * Two jobs, and the tests split along them:
  *
- *  1. Report the runway. graph-node holds every record in memory, so heap
- *     headroom divided by growth in records per day is how long the current
- *     machine size lasts. Before this endpoint that number lived only in Fly
- *     logs, and on 2026-07-29 the live set reached the V8 ceiling with nothing
- *     watching. See P059 in DECISIONS.md.
+ *  1. Report memory headroom. Until December 2026 graph-node held every record
+ *     in memory, and on 2026-07-29 the live set reached the V8 ceiling with
+ *     nothing watching. The number lived only in Fly logs. See D201 in
+ *     DECISIONS.md.
  *
  *  2. Be the Fly health-check target. That makes it a polled endpoint, so the
  *     O(1) test below is a real constraint and not a nicety: if this ever walks
@@ -42,15 +41,23 @@ async function makeRecord(contextId: string, timestamp: number): Promise<AtribRe
   )
 }
 
-/** Wraps a real store and counts full-store scans. */
+/** Wraps a real store and counts reads that load many records. */
 function countingStore(): { store: RecordStore; scans: () => number; reset: () => void } {
   const inner = createRecordStore()
   let scans = 0
   const store: RecordStore = {
     ...inner,
-    getAllRecords() {
+    getRecordsByContextId(contextId) {
       scans += 1
-      return inner.getAllRecords()
+      return inner.getRecordsByContextId(contextId)
+    },
+    getRecordsByCreatorKey(creatorKey, query) {
+      scans += 1
+      return inner.getRecordsByCreatorKey(creatorKey, query)
+    },
+    getSessionsByCreatorKey(creatorKey) {
+      scans += 1
+      return inner.getSessionsByCreatorKey(creatorKey)
     },
   }
   return { store, scans: () => scans, reset: () => { scans = 0 } }

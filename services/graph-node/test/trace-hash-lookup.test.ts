@@ -12,15 +12,9 @@
  * limit") on every trace request and Fly served the result as a 502. It flapped
  * the deploy-services graph canary and broke the explorer's trace view.
  *
- * The store already hashes every record once at ingest and exposes
- * getRecordByHash(). These tests pin that hash resolution stays a point lookup:
- * a full-store scan per request must not come back.
- *
- * The §1.9 revocation registry does legitimately scan globally, but it is
- * memoised on record count by buildRegistryCached. So these tests warm the
- * registry first and then assert an exact zero scans in steady state: that is
- * what discriminates the fix from the defect. A "<= 1" assertion would not,
- * because the defect's own count is 1 once the registry is already warm.
+ * The store hashes every record once at ingest and exposes getRecordByHash().
+ * These tests pin that hash resolution stays a point lookup: reading many
+ * records to answer one trace or chain request must not come back.
  */
 
 import { describe, it, expect, beforeAll, afterAll } from 'vitest'
@@ -62,15 +56,23 @@ async function makeRecord(
   return signRecord(record as AtribRecord, TEST_KEY)
 }
 
-/** Wraps a real store and counts full-store scans. */
+/** Wraps a real store and counts reads that load many records. */
 function countingStore(): { store: RecordStore; scans: () => number; reset: () => void } {
   const inner = createRecordStore()
   let scans = 0
   const store: RecordStore = {
     ...inner,
-    getAllRecords() {
+    getRecordsByContextId(contextId) {
       scans += 1
-      return inner.getAllRecords()
+      return inner.getRecordsByContextId(contextId)
+    },
+    getRecordsByCreatorKey(creatorKey, query) {
+      scans += 1
+      return inner.getRecordsByCreatorKey(creatorKey, query)
+    },
+    getSessionsByCreatorKey(creatorKey) {
+      scans += 1
+      return inner.getSessionsByCreatorKey(creatorKey)
     },
   }
   return { store, scans: () => scans, reset: () => { scans = 0 } }
@@ -108,10 +110,6 @@ describe('trace/chain resolve record_hash without scanning the store', () => {
       })
       expect(res.ok).toBe(true)
     }
-
-    // Warm the revocation registry so its one legitimate global scan is
-    // memoised and every scan assertion below can demand an exact zero.
-    await fetch(`${url}/v1/trace/${descendantHash}`)
   })
 
   afterAll(async () => {

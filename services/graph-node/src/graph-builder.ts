@@ -94,6 +94,13 @@ export interface BuildGraphOptions {
    */
   compactIntraSessionEdges?: boolean
   /**
+   * Set when the caller checked every record's signature before storing it, as
+   * /v1/ingest does. Checking again costs over a millisecond per record on the
+   * thread that also takes ingests: a 9,000-record session held it for about 15
+   * seconds, longer than log-node waits before giving up on a hand-off.
+   */
+  signaturesVerified?: boolean
+  /**
    * Optional global lookup for record-hash references that are outside the
    * current graph response. When supplied, synthetic reference placeholders
    * can distinguish external records from truly missing records.
@@ -154,13 +161,14 @@ export async function buildGraph(
   const hashToNodeId = new Map<string, string>()
 
   for (const { record, hash, nodeId } of recordInfo) {
-    // Verify signature for verification_state
     let verificationState: VerificationState = 'signature_valid'
-    try {
-      const valid = await verifyRecord(record)
-      if (!valid) verificationState = 'unsigned'
-    } catch {
-      verificationState = 'unsigned'
+    if (!options.signaturesVerified) {
+      try {
+        const valid = await verifyRecord(record)
+        if (!valid) verificationState = 'unsigned'
+      } catch {
+        verificationState = 'unsigned'
+      }
     }
 
     const isGenesis = record.chain_root.startsWith('sha256:') &&

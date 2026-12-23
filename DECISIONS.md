@@ -10989,6 +10989,95 @@ historical lookup.
 
 ---
 
+## D201: graph-node keeps its records in SQLite, and the archive stays the durable copy
+
+**Date:** 2026-12-23
+
+**Status:** Accepted
+
+**Supersedes:** P059, removed from Pending decisions when this ADR codified the decision.
+
+**Extends:** [D068](#d068-trace-operations-split--provenance-trace-vs-causal-chain)'s
+endpoints and the archive replay that graph-node gained in May 2026.
+
+**Context.** graph-node held every record and index as JavaScript objects, about
+3.3KB of heap per record, so the machine had to grow with the log. On 2026-07-29
+that live set reached the V8 ceiling at about 112k records and the process began
+aborting. P059 recorded the shape and allowed one more memory raise, which was
+used on 2026-12-23 at 191k records and 76% of the heap. Two other costs came
+with the same shape. Every start replayed the whole archive before binding the
+port, and Fly caps a health check's grace period at 60 seconds. Every read also
+re-verified the signature of each record it returned, on the one thread that
+takes ingests.
+
+The hand-off from log-node is what those costs broke. log-node tries three times,
+for at most about 15 seconds, and then drops the record from the graph. A restart
+or one slow read outlasts that.
+
+**Decision.**
+
+1. _Records live in SQLite._ `src/store.ts` keeps them in one table with indexes
+   for each query, through Node's built-in `node:sqlite`. The file sits beside the
+   archive. The `RecordStore` interface stays synchronous, and edge derivation
+   ([§3.2.4](atrib-spec.md#324-edge-derivation-rules)) is untouched: it receives
+   the same records.
+2. _The archive stays the durable copy._ The database is derived. If it is
+   missing, damaged or from another schema version, startup rebuilds it from the
+   archive. The store remembers how much of the archive it holds, so an ordinary
+   start replays only what follows. An older graph-node can still start from the
+   same archive, so a rollback loses nothing.
+3. _The revocation registry reads only revocations._ The registry stays global
+   ([§1.9](atrib-spec.md#19-key-rotation-and-revocation)): a partial index finds
+   every `key_revocation` record in any context.
+4. _Signatures are checked once, at ingest._ `/v1/ingest` verifies before storing,
+   and reads no longer verify again. `buildGraph` still verifies for callers that
+   do not set `signaturesVerified`.
+5. _The response cache is bounded by bytes_ (32MB), since one large session's
+   graph runs to megabytes.
+6. _The machine returns to 1GB_ from the 2GB stopgap.
+
+**Alternatives considered.**
+
+- _Keep raising the machine size._ Rejected. Cost follows total records for as
+  long as the service runs, and startup passes the 60-second cap near 1.2M
+  records whatever the size.
+- _A bounded in-memory working set over the archive._ Rejected. Revocations and
+  cross-session references need global lookups, so it would need an on-disk index
+  anyway.
+- _Shard by `context_id` across machines._ Rejected for now. It multiplies the
+  fixed cost, and creator, trace and revocation queries cross contexts.
+- _A separate database server, or a native SQLite binding._ Rejected. The first
+  adds a second service to run and pay for. The second adds a compiled dependency
+  for what the runtime already ships.
+- _Drop the archive and make the database the durable copy._ Deferred. It would
+  halve the disk use, but the archive is what makes a rebuild and a rollback safe.
+
+**Consequences.**
+
+- Measured on 193,640 synthetic records with the production log's contexts,
+  signers, times and types: heap at rest went from 615MB to 23MB, and resident
+  memory from 697MB to 122MB. A start took 1ms of replay once the database
+  existed, and 8.4 seconds to build it the first time, against 4.9 seconds on
+  every start before.
+- The graph of the largest session (8,891 records) went from 15.2 seconds to 0.6.
+- The old and new builds returned the same bodies for the sampled graph, node,
+  transaction, creator, trace and chain requests, except that the keys inside
+  `count_by_event_type` now come in alphabetical order.
+- Disk is now the resource that grows with the log, at about 2KB per record for
+  the archive and the database together. The disk watchdog covers it.
+- `node:sqlite` still prints an experimental warning at startup.
+- A record's `log_index` learned after its first ingest now survives a restart.
+
+**Cross-references.**
+
+- [§1.9](atrib-spec.md#19-key-rotation-and-revocation),
+  [§3.2.4](atrib-spec.md#324-edge-derivation-rules),
+  [§3.4](atrib-spec.md#34-query-api).
+- [D033](#d033-key-rotation-and-revocation),
+  [D068](#d068-trace-operations-split--provenance-trace-vs-causal-chain).
+
+---
+
 # Pending decisions
 
 These will get full ADRs when we act on them. Recorded here so they remain findable and don't silently drop. Per the global Deferred Decision Logging convention, this section uses the forward-looking pattern (forward-looking decisions that will become numbered ADRs when codified).
@@ -11621,80 +11710,6 @@ pre-allocate.
 **The decision in question:** when that branch lands, the ADR should codify local-only signing as a first-class SDK mode: the `logSubmission` configuration surface, the env-isolation contract, and the run-scoped key-derivation convention.
 
 **Likely outcome (not committed):** accept at PR time; this entry exists so the ADR obligation is findable.
-
-**ADR number** will be assigned when the decision is acted on. Do not pre-allocate.
-
-## P059: graph-node's in-memory store needs a disk-backed successor before the heap ceiling returns
-
-**Filed 2026-07-29** after the graph-node outage fixed in
-[#599](https://github.com/creatornader/atrib/pull/599). That PR removed the
-trigger and raised the ceiling. It did not change the shape that produced the
-outage, so this entry exists so the shape is not forgotten between incidents.
-
-**Source:** graph-node holds every record and every derived index in memory. The
-live heap therefore grows linearly and without bound with the log. On 2026-07-29
-that live set reached the default V8 heap ceiling (`heap_size_limit` was 493MB on
-the 1024mb machine, because Node caps old-space near half a small machine's RAM
-regardless of the `[[vm]]` setting). Past that point the process aborted with
-"Ineffective mark-compacts near heap limit" on any further allocation, and Fly
-served the dead instance as 502s. `services/graph-node/src/persistence.ts` had
-already named the boundary: the in-memory shape is "sustainable until ~10^5
-records per graph-node instance; beyond that the sustainable shape is a
-disk-backed graph store." The log passed 10^5 in July 2026.
-
-**Measured position at filing.** 112,781 records, 439MB RSS, 780MB heap ceiling
-after the fix, so roughly half the ceiling consumed. Ingest was running about 4k
-to 7k records/day at roughly 3.4KB of heap each, which is 15MB to 22MB/day. That
-is a runway of weeks, not quarters. The heap watchdog added alongside this entry
-(`src/heap-watchdog.ts`, warn at 70%, error at 85%) exists to make the runway
-observable rather than inferred, and its warning is the intended trigger for
-acting on this entry.
-
-**The decision in question:** whether the successor is the disk-backed graph
-store persistence.ts anticipates, a bounded in-memory working set over the
-existing archive, sharding by `context_id` across instances, or simply
-continuing to raise the ceiling with machine size. The first three change the
-service's operational shape; the fourth is bounded by machine cost and only ever
-defers the same failure.
-
-**Raising machine size runs out before the heap does (2026-07-29).** Cold-start
-archive replay is the binding constraint, not memory. main.ts replays the whole
-archive before binding the port, and Fly clamps an `http_service` health check's
-`grace_period` to 60 seconds. At the measured ~20.6k records/sec replay rate that
-covers about 1.24M records. Sizing hits that first:
-
-| machine | heap   | capacity @85% | replay                 |
-| ------- | ------ | ------------- | ---------------------- |
-| 1GB     | 768MB  | 214k          | ~10s                   |
-| 2GB     | 1536MB | 427k          | ~21s                   |
-| 4GB     | 3072MB | 854k          | ~41s                   |
-| 8GB     | 6144MB | 1.7M          | ~83s, past the 60s cap |
-
-So the scaling answer expires somewhere past the 4GB tier for startup reasons
-rather than heap reasons, and every doubling also doubles the 502-serving window
-on every deploy and every restart. Two further properties that memory does not
-buy: full mark-compact pauses grow with the live object graph (during the outage
-the process spent 65-76% of wall-clock in GC), and `min_machines_running = 1`
-means each restart is a whole-service outage regardless of machine size.
-
-**Not urgent as a correctness matter, and not open-ended either.** Whatever is
-chosen must preserve two properties the current design gets for free: [§3.2.4](atrib-spec.md#324-edge-derivation-rules)
-edge derivation stays deterministic over the full record set, and the [§1.9](atrib-spec.md#19-key-rotation-and-revocation)
-revocation registry stays a global scan, since a key revoked in one session
-retires it everywhere. A bounded working set is the option most in tension with
-both.
-
-**Likely outcome (not committed):** raise machine memory once more as a stopgap
-when the watchdog first warns, and treat that warning as the deadline for
-choosing among the three structural options rather than as the fix.
-
-**Stopgap taken (2026-12-23).** The heap stood at 620MB of an 816MB limit (76%)
-with 191,401 records, so the machine moves from 1GB to 2GB and the old-space
-ceiling from 768MB to 1536MB. This is the one raise this entry allowed for, and
-it is meant to be temporary: the disk-backed store comes next, and the machine
-goes back down once that is live. If it slipped, the watchdog's 70% warning would
-return at about 340k records, roughly seven months out at December's 700 records
-a day.
 
 **ADR number** will be assigned when the decision is acted on. Do not pre-allocate.
 

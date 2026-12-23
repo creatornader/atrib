@@ -8,18 +8,14 @@ primary_region = 'iad'
   PORT = '3200'
   HOST = '0.0.0.0'
   # Node caps its old-space heap at roughly half of a small machine's RAM,
-  # independent of what [[vm]] memory says. On the 1024mb machine V8 reported
-  # heap_size_limit = 493MB, so the 2026-05-06 bump from 256mb never reached
-  # the heap that was actually running out: on 2026-07-29 the resident record
-  # set (~112k records, ~450MB) filled that 493MB ceiling and any further
-  # allocation aborted the process with "Ineffective mark-compacts near heap
-  # limit". This makes the RAM the machine already has usable. Leaves 512MB of
-  # the 2048mb machine for non-heap RSS (node binary, buffers, archive replay
-  # stream) and the guest OS.
-  NODE_OPTIONS = '--max-old-space-size=1536'
-  # Append-only archive of every successful /v1/ingest. Replayed on
-  # cold-start so graph-node rebuilds its in-memory store after OOM /
-  # deploy / fly machine reboot. Mounts on the [mounts] volume below.
+  # independent of what [[vm]] memory says, so set it here. Leaves about 200MB
+  # for non-heap RSS: SQLite's 32MB page cache, response buffers and the node
+  # binary.
+  NODE_OPTIONS = '--max-old-space-size=768'
+  # Append-only archive of every successful /v1/ingest, and beside it the
+  # SQLite database the service answers from (same path plus `.sqlite`). The
+  # database is caught up from the archive at startup, and rebuilt from it if
+  # it is ever lost. Both live on the [mounts] volume below.
   # See services/graph-node/src/persistence.ts for format + crash
   # semantics.
   ATRIB_RECORD_ARCHIVE = '/data/records.jsonl'
@@ -46,26 +42,11 @@ primary_region = 'iad'
 # took 17-25s while the process was still listening. 10s separates that from
 # ordinary GC jitter without flapping.
 #
-# grace_period MUST exceed archive replay. main.ts replays the whole record
-# archive BEFORE binding the port, so nothing is listening until it finishes:
-# ~5s at 112k records, and replay time grows linearly with record count.
-#
-# 60s is the ceiling, not a preference. Fly silently clamps this value to one
-# minute ("grace period greater than 1 minute; this will be lowered to 1
-# minute" from `flyctl config validate`), so asking for more is a no-op that
-# reads as protection you do not have.
-#
-# That clamp is a real bound on this service's design, not just on this file.
-# At the measured ~20.6k records/sec replay rate, 60s of grace covers about
-# 1.24M records. Machine sizing hits it before it hits a memory wall:
-#
-#   1GB   214k records    ~10s replay
-#   2GB   427k records    ~21s replay
-#   4GB   854k records    ~41s replay
-#   8GB   1.7M records    ~83s replay   <- exceeds the 60s cap
-#
-# So "keep raising memory" stops working somewhere past the 4GB tier, for
-# startup reasons rather than heap reasons. Recorded in P059.
+# grace_period MUST exceed archive replay, because main.ts catches the database
+# up BEFORE binding the port. That is normally a few records. A rebuild replays
+# the whole archive: 8.4s for 194k records on a development machine, and a
+# shared CPU is slower. 60s is the ceiling, not a preference: Fly silently
+# clamps a longer value to one minute.
 [[http_service.checks]]
   interval = '30s'
   timeout = '10s'
@@ -75,22 +56,8 @@ primary_region = 'iad'
 
 [[vm]]
   size = 'shared-cpu-1x'
-  # Bumped from 256mb after observed OOM-kill on 2026-05-06 with ~1500 records
-  # in-memory. graph-node holds all derived edges + per-record verification
-  # state in memory, so memory pressure scales with log size. Raising this
-  # alone is not enough: see NODE_OPTIONS above, V8 will not use the extra RAM
-  # unless told. Both settings move together.
-  #
-  # Raised from 1024mb on 2026-12-23, when the heap stood at 76% of an 816MB
-  # limit with 191k records, past the watchdog's 70% warn.
-  # 2048mb is the most a shared-cpu-1x machine takes; the next step up is a
-  # larger CPU preset.
-  #
-  # Headroom is finite and the log only grows (~700 records/day in December
-  # 2026, ~3.3KB each in heap). The durable fix is the disk-backed graph store
-  # already flagged in src/persistence.ts, which notes this in-memory shape is
-  # sustainable to ~10^5 records; the log passed that in July 2026. Choosing
-  # the successor is tracked as P059 in DECISIONS.md, and the heap watchdog
-  # (src/heap-watchdog.ts) warns at 70% so the runway is observed, not guessed.
-  # If you raise this, raise NODE_OPTIONS above with it or nothing changes.
-  memory = '2048mb'
+  # Records live in SQLite on the volume (D201 in DECISIONS.md), so memory
+  # follows the requests being served and not the size of the log. The process
+  # rests near 125MB; the rest is room for building large session graphs.
+  # If you change this, change NODE_OPTIONS above with it or nothing changes.
+  memory = '1024mb'
