@@ -829,6 +829,9 @@ async function handle(
         }
       }
     }
+    // Without `at`, three publishes racing three lookups is load, not an
+    // error: ask the client to come back.
+    if (answer === undefined && at === undefined) answer = { busy: true }
     answer ??= await historical.lookup(key, at ?? before.epoch)
     if ('busy' in answer) {
       res.setHeader('retry-after', '5')

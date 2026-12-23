@@ -330,7 +330,7 @@ describe('directory-node HTTP', () => {
         body: JSON.stringify(claim),
       })
     }
-    // The last character of a 32-byte key carries 4 unused bits; flipping
+    // The last character of a 32-byte key carries 2 unused bits; flipping
     // one gives a second spelling of the same bytes.
     const last = emergency.publicKey.at(-1)!
     const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_'

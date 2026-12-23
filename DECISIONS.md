@@ -10896,7 +10896,10 @@ historical lookup.
   The directory keeps three replay directories and reuses the one furthest
   along, yields to other requests between replayed claims, and answers 503
   past 32 waiting lookups, so replay cannot stall publishes or health checks.
-  Answers with `?at` are immutable and cacheable.
+  A client cycling through four or more old epochs with fresh keys can still
+  force rebuilds and fill the queue; verifiers wait once for a short
+  `Retry-After`, and per-client limits are left to the deployment. Answers
+  with `?at` are immutable and cacheable.
 - Step 1 picks the anchor by the record's own timestamp, so a key holder who
   backdates a record is judged by the claim current at that earlier time, for
   example a wider `capabilities` envelope. Revocation is unaffected: it is

@@ -766,6 +766,7 @@ export async function evaluateRevokerAuthorization(
   if (
     (certField !== undefined && machineField !== undefined) ||
     (emergencyField !== undefined && (certField !== undefined || machineField !== undefined)) ||
+    (emergencyField !== undefined && typeof emergencyField !== 'string') ||
     (certField !== undefined && typeof certField !== 'string') ||
     (machineField !== undefined && typeof machineField !== 'string')
   ) {
@@ -781,9 +782,6 @@ export async function evaluateRevokerAuthorization(
   }
   // Rule 2: a pre-registered emergency key, for a compromise only.
   if (emergencyField !== undefined) {
-    if (typeof emergencyField !== 'string') {
-      return { authorized: false, reason: 'record_malformed' }
-    }
     if (!emergency?.evidence || !emergency.trust) {
       return { authorized: false, reason: 'emergency_registration_not_resolved' }
     }

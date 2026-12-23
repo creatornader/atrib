@@ -346,5 +346,11 @@ describe('§1.9.2 rule 2, emergency-key revocation (real log + real directory)',
         trust,
       }),
     ).toEqual({ authorized: false, reason: 'record_malformed' })
+
+    // A wrong-typed emergency_signed_by is malformed even on a rule 1 record.
+    const selfSigned = { ...record, creator_key: owner.publicKey, emergency_signed_by: 42 }
+    expect(
+      await evaluateRevokerAuthorization(selfSigned as unknown as typeof record, [], []),
+    ).toEqual({ authorized: false, reason: 'record_malformed' })
   })
 })

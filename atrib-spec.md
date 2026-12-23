@@ -4779,7 +4779,7 @@ or AKD proof is inconsistent, surface `directory_append_only_violation: true`
 AND reject all queries against this directory until the operator resolves the
 inconsistency.
 
-**Step 6: AKD lookup.** Query the directory for `K` at the anchor's epoch ([§6.2.2](#622-lookup) `?at=`). The directory returns either `(claim, version, proof)` for membership or `(null, absence_proof)` for non-membership. Both forms include a verifiable proof, and both name the epoch they answer for, which MUST equal the anchor's.
+**Step 6: AKD lookup.** Query the directory for `K` at the anchor's epoch ([§6.2.2](#622-lookup) `?at=`). The directory returns either `(claim, version, proof)` for membership or `(null, absence_proof)` for non-membership. Both forms include a verifiable proof and SHOULD name the epoch they answer for; a named epoch MUST equal the anchor's.
 
 **Step 7: Verify AKD proof.** Validate the proof against the anchored root. For membership, the value the proof commits to MUST equal the JCS bytes of the served claim; a valid proof served beside a different claim is invalid. Against a log-anchored root, a missing or undecodable proof is invalid too, so a directory cannot turn a failed check into an unknown one. If invalid, surface `directory_proof_invalid: true` AND reject the result. Membership and non-membership are distinguished outputs, both REQUIRE valid proofs.
 
