@@ -1,0 +1,44 @@
+{
+  "name": "polled-checkout",
+  "corpus": "payments-profile/detection",
+  "rail": "ucp",
+  "profile_section": "3",
+  "description": "A completed UCP checkout read twice. One payment.",
+  "input": {
+    "steps": [
+      {
+        "tool_name": "complete_checkout",
+        "response": {
+          "ucp": {
+            "version": "2026-08-25"
+          },
+          "id": "checkout_session_1",
+          "status": "completed",
+          "order": {
+            "id": "ord_1",
+            "checkout_session_id": "checkout_session_1",
+            "permalink_url": "https://merchant.example/orders/ord_1"
+          }
+        }
+      },
+      {
+        "tool_name": "get_checkout",
+        "response": {
+          "ucp": {
+            "version": "2026-08-25"
+          },
+          "id": "checkout_session_1",
+          "status": "completed",
+          "order": {
+            "id": "ord_1",
+            "checkout_session_id": "checkout_session_1",
+            "permalink_url": "https://merchant.example/orders/ord_1"
+          }
+        }
+      }
+    ]
+  },
+  "expected": {
+    "transactions": 1
+  }
+}

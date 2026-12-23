@@ -1,0 +1,28 @@
+{
+  "name": "same-reference-twice",
+  "corpus": "payments-profile/detection",
+  "rail": "mpp",
+  "profile_section": "3",
+  "description": "The same receipt returned for a retried request. One payment.",
+  "input": {
+    "steps": [
+      {
+        "tool_name": "fetch",
+        "response": {},
+        "headers": {
+          "Payment-Receipt": "eyJzdGF0dXMiOiJzdWNjZXNzIiwibWV0aG9kIjoidGVtcG8iLCJ0aW1lc3RhbXAiOiIyMDI2LTA5LTAyVDEyOjAwOjE1WiIsInJlZmVyZW5jZSI6IjB4dHgxIn0"
+        }
+      },
+      {
+        "tool_name": "fetch",
+        "response": {},
+        "headers": {
+          "Payment-Receipt": "eyJzdGF0dXMiOiJzdWNjZXNzIiwibWV0aG9kIjoidGVtcG8iLCJ0aW1lc3RhbXAiOiIyMDI2LTA5LTAyVDEyOjAwOjE1WiIsInJlZmVyZW5jZSI6IjB4dHgxIn0"
+        }
+      }
+    ]
+  },
+  "expected": {
+    "transactions": 1
+  }
+}

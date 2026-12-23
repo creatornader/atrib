@@ -1,0 +1,31 @@
+{
+  "name": "mcp-failed-settlement",
+  "corpus": "payments-profile/detection",
+  "rail": "x402",
+  "profile_section": "2.3",
+  "description": "x402 v2 over MCP: the same metadata with success: false is a failed settlement, not a completed payment.",
+  "input": {
+    "tool_name": "paid_tool",
+    "response": {
+      "content": [
+        {
+          "type": "text",
+          "text": "payment failed"
+        }
+      ],
+      "_meta": {
+        "x402/payment-response": {
+          "success": false,
+          "transaction": "",
+          "network": "eip155:8453",
+          "payer": "0x857b06519E91e3A54538791bDbb0E22373e36b66",
+          "errorReason": "insufficient_funds"
+        }
+      }
+    }
+  },
+  "expected": {
+    "detected": false,
+    "protocol": null
+  }
+}

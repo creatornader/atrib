@@ -64,7 +64,7 @@ against unit tests for each detector case's published upstream shape.
 | ------------------------------------ | ---------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
 | **ACP**. Agentic Commerce Protocol   | Stripe / OpenAI; `github.com/agentic-commerce-protocol`    | `status === "completed"` + embedded `order` on `/checkout_sessions/{id}/complete`; terminal webhook fallback requires Order `status: "completed"` plus non-empty `id` | [Payments profile §2.1](https://github.com/creatornader/atrib/blob/main/docs/payments-profile.md#21-acp-agentic-commerce-protocol)   |
 | **UCP**. Universal Commerce Protocol | `github.com/universal-commerce-protocol/ucp`               | Same shape as ACP + top-level `ucp.version` envelope                                                                                                                  | [Payments profile §2.2](https://github.com/creatornader/atrib/blob/main/docs/payments-profile.md#22-ucp-universal-commerce-protocol) |
-| **x402**                             | x402 Foundation. `github.com/x402-foundation/x402`         | HTTP `PAYMENT-RESPONSE` header (v2) or legacy `X-PAYMENT-RESPONSE` (v1) on the 200 response                                                                           | [Payments profile §2.3](https://github.com/creatornader/atrib/blob/main/docs/payments-profile.md#23-x402)                            |
+| **x402**                             | x402 Foundation. `github.com/x402-foundation/x402`         | HTTP `PAYMENT-RESPONSE` header (v2) or legacy `X-PAYMENT-RESPONSE` (v1) on the 200 response, or MCP `result._meta["x402/payment-response"]` with `success: true`      | [Payments profile §2.3](https://github.com/creatornader/atrib/blob/main/docs/payments-profile.md#23-x402)                            |
 | **MPP**. Machine Payments Protocol   | Tempo Labs / Stripe; IETF `draft-ryan-httpauth-payment-01` | HTTP `Payment-Receipt` header or MCP `result._meta["org.paymentauth/receipt"]` with a successful receipt                                                              | [Payments profile §2.4](https://github.com/creatornader/atrib/blob/main/docs/payments-profile.md#24-mpp-machine-payments-protocol)   |
 | **AP2**. Agentic Payment Protocol    | Google; `github.com/google-agentic-commerce/AP2`           | Successful AP2 `PaymentReceipt` or `CheckoutReceipt`; mandate-only payloads are excluded                                                                              | [Payments profile §2.5](https://github.com/creatornader/atrib/blob/main/docs/payments-profile.md#25-ap2-and-a2a-x402)                |
 | **a2a-x402**                         | Google. `github.com/google-agentic-commerce/a2a-x402`      | A2A task `status.message.metadata["x402.payment.status"] === "payment-completed"` + `receipts[].success === true`                                                     | [Payments profile §2.5](https://github.com/creatornader/atrib/blob/main/docs/payments-profile.md#25-ap2-and-a2a-x402)                |
@@ -115,8 +115,9 @@ Detected on the success response of `POST /checkout_sessions/{id}/complete`. Req
 
 ACP `order_create` and `order_update` webhooks are lifecycle notifications.
 The detector only accepts a terminal full Order with `status: "completed"` and
-a non-empty `id`; created, shipped, refunded, and incomplete webhook payloads
-do not emit transactions.
+a non-empty `id`; created, shipped, and incomplete webhook payloads do not emit
+transactions. ACP sets that status when every fulfillment is delivered, so it is
+a late signal for an order placed earlier.
 
 #### UCP: Universal Commerce Protocol
 
@@ -139,14 +140,16 @@ The current released UCP snapshot is [v2026-08-25](https://github.com/Universal-
 
 #### x402: x402 Foundation
 
-Detected entirely from an HTTP **response header**, not the body. The v2 header is `PAYMENT-RESPONSE` (per [x402 Foundation](https://github.com/x402-foundation/x402)); the v1 legacy header `X-PAYMENT-RESPONSE` is also accepted. Header name lookup is case-insensitive per RFC 7230.
+Detected from an HTTP **response header**, not the body. The v2 header is `PAYMENT-RESPONSE` (per [x402 Foundation](https://github.com/x402-foundation/x402)); the v1 legacy header `X-PAYMENT-RESPONSE` is also accepted. Header name lookup is case-insensitive per RFC 7230.
 
 ```http
 HTTP/1.1 200 OK
 PAYMENT-RESPONSE: eyJzdWNjZXNzIjp0cnVlfQ==
 ```
 
-The header value is base64-encoded JSON `{success, transaction, network, payer, requirements}` but `detectTransaction()` only checks for the header's _presence_; the surrounding `wrapMcpClient` / framework adapter is responsible for capturing response headers and passing them to the detector.
+The header value is base64-encoded JSON `{success, transaction, network, payer, requirements}`. A failed settlement answers with the same header and `success: false`, so `detectTransaction()` ignores a header that decodes to an explicit failure and otherwise treats the header as the signal; the surrounding `wrapMcpClient` / framework adapter is responsible for capturing response headers and passing them to the detector.
+
+Over MCP, x402 carries the same object at `result._meta["x402/payment-response"]`, which is detected when `success` is `true`.
 
 #### MPP: IETF draft `draft-ryan-httpauth-payment-01`
 
@@ -170,6 +173,10 @@ Detected from successful AP2 receipts. Current AP2 uses Checkout and Payment Man
 AP2 receipt JWT signatures remain verifier evidence. They are not counted as transaction `signers[]` unless an AP2 participant also signs the atrib transaction record bytes. See [D098](https://github.com/creatornader/atrib/blob/main/DECISIONS.md#d098-ap2-receipts-stay-external-evidence-for-cross-attestation).
 
 Decoded receipt objects are detected when they carry `status: "Success"` and the required AP2 fields. Signed receipt JWTs are detected in AP2 sample result envelopes when the envelope has `status: "success"` plus `payment_receipt` or `checkout_receipt`.
+
+A receipt counts only at these places: the `ap2.PaymentReceipt` or `ap2.CheckoutReceipt` data part of an A2A artifact, or `payment_receipt` / `checkout_receipt` at the root of a tool result or of its `structuredContent`. A receipt quoted elsewhere, such as in a refund or an order history, is not a new payment, and neither is one beside a `status` other than `success`.
+
+A failed Payment Receipt (`status: "Error"`, decoded or in the JWT payload) overrides a success for the same payment, and a Checkout Receipt that arrives beside it. A failed attempt does not cancel a successful Payment Receipt for another payment. A Checkout Receipt alone still counts, as evidence that the order completed.
 
 For Path 2 fallback transaction records, AP2 and a2a-x402 detection return a
 protocol-specific `contentId` when stable receipt identity fields are visible.
@@ -388,8 +395,8 @@ Once the adapter is wired in, every successful `tools/call` from your agent:
 1. **Carries W3C trace context** (`traceparent`, `tracestate`, `baggage`) in `params._meta`, so downstream servers can correlate calls with your OTel traces.
 2. **Carries an attribution chain token** in `params._meta.atrib`, a ~87-char base64url token identifying the prior call in the chain ([§1.5.2](https://github.com/creatornader/atrib/blob/main/atrib-spec.md#152-http-transport-tracestate)).
 3. **Emits a signed attribution record** to the submission queue asynchronously, zero blocking on the hot path ([§5.3.5](https://github.com/creatornader/atrib/blob/main/atrib-spec.md#535-log-submission)).
-4. **Updates session state** with the response's own `_meta.atrib` token, so the next call chains correctly from the current response.
-5. **Detects transaction events** in the response via the `transaction.ts` detector, across all six payment-related completion cases in coverage matrix 2. When a transaction is detected, a transaction record is emitted linking the session `context_id` to the transaction.
+4. **Updates session state** with the response's own attribution token, read from `_meta` or the HTTP response headers, so the next call chains correctly from the current response.
+5. **Detects transaction events** in the response via the `transaction.ts` detector, across all six payment-related completion cases in coverage matrix 2. When a transaction is detected, a transaction record is emitted linking the session `context_id` to the transaction. A payment reported again in the same session, by a polled task, an order webhook or a retry, is not emitted twice; a payment whose response gives no usable id is never treated as a repeat ([payments profile §3](https://github.com/creatornader/atrib/blob/main/docs/payments-profile.md#3-sdk-transaction-detection)).
 6. **Fails silent**: if any internal atrib step (signing, submission, interceptor logic) throws, the error is caught, logged with the `atrib:` prefix, and the tool call proceeds normally per spec [§5.8](https://github.com/creatornader/atrib/blob/main/atrib-spec.md#58-degradation-contract).
 
 ---

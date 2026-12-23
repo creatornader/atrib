@@ -1,0 +1,53 @@
+{
+  "name": "failed-payment-beside-checkout-not-detected",
+  "corpus": "payments-profile/detection",
+  "rail": "ap2",
+  "profile_section": "2.5",
+  "description": "A successful CheckoutReceipt and a failed PaymentReceipt in one task. The checkout was accepted and the payment was not, so no payment completed.",
+  "input": {
+    "tool_name": "agent_payment",
+    "response": {
+      "kind": "task",
+      "artifacts": [
+        {
+          "parts": [
+            {
+              "kind": "data",
+              "data": {
+                "ap2.CheckoutReceipt": {
+                  "status": "Success",
+                  "iss": "merchant.example",
+                  "iat": 1772020800,
+                  "reference": "closed-checkout-mandate-hash",
+                  "order_id": "order_123"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "parts": [
+            {
+              "kind": "data",
+              "data": {
+                "ap2.PaymentReceipt": {
+                  "status": "Error",
+                  "iss": "example-pisp.com",
+                  "iat": 1772020801,
+                  "reference": "closed-payment-mandate-hash",
+                  "payment_id": "pay_123",
+                  "error": "payment_declined",
+                  "error_description": "The payment was declined."
+                }
+              }
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "expected": {
+    "detected": false,
+    "protocol": null
+  }
+}

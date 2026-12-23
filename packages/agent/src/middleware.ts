@@ -24,6 +24,7 @@ import type { SessionState } from './session.js'
 import type { GapNode } from '@atrib/verify'
 import { detectTransaction } from './transaction.js'
 import type { TransactionDetection, TransactionDetector } from './transaction.js'
+import { paymentsInResponse, SeenPayments } from './payment-identity.js'
 import { initializeSessionPolicy } from './policy.js'
 import type { SessionPolicyRecord } from './policy.js'
 
@@ -122,6 +123,7 @@ export function atrib(options: AgentAtribOptions = {}): ToolCallInterceptor {
   let sessionPolicyRecord: SessionPolicyRecord | null = null
   let initPromise: Promise<void> | null = null
   const pendingEmissions: Promise<void>[] = []
+  const seenPayments = new SeenPayments()
   const transactionDetectors = options.detectTransaction ?? [detectTransaction]
 
   /**
@@ -222,7 +224,7 @@ export function atrib(options: AgentAtribOptions = {}): ToolCallInterceptor {
         }
 
         // §5.4.4: Accumulate inbound context
-        const hasAtribToken = accumulateInboundContext(session, responseMeta)
+        const hasAtribToken = accumulateInboundContext(session, responseMeta, callOptions?.headers)
 
         // §1.6: If no attribution token was received, this is an unsigned hop.
         // Record a gap node so the graph shows the contribution.
@@ -247,11 +249,22 @@ export function atrib(options: AgentAtribOptions = {}): ToolCallInterceptor {
         )
 
         if (detection.detected) {
+          // One transaction per payment (payments profile §3). Payments on
+          // Path 1 are remembered too, so a later repeat without a token is
+          // not signed by the agent.
+          const newPayments = paymentsInResponse(
+            detection,
+            response,
+            callOptions?.headers,
+            callOptions?.serverUrl,
+          ).filter((payment) => seenPayments.add(payment))
+
           // Path 1: Merchant has @atrib/mcp. token present in response
           if (hasAtribToken) {
             // Path 1: Skip emission, merchant already emitted transaction record.
             return
           }
+          if (newPayments.length === 0) return
 
           // Path 2: No attribution token. agent emits transaction record
           // §5.4.6: warnings are appended throughout the session. push to BOTH
@@ -262,25 +275,28 @@ export function atrib(options: AgentAtribOptions = {}): ToolCallInterceptor {
             addRuntimeWarning('transaction_detected_by_heuristic')
           }
 
-          // Emit transaction record asynchronously
-          const emission = emitTransactionRecord(
-            toolName,
-            detection,
-            callOptions?.serverUrl,
-            session,
-            privateKey,
-            publicKeyReady,
-            () => publicKeyB64,
-            queue,
-          )
-            .catch((err) => {
-              console.warn('atrib: transaction emission failed', err)
-            })
-            .finally(() => {
-              const idx = pendingEmissions.indexOf(emission)
-              if (idx !== -1) pendingEmissions.splice(idx, 1)
-            })
-          pendingEmissions.push(emission)
+          // Emit transaction records asynchronously
+          for (const payment of newPayments) {
+            const emission = emitTransactionRecord(
+              toolName,
+              { ...detection, contentId: payment.contentId },
+              callOptions?.serverUrl,
+              session,
+              privateKey,
+              publicKeyReady,
+              () => publicKeyB64,
+              queue,
+            )
+              .catch((err) => {
+                seenPayments.forget(payment)
+                console.warn('atrib: transaction emission failed', err)
+              })
+              .finally(() => {
+                const idx = pendingEmissions.indexOf(emission)
+                if (idx !== -1) pendingEmissions.splice(idx, 1)
+              })
+            pendingEmissions.push(emission)
+          }
         }
       } catch (err) {
         console.warn('atrib: error in onAfterToolResponse, continuing', err)

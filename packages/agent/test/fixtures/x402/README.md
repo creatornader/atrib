@@ -24,16 +24,19 @@ The v1 `X-PAYMENT-RESPONSE` was renamed to `PAYMENT-RESPONSE` per RFC 6648
 (deprecation of the `X-` prefix). The detector accepts both names so a
 deployment in transition between versions still works.
 
+Over MCP the same object is at `result._meta["x402/payment-response"]`, as JSON.
+
 The header value is base64-encoded JSON. The decoded shape is in
 `payment_response_decoded.json`.
 
 ## Files
 
 - `payment_response_decoded.json`: Decoded SettlementResponse object that
-  the server includes in the `PAYMENT-RESPONSE` header. We do NOT decode
-  this in detection (header presence is sufficient on-wire signal); the
-  fixture is here so future tests can validate the shape if we ever need
-  to extract `transaction` or `payer` for content_id derivation.
+  the server includes in the `PAYMENT-RESPONSE` header. Detection decodes
+  only `success`: a failed settlement carries the same header with
+  `success: false`. The fixture is here so future tests can validate the
+  shape if we ever need to extract `transaction` or `payer` for content_id
+  derivation.
 
 ## Redactions
 

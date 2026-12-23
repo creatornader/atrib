@@ -1,0 +1,84 @@
+{
+  "name": "second-payment-in-the-same-task",
+  "corpus": "payments-profile/detection",
+  "rail": "ap2",
+  "profile_section": "3",
+  "description": "A task that carries one PaymentReceipt, then that receipt and a new one. Two payments.",
+  "input": {
+    "steps": [
+      {
+        "tool_name": "get_task",
+        "response": {
+          "kind": "task",
+          "artifacts": [
+            {
+              "parts": [
+                {
+                  "kind": "data",
+                  "data": {
+                    "ap2.PaymentReceipt": {
+                      "status": "Success",
+                      "iss": "example-pisp.com",
+                      "iat": 1772020800,
+                      "reference": "closed-payment-mandate-hash",
+                      "payment_id": "pay_123",
+                      "psp_confirmation_id": "psp_123",
+                      "network_confirmation_id": "net_123"
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "tool_name": "get_task",
+        "response": {
+          "kind": "task",
+          "artifacts": [
+            {
+              "parts": [
+                {
+                  "kind": "data",
+                  "data": {
+                    "ap2.PaymentReceipt": {
+                      "status": "Success",
+                      "iss": "example-pisp.com",
+                      "iat": 1772020800,
+                      "reference": "closed-payment-mandate-hash",
+                      "payment_id": "pay_123",
+                      "psp_confirmation_id": "psp_123",
+                      "network_confirmation_id": "net_123"
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "parts": [
+                {
+                  "kind": "data",
+                  "data": {
+                    "ap2.PaymentReceipt": {
+                      "status": "Success",
+                      "iss": "example-pisp.com",
+                      "iat": 1772020800,
+                      "reference": "another-payment-mandate-hash",
+                      "payment_id": "pay_124",
+                      "psp_confirmation_id": "psp_123",
+                      "network_confirmation_id": "net_123"
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "expected": {
+    "transactions": 2
+  }
+}
