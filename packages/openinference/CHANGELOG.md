@@ -1,5 +1,12 @@
 # @atrib/openinference
 
+## 0.4.6
+
+### Patch Changes
+
+- Updated dependencies [de060f4]
+  - @atrib/mcp@0.30.1
+
 ## 0.4.5
 
 ### Patch Changes
