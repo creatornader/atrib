@@ -19,6 +19,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
+from ._warn import warn
 from .encoding import base64url_decode
 from .signer_socket import SignerSocket, signer_socket_from_env
 
@@ -79,6 +80,4 @@ def resolve_key(env: Mapping[str, str] | None = None) -> ResolvedKey | None:
 
 
 def _warn(message: str) -> None:
-    import sys
-
-    print(f"atrib: {message}", file=sys.stderr)
+    warn(f"atrib: {message}")

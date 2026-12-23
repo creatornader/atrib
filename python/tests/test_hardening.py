@@ -4,11 +4,13 @@
 from __future__ import annotations
 
 import base64
+import io
 import os
 import subprocess
 import sys
 import threading
 import time
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
@@ -18,7 +20,8 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 import atrib
 from atrib import verify
 from atrib._ed25519 import _P, _SMALL_ORDER_Y, ed25519_ok
-from atrib.submission import SubmissionQueue, _TlsContext, _Warnings, normalize_log_endpoint
+from atrib._warn import Warnings
+from atrib.submission import SubmissionQueue, _TlsContext, normalize_log_endpoint
 
 KEY = bytes(range(32))
 OTHER_KEY = bytes([7] * 32)
@@ -386,59 +389,115 @@ def test_a_fork_during_a_clients_first_write_does_not_lock_the_child(tmp_path: P
 
 
 _EXIT_WHILE_WARNING = """
-import atexit, threading
+import atexit, select, threading, time
 
 exiting = threading.Event()
-queues = []
 
 
 @atexit.register  # before atrib is imported, so it runs after atrib's handlers
-def fail_every_submission():
+def last_handler():
     exiting.set()
-    for queue in queues:
-        queue.flush(1)
+    time.sleep(0.2)
+
+
+def fill_stderr():  # until a warning is stuck inside print
+    while select.select([], [2], [], 0.1)[1]:
+        pass
+    print("stuck", flush=True)
 
 
 import urllib.request
 import atrib
 from atrib import submission
 
+atexit.register(fill_stderr)  # runs first
+
 
 def offline(*args, **kwargs):
-    exiting.wait()
     raise OSError("offline")
 
 
 urllib.request.urlopen = offline
 submission._TLS.get()
 submission._INITIAL_BACKOFF_S = 0
-queues.append(atrib.SubmissionQueue("http://log.test"))
-for _ in range(2000):  # their warnings overfill a pipe nobody reads
-    queues[0].submit({"event_type": "x"})
+queue = atrib.SubmissionQueue("http://log.test")
+for _ in range(4000):  # their warnings overfill the pipe
+    queue.submit({"event_type": "x"})
 """
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="select needs a socket on Windows")
 def test_exit_does_not_abort_while_a_background_thread_warns() -> None:
     env = {k: v for k, v in os.environ.items() if k != "PYTHONUNBUFFERED"}
     env["PYTHONPATH"] = os.pathsep.join(p for p in sys.path if p)
     child = subprocess.Popen(
-        [sys.executable, "-c", _EXIT_WHILE_WARNING], stderr=subprocess.PIPE, env=env
+        [sys.executable, "-c", _EXIT_WHILE_WARNING],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        env=env,
     )
     try:
-        assert child.wait(timeout=20) == 0
+        assert child.stdout is not None
+        assert child.stdout.readline() == b"stuck\n"
+        time.sleep(0.5)  # the main thread is now exiting
+        _, stderr = child.communicate(timeout=20)
     finally:
         child.kill()
         child.communicate()
+    assert (child.returncode, b"Fatal" in stderr) == (0, False)
+
+
+def _in_thread(work: Callable[[], None]) -> None:
+    thread = threading.Thread(target=work)
+    thread.start()
+    thread.join(10)
+    assert not thread.is_alive()
 
 
 def test_warnings_from_background_threads_stop_once_exit_begins(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    warn = _Warnings()
-    warn("before")
+    warn = Warnings()
+    _in_thread(lambda: warn("before"))
     warn.close()
-    thread = threading.Thread(target=warn, args=("background",))
-    thread.start()
-    thread.join()
+    _in_thread(lambda: warn("background"))
     warn("exit handler")
     assert capsys.readouterr().err == "before\nexit handler\n"
+
+
+class _BlockedStderr:
+    def __init__(self) -> None:
+        self.entered = threading.Event()
+        self.release = threading.Event()
+
+    def write(self, text: str) -> int:
+        self.entered.set()
+        self.release.wait(10)
+        return len(text)
+
+
+def test_a_blocked_stderr_holds_up_neither_exit_nor_the_main_thread(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr("atrib._warn._EXIT_WAIT_S", 0.1)
+    stderr = _BlockedStderr()
+    monkeypatch.setattr(sys, "stderr", stderr)
+    warn = Warnings()
+    stuck = threading.Thread(target=warn, args=("stuck",))
+    stuck.start()
+    assert stderr.entered.wait(5)
+    monkeypatch.setattr(sys, "stderr", io.StringIO())
+    _in_thread(lambda: warn("another thread"))
+    _in_thread(warn.close)
+    assert stuck.is_alive()
+    stderr.release.set()
+    stuck.join()
+
+
+def test_a_broken_stderr_does_not_reach_the_caller(monkeypatch: pytest.MonkeyPatch) -> None:
+    class Broken:
+        def write(self, text: str) -> int:
+            raise OSError("closed")
+
+    monkeypatch.setattr(sys, "stderr", Broken())
+    Warnings()("ignored")

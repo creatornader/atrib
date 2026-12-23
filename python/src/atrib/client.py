@@ -13,7 +13,6 @@ from __future__ import annotations
 import os
 import re
 import secrets
-import sys
 import threading
 from collections.abc import Mapping
 from dataclasses import dataclass, field
@@ -21,6 +20,7 @@ from pathlib import Path
 from typing import Literal, cast
 from urllib.parse import urlsplit
 
+from ._warn import warn
 from .anchors import (
     ANCHOR_TYPES,
     AnchorDescriptor,
@@ -906,4 +906,4 @@ class AtribClient:
         try:
             self.flush(deadline_s=5.0)
         except Exception:  # noqa: BLE001 — degradation contract
-            print("atrib: flush on close failed", file=sys.stderr)
+            warn("atrib: flush on close failed")
