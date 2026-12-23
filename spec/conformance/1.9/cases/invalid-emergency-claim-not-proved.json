@@ -1,0 +1,78 @@
+{
+  "name": "invalid-emergency-claim-not-proved",
+  "spec_section": "1.9",
+  "kind": "revoker_authorization",
+  "description": "The epoch-1 proof served with the epoch-2 claim: the proof commits to other claim bytes.",
+  "input": {
+    "trust": {
+      "directory_operator_key": "xoImN8fTEOxXYnvgC6JZ0lN0n0qvZERwz_vlOjX3MkI",
+      "directory_origin": "directory.conformance.atrib.test/v6",
+      "log_checkpoint_key": {
+        "name": "log.conformance.atrib.test/v1",
+        "public_key_b64u": "NLTZBDFWy23PC-sKKUm3VZyUDSvLbb6MU6mzAnjjp0Y"
+      },
+      "directory_vrf_public_key_b64u": "9uxJyAhfTUvmnbjiSL8RziiAJvW4xfZZne_lgwPQcC0"
+    },
+    "revocation": {
+      "spec_version": "atrib/1.0",
+      "content_id": "sha256:e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0",
+      "creator_key": "F8t5-ytBIPKx7GXkGY1uCLKOgT_rAeSkAIObheGAgM4",
+      "chain_root": "sha256:8a83665f3798727f14f92ad0e6c99fdab08ee731d6cd644c131223fd2f4fed2a",
+      "event_type": "https://atrib.dev/v1/types/key_revocation",
+      "context_id": "11111111111111111111111111111111",
+      "timestamp": 1767225620000,
+      "revoked_key": "0EqyMnQrtKs6E2i9RhXk5tAiSrcaAWuvhSCjMsl3hzc",
+      "revocation_reason": "compromise",
+      "emergency_signed_by": "F8t5-ytBIPKx7GXkGY1uCLKOgT_rAeSkAIObheGAgM4",
+      "signature": "I2_s5aqwo7CkqkFo5TtYfkPWMzE7f8DY5asJyVXjZj-KR16vhO5umu8ny-aSYFIXcYljAYB-VHKiLmfBamvvBA"
+    },
+    "revocation_log_index": 2,
+    "emergency_registration": {
+      "anchor": {
+        "chain_root": "sha256:b6995caf4fe395dd02be5d7c5146bbe6756e0de1404512bac552bd0d9f68d70d",
+        "content_id": "sha256:e2d167e7429bd3d8c3e59f612cc46007684bfc7395041d405f209ecfc06490c5",
+        "context_id": "8eb09177904fe8bd45643de4469638cc",
+        "creator_key": "xoImN8fTEOxXYnvgC6JZ0lN0n0qvZERwz_vlOjX3MkI",
+        "event_type": "https://atrib.dev/v1/types/directory_anchor",
+        "metadata": {
+          "directory_origin": "directory.conformance.atrib.test/v6",
+          "directory_root": "1180109cc787431a65d61f7b808e7faaade22fbe5594a05ce33793e88654990b",
+          "directory_epoch": 1
+        },
+        "spec_version": "atrib/1.0",
+        "timestamp": 1767225610000,
+        "signature": "AXoIq1cFm7BHBcBZ2EsSizCUvEGX1IjM8tg9P9r4ICk47mq5dHivpxZM04EdtvY1vBW3BzgMdvMintLagdTMDw"
+      },
+      "anchor_proof": {
+        "log_index": 0,
+        "checkpoint": "log.conformance.atrib.test/v1\n3\nBJC76DyOWUkrT63EanNN741PZuoO8gWde0BNACHlmro=\n\n— log.conformance.atrib.test/v1 R9/bEwG9YBSRg8Cp8rH4tCIC6V3gjk13KteqDpjaKz6JTwAQhByaKDLHyj/3I1/fp/1V5MdyNzfZOME3xnQGeuhJhQM=\n",
+        "inclusion_proof": [
+          "3vZuTTNy/od5s71+ZnyFj9pQKse2ZUmnn2Wik1hRqgw=",
+          "U5tHINCzRfbtbdyK6KYjvsvQd3r6bK9mvYDlwDFQXQA="
+        ],
+        "leaf_hash": "jibsOgzNYgIuHeQ8zYMgZV4iyk4ZDjWKuPmBs73jfms="
+      },
+      "lookup": {
+        "claim": {
+          "creator_key": "0EqyMnQrtKs6E2i9RhXk5tAiSrcaAWuvhSCjMsl3hzc",
+          "claim_type": "self_attested",
+          "claim_method": "self",
+          "claim_subject": {
+            "display_name": "alice"
+          },
+          "emergency_keys": [
+            "F8t5-ytBIPKx7GXkGY1uCLKOgT_rAeSkAIObheGAgM4"
+          ],
+          "signature": "_Q2E67IVB9cqt17hKCeQxk8RRrYUhFCvz6yURwxjoO6mEHxAR-xtTgQX2d6zbrBFweBwyqfQWwkayHZMFK1kAQ"
+        },
+        "version": 1,
+        "proof": "AQAAAAAAAAD8AQAAAAAAADdCMjI2MzZDNjE2OTZENUY2RDY1NzQ2ODZGNjQyMjNBMjI3MzY1NkM2NjIyMkMyMjYzNkM2MTY5NkQ1RjczNzU2MjZBNjU2Mzc0MjIzQTdCMjI2NDY5NzM3MDZDNjE3OTVGNkU2MTZENjUyMjNBMjI2MTZDNjk2MzY1MjI3RDJDMjI2MzZDNjE2OTZENUY3NDc5NzA2NTIyM0EyMjczNjU2QzY2NUY2MTc0NzQ2NTczNzQ2NTY0MjIyQzIyNjM3MjY1NjE3NDZGNzI1RjZCNjU3OTIyM0EyMjMwNDU3MTc5NEQ2RTUxNzI3NDRCNzMzNjQ1MzI2OTM5NTI2ODU4NkIzNTc0NDE2OTUzNzI2MzYxNDE1Nzc1NzY2ODUzNDM2QTRENzM2QzMzNjg3QTYzMjIyQzIyNzM2OTY3NkU2MTc0NzU3MjY1MjIzQTIyNzM1MTc4NEU3MTQxNUY0RjY1NzM2RjdBMzg2OTc5NEYzMzQ2NzQ2NDVGNjQ3MDQ5Nzk1NDYzNkIzODc3NTgzOTY3NEI0NzM5Mzg3MjMyMzU2NDRBNTg0RDcyNzM3ODQyNzI2ODQ2Njg3Nzc0NEU2MzRENTU3NTcxNTc0Mjc5NDU1RjM4NEY0NzZGNkI3MTMxNzMzMTc4Njc2QTZFNjE3MzcyNzQ0NjM2NDE1MTIyN0QBAAAAAAAAAFAAAAAAAAAAZdcwB8JdSZokRbOfZmvPsQHpYxBEcWjPUGlca4quWsG1AP7YfYyk_UVvGy_ikFZomYak6ZtPLwIn6V_90G234l76mgEeP4WBebUKdtLViAtAAAAAAAAAAEQyRTBCQjNEM0IwMjI2RTQxRTgyN0U1NDE2REE4RTJCMDUyMDdEQTQ4NkM2NkYwQTM1RjMzNjAwRjZENTc3NjEAAQAAojylARPE6glFWqgW9bjeJhfQcRWE5foqJJLN2pGFpFIBAAAAAAAAAEAAAAAAAAAAMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMAAAAABAAAAAAAAAADAxMDEwMTAxMDEwMTAxMDEwMTAxMDEwMTAxMDEwMTAxMDEwMTAxMDEwMTAxMDEwMTAxMDEwMTAxMDEwMTAxMDEAAAAAQAAAAAAAAAA4RDA0NDdBQzM0RTQ2MDdEQjREMjBENDAzODI0RTdERDREMzg0REFCNUVFNUMxMUJCREVCRjBERjlCRTU3RTZEAQAAAFAAAAAAAAAAZdcwB8JdSZokRbOfZmvPsQHpYxBEcWjPUGlca4quWsG1AP7YfYyk_UVvGy_ikFZomYak6ZtPLwIn6V_90G234l76mgEeP4WBebUKdtLViAtAAAAAAAAAAEQyRTBCQjNEM0IwMjI2RTQxRTgyN0U1NDE2REE4RTJCMDUyMDdEQTQ4NkM2NkYwQTM1RjMzNjAwRjZENTc3NjEAAQAAojylARPE6glFWqgW9bjeJhfQcRWE5foqJJLN2pGFpFIBAAAAAAAAAEAAAAAAAAAAMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMAAAAABAAAAAAAAAADAxMDEwMTAxMDEwMTAxMDEwMTAxMDEwMTAxMDEwMTAxMDEwMTAxMDEwMTAxMDEwMTAxMDEwMTAxMDEwMTAxMDEAAAAAQAAAAAAAAAA4RDA0NDdBQzM0RTQ2MDdEQjREMjBENDAzODI0RTdERDREMzg0REFCNUVFNUMxMUJCREVCRjBERjlCRTU3RTZEAQAAAFAAAAAAAAAAHS-YmGzn6MlVQyABYo9Eg2pINUlevEbYOP0LaR9LbupprWv0Ap651trxR9rDJfrIc9xuICiBLdHIXFeIsdkynIQCzFSTi3BVRZxCnFphAQNAAAAAAAAAADgwODRDOEEyMjYwQTQxOTY3NEMzODU1RTc0RDM3Rjc0M0E1OUIzNDg1NzZCMTQ0RUJBMzBGRTQxMkU0Q0QxNDMAAQAAQAAAAAAAAAAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwAAAAAEAAAAAAAAAAMDEwMTAxMDEwMTAxMDEwMTAxMDEwMTAxMDEwMTAxMDEwMTAxMDEwMTAxMDEwMTAxMDEwMTAxMDEwMTAxMDEwMQAAAABAAAAAAAAAADhEMDQ0N0FDMzRFNDYwN0RCNEQyMEQ0MDM4MjRFN0RENEQzODREQUI1RUU1QzExQkJERUJGMERGOUJFNTdFNkRAAAAAAAAAAEQyRTBCQjNEM0IwMjI2RTQxRTgyN0U1NDE2REE4RTJCMDUyMDdEQTQ4NkM2NkYwQTM1RjMzNjAwRjZENTc3NjEAAQAAQAAAAAAAAABBMjNDQTUwMTEzQzRFQTA5NDU1QUE4MTZGNUI4REUyNjE3RDA3MTE1ODRFNUZBMkEyNDkyQ0REQTkxODVBNDUyQAAAAAAAAAAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwAAAAAIAuAbAHHudptes4LF2Cb4cLiu-7L443_3fuCP4QV6XaAAAAAAAAAAAgAAAAAAAAAFq5JsAGjPpmWJOtkZ_UTPc5hO_3Vbac696JNx3L49lC",
+        "epoch": 1
+      }
+    }
+  },
+  "expected": {
+    "authorized": false,
+    "reason": "emergency_claim_not_proved"
+  }
+}

@@ -1,0 +1,35 @@
+{
+  "name": "valid-rotation",
+  "spec_section": "1.9",
+  "kind": "revoker_authorization",
+  "description": "Rule 1: a rotation signed by the key being retired, naming a successor.",
+  "input": {
+    "trust": {
+      "directory_operator_key": "xoImN8fTEOxXYnvgC6JZ0lN0n0qvZERwz_vlOjX3MkI",
+      "directory_origin": "directory.conformance.atrib.test/v6",
+      "log_checkpoint_key": {
+        "name": "log.conformance.atrib.test/v1",
+        "public_key_b64u": "NLTZBDFWy23PC-sKKUm3VZyUDSvLbb6MU6mzAnjjp0Y"
+      },
+      "directory_vrf_public_key_b64u": "9uxJyAhfTUvmnbjiSL8RziiAJvW4xfZZne_lgwPQcC0"
+    },
+    "revocation": {
+      "spec_version": "atrib/1.0",
+      "content_id": "sha256:c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1",
+      "creator_key": "0EqyMnQrtKs6E2i9RhXk5tAiSrcaAWuvhSCjMsl3hzc",
+      "chain_root": "sha256:8a83665f3798727f14f92ad0e6c99fdab08ee731d6cd644c131223fd2f4fed2a",
+      "event_type": "https://atrib.dev/v1/types/key_revocation",
+      "context_id": "11111111111111111111111111111111",
+      "timestamp": 1767225620000,
+      "revoked_key": "0EqyMnQrtKs6E2i9RhXk5tAiSrcaAWuvhSCjMsl3hzc",
+      "revocation_reason": "rotation",
+      "successor_key": "oJql9HpnWYAv-VX43C0qFKXJnSO-l_hkEn_5ODRVpPA",
+      "signature": "8pf87putcLr9oNDIorgjHshv9h4j5ljs2_sijj-Lt2eCxunroIkLw1ptJWVWm7SFK4Mr72b8p1ykF8ooDaA_Ag"
+    },
+    "revocation_log_index": 2
+  },
+  "expected": {
+    "authorized": true,
+    "rule": "retired_key"
+  }
+}

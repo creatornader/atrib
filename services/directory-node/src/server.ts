@@ -715,7 +715,13 @@ async function handle(
     const atStr = url.searchParams.get('at')
     const at = atStr === null ? undefined : Number(atStr)
     if (at !== undefined && (!Number.isSafeInteger(at) || at < 1)) {
-      problemResponse(res, 400, 'invalid-epoch', 'Bad Request', 'at must be a positive integer epoch')
+      problemResponse(
+        res,
+        400,
+        'invalid-epoch',
+        'Bad Request',
+        'at must be a positive integer epoch',
+      )
       return
     }
     const before = await directory.currentSnapshot()

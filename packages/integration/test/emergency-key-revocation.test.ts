@@ -66,7 +66,10 @@ describe('§1.9.2 rule 2, emergency-key revocation (real log + real directory)',
       body: JSON.stringify(claim),
     })
     expect(res.status).toBe(200)
-    const body = (await res.json()) as { epoch: number; anchor: { record_hash: string; submitted: boolean } }
+    const body = (await res.json()) as {
+      epoch: number
+      anchor: { record_hash: string; submitted: boolean }
+    }
     expect(body.anchor.submitted).toBe(true)
     return { epoch: body.epoch, anchorHash: body.anchor.record_hash }
   }
@@ -141,7 +144,10 @@ describe('§1.9.2 rule 2, emergency-key revocation (real log + real directory)',
     trust = {
       directoryOperatorKey: operatorKey,
       directoryOrigin: ORIGIN,
-      logCheckpointKey: { name: 'log.atrib.dev/v1', publicKey: await ed25519.getPublicKeyAsync(logSeed) },
+      logCheckpointKey: {
+        name: 'log.atrib.dev/v1',
+        publicKey: await ed25519.getPublicKeyAsync(logSeed),
+      },
       directoryVrfPublicKey: await directoryVrfPublicKey(),
       verifyLookupProofValue,
     }

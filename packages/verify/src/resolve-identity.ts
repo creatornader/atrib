@@ -589,8 +589,8 @@ export async function resolveIdentity(
   // Otherwise it falls back to the directory's self-reported `/anchor`.
   let lookupProofValid: boolean | null = null
   const vrfPublicKey = opts.directoryVrfPublicKey
-  let verifyProof: ((root: Uint8Array, epoch: number, proof: Uint8Array) => Promise<boolean>) | null =
-    null
+  let verifyProof:
+    ((root: Uint8Array, epoch: number, proof: Uint8Array) => Promise<boolean>) | null = null
   if (vrfPublicKey && found && opts.verifyLookupProofValue) {
     const verifyValue = opts.verifyLookupProofValue
     verifyProof = async (rootHash, currentEpoch, proof) => {
@@ -598,13 +598,18 @@ export async function resolveIdentity(
       if (!proved) return false
       const served = new TextEncoder().encode(canonicalize(claim) ?? '')
       if (!equalBytes(proved.value, served)) {
-        warnings.push('step-7-claim-not-proved: the claim served is not the value the proof commits to')
+        warnings.push(
+          'step-7-claim-not-proved: the claim served is not the value the proof commits to',
+        )
         return false
       }
       return true
     }
   } else if (vrfPublicKey && found && opts.verifyLookupProof) {
     const verifyLookup = opts.verifyLookupProof
+    warnings.push(
+      'step-7-claim-not-bound: verifyLookupProof checks the proof only; pass verifyLookupProofValue to check the claim served is the one proved',
+    )
     verifyProof = async (rootHash, currentEpoch, proof) =>
       verifyLookup({ vrfPublicKey, rootHash, currentEpoch, label: creatorKey, proof })
   } else if (vrfPublicKey && !found && opts.verifyAbsenceProof) {
@@ -1396,7 +1401,9 @@ async function runStepSeven(opts: {
 }): Promise<true | null | 'rejected'> {
   const { warnings } = opts
   if (typeof opts.proofB64u !== 'string' || opts.proofB64u.length === 0) {
-    warnings.push(`step-7-proof-missing: directory lookup did not return a ${opts.proofField} field`)
+    warnings.push(
+      `step-7-proof-missing: directory lookup did not return a ${opts.proofField} field`,
+    )
     return null
   }
 

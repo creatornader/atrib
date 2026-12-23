@@ -42,7 +42,8 @@ Per spec [§6.2](https://github.com/creatornader/atrib/blob/main/atrib-spec.md#6
 
 - **`AtribDirectory.create(operatorPrivateKey?)`**: build a directory. A random operator key is generated when none is passed.
 - **`publishSigned(claim)`** and **`publishAndSign(unsigned)`**: publish a claim, returning the `{ epoch }` it landed in. `publishAndSign` signs with the operator key first.
-- **`lookup(creatorKey)`**: returns a `LookupResult` `{ claim, version, proof }`. `claim` is `null` for a verified non-membership result.
+- **`lookup(creatorKey)`**: returns a `LookupResult` `{ claim, version, proof, epoch }` at the latest epoch. For a key with no claim, `claim` and `version` are `null` and `proof` is an absence proof.
+- **`proveAbsence(creatorKey)`**: the absence proof alone, `{ epoch, proof }`, or `null` when the key has a claim.
 - **`history(creatorKey)`**: returns a `HistoryResult` `{ versions, proof }` covering rotations and revocations.
 - **`auditProof(fromEpoch, toEpoch)`**: returns the append-only consistency proof between two epochs.
 
@@ -51,6 +52,8 @@ Stateless helpers that need no directory instance:
 - **`signClaim(unsigned, privateKey)`**: JCS-canonicalize an IdentityClaim and Ed25519-sign it. `privateKey` is a 32-byte Ed25519 seed (`Uint8Array`).
 - **`verifyClaimSignature(claim)`**: check a claim's signature against its `creator_key`.
 - **`verifyLookupProof(input)`** and **`verifyAuditProof(input)`**: re-validate an AKD lookup or audit proof against the anchored checkpoint root per [§6.2.4](https://github.com/creatornader/atrib/blob/main/atrib-spec.md#624-anchor-cross-reference-into-the-tessera-log).
+- **`verifyLookupProofValue(input)`**: like `verifyLookupProof`, but returns what the proof proves, `{ value, version, epoch }`, or `null`. `value` is the claim's JCS bytes, so a verifier can check that the claim it was served is the one proved.
+- **`verifyAbsenceProof(input)`**: check an absence proof for `label` against an anchored root (async). An absence proof is a VRF proof for the label at version 1 and an AZKS non-membership proof for the node it derives.
 - **`directoryVrfPublicKey()`**: the directory's VRF public key, used in proof verification.
 
 To publish to the hosted directory at `directory.atrib.dev`, use the `@atrib/cli publish-claim` command; this SDK is the AKD engine behind that directory and its verifier-side proof checks.

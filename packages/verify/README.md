@@ -674,7 +674,7 @@ The result is `null` when the certificate walk is ambiguous, when the record has
 - `person_ambiguous`, with `candidates` when rival statements disagree;
 - `errors` as typed codes.
 
-It is offline and deterministic, and never throws on malformed input. Call it directly: `verifyRecord()` does not produce a `person` block. It never changes record validity. `resolveDelegationRevocations` checks each `key_revocation` record and applies [§1.9.2](https://github.com/creatornader/atrib/blob/main/atrib-spec.md#192-signing-rules) rule 4 against the `statements` it is given, as does `evaluateRevokerAuthorization`. It does not handle rule 2 (emergency key) records, so a caller that accepts those adds them to `revocations` itself. `verifyRecord()`'s `delegationRevocations` path takes no statements, so it rejects every rule 4 record.
+It is offline and deterministic, and never throws on malformed input. Call it directly: `verifyRecord()` does not produce a `person` block. It never changes record validity. `resolveDelegationRevocations` checks each `key_revocation` record and applies [§1.9.2](https://github.com/creatornader/atrib/blob/main/atrib-spec.md#192-signing-rules) rule 4 against the `statements` it is given, as does `evaluateRevokerAuthorization`. Rule 2 (emergency key) records need the anchored directory state that registered the key: pass it per record as `emergency_registration` and the trust roots as the `emergencyKeyTrust` option (see [Emergency-key revocations](#emergency-key-revocations)); without them a rule 2 record is rejected. `verifyRecord()`'s `delegationRevocations` path takes no statements, so it rejects every rule 4 record.
 
 Statements are JWS objects in the General JWS JSON Serialization, with Ed25519 JWK keys and one signature entry per signer ([§1.13.1](https://github.com/creatornader/atrib/blob/main/atrib-spec.md#1131-common-rules), [D194](https://github.com/creatornader/atrib/blob/main/DECISIONS.md#d194-identity-statements-are-jws-objects-with-jwk-keys)), so any JOSE library can check their signatures. A JOSE library can also sign one if each protected header comes out as the JCS form of `alg`, `kid` and `typ`: with `jose`, pass those members in that order. The walk reads and reports keys by the JWK's `x`, the same string records carry.
 
@@ -804,7 +804,40 @@ The first consultation has no continuity baseline, so omit
 
 `anchor_witness_count` is `null` when the caller omits the pinned log key, the operator checkpoint or anchor inclusion proof fails verification, or configured witness retrieval fails. A value of `0` means the checkpoint and anchor inclusion verified, but the evidence presented to the verifier contained no valid trusted witness signature. A threshold shortfall adds `step-3-witness-insufficient` as a soft signal.
 
-The reference directory currently returns a membership proof for its latest epoch and an unproved `404` for an absent key. `resolveIdentity()` rejects a membership response whose declared epoch differs from the selected anchor. Historical membership proofs and verified non-membership remain open service and AKD-bridge work.
+Steps 6 and 7 run after the anchor is selected: the lookup asks for the anchor's epoch (`?at=<epoch>`), and the proof is checked against the anchored root. Pass `verifyLookupProofValue` and `verifyAbsenceProof` from `@atrib/directory`, with `directoryVrfPublicKey`, to check both answers:
+
+- For a registered key, `verifyLookupProofValue` returns what the proof proves, and the claim served must be exactly those bytes (`step-7-claim-not-proved` otherwise, a hard failure). The older `verifyLookupProof` checks the proof alone and adds `step-7-claim-not-bound`.
+- For an absent key, `verifyAbsenceProof` checks the `absence_proof`. A valid one gives `identity_resolution_method: "no_claim_registered"` with `lookup_proof_valid: true`; an invalid one is a hard failure (`step-7-absence-proof-invalid`).
+- An answer for an epoch other than the anchor's is rejected (`step-7-epoch-moved`).
+
+### Emergency-key revocations
+
+[§1.9.2](https://github.com/creatornader/atrib/blob/main/atrib-spec.md#192-signing-rules) rule 2 lets a key listed in the owner's `emergency_keys` sign a `compromise` revocation of the owner's key ([D198](https://github.com/creatornader/atrib/blob/main/DECISIONS.md#d198-directory-proofs-at-an-anchored-epoch-absence-proofs-and-emergency-key-registration)). `verifyEmergencyKeyRegistration(revocation, revocationLogIndex, evidence, trust)` checks the evidence offline, and `evaluateRevokerAuthorization` and `resolveDelegationRevocations` call it:
+
+```ts
+import { directoryVrfPublicKey, verifyLookupProofValue } from '@atrib/directory'
+
+const evidence = {
+  anchor, // GET /v6/anchors/<hash> on the directory: the signed directory_anchor body
+  anchor_proof, // GET /v1/proof/<hash> on the log
+  lookup, // GET /v6/lookup/<revoked_key>?at=<anchor epoch> on the directory
+}
+const resolved = await resolveDelegationRevocations(
+  [{ record: revocation, log_index: revocationLogIndex, emergency_registration: evidence }],
+  [],
+  {
+    emergencyKeyTrust: {
+      directoryOperatorKey,
+      directoryOrigin: 'directory.atrib.dev/v6',
+      logCheckpointKey: { name: 'log.atrib.dev/v1', publicKey: logPublicKey },
+      directoryVrfPublicKey: await directoryVrfPublicKey(),
+      verifyLookupProofValue,
+    },
+  },
+)
+```
+
+The anchor must be signed by the pinned operator key and included in a checkpoint signed by the pinned log key, at a log index below the revocation's. The lookup must be at the anchor's epoch, its proof must commit to exactly the claim presented, and that claim must be signed by `revoked_key` and list the signer. Any one such state is enough: a later claim that drops the key does not undo it, since a thief holding the owner's key could publish one. A rejection reason is prefixed `emergency_`, such as `emergency_emergency_key_not_registered` or `emergency_anchor_not_before_revocation`. The revocation record's own signature is still checked by `verifyRecord`.
 
 ### Lower-level primitives
 

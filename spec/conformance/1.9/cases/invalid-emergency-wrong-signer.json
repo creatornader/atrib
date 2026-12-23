@@ -1,0 +1,78 @@
+{
+  "name": "invalid-emergency-wrong-signer",
+  "spec_section": "1.9",
+  "kind": "revoker_authorization",
+  "description": "An unrelated key claims to be an emergency key. The anchored claim lists a different key.",
+  "input": {
+    "trust": {
+      "directory_operator_key": "xoImN8fTEOxXYnvgC6JZ0lN0n0qvZERwz_vlOjX3MkI",
+      "directory_origin": "directory.conformance.atrib.test/v6",
+      "log_checkpoint_key": {
+        "name": "log.conformance.atrib.test/v1",
+        "public_key_b64u": "NLTZBDFWy23PC-sKKUm3VZyUDSvLbb6MU6mzAnjjp0Y"
+      },
+      "directory_vrf_public_key_b64u": "9uxJyAhfTUvmnbjiSL8RziiAJvW4xfZZne_lgwPQcC0"
+    },
+    "revocation": {
+      "spec_version": "atrib/1.0",
+      "content_id": "sha256:c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4",
+      "creator_key": "11l5O7wTooGagnx2rbb7qKSa7gB_SfLQmS2ZuCWtLEg",
+      "chain_root": "sha256:8a83665f3798727f14f92ad0e6c99fdab08ee731d6cd644c131223fd2f4fed2a",
+      "event_type": "https://atrib.dev/v1/types/key_revocation",
+      "context_id": "11111111111111111111111111111111",
+      "timestamp": 1767225620000,
+      "revoked_key": "0EqyMnQrtKs6E2i9RhXk5tAiSrcaAWuvhSCjMsl3hzc",
+      "revocation_reason": "compromise",
+      "emergency_signed_by": "11l5O7wTooGagnx2rbb7qKSa7gB_SfLQmS2ZuCWtLEg",
+      "signature": "Ec93V0eIPlaBZubHX7HExZQLFX3U0dYxP9Nnh85IO7K6TO1pp7D_u0pAu3apP0m160ssrGYKh-4K4ZrBE3M9Aw"
+    },
+    "revocation_log_index": 2,
+    "emergency_registration": {
+      "anchor": {
+        "chain_root": "sha256:cea1408d1c7e41907280a8fd05ec6d762079c40b011c0032e495844c8e1f6393",
+        "content_id": "sha256:e2d167e7429bd3d8c3e59f612cc46007684bfc7395041d405f209ecfc06490c5",
+        "context_id": "8eb09177904fe8bd45643de4469638cc",
+        "creator_key": "xoImN8fTEOxXYnvgC6JZ0lN0n0qvZERwz_vlOjX3MkI",
+        "event_type": "https://atrib.dev/v1/types/directory_anchor",
+        "metadata": {
+          "directory_origin": "directory.conformance.atrib.test/v6",
+          "directory_root": "44fa4ad731fa1dbdc7cf010c7818cd6bbc354f66a5670827d298cdd6d5a709fd",
+          "directory_epoch": 2
+        },
+        "spec_version": "atrib/1.0",
+        "timestamp": 1767225611000,
+        "signature": "mMLZg-5dcUAOWTYK7CBBK94p6xHx5yk_inV24qI0pfEJMAMkCnKY2DT-VRs5EZWYdxoRb66fgmJRSGJv7eYlCg"
+      },
+      "anchor_proof": {
+        "log_index": 1,
+        "checkpoint": "log.conformance.atrib.test/v1\n3\nBJC76DyOWUkrT63EanNN741PZuoO8gWde0BNACHlmro=\n\n— log.conformance.atrib.test/v1 R9/bEwG9YBSRg8Cp8rH4tCIC6V3gjk13KteqDpjaKz6JTwAQhByaKDLHyj/3I1/fp/1V5MdyNzfZOME3xnQGeuhJhQM=\n",
+        "inclusion_proof": [
+          "jibsOgzNYgIuHeQ8zYMgZV4iyk4ZDjWKuPmBs73jfms=",
+          "U5tHINCzRfbtbdyK6KYjvsvQd3r6bK9mvYDlwDFQXQA="
+        ],
+        "leaf_hash": "3vZuTTNy/od5s71+ZnyFj9pQKse2ZUmnn2Wik1hRqgw="
+      },
+      "lookup": {
+        "claim": {
+          "claim_method": "self",
+          "claim_subject": {
+            "display_name": "alice"
+          },
+          "claim_type": "self_attested",
+          "creator_key": "0EqyMnQrtKs6E2i9RhXk5tAiSrcaAWuvhSCjMsl3hzc",
+          "emergency_keys": [
+            "F8t5-ytBIPKx7GXkGY1uCLKOgT_rAeSkAIObheGAgM4"
+          ],
+          "signature": "_Q2E67IVB9cqt17hKCeQxk8RRrYUhFCvz6yURwxjoO6mEHxAR-xtTgQX2d6zbrBFweBwyqfQWwkayHZMFK1kAQ"
+        },
+        "version": 2,
+        "proof": "AgAAAAAAAAB-AgAAAAAAADdCMjI2MzZDNjE2OTZENUY2RDY1NzQ2ODZGNjQyMjNBMjI3MzY1NkM2NjIyMkMyMjYzNkM2MTY5NkQ1RjczNzU2MjZBNjU2Mzc0MjIzQTdCMjI2NDY5NzM3MDZDNjE3OTVGNkU2MTZENjUyMjNBMjI2MTZDNjk2MzY1MjI3RDJDMjI2MzZDNjE2OTZENUY3NDc5NzA2NTIyM0EyMjczNjU2QzY2NUY2MTc0NzQ2NTczNzQ2NTY0MjIyQzIyNjM3MjY1NjE3NDZGNzI1RjZCNjU3OTIyM0EyMjMwNDU3MTc5NEQ2RTUxNzI3NDRCNzMzNjQ1MzI2OTM5NTI2ODU4NkIzNTc0NDE2OTUzNzI2MzYxNDE1Nzc1NzY2ODUzNDM2QTRENzM2QzMzNjg3QTYzMjIyQzIyNjU2RDY1NzI2NzY1NkU2Mzc5NUY2QjY1Nzk3MzIyM0E1QjIyNDYzODc0MzUyRDc5NzQ0MjQ5NTA0Qjc4Mzc0NzU4NkI0NzU5MzE3NTQzNEM0QjRGNjc1NDVGNzI0MTY1NTM2QjQxNDk0RjYyNjg2NTQ3NDE2NzREMzQyMjVEMkMyMjczNjk2NzZFNjE3NDc1NzI2NTIyM0EyMjVGNTEzMjQ1MzYzNzQ5NTY0MjM5NjM3MTc0MzEzNzY4NEI0MzY1NTE3ODZCMzg1MjUyNzI1OTU1Njg0NjQzNzY3QTM2Nzk1NTUyNzc3ODZBNkY0RjM2NkQ0NTQ4Nzg0MTUyMkQ3ODc0NTQ2NzUxNTgzMjY0MzY3QTYyNzI0MjQ2Nzc2NTQyNzc3OTcxNjY1MTU3Nzc2QjYxNzk0ODVBNEQ0NjRCMzE2QjQxNTEyMjdEAgAAAAAAAABQAAAAAAAAABrx7kSogWe5GQFeuhhVF9kn7LD0zJwOYEGM-lx624OqRnxTAsSD6Dcorxbpj86kiFTwwJrUS70uFYMz2N9dV3RS_UclxyXxs8Z1HJSdVBIMQAAAAAAAAAA2RTY0QzVDOEI2OTMzQTAwQ0NEMzNCNkNGOTE0MDUyODBGOERBQTUxREU3MTUzQzNCMzQxMzIyODM3QzhBNTU0AAEAAMvsh7_IDSB1MCKIkdcZBpYpK_B6LUMlWPN_BT051XPKAQAAAAAAAABAAAAAAAAAADAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAAAAAAQAAAAAAAAAA4MDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwAQAAAEAAAAAAAAAAOTZERkEzQTNEMzFDMjk3MDJFN0M5MTlGRkQ1MzkwRkU4QUE4OTFBMDdBMzcyQkRGMjkwNDlGMTRDMzVFQjM2OQAAAABQAAAAAAAAABrx7kSogWe5GQFeuhhVF9kn7LD0zJwOYEGM-lx624OqRnxTAsSD6Dcorxbpj86kiFTwwJrUS70uFYMz2N9dV3RS_UclxyXxs8Z1HJSdVBIMQAAAAAAAAAA2RTY0QzVDOEI2OTMzQTAwQ0NEMzNCNkNGOTE0MDUyODBGOERBQTUxREU3MTUzQzNCMzQxMzIyODM3QzhBNTU0AAEAAMvsh7_IDSB1MCKIkdcZBpYpK_B6LUMlWPN_BT051XPKAQAAAAAAAABAAAAAAAAAADAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAAAAAAQAAAAAAAAAA4MDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwAQAAAEAAAAAAAAAAOTZERkEzQTNEMzFDMjk3MDJFN0M5MTlGRkQ1MzkwRkU4QUE4OTFBMDdBMzcyQkRGMjkwNDlGMTRDMzVFQjM2OQAAAABQAAAAAAAAAIdBZoshKzWxmOc5omTEKx791vsjUnjyFtL_0V37xtFs-cTU7-q4dmISzE8aePzlvutCYi6mcuHAR2oLbmA_FlfdTnshv5HGseK0aXUNl-wBQAAAAAAAAAAzQzk0Q0Q3M0EyRjBGMTk2MTc1Qzc2MEQxRjIzM0RDOTVGMDI3OTA0NzU1RTUxQTA5QkYxQ0ZEOUM1QTFGRDBDAAEAAEAAAAAAAAAAMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMAAAAABAAAAAAAAAADZFNjRDNUM4QjY5MzNBMDBDQ0QzM0I2Q0Y5MTQwNTI4MEY4REFBNTFERTcxNTNDM0IzNDEzMjI4MzdDOEE1NTQAAQAAQAAAAAAAAABDQkVDODdCRkM4MEQyMDc1MzAyMjg4OTFENzE5MDY5NjI5MkJGMDdBMkQ0MzI1NThGMzdGMDUzRDM5RDU3M0NBQAAAAAAAAAA4MDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwAQAAAEAAAAAAAAAAOTZERkEzQTNEMzFDMjk3MDJFN0M5MTlGRkQ1MzkwRkU4QUE4OTFBMDdBMzcyQkRGMjkwNDlGMTRDMzVFQjM2OUAAAAAAAAAAMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMAAAAACl_DmE5Lajltf43lBVok6RE1pAhesDkBarSgWKCFeGpwAAAAAAAAAAIAAAAAAAAACEpRkeEqL2nfs960rSAAiFGa-SMSL0YzvDQUJ4twv0Gw",
+        "epoch": 2
+      }
+    }
+  },
+  "expected": {
+    "authorized": false,
+    "reason": "emergency_emergency_key_not_registered"
+  }
+}

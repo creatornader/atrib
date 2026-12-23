@@ -194,9 +194,11 @@ describe('directory-node HTTP', () => {
     const alice = await genKeypair()
     const bob = await genKeypair()
     await publish(handle.url, alice.publicKey, alice.privateKey, 'alice v1')
-    const epochOneRoot = ((await (await fetch(`${handle.url}/v6/anchor`)).json()) as {
-      root_hash: string
-    }).root_hash
+    const epochOneRoot = (
+      (await (await fetch(`${handle.url}/v6/anchor`)).json()) as {
+        root_hash: string
+      }
+    ).root_hash
     await publish(handle.url, bob.publicKey, bob.privateKey, 'bob v1')
     await publish(handle.url, alice.publicKey, alice.privateKey, 'alice v2')
 
@@ -243,7 +245,9 @@ describe('directory-node HTTP', () => {
     // A later epoch, then the latest, still answer correctly after the rebuild.
     const b2 = await fetch(`${handle.url}/v6/lookup/${bob.publicKey}?at=2`)
     expect(b2.status).toBe(200)
-    const latest = (await (await fetch(`${handle.url}/v6/lookup/${alice.publicKey}?at=3`)).json()) as {
+    const latest = (await (
+      await fetch(`${handle.url}/v6/lookup/${alice.publicKey}?at=3`)
+    ).json()) as {
       claim: IdentityClaim
       epoch: number
     }

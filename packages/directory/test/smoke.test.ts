@@ -126,7 +126,12 @@ describe('@atrib/directory smoke', () => {
     const vrfPublicKey = await directoryVrfPublicKey()
     const rootHash = new Uint8Array(Buffer.from(snapshot.root_hash, 'hex'))
     expect(
-      await verifyAbsenceProof({ vrfPublicKey, rootHash, label: unregistered, proof: result.proof }),
+      await verifyAbsenceProof({
+        vrfPublicKey,
+        rootHash,
+        label: unregistered,
+        proof: result.proof,
+      }),
     ).toBe(true)
     // The same proof does not prove the registered key absent.
     expect(

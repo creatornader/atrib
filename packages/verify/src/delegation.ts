@@ -778,7 +778,11 @@ export async function evaluateRevokerAuthorization(
     return { authorized: true, rule: 'retired_key' }
   }
   // Rule 2: a pre-registered emergency key, for a compromise only.
-  if (revocation.emergency_signed_by !== undefined && certField === undefined && machineField === undefined) {
+  if (
+    revocation.emergency_signed_by !== undefined &&
+    certField === undefined &&
+    machineField === undefined
+  ) {
     if (typeof revocation.emergency_signed_by !== 'string') {
       return { authorized: false, reason: 'record_malformed' }
     }
