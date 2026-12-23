@@ -22,13 +22,14 @@ export {
 export type { CheckpointSigner, ParsedSignatureLine } from './checkpoint.js'
 
 export { bindServer } from './server.js'
-export type { GraphFanoutOptions, ServerHandle } from './server.js'
+export type { ServerHandle } from './server.js'
 export type { ProofBundle } from '@atrib/mcp'
 
 import * as ed from '@noble/ed25519'
 import { sha512 } from '@noble/hashes/sha2.js'
 import { createMerkleTree } from './tree.js'
 import { createCheckpointSigner } from './checkpoint.js'
+import { createGraphOutbox } from './graph-outbox.js'
 import { bindServer } from './server.js'
 
 // Set up sha512 for @noble/ed25519 (safe to call multiple times)
@@ -46,21 +47,18 @@ export interface LogServerOptions {
    */
   persistencePath?: string
   /**
-   * If set, log-node fire-and-forget POSTs every successfully-submitted
-   * record to this URL after the local commit completes. Intended for
-   * graph-node's /v1/ingest endpoint so the derived graph stays in sync
-   * with the source-of-truth log without operator coordination.
+   * If set, log-node POSTs every logged record to this URL, graph-node's
+   * /v1/ingest, and keeps trying until graph-node takes it. With
+   * `persistencePath` set, undelivered records wait in a queue file beside it
+   * (same path plus `.graph-queue.sqlite`) and survive a restart.
    *
-   * The fanout never blocks the response or causes a submit to fail; the
-   * log is the source of truth and the graph is a derived view.
-   * Failures are logged with the `atrib-log: graph fanout` prefix.
+   * This never blocks a response or fails a submission; the log is the source
+   * of truth and the graph is a derived view.
    */
   graphFanoutEndpoint?: string
-  /** Internal test and canary knob. Defaults to 5000ms. */
+  /** Internal test knob. Defaults to 10 seconds. */
   graphFanoutTimeoutMs?: number
-  /** Internal test and canary knob. Defaults to 3 attempts. */
-  graphFanoutMaxAttempts?: number
-  /** Internal test and canary knob. Defaults to 100ms. */
+  /** Internal test knob. Defaults to 500ms, and doubles up to 30 seconds. */
   graphFanoutRetryDelayMs?: number
 }
 
@@ -105,25 +103,21 @@ export async function startLogServer(options?: LogServerOptions): Promise<LogSer
   // the key must be available for the process lifetime. JavaScript does not
   // support reliable key zeroing (GC is non-deterministic). If memory-dump
   // resistance is ever required, consider a native HSM integration.
-  const graphFanoutOptions = {
-    ...(options?.graphFanoutTimeoutMs !== undefined
-      ? { timeoutMs: options.graphFanoutTimeoutMs }
-      : {}),
-    ...(options?.graphFanoutMaxAttempts !== undefined
-      ? { maxAttempts: options.graphFanoutMaxAttempts }
-      : {}),
-    ...(options?.graphFanoutRetryDelayMs !== undefined
-      ? { retryDelayMs: options.graphFanoutRetryDelayMs }
-      : {}),
-  }
-  const handle = await bindServer(
-    tree,
-    signer,
-    port,
-    options?.host,
-    options?.graphFanoutEndpoint,
-    graphFanoutOptions,
-  )
+  const graphOutbox = options?.graphFanoutEndpoint
+    ? createGraphOutbox({
+        endpoint: options.graphFanoutEndpoint,
+        ...(options.persistencePath
+          ? { path: `${options.persistencePath}.graph-queue.sqlite` }
+          : {}),
+        ...(options.graphFanoutTimeoutMs !== undefined
+          ? { timeoutMs: options.graphFanoutTimeoutMs }
+          : {}),
+        ...(options.graphFanoutRetryDelayMs !== undefined
+          ? { retryDelayMs: options.graphFanoutRetryDelayMs }
+          : {}),
+      })
+    : undefined
+  const handle = await bindServer(tree, signer, port, options?.host, graphOutbox)
 
   return {
     get url() {
@@ -132,6 +126,9 @@ export async function startLogServer(options?: LogServerOptions): Promise<LogSer
     get logPublicKey() {
       return publicKey
     },
-    close: handle.close.bind(handle),
+    async close() {
+      await handle.close()
+      await graphOutbox?.close()
+    },
   }
 }

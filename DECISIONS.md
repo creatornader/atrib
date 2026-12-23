@@ -11090,6 +11090,83 @@ or one slow read outlasts that.
 
 ---
 
+## D202: log-node keeps each record until graph-node has taken it
+
+**Date:** 2026-12-23
+
+**Status:** Accepted
+
+**Extends:** [D070](#d070-record-body-archive-layer), by stating what the log may
+hold of a record body and for how long.
+
+**Context.** log-node handed each record to graph-node with three tries over at
+most about 15 seconds, and then dropped it. The log stores entries and not
+bodies, so nothing on the server side could put the record back. By December
+2026 the graph lacked 2,405 of the log's 193,928 distinct records, most of them
+from hours when graph-node was down in July. Nothing compared the two counts.
+
+**Decision.**
+
+1. _Undelivered records wait in a queue on the log's volume._ `src/graph-outbox.ts`
+   writes a record to a SQLite file directly after appending its entry, before
+   the request can yield, and deletes it when graph-node answers 2xx. It never
+   gives up: the wait between failures doubles up to 30 seconds. The file is
+   capped at 100MB, so it cannot take the space the log's entries need. A record
+   the queue cannot take is tried three times from memory, as before.
+2. _One record cannot hold up the rest._ The least tried record goes first, the
+   newest of those before older ones, and a new record ends the wait that an
+   earlier failure started. A record that graph-node refuses as invalid (status
+   400 or 413) is set aside, counted and tried again after the next restart,
+   since the two services can briefly run different validation rules. The
+   log now refuses a body that is not valid UTF-8, because repairing it made the
+   body longer than graph-node accepts.
+3. _The queue is not an archive._ [§2.12.1](atrib-spec.md#2121-architectural-position)
+   keeps record bodies out of the log's surface. The queue holds a body only
+   until graph-node takes it, and graph-node would have had it anyway. SQLite
+   overwrites a deleted body in the file, though a copy can stay in the
+   write-ahead log until that is reused. No endpoint serves the queue.
+4. _The counts are compared daily._ `/v1/stats` gains `distinct_records` and
+   `graph_handoff`, and the `verify-log` workflow fails when the graph lacks a
+   record that is not queued, when a record has waited an hour, or when the
+   queue has failed or filled up.
+
+Submissions still never wait for the graph
+([§5.3.5](atrib-spec.md#535-log-submission)), and a queue that cannot be opened
+or written never fails one.
+
+**Alternatives considered.**
+
+- _A queue in memory._ Rejected. A deploy of both services, or a crash of the
+  log during a graph outage, is when it would be lost.
+- _graph-node pulls what it lacks from the log._ Rejected. The log has no bodies
+  to serve, and giving it some would make it the archive.
+- _graph-node reads bodies from archive-node._ Rejected. Submitting to the
+  archive is optional, so it does not hold every record.
+- _Producers send to both services._ Rejected. It moves the same retry problem
+  into every producer.
+
+**Consequences.**
+
+- A graph outage delays records instead of losing them, up to about 70,000 of
+  them. Later ones are lost to the graph until they are submitted again.
+- A crash of the log between storing an entry and queuing its record leaves the
+  record unqueued. The producer got no answer, so its retry queues it.
+- The hand-off ends at graph-node's 2xx. What graph-node then loses is its own
+  to prevent, and the daily count is what would show it.
+- The log's volume holds signed bodies, about 1KB each, for as long as the graph
+  is unreachable, and one that graph-node refuses for as long as it is refused.
+  They contain hashes and signatures, not tool content.
+- Resubmitting a logged record queues it again, so a gap can be refilled through
+  the log, which supplies the original index.
+
+**Cross-references.**
+
+- [§2.10](atrib-spec.md#210-what-the-log-stores-and-what-it-does-not),
+  [§2.12](atrib-spec.md#212-record-body-archive-layer),
+  [§5.3.5](atrib-spec.md#535-log-submission).
+
+---
+
 # Pending decisions
 
 These will get full ADRs when we act on them. Recorded here so they remain findable and don't silently drop. Per the global Deferred Decision Logging convention, this section uses the forward-looking pattern (forward-looking decisions that will become numbered ADRs when codified).

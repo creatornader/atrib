@@ -33,6 +33,8 @@ import { serializeEntry } from './entry.js'
 const TILE_SIZE = 256 // hashes per tile (C2SP tlog-tiles standard)
 import type { MerkleTree } from './tree.js'
 import type { CheckpointSigner } from './checkpoint.js'
+import type { GraphOutbox } from './graph-outbox.js'
+import { RecordIndex } from './record-index.js'
 import { formatVkey } from './checkpoint.js'
 
 export interface ServerHandle {
@@ -40,36 +42,7 @@ export interface ServerHandle {
   close(): Promise<void>
 }
 
-export interface GraphFanoutOptions {
-  timeoutMs?: number
-  maxAttempts?: number
-  retryDelayMs?: number
-}
-
-interface NormalizedGraphFanoutOptions {
-  timeoutMs: number
-  maxAttempts: number
-  retryDelayMs: number
-}
-
-const MAX_PROOF_CACHE = 100_000 // entries; ~30MB at ~300 bytes/entry
-const FANOUT_DEFAULT_TIMEOUT_MS = 5000
-const FANOUT_DEFAULT_MAX_ATTEMPTS = 3
-const FANOUT_DEFAULT_RETRY_DELAY_MS = 100
-
-function positiveIntOr(value: number | undefined, fallback: number): number {
-  return typeof value === 'number' && Number.isInteger(value) && value > 0 ? value : fallback
-}
-
-function normalizeGraphFanoutOptions(
-  options: GraphFanoutOptions | undefined,
-): NormalizedGraphFanoutOptions {
-  return {
-    timeoutMs: positiveIntOr(options?.timeoutMs, FANOUT_DEFAULT_TIMEOUT_MS),
-    maxAttempts: positiveIntOr(options?.maxAttempts, FANOUT_DEFAULT_MAX_ATTEMPTS),
-    retryDelayMs: positiveIntOr(options?.retryDelayMs, FANOUT_DEFAULT_RETRY_DELAY_MS),
-  }
-}
+const MAX_PROOF_CACHE = 5_000 // entries; ~9MB at ~1.8KB each
 
 /**
  * Bind an HTTP server that handles POST /v1/entries and GET /v1/checkpoint.
@@ -79,8 +52,7 @@ export async function bindServer(
   signer: CheckpointSigner,
   port: number,
   host?: string,
-  graphFanoutEndpoint?: string,
-  graphFanoutOptions?: GraphFanoutOptions,
+  graphOutbox?: GraphOutbox,
 ): Promise<ServerHandle> {
   // Serialization lock: the append→proof→sign sequence must not be
   // interleaved by concurrent requests, because signer.sign is async
@@ -89,15 +61,15 @@ export async function bindServer(
   // doesn't match the tree size the inclusion proof was computed against.
   let submitQueue = Promise.resolve<void>(undefined)
 
-  // Proof cache: record_hash hex → proof bundle, bounded to MAX_PROOF_CACHE
-  // entries (~30MB at ~300 bytes/entry). It is only a cache. Idempotency
+  // Proof cache: record_hash hex → proof bundle, for producers that resubmit
+  // within a short while. Any other proof is rebuilt from the tree. Idempotency
   // (§2.6.1 Step 6) comes from the record index over the tree, so a record
   // resubmitted after a restart or an eviction gets a proof for its existing
-  // entry rather than a second append.
-  findRecordIndex(tree, '')
+  // entry rather than a second append. The index is filled here, not by the
+  // first request that needs it.
+  findRecordIndex(tree, '0'.repeat(64))
   const proofCache = new Map<string, ProofBundle>()
   const subscribers = new Set<LogStreamSubscriber>()
-  const normalizedGraphFanoutOptions = normalizeGraphFanoutOptions(graphFanoutOptions)
 
   // Acquire the submit lock: waits for previous submission to finish,
   // returns a release function. This serializes the append→proof→sign
@@ -130,8 +102,7 @@ export async function bindServer(
       proofCache,
       acquireSubmitLock,
       subscribers,
-      graphFanoutEndpoint,
-      normalizedGraphFanoutOptions,
+      graphOutbox,
     ).catch((err) => {
       // eslint-disable-next-line no-console
       console.error('atrib-log-node: request handler crashed', err)
@@ -222,8 +193,7 @@ async function handleRequest(
   proofCache: Map<string, ProofBundle>,
   acquireLock: AcquireLock,
   subscribers: Set<LogStreamSubscriber>,
-  graphFanoutEndpoint: string | undefined,
-  graphFanoutOptions: NormalizedGraphFanoutOptions,
+  graphOutbox: GraphOutbox | undefined,
 ): Promise<void> {
   // D054: when accessed via the explore.atrib.dev hostname, serve the
   // dashboard HTML at the root path. log.atrib.dev keeps API behavior at /;
@@ -298,8 +268,7 @@ async function handleRequest(
       proofCache,
       acquireLock,
       subscribers,
-      graphFanoutEndpoint,
-      graphFanoutOptions,
+      graphOutbox,
     )
   }
 
@@ -349,7 +318,7 @@ async function handleRequest(
   // timestamp range, and a count by event_type byte. Reads existing tree
   // state in a single pass; not part of spec §2.5.
   if (req.method === 'GET' && req.url === '/v1/stats') {
-    return handleStats(res, tree)
+    return handleStats(res, tree, graphOutbox)
   }
 
   if (req.method === 'GET' && urlPath === '/v1/stream') {
@@ -643,6 +612,7 @@ function handleLogPubkey(res: ServerResponse, signer: CheckpointSigner): void {
  * Response shape:
  *   {
  *     "tree_size": <int>,
+ *     "distinct_records": <int>,       // tree_size minus records appended twice
  *     "lifetime_signers": <int>,       // cumulative signer keys ever seen
  *     "distinct_signers": <int>,       // legacy alias for lifetime_signers
  *     "active_signers_24h": <int>,     // signer keys with >=1 record in the last 24h
@@ -658,6 +628,12 @@ function handleLogPubkey(res: ServerResponse, signer: CheckpointSigner): void {
  *       "revision": <int>,             // byte 0x06 (D059)
  *       "extension": <int>,            // byte 0xFF
  *       "reserved": <int>              // any other byte (should be 0)
+ *     },
+ *     "graph_handoff": {               // only when a graph endpoint is configured
+ *       "pending": <int>,              // records graph-node has not taken yet
+ *       "rejected": <int>,             // of those, refused as invalid
+ *       "oldest_queued_at_ms": <int> | null,
+ *       "durable": <bool>              // false when the queue file has failed
  *     }
  *   }
  *
@@ -856,62 +832,26 @@ function decodeEntry(bytes: Uint8Array, index: number): DecodedEntry {
   }
 }
 
-/**
- * record_hash to log index, for every entry in the tree. The proof cache is
- * bounded and lives in memory, so it cannot answer §2.6.1 Step 6 after a
- * restart or an eviction; this index can. Keys are the first six hash bytes
- * (a safe integer), and candidates are confirmed against the stored entry,
- * so a prefix collision costs a comparison, not a wrong answer. The index
- * catches up from the tree on each lookup, so every append path is covered.
- */
-interface RecordIndex {
-  indexed: number
-  byPrefix: Map<number, number | number[]>
-}
-
 const recordIndexes = new WeakMap<MerkleTree, RecordIndex>()
 
-function hashPrefixKey(hash: Uint8Array): number {
-  let key = 0
-  for (let i = 0; i < 6; i++) key = key * 256 + (hash[i] as number)
-  return key
+function recordIndex(tree: MerkleTree): RecordIndex {
+  let index = recordIndexes.get(tree)
+  if (!index) {
+    index = new RecordIndex(tree)
+    recordIndexes.set(tree, index)
+  }
+  return index
 }
 
 function findRecordIndex(tree: MerkleTree, recordHashHex: string): number | undefined {
-  let index = recordIndexes.get(tree)
-  if (!index) {
-    index = { indexed: 0, byPrefix: new Map() }
-    recordIndexes.set(tree, index)
-  }
-  const size = tree.size
-  for (let i = index.indexed; i < size; i++) {
-    const key = hashPrefixKey(tree.entryBytes(i).subarray(1, 33))
-    const prior = index.byPrefix.get(key)
-    if (prior === undefined) index.byPrefix.set(key, i)
-    else if (typeof prior === 'number') index.byPrefix.set(key, [prior, i])
-    else prior.push(i)
-  }
-  index.indexed = size
   if (!/^[0-9a-f]{64}$/.test(recordHashHex)) return undefined
-  const target = hexToBytes(recordHashHex)
-  const candidates = index.byPrefix.get(hashPrefixKey(target))
-  if (candidates === undefined) return undefined
-  for (const candidate of typeof candidates === 'number' ? [candidates] : candidates) {
-    if (bytesEqual(tree.entryBytes(candidate).subarray(1, 33), target)) return candidate
-  }
-  return undefined
+  return recordIndex(tree).find(hexToBytes(recordHashHex))
 }
 
 function hexToBytes(hex: string): Uint8Array {
   const bytes = new Uint8Array(hex.length / 2)
   for (let i = 0; i < bytes.length; i++) bytes[i] = parseInt(hex.slice(i * 2, i * 2 + 2), 16)
   return bytes
-}
-
-function bytesEqual(left: Uint8Array, right: Uint8Array): boolean {
-  if (left.length !== right.length) return false
-  for (let i = 0; i < left.length; i++) if (left[i] !== right[i]) return false
-  return true
 }
 
 function cacheProof(
@@ -1338,7 +1278,11 @@ function publicFilterShape(filters: LogEntryFilters): Record<string, string | nu
   return out
 }
 
-function handleStats(res: ServerResponse, tree: MerkleTree): void {
+function handleStats(
+  res: ServerResponse,
+  tree: MerkleTree,
+  graphOutbox: GraphOutbox | undefined,
+): void {
   const size = tree.size
   const signers = new Set<string>()
   const activeSigners24h = new Set<string>()
@@ -1389,6 +1333,7 @@ function handleStats(res: ServerResponse, tree: MerkleTree): void {
   res.setHeader('cache-control', 'public, max-age=10')
   sendJson(res, 200, {
     tree_size: size,
+    distinct_records: size - recordIndex(tree).repeated,
     lifetime_signers: signers.size,
     distinct_signers: signers.size,
     active_signers_24h: activeSigners24h.size,
@@ -1396,6 +1341,7 @@ function handleStats(res: ServerResponse, tree: MerkleTree): void {
     oldest_timestamp_ms: oldestTs,
     newest_timestamp_ms: newestTs,
     entries_by_event_type: eventTypeCounts,
+    ...(graphOutbox ? { graph_handoff: graphOutbox.stats() } : {}),
   })
 }
 
@@ -1407,17 +1353,19 @@ async function handleSubmit(
   proofCache: Map<string, ProofBundle>,
   acquireLock: AcquireLock,
   subscribers: Set<LogStreamSubscriber>,
-  graphFanoutEndpoint: string | undefined,
-  graphFanoutOptions: NormalizedGraphFanoutOptions,
+  graphOutbox: GraphOutbox | undefined,
 ): Promise<void> {
-  let body: string
+  let bytes: Buffer
   try {
-    body = await readBody(req)
+    bytes = await readBody(req)
   } catch {
     return reject(res, 413, 'request body too large')
   }
+  let body: string
   let parsed: unknown
   try {
+    // Replacing invalid bytes would make the body longer than graph-node takes.
+    body = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes)
     parsed = JSON.parse(body)
   } catch {
     return reject(res, 400, 'invalid json body')
@@ -1453,15 +1401,8 @@ async function handleSubmit(
   const cached = proofCache.get(recordHashHex)
   if (cached !== undefined) {
     sendJson(res, 200, cached)
-    if (graphFanoutEndpoint) {
-      fanoutToGraph(
-        graphFanoutEndpoint,
-        fullRecord,
-        recordHashHex,
-        cached.log_index,
-        graphFanoutOptions,
-      )
-    }
+    // The graph may lack a record the log has, so a resubmission repairs it.
+    graphOutbox?.enqueue(body, recordHashHex, cached.log_index)
     return
   }
 
@@ -1499,18 +1440,13 @@ async function handleSubmit(
     }
     if (cachedInLock !== undefined) {
       sendJson(res, 200, cachedInLock)
-      if (graphFanoutEndpoint) {
-        fanoutToGraph(
-          graphFanoutEndpoint,
-          fullRecord,
-          recordHashHex,
-          cachedInLock.log_index,
-          graphFanoutOptions,
-        )
-      }
+      graphOutbox?.enqueue(body, recordHashHex, cachedInLock.log_index)
       return // finally block releases the lock
     }
     const logIndex = tree.append(entryBytes)
+    // Queued before anything can yield. A crash between these two lines leaves
+    // the producer without an answer, and its retry queues the record.
+    graphOutbox?.enqueue(body, recordHashHex, logIndex)
     appendedEntry = decodeEntry(entryBytes, logIndex)
     proof = await makeProofBundle(tree, signer, logIndex)
 
@@ -1521,21 +1457,6 @@ async function handleSubmit(
 
   sendJson(res, 200, proof)
   if (appendedEntry) notifySubscribers(subscribers, appendedEntry, tree.size)
-
-  // Fan out the full signed record to graph-node so the derived graph
-  // stays in sync with the source-of-truth log. Fire-and-forget; failures
-  // log a warning but never affect the submission. The fanout uses the
-  // post-commit record bytes so any tampering between log and graph would
-  // change the record_hash and be rejected by graph's verifyRecord step.
-  if (graphFanoutEndpoint) {
-    fanoutToGraph(
-      graphFanoutEndpoint,
-      fullRecord,
-      recordHashHex,
-      proof.log_index,
-      graphFanoutOptions,
-    )
-  }
 }
 
 async function makeProofBundle(
@@ -1555,66 +1476,6 @@ async function makeProofBundle(
     inclusion_proof: inclusionProof.map((h) => Buffer.from(h).toString('base64')),
     leaf_hash: Buffer.from(leafHashBytes).toString('base64'),
   }
-}
-
-function fanoutToGraph(
-  endpoint: string,
-  record: AtribRecord,
-  recordHashHex: string,
-  logIndex: number,
-  options: NormalizedGraphFanoutOptions,
-): void {
-  void fanoutToGraphAttempt(endpoint, record, recordHashHex, logIndex, 1, options)
-}
-
-async function fanoutToGraphAttempt(
-  endpoint: string,
-  record: AtribRecord,
-  recordHashHex: string,
-  logIndex: number,
-  attempt: number,
-  options: NormalizedGraphFanoutOptions,
-): Promise<void> {
-  const ctrl = new AbortController()
-  const timer = setTimeout(() => ctrl.abort(), options.timeoutMs)
-  try {
-    const r = await fetch(endpoint, {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        // Carry the log_index so graph-node can apply revocation logic per §1.9.3.
-        // graph-node treats this header as advisory; missing = log_index null.
-        'x-atrib-log-index': String(logIndex),
-      },
-      body: JSON.stringify(record),
-      signal: ctrl.signal,
-    })
-    clearTimeout(timer)
-    if (r.ok) return
-    if (attempt < options.maxAttempts) {
-      await delay(options.retryDelayMs * attempt)
-      return fanoutToGraphAttempt(endpoint, record, recordHashHex, logIndex, attempt + 1, options)
-    }
-    // eslint-disable-next-line no-console
-    console.warn(
-      `atrib-log: graph fanout for ${recordHashHex.slice(0, 12)}... returned ${r.status} after ${attempt} attempts`,
-    )
-  } catch (err: unknown) {
-    clearTimeout(timer)
-    if (attempt < options.maxAttempts) {
-      await delay(options.retryDelayMs * attempt)
-      return fanoutToGraphAttempt(endpoint, record, recordHashHex, logIndex, attempt + 1, options)
-    }
-    const msg = err instanceof Error ? err.message : String(err)
-    // eslint-disable-next-line no-console
-    console.warn(
-      `atrib-log: graph fanout for ${recordHashHex.slice(0, 12)}... failed after ${attempt} attempts: ${msg}`,
-    )
-  }
-}
-
-function delay(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms))
 }
 
 async function handleCheckpoint(
@@ -1885,7 +1746,7 @@ function reject(res: ServerResponse, status: number, message: string): void {
 
 const MAX_BODY_BYTES = 64 * 1024 // 64 KB. an AtribRecord is always small
 
-async function readBody(req: IncomingMessage): Promise<string> {
+async function readBody(req: IncomingMessage): Promise<Buffer> {
   const chunks: Buffer[] = []
   let total = 0
   for await (const chunk of req) {
@@ -1896,5 +1757,5 @@ async function readBody(req: IncomingMessage): Promise<string> {
     }
     chunks.push(chunk as Buffer)
   }
-  return Buffer.concat(chunks).toString('utf-8')
+  return Buffer.concat(chunks)
 }
