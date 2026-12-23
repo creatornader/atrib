@@ -16,7 +16,6 @@ nothing here fetches.
 from __future__ import annotations
 
 import re
-import sys
 import time
 from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass
@@ -38,6 +37,7 @@ from ._js_parity import (
     same,
     truthy,
 )
+from ._warn import warn
 from .canon import canonical_record, canonical_signing_input
 from .chain import genesis_chain_root
 from .emergency_key import EmergencyKeyTrust, verify_emergency_key_registration
@@ -372,7 +372,7 @@ def issue_delegation_certificate(
 
 
 def _warn(message: str) -> None:
-    print(f"atrib: {message}", file=sys.stderr)
+    warn(f"atrib: {message}")
 
 
 def with_delegation_cert_hash(

@@ -131,6 +131,10 @@ cannot be reached within 30 seconds, and for a version that is not plain
   counts when it comes with the anchored directory state that registered the
   key. The caller passes the lookup-proof check, since the package has no AKD
   verifier. Without the evidence such a revocation is still not authorized.
+- **0.4.2**: a process that exits while a background thread prints an atrib
+  warning no longer aborts with `_enter_buffered_busy`. Exit waits up to two
+  seconds for that warning and drops later ones from background threads. An
+  error raised by the host's stderr no longer reaches the caller.
 - **0.4.1**: verification matches the fixes in `@atrib/mcp` and
   `@atrib/verify`. A key or signature in a record, signer entry or
   delegation certificate must be in canonical base64url. A revocation whose

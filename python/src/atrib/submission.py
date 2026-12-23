@@ -20,7 +20,6 @@ import atexit
 import json
 import os
 import ssl
-import sys
 import threading
 import time
 import urllib.error
@@ -33,6 +32,7 @@ from functools import partial
 from typing import Protocol, cast
 from urllib.parse import urlsplit, urlunsplit
 
+from ._warn import warn
 from .hashes import record_hash_hex
 from .submission_outbox import (
     ClaimedOutboxEntry,
@@ -211,7 +211,7 @@ class SubmissionQueue:
                         ).start()
                         self._writing = True
         except Exception as exc:  # noqa: BLE001 — degradation contract
-            print(f"atrib: submission enqueue failed: {exc}", file=sys.stderr)
+            warn(f"atrib: submission enqueue failed: {exc}")
         # A long-lived queue looks for records other processes left behind
         # whenever it has work of its own.
         self._resend_if_due()
@@ -251,7 +251,7 @@ class SubmissionQueue:
                 with self._cond:
                     self._enqueue_send(job)
             except Exception as exc:  # noqa: BLE001 — degradation contract
-                print(f"atrib: submission worker error: {exc}", file=sys.stderr)
+                warn(f"atrib: submission worker error: {exc}")
                 self._finish_one()
 
     def _send_loop(self) -> None:
@@ -264,7 +264,7 @@ class SubmissionQueue:
             try:
                 self._submit_with_retry(job)
             except Exception as exc:  # noqa: BLE001 — degradation contract
-                print(f"atrib: submission worker error: {exc}", file=sys.stderr)
+                warn(f"atrib: submission worker error: {exc}")
             finally:
                 self._finish_one()
 
@@ -295,7 +295,7 @@ class SubmissionQueue:
                 self._last_resend_at = now
                 self._start_background(self._resend_unconfirmed)
         except Exception as exc:  # noqa: BLE001 — degradation contract
-            print(f"atrib: outbox resend failed to start: {exc}", file=sys.stderr)
+            warn(f"atrib: outbox resend failed to start: {exc}")
 
     def _start_background(self, work: Callable[[], None]) -> None:
         """Run ``work`` on a daemon thread that flush() waits for."""
@@ -304,7 +304,7 @@ class SubmissionQueue:
             try:
                 work()
             except Exception as exc:  # noqa: BLE001 — degradation contract
-                print(f"atrib: outbox resend error: {exc}", file=sys.stderr)
+                warn(f"atrib: outbox resend error: {exc}")
             finally:
                 self._finish_one()
 
@@ -356,10 +356,7 @@ class SubmissionQueue:
                     self._forget(hash_hex)
                 # 4xx: permanent reject; drop per §5.3.5.
                 priority_note = " (transaction)" if job.priority == "high" else ""
-                print(
-                    f"atrib: log rejected record{priority_note}; dropping",
-                    file=sys.stderr,
-                )
+                warn(f"atrib: log rejected record{priority_note}; dropping")
                 return
             if attempt == max_attempts:
                 break
@@ -370,10 +367,7 @@ class SubmissionQueue:
             backoff *= 2
         if job.resend:
             return
-        print(
-            f"atrib: log submission failed after {_MAX_RETRIES} attempts; record kept locally",
-            file=sys.stderr,
-        )
+        warn(f"atrib: log submission failed after {_MAX_RETRIES} attempts; record kept locally")
 
     def _post_once(self, job: _Job, hash_hex: str) -> tuple[str, int | None]:
         record = job.record
