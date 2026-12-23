@@ -210,6 +210,7 @@ def test_any_checkpoint_signature_line_from_the_log_key_counts() -> None:
     # The proof is untrusted, so the number of lines is bounded.
     assert ok(*[wrong] * 99, line) is True
     assert ok(*[wrong] * 100, line) is False
+    assert ok(line, *[wrong] * 100) is False
 
 
 def test_proof_bundle_against_a_trusted_log_key() -> None:

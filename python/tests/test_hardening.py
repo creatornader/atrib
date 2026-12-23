@@ -147,6 +147,8 @@ def test_a_respelled_signer_entry_does_not_count() -> None:
     mine = signed["signers"][0]
     broken = {**mine, "signature": respell(mine["signature"])}
     assert not signature_ok({**signed, "signers": [broken]})
+    renamed = {**mine, "creator_key": respell(mine["creator_key"])}
+    assert not signature_ok({**signed, "signers": [renamed]})
 
 
 def test_a_broken_creator_entry_does_not_mask_a_good_one() -> None:
@@ -164,6 +166,9 @@ def test_a_broken_creator_entry_does_not_mask_a_good_one() -> None:
     assert signature_ok({**signed, "signers": [broken[0]] * 7 + [good]})
     assert not signature_ok({**signed, "signers": [broken[0]] * 8 + [good]})
     assert not signature_ok({**signed, "signers": broken})
+    # Entries for other keys do not use up the eight.
+    others = [{**good, "creator_key": pub(OTHER_KEY)}] * 8
+    assert signature_ok({**signed, "signers": [*others, good]})
 
 
 def test_a_respelled_certificate_signature_does_not_verify() -> None:
@@ -209,6 +214,7 @@ def _respelled_principal(principal: bytes, run_pubkey: str) -> dict[str, object]
 def test_a_certificate_with_a_respelled_principal_is_malformed() -> None:
     # Otherwise it would miss the principal's revocation and the depth rule.
     cert = _respelled_principal(KEY, pub(OTHER_KEY))
+    assert atrib.delegation_cert_signature_verifies(cert) is False
     assert atrib.delegation_cert_errors(cert) == ["principal_key_malformed"]
     genesis = atrib.sign_record(
         atrib.with_delegation_cert_hash(record(creator_key=pub(OTHER_KEY)), cert), OTHER_KEY
@@ -227,6 +233,31 @@ def test_a_revoked_key_counts_in_any_spelling() -> None:
     for name in (pub(KEY), respell(pub(KEY))):
         outcome = atrib.evaluate_delegation(genesis, genesis, [cert], revoked_keys={name})
         assert outcome["revoked"] is True
+        outcome = atrib.evaluate_delegation(genesis, genesis, [cert], unresolved_keys={name})
+        assert outcome["revoked"] is None
+
+
+def test_a_respelled_revoked_key_still_revokes() -> None:
+    run_key = pub(OTHER_KEY)
+    cert = atrib.issue_delegation_certificate(KEY, run_pubkey=run_key, not_after=4_000_000_000_000)
+    fields: dict[str, object] = {
+        "event_type": atrib.EVENT_TYPE_KEY_REVOCATION_URI,
+        "revoked_key": respell(run_key),
+        "revocation_reason": "compromise",
+    }
+    by_principal = atrib.sign_record(
+        record(**fields, delegation_cert_hash=atrib.delegation_cert_hash(cert)), KEY
+    )
+    by_itself = atrib.sign_record(record(**{**fields, "creator_key": run_key}), OTHER_KEY)
+    for revocation in (by_principal, by_itself):
+        resolved = atrib.resolve_delegation_revocations(
+            [{"record": revocation, "log_index": 12}], [cert]
+        )
+        assert resolved["revoked_keys"] == {run_key}
+        assert resolved["accepted"][0]["revoked_key"] == run_key
+    assert atrib.evaluate_revoker_authorization({"revocation_reason": "compromise"}, [])[
+        "authorized"
+    ] is False
 
 
 def test_deep_nesting_is_an_invalid_record_not_an_exception() -> None:
