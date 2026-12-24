@@ -38,9 +38,10 @@ jobs:
         run: pnpm --filter @atrib/log-node verify-log
 
       # 2,405 records were lost before the log kept them until the graph took
-      # them (D202). Set this to 0 once they have been put back.
+      # them (D202). 1,784 were put back on 2026-12-23. No copy of 610 others
+      # was found, and 11 have an event_type the log no longer accepts.
       - name: Check that the graph holds every logged record
         if: ${{ !cancelled() }}
         env:
-          GRAPH_KNOWN_MISSING: '2405'
+          GRAPH_KNOWN_MISSING: '621'
         run: node .github/scripts/check-graph-complete.mjs
