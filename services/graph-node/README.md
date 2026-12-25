@@ -24,6 +24,15 @@ The bare service URL returns a JSON endpoint catalog. Browser reads are
 cross-origin enabled. Ingestion is intended for the configured log-to-graph
 fan-out or an equivalent trusted operator path.
 
+## Revocations
+
+A `key_revocation` record changes the state of later records only when the key
+it retires signed it ([§1.9.2](../../atrib-spec.md#192-signing-rules) rule 1).
+Revocations signed by an emergency key, a delegation principal or a person key
+need evidence this service does not hold. They are stored and served as records,
+but have no effect on other records in the graph. Check them with
+`resolveDelegationRevocations()` in `@atrib/verify`, which takes that evidence.
+
 ## Local development
 
 From the repository root:
