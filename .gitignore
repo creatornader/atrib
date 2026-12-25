@@ -13,6 +13,7 @@ coverage/
 !.claude/skills/
 .claude/skills/*
 !.claude/skills/atrib
+!.claude/skills/verify/
 supertool
 
 docs/superpowers/
