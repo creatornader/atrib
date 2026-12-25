@@ -1,0 +1,76 @@
+{
+  "name": "equal-timestamp-tie-order",
+  "description": "A chain root with two child records at one timestamp, then a later unchained record. The time sort breaks the tie by node id ascending, so the child with the greater id borders the later record and gets the only SESSION_PRECEDES edge. The two children share a chain component, so no SESSION_PARALLEL edge links them.",
+  "input": {
+    "records": [
+      {
+        "spec_version": "atrib/1.0",
+        "content_id": "sha256:c000000000000000000000000000000000000000000000000000000000000000",
+        "creator_key": "0EqyMnQrtKs6E2i9RhXk5tAiSrcaAWuvhSCjMsl3hzc",
+        "chain_root": "sha256:3ba3f5f43b92602683c19aee62a20342b084dd5971ddd33808d81a328879a547",
+        "event_type": "https://atrib.dev/v1/types/tool_call",
+        "context_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "timestamp": 1767225606000,
+        "signature": "8YueyYQLk9iihHWWQYPLg1ShqHhe8AKmyFH3HTtPq_TCLsSClVc76zqU69uVE2UW73__y9D-m8i-oXsxeGSiCA"
+      },
+      {
+        "spec_version": "atrib/1.0",
+        "content_id": "sha256:c001000000000000000000000000000000000000000000000000000000000000",
+        "creator_key": "0EqyMnQrtKs6E2i9RhXk5tAiSrcaAWuvhSCjMsl3hzc",
+        "chain_root": "sha256:334571ec593cf83849d29e09c83b9a697d1e559976fd62d18acbde83a1b89006",
+        "event_type": "https://atrib.dev/v1/types/tool_call",
+        "context_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "timestamp": 1767225606001,
+        "signature": "L-YR5BnIf16aAs7NKQyL448HPbhERK9oTXBhrGdC-2X-gjbTz5pEXHBW_qYNGw3CKyej9s18r2bLsgRxCFghAQ"
+      },
+      {
+        "spec_version": "atrib/1.0",
+        "content_id": "sha256:c006000000000000000000000000000000000000000000000000000000000000",
+        "creator_key": "0EqyMnQrtKs6E2i9RhXk5tAiSrcaAWuvhSCjMsl3hzc",
+        "chain_root": "sha256:334571ec593cf83849d29e09c83b9a697d1e559976fd62d18acbde83a1b89006",
+        "event_type": "https://atrib.dev/v1/types/tool_call",
+        "context_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "timestamp": 1767225606001,
+        "signature": "DHGDs8_Zx2S7ZMU3EIotTUdDHhk7I05pTJ_oh6tHdqZnfcuDin0pm-WCOZELDX8x_Mrg9a-Tkhrjl0aCQj_-Cw"
+      },
+      {
+        "spec_version": "atrib/1.0",
+        "content_id": "sha256:c007000000000000000000000000000000000000000000000000000000000000",
+        "creator_key": "0EqyMnQrtKs6E2i9RhXk5tAiSrcaAWuvhSCjMsl3hzc",
+        "chain_root": "sha256:3ba3f5f43b92602683c19aee62a20342b084dd5971ddd33808d81a328879a547",
+        "event_type": "https://atrib.dev/v1/types/tool_call",
+        "context_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "timestamp": 1767225606002,
+        "signature": "Ozjo7Pu9z_cxW-DdCw3h1Q_aCh6sx4g3rBcmMaDUPV3Mq7jRbZevoCZLJnACHQceczKStFxNxVh-e7XXePjYCQ"
+      }
+    ],
+    "compact": true
+  },
+  "expected": {
+    "edges": [
+      {
+        "type": "CHAIN_PRECEDES",
+        "source_record_index": 0,
+        "target_record_index": 1,
+        "directed": true
+      },
+      {
+        "type": "CHAIN_PRECEDES",
+        "source_record_index": 0,
+        "target_record_index": 2,
+        "directed": true
+      },
+      {
+        "type": "SESSION_PRECEDES",
+        "source_record_index": 1,
+        "target_record_index": 3,
+        "directed": true
+      }
+    ],
+    "edge_count_by_type": {
+      "CHAIN_PRECEDES": 2,
+      "SESSION_PRECEDES": 1,
+      "SESSION_PARALLEL": 0
+    }
+  }
+}

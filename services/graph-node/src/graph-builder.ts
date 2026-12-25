@@ -82,11 +82,9 @@ export interface BuildGraphOptions {
    * 1483 edges (one per consecutive pair).
    *
    * Default false (preserves the full pairwise derivation per spec §3.2.4
-   * steps 2-3 verbatim). The /v1/graph/<context_id> endpoint defaults this
-   * ON because rendering 1.1M edges blows the response budget AND produces
-   * an unintelligible all-pairs blob, neither the substrate nor the human
-   * benefits. Endpoints that need spec-faithful all-pairs derivation (e.g.
-   * conformance harnesses) leave this false.
+   * steps 2-3 verbatim), which is what the §3.2.4 conformance corpus runs.
+   * The server sets it for every endpoint, so no response carries the full
+   * set.
    *
    * Tracked separately from §3.4.7's intra-session filter for the identity
    * view: that endpoint drops intra-session edges entirely; this option

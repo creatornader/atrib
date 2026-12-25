@@ -3255,7 +3255,7 @@ All endpoints are served at `https://graph.atrib.dev/v1/`. All responses use `Co
 
 #### 3.4.1 GET /v1/graph/{context_id}
 
-Returns the complete attribution graph for a session: all nodes and edges, computed per [§3.2.4](#324-edge-derivation-rules).
+Returns the attribution graph for a session: all nodes, and the edges computed per [§3.2.4](#324-edge-derivation-rules) with the session edges reduced per [§3.4.1.1](#3411-intra-session-edge-compaction).
 
 ```
 GET /v1/graph/4bf92f3577b34da6a3ce929d0e0e4736
@@ -3264,7 +3264,6 @@ GET /v1/graph/4bf92f3577b34da6a3ce929d0e0e4736
 // include_gap_nodes=true|false      (default: true)
 // include_cross_session=true|false  (default: true)
 // include_proof=true|false          (default: false; proof bundles are large)
-// compact=true|false                (default: true; intra-session edge compaction per §3.4.1.1)
 
 // 200 OK  -> GraphResponse ([§3.5.1](#351-graph-response-object))
 // 404     -> no records with this context_id
@@ -3273,15 +3272,15 @@ GET /v1/graph/4bf92f3577b34da6a3ce929d0e0e4736
 
 ##### 3.4.1.1 Intra-session edge compaction
 
-Implementations MAY emit a reduced SESSION_PRECEDES / SESSION_PARALLEL edge set when the response would otherwise carry information-redundant edges. The reduction is structural, it preserves all causal information already present in CHAIN_PRECEDES, and is enabled by default for `/v1/graph/{context_id}`. Callers who require the full pairwise derivation per [§3.2.4](#324-edge-derivation-rules) steps 2–3 (e.g. conformance harnesses) MUST pass `?compact=false`.
+The full pairwise SESSION_PRECEDES / SESSION_PARALLEL set of [§3.2.4](#324-edge-derivation-rules) steps 2–3 grows with the square of the number of records in a session, and it adds nothing the rest of the response does not determine. A graph query response that carries SESSION_PRECEDES or SESSION_PARALLEL edges MUST therefore carry exactly the reduced set defined here, computed over the record and gap nodes in the response. ([§3.4.7](#347-get-v1creatorscreator_keygraph) omits both edge types by default.) The query API has no parameter for the full set. The full derivation remains the definition the reduction starts from: anyone holding the records can compute it, and [`spec/conformance/3.2.4/`](spec/conformance/3.2.4/) tests it directly against an implementation's derivation, not through an endpoint.
 
 The compaction rule:
 
-1. **Chain-component skip.** Treat the records sharing this `context_id` as a graph whose edges are CHAIN_PRECEDES. Compute connected components. For every pair of records `(a, b)` sitting in the same component, omit any SESSION_PRECEDES or SESSION_PARALLEL edge that would otherwise connect them, the chain already encodes their relationship and the additional edge carries no information.
-2. **Adjacent-only emission.** For pairs that ARE in different chain components, sort by `timestamp` ascending and emit one SESSION_PRECEDES edge per consecutive pair (rather than every cross-component pair). The transitive ordering "X happens-before Z" is implied by the emitted "X→Y" + "Y→Z" without materializing a third edge.
+1. **Chain-component skip.** Treat the records sharing this `context_id` as a graph whose edges are CHAIN_PRECEDES. Compute connected components. For every pair of records `(a, b)` sitting in the same component, omit any SESSION_PRECEDES or SESSION_PARALLEL edge that would otherwise connect them, the chain relates them, and their node fields give any order the chain does not.
+2. **Adjacent-only emission.** For pairs that ARE in different chain components, sort by `timestamp` ascending, with ties broken by node `id` ascending, and emit one SESSION_PRECEDES edge per consecutive pair whose timestamps differ (rather than every cross-component pair). The transitive ordering "X happens-before Z" is implied by the emitted "X→Y" + "Y→Z" without materializing a third edge.
 3. SESSION_PARALLEL between equal-`timestamp` pairs is emitted only when both records belong to different chain components (rule 1 still applies).
 
-Compaction is information-preserving with respect to the partial order over the resolved record set: any "happens-before" relation derivable from the full pairwise edge set is still derivable from the compacted edge set plus CHAIN_PRECEDES transitivity. This is distinct from [§3.4.7](#347-get-v1creatorscreator_keygraph)'s identity-view filter, which drops intra-session edges entirely (lossy by design, that view shows cross-session activity, not within-session topology).
+Compaction is information-preserving: steps 2–3 read only `context_id`, `timestamp`, `log_index` and the CHAIN_PRECEDES edges, so a consumer can recompute the full set over the record and gap nodes of a response from the response itself. Synthetic reference nodes take no part. The emitted edges alone do not always show the order of two records, for example when a chain forks, when a chain's timestamps run backwards, or when records share a timestamp; the node fields do. This is distinct from [§3.4.7](#347-get-v1creatorscreator_keygraph)'s identity-view filter, which drops intra-session edges entirely (lossy by design, that view shows cross-session activity, not within-session topology).
 
 #### 3.4.2 GET /v1/graph/{context_id}/nodes
 
@@ -3421,9 +3420,9 @@ The response carries the same `nodes` and `edges` shape as [§3.4.1](#341-get-v1
 
 Implementations MUST set `effective_window: { since, until }` to the timestamps of the first and last records actually returned (after truncation), so callers can render "you asked for X to Y, got X to Z" feedback without computing it client-side. When `record_count` is 0, both fields of `effective_window` MUST be `null`.
 
-**Edge scope.** The activity-map exists to surface CROSS-SESSION relationships: how a creator's records connect across `context_id` boundaries. By default the response excludes the two intra-session-only edge types, `SESSION_PRECEDES` ([§3.2.4](#324-edge-derivation-rules) step 2) and `SESSION_PARALLEL` ([§3.2.4](#324-edge-derivation-rules) step 3), because those are what the per-session graph at [§3.4.1](#341-get-v1graphcontext_id) renders. Including intra-session edges here also produces O(N²) edge counts when records in a session don't chain (a single session of 500 records can produce ~125k `SESSION_PRECEDES` pairs), swamping the cross-session signal the activity-map exists for. Implementations MUST set `intra_session_edges_filtered: true` in the response envelope when this default applies.
+**Edge scope.** The activity-map exists to surface CROSS-SESSION relationships: how a creator's records connect across `context_id` boundaries. By default the response excludes the two intra-session-only edge types, `SESSION_PRECEDES` ([§3.2.4](#324-edge-derivation-rules) step 2) and `SESSION_PARALLEL` ([§3.2.4](#324-edge-derivation-rules) step 3), because those are what the per-session graph at [§3.4.1](#341-get-v1graphcontext_id) renders. Including them here would swamp the cross-session signal the activity-map exists for. Implementations MUST set `intra_session_edges_filtered: true` in the response envelope when this default applies.
 
-Callers that need every applicable edge type (e.g., a single-creator analytics tool that wants per-session sequencing AND cross-session relationships in one response) opt in via `include_intra_session=true`; the response then carries every edge `buildGraph` derived and reports `intra_session_edges_filtered: false`. Cross-session edge types (`CROSS_SESSION`, `INFORMED_BY` across context_ids, `PROVENANCE_OF`, `ANNOTATES`, `REVISES`) are always included regardless of the flag, and `CHAIN_PRECEDES` is always included because it is intra-session linkage that nonetheless reflects the producer's chain integrity rather than O(N²) fallback ordering.
+Callers that need every applicable edge type (e.g., a single-creator analytics tool that wants per-session sequencing AND cross-session relationships in one response) opt in via `include_intra_session=true`; the response then also carries the intra-session edges, reduced per [§3.4.1.1](#3411-intra-session-edge-compaction), and reports `intra_session_edges_filtered: false`. Cross-session edge types (`CROSS_SESSION`, `INFORMED_BY` across context_ids, `PROVENANCE_OF`, `ANNOTATES`, `REVISES`) are always included regardless of the flag, and `CHAIN_PRECEDES` is always included because it is intra-session linkage that nonetheless reflects the producer's chain integrity rather than fallback ordering by timestamp.
 
 ---
 
@@ -5476,7 +5475,7 @@ Root of 2-entry tree: `SHA-256(0x01 || leaf_hash_0 || leaf_hash_1)`
 
 The vectors in §A.1 through §A.9 cover the minimal record shape (default posture, no optional fields). The conformance corpus at [`spec/conformance/1.4/`](spec/conformance/1.4/) extends these with byte-level vectors covering each optional field and posture combination introduced in [D041](DECISIONS.md#d041-informed_by-linking-primitive-and-informed_by-edge-type), [D044](DECISIONS.md#d044-provenance_token-field-for-cross-session-causal-anchoring), [D045](DECISIONS.md#d045-privacy-postures-normative-spec-section), [D050](DECISIONS.md#d050-cross-log-replication-for-equivocation-defense), and [D052](DECISIONS.md#d052-cross-attestation-requirement-for-transaction-records). It also includes adversarial vectors from [D101](DECISIONS.md#d101-substrate-wide-adversarial-conformance-corpus), covering malformed inputs, bad signatures, wrong creator keys, and JCS ordering edge cases. The dedicated [`spec/conformance/1.2.6/`](spec/conformance/1.2.6/) corpus provides the four cases that define the [D044](DECISIONS.md#d044-provenance_token-field-for-cross-session-causal-anchoring) `provenance_token` field (canonical-form invariance with the field present, upstream-derivation rule, genesis-only invariant rejection, absence-not-null contract). Implementations MUST produce outputs identical to the corpus vectors for the inputs the corpus specifies.
 
-The full graph edge-derivation corpus at [`spec/conformance/3.2.4/`](spec/conformance/3.2.4/) covers the normative [§3.2.4](#324-edge-derivation-rules) edge rules. The reduced response-shape corpus at [`spec/conformance/3.4.1/`](spec/conformance/3.4.1/) remains specific to `/v1/graph/{context_id}` compacting behavior.
+The full graph edge-derivation corpus at [`spec/conformance/3.2.4/`](spec/conformance/3.2.4/) covers the normative [§3.2.4](#324-edge-derivation-rules) edge rules. The reduced response-shape corpus at [`spec/conformance/3.4.1/`](spec/conformance/3.4.1/) covers the session edges that graph query endpoints return ([§3.4.1.1](#3411-intra-session-edge-compaction)).
 
 The corpus enumerates (each as a separate vector with full input → canonical bytes → record_hash → signature output):
 

@@ -1,6 +1,6 @@
 # atrib Payments Profile
 
-**payments-profile v1.2.0**
+**payments-profile v1.2.1**
 
 Editor: Nader Helmy
 
@@ -871,7 +871,7 @@ All arithmetic in the calculation algorithm uses IEEE 754 double-precision float
 
 Inputs:
 
-- `G`: the attribution graph for the session, as returned by the graph query API ([§3.4.1](../atrib-spec.md#341-get-v1graphcontext_id)) with `include_gap_nodes=true` and `include_cross_session=true`.
+- `G`: the attribution graph for the session, as returned by the graph query API ([§3.4.1](../atrib-spec.md#341-get-v1graphcontext_id)) with `include_gap_nodes=true` and `include_cross_session=true`. Its session edges are reduced per [§3.4.1.1](../atrib-spec.md#3411-intra-session-edge-compaction); a party that builds the graph from records MUST apply the same reduction, because a policy can score the full set differently.
 
 - `P`: the agreed policy document for the session ([§7.3](#73-session-policy-record)).
 

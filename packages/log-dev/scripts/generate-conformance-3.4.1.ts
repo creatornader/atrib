@@ -10,9 +10,8 @@
  *
  * §3.4.1.1 introduces an information-preserving reduction to the
  * SESSION_PRECEDES (§3.2.4 step 2) and SESSION_PARALLEL (§3.2.4 step 3)
- * derivation that any /v1/graph/<context_id> implementation MAY apply
- * (and the reference implementation enables by default). The corpus
- * exercises the four properties the corpus must preserve:
+ * derivation that every graph query response with session edges carries.
+ * The corpus exercises five properties:
  *
  *   1. Chain-component skip (fully-chained). When N records form a
  *      single CHAIN_PRECEDES connected component, NO SESSION_PRECEDES
@@ -29,13 +28,12 @@
  *      Records with equal timestamps in different chain components
  *      emit a single SESSION_PARALLEL edge; records with equal
  *      timestamps inside the same chain component do not.
+ *   5. Tie order. The time sort breaks equal timestamps by node id
+ *      ascending, which decides the record that borders the next one.
  *
- * Compaction is information-preserving with respect to the partial
- * order over the resolved record set: any "happens-before" relation
- * derivable from the full pairwise edge set remains derivable from
- * the compacted edge set plus CHAIN_PRECEDES transitivity. Cross-
- * implementation conformance therefore admits both the full and the
- * compacted output as valid responses to ?compact=false / ?compact=true.
+ * Compaction is information-preserving: the full pairwise set can be
+ * recomputed from the node fields and CHAIN_PRECEDES edges. That set is
+ * covered by spec/conformance/3.2.4/.
  *
  * Seeds and timestamps are hardcoded so successive regenerations
  * produce byte-identical files. Re-run when:
@@ -273,8 +271,7 @@ async function caseEqualTimestampParallel(): Promise<Case> {
   //     each genesis record is its own chain-connected-component since
   //     CHAIN_PRECEDES Step 1 skips genesis records).
   //
-  // This shape is deterministic regardless of hash-tiebreak ordering in
-  // the time-sort: the compact-mode adjacent walk (step 2) skips the
+  // This shape does not depend on the tie order in the time-sort: the compact-mode adjacent walk (step 2) skips the
   // equal-timestamp pair, and step 3's byTs grouping puts a0 and b0
   // in the same equal-timestamp bucket. The single emitted edge is
   // undirected, so orientation is irrelevant.
@@ -297,7 +294,7 @@ async function caseEqualTimestampParallel(): Promise<Case> {
   return {
     name: 'equal-timestamp-parallel-cross-component',
     description:
-      'Two unchained-genesis records sharing one context_id and one timestamp. Compact derivation emits one SESSION_PARALLEL edge (equal timestamp, different chain components) and zero SESSION_PRECEDES edges (no records at distinct timestamps to bridge). The shape is deterministic regardless of any hash-tiebreak order applied to the time-sort.',
+      'Two unchained-genesis records sharing one context_id and one timestamp. Compact derivation emits one SESSION_PARALLEL edge (equal timestamp, different chain components) and zero SESSION_PRECEDES edges (no records at distinct timestamps to bridge). The tie order of the time sort does not affect this shape.',
     input: { records, compact: true },
     expected: {
       edges,
@@ -305,6 +302,62 @@ async function caseEqualTimestampParallel(): Promise<Case> {
         CHAIN_PRECEDES: 0,
         SESSION_PRECEDES: 0,
         SESSION_PARALLEL: 1,
+      },
+    },
+  }
+}
+
+async function caseEqualTimestampTieOrder(): Promise<Case> {
+  // A chain root with two children at one timestamp, then a later unchained
+  // record. The children are in one chain component, so nothing links them. The
+  // one that sorts last borders the later record. The child with the greater id
+  // is listed first and has the lesser content_id, so an implementation that
+  // keeps input order or breaks the tie by content_id picks the other child.
+  const root = await makeRecord({
+    contextId: CTX,
+    chainRoot: genesisChainRoot(CTX),
+    timestamp: REFERENCE_TIME_MS + 6000,
+    contentId: `sha256:${'c000'.padEnd(64, '0')}`,
+  })
+  const children = await Promise.all(
+    ['c001', 'c006'].map((label) =>
+      makeRecord({
+        contextId: CTX,
+        chainRoot: `sha256:${recordHash(root)}`,
+        timestamp: REFERENCE_TIME_MS + 6001,
+        contentId: `sha256:${label.padEnd(64, '0')}`,
+      }),
+    ),
+  )
+  if (recordHash(children[0]!) < recordHash(children[1]!)) {
+    throw new Error('equal-timestamp-tie-order: id order must oppose content_id order')
+  }
+  const later = await makeRecord({
+    contextId: CTX,
+    chainRoot: genesisChainRoot(CTX),
+    timestamp: REFERENCE_TIME_MS + 6002,
+    contentId: `sha256:${'c007'.padEnd(64, '0')}`,
+  })
+  return {
+    name: 'equal-timestamp-tie-order',
+    description:
+      'A chain root with two child records at one timestamp, then a later unchained record. The time sort breaks the tie by node id ascending, so the child with the greater id borders the later record and gets the only SESSION_PRECEDES edge. The two children share a chain component, so no SESSION_PARALLEL edge links them.',
+    input: { records: [root, ...children, later], compact: true },
+    expected: {
+      edges: [
+        { type: 'CHAIN_PRECEDES', source_record_index: 0, target_record_index: 1, directed: true },
+        { type: 'CHAIN_PRECEDES', source_record_index: 0, target_record_index: 2, directed: true },
+        {
+          type: 'SESSION_PRECEDES',
+          source_record_index: 1,
+          target_record_index: 3,
+          directed: true,
+        },
+      ],
+      edge_count_by_type: {
+        CHAIN_PRECEDES: 2,
+        SESSION_PRECEDES: 1,
+        SESSION_PARALLEL: 0,
       },
     },
   }
@@ -318,6 +371,7 @@ async function main() {
     await caseFullyUnchained(),
     await caseMixedChains(),
     await caseEqualTimestampParallel(),
+    await caseEqualTimestampTieOrder(),
   ]
 
   for (const c of cases) {
@@ -329,14 +383,14 @@ async function main() {
   const manifest = {
     spec_section: '3.4.1.1',
     spec_title: 'Intra-session edge compaction',
-    decision_link: '§3.4.1.1 (default-on for /v1/graph/<context_id>)',
+    decision_link: '§3.4.1.1 (D204)',
     generated_at: REFERENCE_TIME_MS,
     generator: 'packages/log-dev/scripts/generate-conformance-3.4.1.ts',
     cases: cases.map((c) => ({ file: `cases/${c.name}.json`, name: c.name })),
     keys: {
       alice_pubkey: base64urlEncode(await getPublicKey(ALICE_SEED)),
     },
-    note: 'Compaction is information-preserving with respect to the partial order over the resolved record set; ?compact=false MUST also accept the same input records and produce the full all-pairs derivation per §3.2.4 steps 2-3. The corpus only enumerates the compacted edge set; full-derivation conformance is covered by spec/conformance/3.2.4/.',
+    note: 'Compaction is information-preserving: the full pairwise set can be recomputed from the node fields and CHAIN_PRECEDES edges. Graph query responses carry the compacted edge set, which this corpus enumerates. The full all-pairs derivation per §3.2.4 steps 2-3 is covered by spec/conformance/3.2.4/.',
   }
   writeFileSync(
     join(SPEC_ROOT, 'spec', 'conformance', '3.4.1', 'manifest.json'),

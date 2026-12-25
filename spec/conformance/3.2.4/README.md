@@ -2,7 +2,7 @@
 
 Language-neutral fixtures for the full graph edge derivation rules.
 
-The compact intra-session corpus at [`../3.4.1/`](../3.4.1/) covers the reduced `/v1/graph/{context_id}` response shape. This corpus covers full [§3.2.4](../../../atrib-spec.md#324-edge-derivation-rules) derivation with `compactIntraSessionEdges` off.
+The compact intra-session corpus at [`../3.4.1/`](../3.4.1/) covers the reduced session edges that graph query endpoints return. This corpus covers full [§3.2.4](../../../atrib-spec.md#324-edge-derivation-rules) derivation with `compactIntraSessionEdges` off.
 
 ## Cases
 

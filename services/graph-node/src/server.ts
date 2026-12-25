@@ -25,7 +25,7 @@ import { getHeapStatistics } from 'node:v8'
 import { setImmediate } from 'node:timers/promises'
 import { canonicalRecord, validateSubmission, verifyRecord, sha256, hexEncode } from '@atrib/mcp'
 import type { AtribRecord } from '@atrib/mcp'
-import { buildGraph } from './graph-builder.js'
+import { buildGraph as deriveGraph, type BuildGraphOptions, type GapNode } from './graph-builder.js'
 import { ResponseCache } from './response-cache.js'
 import { createRecordStore, type RecordStore } from './store.js'
 import type { IngestRecord } from './persistence.js'
@@ -40,6 +40,17 @@ import type {
   MinimalRecord,
   RevocationEntry,
 } from '@atrib/verify'
+
+// Every endpoint serves the reduced session edges of §3.4.1.1. The full pairwise
+// set of §3.2.4 grows with the square of a session's length and is there for the
+// conformance corpus.
+function buildGraph(
+  records: AtribRecord[],
+  gapNodes: GapNode[],
+  options: Omit<BuildGraphOptions, 'compactIntraSessionEdges'>,
+): Promise<GraphResponse> {
+  return deriveGraph(records, gapNodes, { ...options, compactIntraSessionEdges: true })
+}
 
 // Normalize an event_type query parameter to the short label form used by
 // graph-node nodes. atrib normative URIs map via graphLabelFromEventTypeUri;
@@ -537,15 +548,6 @@ async function handleGraph(
 
   const records = store.getRecordsByContextId(contextId)
   const gapNodes = store.getGapNodesByContextId(contextId)
-  // Default-on intra-session edge compaction. SESSION_PRECEDES/SESSION_PARALLEL
-  // between transitively-chained records are information-redundant with
-  // CHAIN_PRECEDES; between unchained records the all-pairs O(N²) emission
-  // produces unintelligible blobs. Compact path emits CHAIN_PRECEDES + adjacent
-  // SESSION_PRECEDES across chain components, preserving the temporal links
-  // while keeping responses tractable for large sessions. Callers needing the
-  // full pairwise spec §3.2.4 derivation pass ?compact=false.
-  const compactParam = params.get('compact')
-  const compactIntraSessionEdges = compactParam !== 'false'
   const includeGapNodes = params.get('include_gap_nodes') !== 'false'
   const includeCrossSession = params.get('include_cross_session') !== 'false'
   const shape = params.get('shape') === 'compact' ? 'compact' : 'full'
@@ -554,7 +556,6 @@ async function handleGraph(
     contextId,
     includeGapNodes,
     includeCrossSession,
-    compactIntraSessionEdges,
     shape,
   })
   const cache = graphResponseCache(store)
@@ -568,7 +569,6 @@ async function handleGraph(
     signatureCheck: signatureCheck(store),
     revocations: await buildRegistry(store),
     logIndexLookup: logIndexLookup(store),
-    compactIntraSessionEdges,
     resolveRecordReference: recordReferenceLookup(store),
     resolveProvenanceReference: provenanceReferenceLookup(store),
   })
@@ -600,9 +600,6 @@ async function handleNodes(
   const records = store.getRecordsByContextId(contextId)
   const gapNodes = store.getGapNodesByContextId(contextId)
   const graph = await buildGraph(records, gapNodes, {
-    // Only the nodes are returned, and compaction changes edges alone. The full
-    // pairwise derivation is quadratic in the session's length.
-    compactIntraSessionEdges: true,
     signatureCheck: signatureCheck(store),
     revocations: await buildRegistry(store),
     logIndexLookup: logIndexLookup(store),
@@ -646,8 +643,6 @@ async function handleTransaction(
 
   const records = store.getRecordsByContextId(contextId)
   const graph = await buildGraph(records, [], {
-    // As in handleNodes: only a node is returned.
-    compactIntraSessionEdges: true,
     signatureCheck: signatureCheck(store),
     revocations: await buildRegistry(store),
     logIndexLookup: logIndexLookup(store),
@@ -793,24 +788,13 @@ async function handleCreatorGraph(
   // upstream genesis records, plus ANNOTATES + REVISES across boundaries).
   // Intra-session sequencing, SESSION_PRECEDES (§3.2.4 step 2) and
   // SESSION_PARALLEL (§3.2.4 step 3), is what the per-session view at
-  // /v1/graph/<context_id> renders. Including those edges in the
-  // activity-map response produces O(N²) edge counts when records in a
-  // session don't chain (a single session of 500 records produces 125k
-  // SESSION_PRECEDES pairs), swamping the cross-session signal the
-  // activity map exists for.
+  // /v1/graph/<context_id> renders, and it would swamp the cross-session
+  // signal the activity map exists for.
   //
-  // The opt-in `?include_intra_session=true` query parameter restores the
-  // unfiltered view for callers that want every edge type (e.g., a
-  // single-creator analytics tool that ALSO wants per-session ordering).
-  // Default is false: cross-session signal only.
-  //
-  // Implementation: we pass compactIntraSessionEdges: true to buildGraph so
-  // intra-session derivation skips chain-component-internal pairs at the
-  // builder level (§3.4.1.1), avoiding the O(N²) work entirely. The
-  // post-build filter then drops the small remaining set of cross-component
-  // adjacent edges when include_intra_session is false. Without the
-  // builder-level compaction, a 1500-record mega-session would still iterate
-  // 1.1M pairs inside buildGraph just to have the edges thrown away.
+  // The opt-in `?include_intra_session=true` query parameter keeps the
+  // compacted intra-session edges (§3.4.1.1) for callers that want every edge
+  // type (e.g., a single-creator analytics tool that ALSO wants per-session
+  // ordering). Default is false: cross-session signal only.
   const includeIntraSession = params.get('include_intra_session') === 'true'
 
   const graph = await buildGraph(filteredRecords, [], {
@@ -819,7 +803,6 @@ async function handleCreatorGraph(
     signatureCheck: signatureCheck(store),
     revocations: await buildRegistry(store),
     logIndexLookup: logIndexLookup(store),
-    compactIntraSessionEdges: !includeIntraSession,
     resolveRecordReference: recordReferenceLookup(store),
     resolveProvenanceReference: provenanceReferenceLookup(store),
   })

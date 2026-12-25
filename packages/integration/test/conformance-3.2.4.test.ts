@@ -406,9 +406,8 @@ describe('§3.2.4 cross-implementation conformance', () => {
   // §3.4.1.1 compaction agreement: with compactIntraSessionEdges set on
   // both sides, the implementations must continue to produce identical
   // edge sets. Without this case the integration impl could diverge on
-  // the compaction logic (Union-Find + adjacent-only walk) and the
-  // /v1/graph endpoint default (compact=true) would silently mismatch
-  // the demo's output.
+  // the compaction logic (Union-Find + adjacent-only walk) and what the
+  // graph endpoints return would silently mismatch the demo's output.
   // ──────────────────────────────────────────────────────────────────────
 
   // ──────────────────────────────────────────────────────────────────────
@@ -420,7 +419,7 @@ describe('§3.2.4 cross-implementation conformance', () => {
   // importing integration directly).
   // ──────────────────────────────────────────────────────────────────────
 
-  it('§3.4.1.1 corpus: both impls agree on all 4 cases', async () => {
+  it('§3.4.1.1 corpus: both impls agree on every case', async () => {
     const { readFileSync, readdirSync } = await import('node:fs')
     const { fileURLToPath } = await import('node:url')
     const { dirname, join, resolve } = await import('node:path')

@@ -2,7 +2,7 @@
 
 Test fixtures for the creator activity-map endpoint per spec [§3.4.7](../../../atrib-spec.md#347-get-v1creatorscreator_keygraph).
 
-The corpus is the shared contract for the **windowed cross-session view**. By default, the activity-map excludes intra-session edges (SESSION_PRECEDES, SESSION_PARALLEL) so the cross-session signal isn't drowned out by per-session sequencing. `?include_intra_session=true` restores the full edge set. Both modes preserve cross-session edges (CROSS_SESSION, INFORMED_BY across context_ids, PROVENANCE_OF, ANNOTATES, REVISES) and CHAIN_PRECEDES, chain integrity is intra-session linkage that nonetheless reflects producer-attested ordering rather than O(N²) fallback edges.
+The corpus is the shared contract for the **windowed cross-session view**. By default, the activity-map excludes intra-session edges (SESSION_PRECEDES, SESSION_PARALLEL) so the cross-session signal isn't drowned out by per-session sequencing. `?include_intra_session=true` includes them, compacted per [§3.4.1.1](../../../atrib-spec.md#3411-intra-session-edge-compaction). Both modes preserve cross-session edges (CROSS_SESSION, INFORMED_BY across context_ids, PROVENANCE_OF, ANNOTATES, REVISES) and CHAIN_PRECEDES, chain integrity is intra-session linkage that nonetheless reflects producer-attested ordering rather than O(N²) fallback edges.
 
 ## Cases
 

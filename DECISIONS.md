@@ -11417,6 +11417,83 @@ and [§3](docs/payments-profile.md#3-sdk-transaction-detection).
 
 ---
 
+## D204: Graph endpoints return only the reduced session edges
+
+**Date:** 2026-12-25
+
+**Status:** Accepted
+
+**Extends:** [D101](#d101-substrate-wide-adversarial-conformance-corpus).
+
+**Context.** [§3.2.4](atrib-spec.md#324-edge-derivation-rules) steps 2 and 3
+link every pair of records in a session, so the edge count grows with the
+square of the session's length: a session of 2,000 records has about two
+million. `/v1/graph/{context_id}` returned the reduced set of
+[§3.4.1.1](atrib-spec.md#3411-intra-session-edge-compaction) unless the caller
+passed `?compact=false`. The activity map with `include_intra_session=true`,
+`/v1/trace` and `/v1/chain` returned the full set.
+
+The full set was kept on the endpoint for conformance harnesses. The
+[§3.2.4 corpus](spec/conformance/3.2.4/) does not need it, because it runs
+against an implementation's derivation directly. The full set also holds no
+extra information, because the rules that produce it read only node fields and
+CHAIN_PRECEDES edges. And it left two possible graphs for one session, while the
+[payments profile](docs/payments-profile.md#8-the-calculation-algorithm) defines
+its input as the graph the API returns, and a policy can score the two
+differently.
+
+**Decision.**
+
+1. A graph response that carries session edges carries the reduced set. There is
+   no parameter for the full one, and `compact` is no longer read.
+2. The activity map still omits session edges by default.
+   `include_intra_session=true` adds the reduced ones.
+3. The reduction sorts equal timestamps by node `id`, as both implementations
+   already did, so every implementation gets the same set.
+4. A party that builds the payments profile's input graph from records applies
+   the same reduction. The profile already took the API's default graph, which
+   was reduced, so this clarifies its input and changes no result.
+5. [§3.2.4](atrib-spec.md#324-edge-derivation-rules) is unchanged. It defines
+   the full set that the reduction starts from, and its corpus still tests all
+   of it. `buildGraph` keeps the full derivation for that purpose.
+
+**Alternatives considered.**
+
+- _Keep `?compact=false` with a limit on session size._ Rejected. A conformance
+  check that works only on small sessions is what the corpus already does, and
+  the limit would be one more rule for every implementation.
+- _Stream or page the full set._ Rejected. It serves a set that the caller can
+  compute from the records, at a cost that still grows with the square.
+- _Drop the full derivation from the spec as well._ Rejected. The reduction is
+  defined against it, and two implementations need it to agree on what is being
+  reduced.
+
+**Consequences.**
+
+- A request with `?compact=false` succeeds and gets the reduced set.
+- A caller that wants every pair computes it from the nodes and the
+  CHAIN_PRECEDES edges in the response.
+- Default `/v1/graph/{context_id}` responses, which the settlement verifier and
+  the explorer read, do not change.
+- A trace, a chain and an activity map with `include_intra_session=true` can
+  carry fewer session edges than before, in the explorer too. Their nodes, and
+  the edges they walk, do not change.
+
+**Boundary.**
+
+- [§3.2.4](atrib-spec.md#324-edge-derivation-rules) step 2 orders equal
+  timestamps by `log_index`. Rule 3 of the reduction, and both implementations,
+  treat them as parallel. This decision does not settle that difference.
+
+**Cross-references.**
+
+- [§3.4.1.1](atrib-spec.md#3411-intra-session-edge-compaction),
+  [§3.4.5](atrib-spec.md#345-get-v1tracerecord_hash),
+  [§3.4.6](atrib-spec.md#346-get-v1chainrecord_hash),
+  [§3.4.7](atrib-spec.md#347-get-v1creatorscreator_keygraph).
+
+---
+
 # Pending decisions
 
 These will get full ADRs when we act on them. Recorded here so they remain findable and don't silently drop. Per the global Deferred Decision Logging convention, this section uses the forward-looking pattern (forward-looking decisions that will become numbered ADRs when codified).
