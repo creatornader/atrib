@@ -80,7 +80,7 @@ const readLogs = (dir) =>
 
 // Reads the program's own output: asking the port could reach another program that already has it.
 async function listening(dir, name, child) {
-  for (let i = 0; i < 100 && child.exitCode === null; i += 1) {
+  for (let i = 0; i < 100 && child.exitCode === null && child.signalCode === null; i += 1) {
     if (readFileSync(join(dir, `${name}.log`), 'utf8').includes('listening ')) return true
     await new Promise((r) => setTimeout(r, 200))
   }
@@ -141,6 +141,7 @@ async function up() {
     return child
   }
   const giveUp = async (what) => {
+    if (stopping) await new Promise(() => {}) // the signal handler ends the process
     console.error(readLogs(dir))
     await down({ dir, ...state })
     fail(`${what} did not start`)
@@ -210,6 +211,8 @@ async function check(state) {
   const contexts = new Set(records.map((record) => record.context_id)).size
   const chain = `${contexts} genesis + ${records.length - contexts} chained-to-parent + 0 parent-not-in-persistence`
   if (!result.stdout.includes(chain)) problems.push(`the chain should be: ${chain}`)
+  if (!result.stdout.includes(` size=${records.length} `))
+    problems.push('the log and the daemon hold different numbers of records')
   if (new Set(records.map((record) => record.chain_root)).size !== records.length)
     problems.push('two records name the same parent')
   for (const problem of problems) console.log(`FAILED: ${problem}`)
