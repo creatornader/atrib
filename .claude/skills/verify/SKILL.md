@@ -41,8 +41,8 @@ node .claude/skills/verify/scratch.mjs down DIR      # always, also after a fail
 ```
 
 - `check` ends with `ok` and exit 0, or says what `FAILED`. It fails when a signed
-  record never reached the log, or when a context doesn't have one genesis with the
-  rest chained to it. Skipped `signer` gates are normal: no expected keys are given.
+  record never reached the log, or when a context isn't one unbroken line of records
+  (so also after a call that passes its own `chain_root`). Skipped `signer` gates are normal: no expected keys are given.
 - If the verifier says the tree is empty, the log accepted nothing. Read `daemon.log`
   and ignore its advice about restarting.
 - The local log signs as `log.atrib.dev`. That is only its name; nothing goes there.
@@ -67,10 +67,9 @@ This doesn't cover:
 - **Chaining in the wrapper.** The daemon chains from its local mirror. The `atrib()`
   middleware and `mcp-wrap` also chain in memory and from inbound tokens. Use
   `packages/mcp`'s tests.
-- **Framework adapters.** Their examples in `packages/integration/examples/` can
-  submit to the public log unless `ATRIB_LOG_ENDPOINT` is set, so point it at a local
-  log first (`http://127.0.0.1:PORT/v1/entries`).
-- **Payments.** `pnpm --filter @atrib/integration demo` runs in one process with its
-  own log.
+- **Framework adapters.** Before running an example in
+  `packages/integration/examples/`, find where it sends records: several use the
+  public log unless `ATRIB_LOG_ENDPOINT` is set, and some name it in their own config.
+- **Payments.** Use the tests of the package you changed.
 - **The rest:** the graph, directory, archive and witness nodes, the Go log in
   `services/log`, the Python SDK, and anything deployed.

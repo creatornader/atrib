@@ -78,14 +78,10 @@ const readLogs = (dir) =>
     .map((file) => readFileSync(file, 'utf8').slice(-2000))
     .join('\n')
 
-async function answers(url, child) {
+// Reads the program's own output: asking the port could reach another program that already has it.
+async function listening(dir, name, child) {
   for (let i = 0; i < 100 && child.exitCode === null; i += 1) {
-    try {
-      if ((await fetch(url, { signal: AbortSignal.timeout(2000) })).ok)
-        return child.exitCode === null
-    } catch {
-      // not up yet
-    }
+    if (readFileSync(join(dir, `${name}.log`), 'utf8').includes('listening ')) return true
     await new Promise((r) => setTimeout(r, 200))
   }
   return false
@@ -106,6 +102,7 @@ async function down(state) {
     if (!alive(pid)) return false
     const ps = spawnSync('ps', ['-ww', '-o', 'command=', '-p', String(pid)], { encoding: 'utf8' })
     if (args.every((arg) => ps.stdout?.includes(arg))) return true
+    if (ps.stdout?.includes('<defunct>')) return false
     console.error(`scratch: process ${pid} does not look like ours, so it was left alone`)
     process.exitCode = 1
     return false
@@ -129,9 +126,15 @@ async function up() {
   console.error(`scratch: setting up ${dir}`)
   const save = () => writeFileSync(join(dir, MARK), JSON.stringify(state))
   save()
+  let stopping = false
   for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'])
-    process.on(signal, () => void down({ dir, ...state }).then(() => process.exit(130)))
-  const launch = (name, script, args, env) => {
+    process.on(signal, () => {
+      if (stopping) return
+      stopping = true
+      void down({ dir, ...state }).then(() => process.exit(130))
+    })
+  const launch = async (name, script, args, env) => {
+    if (stopping) await new Promise(() => {}) // the signal handler ends the process
     const child = start(dir, name, script, args, env)
     state.children.push({ pid: child.pid, args: [script, ...args] })
     save()
@@ -142,20 +145,20 @@ async function up() {
     await down({ dir, ...state })
     fail(`${what} did not start`)
   }
-  const log = launch('log', LOG, [], {
+  const log = await launch('log', LOG, [], {
     PORT: String(logPort),
     ATRIB_LOG_PERSIST: join(dir, 'entries.log'),
   })
-  if (!(await answers(`${state.logUrl}/pubkey`, log))) await giveUp('the log')
+  if (!(await listening(dir, 'log', log))) await giveUp('the log')
   const port = await freePort()
   state.daemonUrl = `http://127.0.0.1:${port}/mcp`
   const daemonArgs = ['--transport', 'streamable-http', '--port', String(port)]
-  const daemon = launch('daemon', DAEMON, daemonArgs, {
+  const daemon = await launch('daemon', DAEMON, daemonArgs, {
     ATRIB_PRIVATE_KEY: randomBytes(32).toString('base64url'),
     ATRIB_LOG_ENDPOINT: `${state.logUrl}/entries`,
     ATRIB_MIRROR_FILE: mirror(dir),
   })
-  if (!(await answers(`${state.daemonUrl}/health`, daemon))) await giveUp('the daemon')
+  if (!(await listening(dir, 'daemon', daemon))) await giveUp('the daemon')
   console.log(dir)
 }
 
@@ -198,7 +201,8 @@ async function check(state) {
   process.stderr.write(result.stderr)
 
   // The verifier is written for the public log, where a missing record or parent can be normal. Here
-  // every record came from this daemon, so each must be in the log and each context has one genesis.
+  // every record came from this daemon, so each must be in the log and each context is one line of
+  // records. A call that passes its own chain_root breaks that on purpose.
   const problems = []
   if (result.status !== 0) problems.push('the verifier failed')
   if (!/^record\.hash +PASS/m.test(result.stdout))
@@ -206,6 +210,8 @@ async function check(state) {
   const contexts = new Set(records.map((record) => record.context_id)).size
   const chain = `${contexts} genesis + ${records.length - contexts} chained-to-parent + 0 parent-not-in-persistence`
   if (!result.stdout.includes(chain)) problems.push(`the chain should be: ${chain}`)
+  if (new Set(records.map((record) => record.chain_root)).size !== records.length)
+    problems.push('two records name the same parent')
   for (const problem of problems) console.log(`FAILED: ${problem}`)
   if (problems.length === 0) console.log(`ok: ${records.length} records are in the log and chained`)
   process.exitCode = problems.length === 0 ? 0 : 1
