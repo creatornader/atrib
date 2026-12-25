@@ -1,7 +1,7 @@
 {
   "spec_section": "3.4.1.1",
   "spec_title": "Intra-session edge compaction",
-  "decision_link": "§3.4.1.1 (default-on for /v1/graph/<context_id>)",
+  "decision_link": "§3.4.1.1 (D204)",
   "generated_at": 1767225600000,
   "generator": "packages/log-dev/scripts/generate-conformance-3.4.1.ts",
   "cases": [
@@ -25,5 +25,5 @@
   "keys": {
     "alice_pubkey": "0EqyMnQrtKs6E2i9RhXk5tAiSrcaAWuvhSCjMsl3hzc"
   },
-  "note": "Compaction is information-preserving with respect to the partial order over the resolved record set; ?compact=false MUST also accept the same input records and produce the full all-pairs derivation per §3.2.4 steps 2-3. The corpus only enumerates the compacted edge set; full-derivation conformance is covered by spec/conformance/3.2.4/."
+  "note": "Compaction is information-preserving: the full pairwise set can be recomputed from the records in a response. Graph query endpoints return the compacted edge set, which this corpus enumerates. The full all-pairs derivation per §3.2.4 steps 2-3 is covered by spec/conformance/3.2.4/."
 }

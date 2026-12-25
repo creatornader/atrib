@@ -2,7 +2,7 @@
 
 Test fixtures for intra-session edge compaction per spec [§3.4.1.1](../../../atrib-spec.md#3411-intra-session-edge-compaction).
 
-The corpus is the shared contract between every implementation that emits SESSION_PRECEDES / SESSION_PARALLEL edges from a graph endpoint. Compaction is information-preserving with respect to the partial order over the resolved record set: any "happens-before" relation derivable from the full pairwise edge set ([§3.2.4](../../../atrib-spec.md#324-edge-derivation-rules) steps 2–3) is still derivable from the compacted edge set plus CHAIN_PRECEDES transitivity. Both `?compact=true` (default) and `?compact=false` MUST be accepted by conformant `/v1/graph/<context_id>` implementations.
+The corpus is the shared contract between every implementation that emits SESSION_PRECEDES / SESSION_PARALLEL edges from a graph endpoint. Compaction is information-preserving: [§3.2.4](../../../atrib-spec.md#324-edge-derivation-rules) steps 2–3 depend only on `context_id`, `timestamp`, `log_index` and CHAIN_PRECEDES, all of which a response carries, so the full pairwise edge set can be recomputed from it. Graph query endpoints return the compacted set.
 
 Full, non-compacted edge derivation is covered by [`../3.2.4/`](../3.2.4/).
 

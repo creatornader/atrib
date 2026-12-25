@@ -24,6 +24,7 @@ async function makeRecord(overrides: Partial<{
   timestamp: number
   content_id: string
   informed_by: string[]
+  chain_root: string
   key: Uint8Array
 }> = {}) {
   const key = overrides.key ?? TEST_KEY
@@ -32,7 +33,7 @@ async function makeRecord(overrides: Partial<{
     spec_version: 'atrib/1.0' as const,
     content_id: overrides.content_id ?? `sha256:${'c'.repeat(64)}`,
     creator_key: base64urlEncode(pk),
-    chain_root: genesisChainRoot(overrides.context_id ?? CONTEXT_ID),
+    chain_root: overrides.chain_root ?? genesisChainRoot(overrides.context_id ?? CONTEXT_ID),
     event_type: overrides.event_type ?? 'https://atrib.dev/v1/types/tool_call',
     context_id: overrides.context_id ?? CONTEXT_ID,
     timestamp: overrides.timestamp ?? Date.now(),
@@ -491,36 +492,6 @@ describe('graph-node server (section 3.4)', () => {
       // not error. The normalizer is exercised regardless of match count.
     }
   })
-
-  // ─────────────────────────────────────────────────────────────────────
-  // Server-level test for ?compact=true|false on /v1/graph/<context_id>
-  // (§3.4.1.1 intra-session edge compaction). Companion to graph-builder
-  // unit tests; this layer verifies the query-param parsing + default
-  // wiring in handleGraph, not the derivation itself.
-  // ─────────────────────────────────────────────────────────────────────
-
-  it('GET /v1/graph/:context_id defaults to ?compact=true', async () => {
-    // The fixture's two records are independent (no chain link), so under the
-    // default compact=true we expect 1 SESSION_PRECEDES edge (adjacent-only).
-    const res = await fetch(`${url}/v1/graph/${CONTEXT_ID}`)
-    expect(res.ok).toBe(true)
-    const body = await res.json()
-    const sessionEdges = body.edges.filter((e: { type: string }) => e.type === 'SESSION_PRECEDES')
-    // 2-record session, no chain links between them → adjacent-only emits 1 edge.
-    expect(sessionEdges).toHaveLength(1)
-  })
-
-  it('GET /v1/graph/:context_id?compact=false restores spec §3.2.4 all-pairs derivation', async () => {
-    const res = await fetch(`${url}/v1/graph/${CONTEXT_ID}?compact=false`)
-    expect(res.ok).toBe(true)
-    const body = await res.json()
-    // For 2 records, all-pairs and adjacent-only produce the same single edge,
-    // so we just verify the request succeeds and the edge type is present.
-    // The derivation difference is exercised exhaustively by the graph-builder
-    // unit tests (compactIntraSessionEdges describe block).
-    const sessionEdges = body.edges.filter((e: { type: string }) => e.type === 'SESSION_PRECEDES')
-    expect(sessionEdges).toHaveLength(1)
-  })
 })
 
 describe('graph-node server over a store that changes or fails', () => {
@@ -541,6 +512,62 @@ describe('graph-node server over a store that changes or fails', () => {
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify(record),
     })
+
+  // D204: no endpoint returns the full pairwise set of §3.2.4.
+  it('returns only the reduced session edges of §3.4.1.1 from every endpoint', async () => {
+    const url = await serve({ store: createRecordStore() })
+    const hashOf = (record: AtribRecord) => hexEncode(sha256(canonicalRecord(record)))
+    // Five unchained records, each informed by the one before: 10 pairs.
+    const loose: AtribRecord[] = []
+    // Five chained records in a second session: 6 pairs with no chain link.
+    const chained: AtribRecord[] = []
+    const chainedContext = 'd'.repeat(32)
+    for (let i = 0; i < 5; i++) {
+      loose.push(
+        await makeRecord({
+          timestamp: 1000 + i,
+          ...(i > 0 ? { informed_by: [`sha256:${hashOf(loose[i - 1]!)}`] } : {}),
+        }),
+      )
+      chained.push(
+        await makeRecord({
+          context_id: chainedContext,
+          timestamp: 2000 + i,
+          ...(i > 0 ? { chain_root: `sha256:${hashOf(chained[i - 1]!)}` } : {}),
+        }),
+      )
+    }
+    for (const record of [...loose, ...chained]) {
+      expect((await post(url, record)).ok).toBe(true)
+    }
+
+    const sessionEdges = async (path: string) => {
+      const res = await fetch(`${url}/v1/${path}`)
+      expect(res.ok).toBe(true)
+      const body = await res.json()
+      return ((body.graph ?? body).edges as Array<{ type: string; source: string; target: string }>)
+        .filter((e) => e.type === 'SESSION_PRECEDES' || e.type === 'SESSION_PARALLEL')
+        .map((e) => `${e.type} ${e.source} ${e.target}`)
+        .sort()
+    }
+    const adjacent = loose
+      .slice(1)
+      .map((r, i) => `SESSION_PRECEDES sha256:${hashOf(loose[i]!)} sha256:${hashOf(r)}`)
+      .sort()
+
+    const creator = encodeURIComponent(loose[0]!.creator_key)
+    for (const path of [
+      `graph/${CONTEXT_ID}`,
+      `graph/${CONTEXT_ID}?compact=false`,
+      `trace/${hashOf(loose[4]!)}`,
+      `creators/${creator}/graph?include_intra_session=true`,
+    ]) {
+      expect(await sessionEdges(path), path).toEqual(adjacent)
+    }
+    expect(await sessionEdges(`graph/${chainedContext}?compact=false`)).toEqual([])
+    expect(await sessionEdges(`chain/${hashOf(chained[4]!)}`)).toEqual([])
+    expect(await sessionEdges(`creators/${creator}/graph`)).toEqual([])
+  })
 
   it('shows a record ingested after the same graph was already served', async () => {
     const url = await serve({ store: createRecordStore() })
@@ -592,7 +619,8 @@ describe('graph-node server over a store that changes or fails', () => {
     const first = await states('')
     expect(first[2001]).toBe('unsigned')
     expect(first[1000]).not.toBe('unsigned')
-    expect(await states('?compact=false')).toEqual(first)
+    // A second cache key, so the graph is built again.
+    expect(await states('?include_cross_session=false')).toEqual(first)
     expect(checked).toBe(2)
     // Ingest has already checked what it stores.
     await post(url, await makeRecord({ timestamp: 3000 }))

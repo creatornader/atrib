@@ -30,12 +30,11 @@
  *      emit a single SESSION_PARALLEL edge; records with equal
  *      timestamps inside the same chain component do not.
  *
- * Compaction is information-preserving with respect to the partial
- * order over the resolved record set: any "happens-before" relation
- * derivable from the full pairwise edge set remains derivable from
- * the compacted edge set plus CHAIN_PRECEDES transitivity. Cross-
- * implementation conformance therefore admits both the full and the
- * compacted output as valid responses to ?compact=false / ?compact=true.
+ * Compaction is information-preserving: §3.2.4 steps 2-3 depend only on
+ * context_id, timestamp, log_index and CHAIN_PRECEDES, all of which a
+ * response carries, so the full pairwise set can be recomputed. Graph query
+ * endpoints return the compacted set only; the full set is covered by
+ * spec/conformance/3.2.4/.
  *
  * Seeds and timestamps are hardcoded so successive regenerations
  * produce byte-identical files. Re-run when:
@@ -329,14 +328,14 @@ async function main() {
   const manifest = {
     spec_section: '3.4.1.1',
     spec_title: 'Intra-session edge compaction',
-    decision_link: '§3.4.1.1 (default-on for /v1/graph/<context_id>)',
+    decision_link: '§3.4.1.1 (D204)',
     generated_at: REFERENCE_TIME_MS,
     generator: 'packages/log-dev/scripts/generate-conformance-3.4.1.ts',
     cases: cases.map((c) => ({ file: `cases/${c.name}.json`, name: c.name })),
     keys: {
       alice_pubkey: base64urlEncode(await getPublicKey(ALICE_SEED)),
     },
-    note: 'Compaction is information-preserving with respect to the partial order over the resolved record set; ?compact=false MUST also accept the same input records and produce the full all-pairs derivation per §3.2.4 steps 2-3. The corpus only enumerates the compacted edge set; full-derivation conformance is covered by spec/conformance/3.2.4/.',
+    note: 'Compaction is information-preserving: the full pairwise set can be recomputed from the records in a response. Graph query endpoints return the compacted edge set, which this corpus enumerates. The full all-pairs derivation per §3.2.4 steps 2-3 is covered by spec/conformance/3.2.4/.',
   }
   writeFileSync(
     join(SPEC_ROOT, 'spec', 'conformance', '3.4.1', 'manifest.json'),

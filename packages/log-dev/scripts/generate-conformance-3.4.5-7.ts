@@ -24,7 +24,7 @@
  *
  *   §3.4.7 (creator activity-map): windowed cross-session view. Default
  *     excludes intra-session edges (SESSION_PRECEDES, SESSION_PARALLEL).
- *     ?include_intra_session=true restores them.
+ *     ?include_intra_session=true includes them, compacted per §3.4.1.1.
  *
  * Seeds and timestamps are hardcoded so successive regenerations produce
  * byte-identical files.
@@ -567,7 +567,7 @@ async function main() {
     '3.4.7',
     'Creator activity-map (windowed cross-session view)',
     '§3.4.7',
-    "By default, the creator activity-map excludes intra-session edges (SESSION_PRECEDES, SESSION_PARALLEL) so the cross-session signal isn't swamped. ?include_intra_session=true restores the full edge set. Both modes preserve cross-session edges (CROSS_SESSION, INFORMED_BY across context_ids, PROVENANCE_OF, ANNOTATES, REVISES) and CHAIN_PRECEDES.",
+    "By default, the creator activity-map excludes intra-session edges (SESSION_PRECEDES, SESSION_PARALLEL) so the cross-session signal isn't swamped. ?include_intra_session=true includes them, compacted per §3.4.1.1. Both modes preserve cross-session edges (CROSS_SESSION, INFORMED_BY across context_ids, PROVENANCE_OF, ANNOTATES, REVISES) and CHAIN_PRECEDES.",
     creatorCases as unknown as CaseOutput<unknown, unknown>[],
   )
   creatorManifest.keys.alice_pubkey = alicePub
