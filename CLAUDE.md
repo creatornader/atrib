@@ -174,6 +174,8 @@ Established by [D027](DECISIONS.md#d027-protocol-adapters-as-a-parallel-integrat
 
 Every normative MUST in the spec must have a corresponding test. The spec's test vectors ([§1.4.4](atrib-spec.md#144-test-vector-validation) Wycheproof) are mandatory. The calculation algorithm ([payments profile §8](docs/payments-profile.md#8-the-calculation-algorithm)) must have determinism tests: two runs on identical input must produce identical output.
 
+Test commands are in [`CONTRIBUTING.md`](CONTRIBUTING.md#development-setup). To check a signing, log or daemon change end to end, follow [`.claude/skills/verify/SKILL.md`](.claude/skills/verify/SKILL.md); never try a change on the public log.
+
 ### Orchestration cost policy (binding for any agent working in this repo)
 
 The full policy, with its rationale, is [`docs/orchestration-cost-policy.md`](docs/orchestration-cost-policy.md) ([D165](DECISIONS.md#d165-orchestration-wiring-with-routing-and-cost-accounting)). Multi-agent orchestration must compose with model routing; "token cost is not a constraint" directives change scope, never tier policy. The five rules:

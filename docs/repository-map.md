@@ -12,6 +12,7 @@ atrib/
     scripts/check-log-smoke.mjs # Shared public log smoke checker for deploy and scheduled workflows. Checks response shape plus TTFB/total latency budgets for pubkey, stats, recent, feed, explorer shell, and public website/explorer asset parity.
     scripts/check-graph-complete.mjs # Compares the log's distinct records with the graph's record count, less what still waits in the hand-off queue (D202). Runs daily in verify-log.yml.
   .claude/skills/atrib         # Link to skills/atrib, so the atrib skill is project-level in this repo
+  .claude/skills/verify/       # Skill and script for checking a protocol change end to end against a throwaway local log and daemon
   README.md                    # Public-facing project description (developer entry point)
   vitest.shared.ts             # Vitest config every package loads; its setup file, scripts/no-production-hosts.mjs, refuses any connection from a test to *.atrib.dev
   CLAUDE.md                    # The hub doc: conventions, invariants and rules; points here for the tree
