@@ -3741,7 +3741,9 @@ and the `atrib` distribution for Python expose `attest()` (write) and
 `recall()` (read) over the same record layer. The TypeScript client also
 exposes `action()` for an application-owned execution boundary. It signs a
 request before execution and a linked terminal outcome after execution using
-the recommended hashed-name and salted argument/result posture. It uses the
+the recommended hashed-name and salted argument/result posture. A result with
+no JCS form gets an outcome without `result_hash`; arguments with no JCS form
+leave both records unsigned. It uses the
 same `attest()` write path and adds no signing implementation. The helper
 proves only the boundary the caller actually routes through; it makes no
 automatic completeness claim. The Python distribution is the first

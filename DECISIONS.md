@@ -9045,6 +9045,22 @@ salted commitment posture.
    the agent-facing reasoning surface. It is an application integration helper
    over two ordinary attest writes.
 
+**2026-12-23 amendment:** `ok` and the outcome's `is_error` report only whether
+`execute` returned or threw. A returned result with no JCS form (`NaN`,
+`Infinity`, a `BigInt`, a circular object, `undefined`, or an unpaired
+surrogate) gets an outcome without `result_hash` or `result_salt`, plus a
+warning. The signed bytes then state neither success nor failure: the success
+marker is only in the unsigned local body, and `evaluateResultClaim` reports
+`uncommitted`. If the arguments have no JCS form, `execute` still runs and
+neither record is signed, because the write path would otherwise fill
+`args_hash` with a hash of the content
+([D099](#d099-explicit-emit-records-commit-local-content-through-default-args_hash)).
+A thrown error whose text cannot be committed is committed as
+`{ isError: true }`. An error thrown by either attest call becomes a warning. A
+placeholder commitment was rejected:
+[§1.2.1](atrib-spec.md#121-field-definitions) defines `result_hash` as a
+commitment to the canonical result bytes.
+
 **Coverage boundary.** The helper proves the execution path routed through its
 `execute` function. It does not observe bypass calls and does not claim that
 every application action used it. Automatic middleware remains the preferred
@@ -9060,7 +9076,9 @@ keeping `truth_established: false` in every case.
 **Conformance.** Shared commitment tests cover plain and salted replay,
 canonical JSON, invalid salts, and deterministic random sources. SDK tests pin
 request-before-execute ordering, request/outcome linkage, success, application
-failure, and execution under attribution degradation. The direct attest tests
+failure, and execution under attribution degradation. They also pin results,
+arguments and error text that cannot be committed, attest calls that throw or
+return no result, and inputs changed during execution. The direct attest tests
 pin salt/hash pairing and signed field carriage.
 
 **Cross-references.**
