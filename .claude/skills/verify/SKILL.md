@@ -6,7 +6,7 @@ description: Check a change to signing, chaining, the log-node or the atribd dae
 # Verify a protocol change
 
 Tests check the parts. This runs the built daemon and a local log, signs records
-through one into the other, and verifies the result from the log's own proofs.
+through one into the other, and recomputes the log's tree from what it serves.
 
 Never check a change against the public log or a daemon that is already running.
 Records on the public log are permanent, and several tools here default to it,
@@ -17,12 +17,15 @@ none of your environment, so your keys and mirrors stay out of it.
 
 ```bash
 pnpm install --frozen-lockfile
-pnpm exec turbo build typecheck test --filter=@atrib/mcp    # the packages you changed
+pnpm exec turbo build --filter=@atrib/mcp...    # the packages you changed
+pnpm --filter @atrib/mcp typecheck
+pnpm --filter @atrib/mcp test
 pnpm lint && pnpm doc-sync
 ```
 
-Add `...` before a package's name (`--filter=...@atrib/mcp`) to include what
-depends on it. A change to a normative MUST needs its own test, and a change to a
+Don't test through turbo: it can replay an old pass, because it doesn't see changes
+in `spec/conformance/`. `--filter ...@atrib/mcp` also covers what depends on the
+package. A change to a normative MUST needs its own test, and a change to a
 format needs its corpus in `spec/conformance/`.
 
 ## 2. Try the change
@@ -33,13 +36,17 @@ node .claude/skills/verify/scratch.mjs up            # prints the folder; use it
 node .claude/skills/verify/scratch.mjs call DIR attest '{"content":{"what":"first","why_noted":"check"},"context_id":"0123456789abcdef0123456789abcdef"}'
 node .claude/skills/verify/scratch.mjs call DIR attest '{"content":{"what":"second","why_noted":"check"},"context_id":"0123456789abcdef0123456789abcdef"}'
 node .claude/skills/verify/scratch.mjs call DIR recall '{"shape":"history","context_id":"0123456789abcdef0123456789abcdef"}'
-node .claude/skills/verify/scratch.mjs check DIR     # wait a second first: submission is queued
+node .claude/skills/verify/scratch.mjs check DIR
 node .claude/skills/verify/scratch.mjs down DIR      # always, also after a failure
 ```
 
-- `check` should end with no `FAIL`, and `chain.integrity` should count one
-  genesis and one chained record. The two `signer` gates are skipped, because no
-  expected keys are given.
+- `check` ends with `ok` and exit 0, or says what `FAILED`. It fails when a signed
+  record never reached the log, or when a context doesn't have one genesis with the
+  rest chained to it. Skipped `signer` gates are normal: no expected keys are given.
+- If the verifier says the tree is empty, the log accepted nothing. Read `daemon.log`
+  and ignore its advice about restarting.
+- The local log signs as `log.atrib.dev`. That is only its name; nothing goes there.
+- `attest` needs a `context_id` here, 32 hex characters.
 - Those calls only show that nothing basic broke. Do the exact thing the change
   is about, and the case that used to fail.
 - `call` takes any of the daemon's tools. The records are in
@@ -52,7 +59,18 @@ node .claude/skills/verify/scratch.mjs down DIR      # always, also after a fail
 
 Give the command, what it printed, and what you couldn't check.
 
-This doesn't cover the framework adapters (use their examples in
-`packages/integration/examples/`), the payment paths (`pnpm --filter
-@atrib/integration demo`), the graph, directory, archive and witness nodes, the
-Go log in `services/log`, the Python SDK, or anything deployed.
+This doesn't cover:
+
+- **Served proofs and entry metadata.** `check` never asks the log for a proof, and
+  doesn't compare an entry's time, context or event type with its record. Use
+  log-node's tests.
+- **Chaining in the wrapper.** The daemon chains from its local mirror. The `atrib()`
+  middleware and `mcp-wrap` also chain in memory and from inbound tokens. Use
+  `packages/mcp`'s tests.
+- **Framework adapters.** Their examples in `packages/integration/examples/` can
+  submit to the public log unless `ATRIB_LOG_ENDPOINT` is set, so point it at a local
+  log first (`http://127.0.0.1:PORT/v1/entries`).
+- **Payments.** `pnpm --filter @atrib/integration demo` runs in one process with its
+  own log.
+- **The rest:** the graph, directory, archive and witness nodes, the Go log in
+  `services/log`, the Python SDK, and anything deployed.

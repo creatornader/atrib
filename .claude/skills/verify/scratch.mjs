@@ -9,7 +9,7 @@
  *
  *   scratch.mjs up                        start both, print the folder
  *   scratch.mjs call DIR TOOL ['JSON']    call one of the daemon's tools
- *   scratch.mjs check DIR                 verify the local log and the records behind it
+ *   scratch.mjs check DIR                 fail unless every signed record is in the log and chained
  *   scratch.mjs down DIR                  stop both; the folder stays, for its logs
  *
  * Build first: pnpm exec turbo build --filter=@atrib/daemon... --filter=@atrib/log-node...
@@ -68,7 +68,7 @@ function start(dir, name, script, args, env) {
     stdio: ['ignore', out, out],
   })
   child.unref()
-  return { pid: child.pid, script }
+  return child
 }
 
 const readLogs = (dir) =>
@@ -78,10 +78,11 @@ const readLogs = (dir) =>
     .map((file) => readFileSync(file, 'utf8').slice(-2000))
     .join('\n')
 
-async function answers(url) {
-  for (let i = 0; i < 100; i += 1) {
+async function answers(url, child) {
+  for (let i = 0; i < 100 && child.exitCode === null; i += 1) {
     try {
-      if ((await fetch(url, { signal: AbortSignal.timeout(2000) })).ok) return true
+      if ((await fetch(url, { signal: AbortSignal.timeout(2000) })).ok)
+        return child.exitCode === null
     } catch {
       // not up yet
     }
@@ -90,21 +91,31 @@ async function answers(url) {
   return false
 }
 
-// A stored pid may belong to something else by now, so check that it still runs what was started.
-const running = ({ pid, script }) => {
-  const { stdout } = spawnSync('ps', ['-ww', '-o', 'command=', '-p', String(pid)], {
-    encoding: 'utf8',
-  })
-  return stdout.includes(script)
+const alive = (pid) => {
+  try {
+    process.kill(pid, 0)
+    return true
+  } catch (error) {
+    return error.code === 'EPERM'
+  }
 }
 
 async function down(state) {
+  // A stored pid may belong to something else by now, so only stop one that still runs what was started.
+  const ours = state.children.filter(({ pid, args }) => {
+    if (!alive(pid)) return false
+    const ps = spawnSync('ps', ['-ww', '-o', 'command=', '-p', String(pid)], { encoding: 'utf8' })
+    if (args.every((arg) => ps.stdout?.includes(arg))) return true
+    console.error(`scratch: process ${pid} does not look like ours, so it was left alone`)
+    process.exitCode = 1
+    return false
+  })
   for (const signal of ['SIGTERM', 'SIGKILL']) {
-    for (const child of state.children) if (running(child)) process.kill(child.pid, signal)
-    for (let i = 0; i < 25 && state.children.some(running); i += 1)
+    for (const { pid } of ours) if (alive(pid)) process.kill(pid, signal)
+    for (let i = 0; i < 25 && ours.some(({ pid }) => alive(pid)); i += 1)
       await new Promise((r) => setTimeout(r, 200))
   }
-  console.error(`scratch: stopped; what it wrote is still in ${state.dir}`)
+  console.error(`scratch: ${ours.length} stopped; what they wrote is still in ${state.dir}`)
 }
 
 async function up() {
@@ -120,30 +131,31 @@ async function up() {
   save()
   for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'])
     process.on(signal, () => void down({ dir, ...state }).then(() => process.exit(130)))
+  const launch = (name, script, args, env) => {
+    const child = start(dir, name, script, args, env)
+    state.children.push({ pid: child.pid, args: [script, ...args] })
+    save()
+    return child
+  }
   const giveUp = async (what) => {
     console.error(readLogs(dir))
     await down({ dir, ...state })
     fail(`${what} did not start`)
   }
-  state.children.push(
-    start(dir, 'log', LOG, [], {
-      PORT: String(logPort),
-      ATRIB_LOG_PERSIST: join(dir, 'entries.log'),
-    }),
-  )
-  save()
-  if (!(await answers(`${state.logUrl}/pubkey`))) await giveUp('the log')
+  const log = launch('log', LOG, [], {
+    PORT: String(logPort),
+    ATRIB_LOG_PERSIST: join(dir, 'entries.log'),
+  })
+  if (!(await answers(`${state.logUrl}/pubkey`, log))) await giveUp('the log')
   const port = await freePort()
   state.daemonUrl = `http://127.0.0.1:${port}/mcp`
-  state.children.push(
-    start(dir, 'daemon', DAEMON, ['--transport', 'streamable-http', '--port', String(port)], {
-      ATRIB_PRIVATE_KEY: randomBytes(32).toString('base64url'),
-      ATRIB_LOG_ENDPOINT: `${state.logUrl}/entries`,
-      ATRIB_MIRROR_FILE: mirror(dir),
-    }),
-  )
-  save()
-  if (!(await answers(`${state.daemonUrl}/health`))) await giveUp('the daemon')
+  const daemonArgs = ['--transport', 'streamable-http', '--port', String(port)]
+  const daemon = launch('daemon', DAEMON, daemonArgs, {
+    ATRIB_PRIVATE_KEY: randomBytes(32).toString('base64url'),
+    ATRIB_LOG_ENDPOINT: `${state.logUrl}/entries`,
+    ATRIB_MIRROR_FILE: mirror(dir),
+  })
+  if (!(await answers(`${state.daemonUrl}/health`, daemon))) await giveUp('the daemon')
   console.log(dir)
 }
 
@@ -161,30 +173,47 @@ async function call(state, tool, json = '{}') {
   if (result.isError) process.exitCode = 1
 }
 
-function check(state) {
+async function check(state) {
   if (!existsSync(mirror(state.dir))) fail('nothing was signed yet; call attest first')
   // The daemon keeps { record, _local }; the verifier reads bare records.
-  const bare = readFileSync(mirror(state.dir), 'utf8')
+  const records = readFileSync(mirror(state.dir), 'utf8')
     .split('\n')
     .filter(Boolean)
     .map((line) => JSON.parse(line))
-    .map((entry) => JSON.stringify(entry.record ?? entry))
+    .map((entry) => entry.record ?? entry)
   const recordFile = join(state.dir, 'check.jsonl')
-  writeFileSync(recordFile, `${bare.join('\n')}\n`)
-  const { status } = spawnSync(
-    process.execPath,
-    [join(ROOT, 'services/log-node/scripts/verify-loop.mjs')],
-    {
+  writeFileSync(recordFile, `${records.map((record) => JSON.stringify(record)).join('\n')}\n`)
+  const verify = () =>
+    spawnSync(process.execPath, [join(ROOT, 'services/log-node/scripts/verify-loop.mjs')], {
       env: cleanEnv(state.dir, { LOG_ENDPOINT: state.logUrl, RECORD_FILE: recordFile }),
-      stdio: 'inherit',
-    },
-  )
-  process.exitCode = status ?? 1
+      encoding: 'utf8',
+    })
+  // Submission is queued, so give the last records a few seconds to arrive.
+  let result = verify()
+  for (let i = 0; i < 4 && !/^record\.hash +PASS/m.test(result.stdout); i += 1) {
+    await new Promise((r) => setTimeout(r, 1000))
+    result = verify()
+  }
+  process.stdout.write(result.stdout)
+  process.stderr.write(result.stderr)
+
+  // The verifier is written for the public log, where a missing record or parent can be normal. Here
+  // every record came from this daemon, so each must be in the log and each context has one genesis.
+  const problems = []
+  if (result.status !== 0) problems.push('the verifier failed')
+  if (!/^record\.hash +PASS/m.test(result.stdout))
+    problems.push('not every signed record is in the log; read daemon.log')
+  const contexts = new Set(records.map((record) => record.context_id)).size
+  const chain = `${contexts} genesis + ${records.length - contexts} chained-to-parent + 0 parent-not-in-persistence`
+  if (!result.stdout.includes(chain)) problems.push(`the chain should be: ${chain}`)
+  for (const problem of problems) console.log(`FAILED: ${problem}`)
+  if (problems.length === 0) console.log(`ok: ${records.length} records are in the log and chained`)
+  process.exitCode = problems.length === 0 ? 0 : 1
 }
 
 const [command, dir, ...rest] = process.argv.slice(2)
 if (command === 'up') await up()
 else if (command === 'call' && rest.length > 0) await call(load(dir), ...rest)
-else if (command === 'check') check(load(dir))
+else if (command === 'check') await check(load(dir))
 else if (command === 'down') await down(load(dir))
 else fail('usage: up | call DIR TOOL [JSON] | check DIR | down DIR')
