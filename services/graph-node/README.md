@@ -21,10 +21,9 @@ application.
 - `POST /v1/ingest`: validate and add a signed record to the graph store.
 
 Responses carry the reduced session edges of
-[§3.4.1.1](../../atrib-spec.md#3411-intra-session-edge-compaction), so their size
-stays close to the number of records. The full pairwise set of
-[§3.2.4](../../atrib-spec.md#324-edge-derivation-rules) can be computed from a
-response, or with `buildGraph` in `src/graph-builder.ts`.
+[§3.4.1.1](../../atrib-spec.md#3411-intra-session-edge-compaction). The full
+pairwise set of [§3.2.4](../../atrib-spec.md#324-edge-derivation-rules) is not
+served. `buildGraph` in `src/graph-builder.ts` derives it from records.
 
 The bare service URL returns a JSON endpoint catalog. Browser reads are
 cross-origin enabled. Ingestion is intended for the configured log-to-graph

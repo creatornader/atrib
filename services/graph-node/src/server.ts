@@ -42,8 +42,8 @@ import type {
 } from '@atrib/verify'
 
 // Every endpoint serves the reduced session edges of §3.4.1.1. The full pairwise
-// set of §3.2.4 grows with the square of a session's length, and a consumer can
-// recompute it from the response.
+// set of §3.2.4 grows with the square of a session's length and is there for the
+// conformance corpus.
 function buildGraph(
   records: AtribRecord[],
   gapNodes: GapNode[],

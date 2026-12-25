@@ -1,6 +1,6 @@
 {
   "name": "equal-timestamp-parallel-cross-component",
-  "description": "Two unchained-genesis records sharing one context_id and one timestamp. Compact derivation emits one SESSION_PARALLEL edge (equal timestamp, different chain components) and zero SESSION_PRECEDES edges (no records at distinct timestamps to bridge). The shape is deterministic regardless of any hash-tiebreak order applied to the time-sort.",
+  "description": "Two unchained-genesis records sharing one context_id and one timestamp. Compact derivation emits one SESSION_PARALLEL edge (equal timestamp, different chain components) and zero SESSION_PRECEDES edges (no records at distinct timestamps to bridge). The tie order of the time sort does not affect this shape.",
   "input": {
     "records": [
       {

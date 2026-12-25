@@ -20,10 +20,14 @@
     {
       "file": "cases/equal-timestamp-parallel-cross-component.json",
       "name": "equal-timestamp-parallel-cross-component"
+    },
+    {
+      "file": "cases/equal-timestamp-tie-order.json",
+      "name": "equal-timestamp-tie-order"
     }
   ],
   "keys": {
     "alice_pubkey": "0EqyMnQrtKs6E2i9RhXk5tAiSrcaAWuvhSCjMsl3hzc"
   },
-  "note": "Compaction is information-preserving: the full pairwise set can be recomputed from the records in a response. Graph query endpoints return the compacted edge set, which this corpus enumerates. The full all-pairs derivation per §3.2.4 steps 2-3 is covered by spec/conformance/3.2.4/."
+  "note": "Compaction is information-preserving: the full pairwise set can be recomputed from the node fields and CHAIN_PRECEDES edges. Graph query responses carry the compacted edge set, which this corpus enumerates. The full all-pairs derivation per §3.2.4 steps 2-3 is covered by spec/conformance/3.2.4/."
 }
