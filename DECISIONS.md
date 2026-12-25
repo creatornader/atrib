@@ -11494,6 +11494,74 @@ differently.
 
 ---
 
+## D205: Session edges stay below the node count, and a graph has a size limit
+
+**Date:** 2026-12-25
+
+**Status:** Accepted
+
+**Extends:** [D204](#d204-graph-endpoints-return-only-the-reduced-session-edges).
+
+**Context.** The reduction in
+[§3.4.1.1](atrib-spec.md#3411-intra-session-edge-compaction) linked only
+consecutive records in time, except for records with equal timestamps, which it
+linked in every pair. CONVERGES_ON and CROSS_SESSION link every contributor to
+every transaction, so their number is a product. An `informed_by` array can name many
+records. Each entry adds an edge, and one that names a record outside the response
+adds a node too.
+
+**Decision.**
+
+1. Equal timestamps follow the same rule as distinct ones: each consecutive pair
+   in the sort order gets at most one edge, SESSION_PARALLEL when the timestamps
+   are equal. A session always has fewer session edges than record and gap nodes.
+2. The other edges stay complete. An implementation may refuse a graph with 422
+   and `graph-too-large` past a published limit on its links (CONVERGES_ON,
+   CROSS_SESSION and INFORMED_BY, at least 250,000) or on `informed_by` entries
+   that name a record outside it (at least 50,000)
+   ([§3.4.1.2](atrib-spec.md#3412-graph-size)). graph-node uses those numbers.
+   Each is about 50MB of JSON.
+3. The nodes and transaction endpoints return no edges, so the limit on links
+   does not apply to them. The transaction endpoint returns one node, so neither
+   limit does.
+4. A reference that is not a record hash, or a `provenance_token` that is not 16
+   bytes of base64url, names no record, so it derives no edge.
+
+**Alternatives considered.**
+
+- _Reduce the transaction links as well._ Rejected. Each one says which
+  transaction a node contributed to, and settlement reads them.
+- _Limit the number of records in a session instead._ Rejected. Long sessions are
+  normal, and their graphs grow with their records.
+- _Return a partial graph with a flag._ Rejected. A calculation over a partial
+  graph gives a wrong distribution.
+
+**Consequences.**
+
+- Every edge type without a limit now grows with the number of records.
+- A session with three or more records at one timestamp can have fewer
+  SESSION_PARALLEL edges than before, including in the default
+  `/v1/graph/{context_id}` response. The full set can still be recomputed from
+  the node fields.
+- The payments profile's algorithm does not change, but its input can. A policy
+  that weights any edge type above CONVERGES_ON can score such a session
+  differently, because a node can lose its link to a neighbor with a
+  higher-scoring path, and the node `id` order decides which. The default policy
+  weights every edge type the same, so its result does not change.
+- A recommendation has to be verified against a graph derived under the same
+  rules as the one it was calculated from.
+- A session past the limit cannot be settled from the endpoint's graph. A party
+  builds it from records instead. At 20 transactions, the limit is about
+  12,500 contributors.
+
+**Cross-references.**
+
+- [§3.2.4](atrib-spec.md#324-edge-derivation-rules),
+  [§3.5.4](atrib-spec.md#354-error-responses), and
+  [payments profile §8](docs/payments-profile.md#8-the-calculation-algorithm).
+
+---
+
 # Pending decisions
 
 These will get full ADRs when we act on them. Recorded here so they remain findable and don't silently drop. Per the global Deferred Decision Logging convention, this section uses the forward-looking pattern (forward-looking decisions that will become numbered ADRs when codified).

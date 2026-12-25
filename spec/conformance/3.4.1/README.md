@@ -15,10 +15,11 @@ Full, non-compacted edge derivation is covered by [`../3.2.4/`](../3.2.4/).
 | `cases/mixed-chains-cross-component-only.json`        | Cross-component bridge. Two parallel chains in one context_id. Compact derivation emits CHAIN_PRECEDES within each chain plus exactly one SESSION_PRECEDES at the cross-component boundary.                                                                                                                                      |
 | `cases/equal-timestamp-parallel-cross-component.json` | Equal-timestamp SESSION_PARALLEL. Two unchained-genesis records sharing one context_id and one timestamp. Compact derivation emits one SESSION_PARALLEL edge (different chain components, equal timestamps). The tie order of the time sort does not affect this shape.                                                          |
 | `cases/equal-timestamp-tie-order.json`                | Tie order. A chain root with two children at one timestamp, then a later unchained record. The child with the greater node `id` borders the later record and gets the only SESSION_PRECEDES edge.                                                                                                                                |
+| `cases/equal-timestamp-adjacent-only.json`            | Adjacent-only emission at one timestamp. Four unchained records sharing one timestamp emit one SESSION_PARALLEL edge per consecutive pair in node `id` order (3 edges), down from 6 in the all-pairs derivation.                                                                                                                 |
 
 ## Tie order
 
-The time sort breaks equal timestamps by node `id` ascending ([§3.4.1.1](../../../atrib-spec.md#3411-intra-session-edge-compaction) rule 2). Node ids are record hashes, so they are the same in every implementation. `equal-timestamp-tie-order` depends on this order; the other cases do not.
+The time sort breaks equal timestamps by node `id` ascending ([§3.4.1.1](../../../atrib-spec.md#3411-intra-session-edge-compaction) rule 2). Node ids are record hashes, so they are the same in every implementation. `equal-timestamp-tie-order` and `equal-timestamp-adjacent-only` depend on this order; the other cases do not.
 
 ## Generator
 

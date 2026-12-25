@@ -95,6 +95,8 @@ export interface RecordStore {
    * a gap node, or a log_index learned late. For cache invalidation.
    */
   getRevision(): number
+  /** Changes when a key_revocation record is added or learns its log_index. */
+  getRevocationRevision(): number
   /** log_index for a specific record_hash, or null if unknown. */
   getLogIndex(recordHashHex: string): number | null
   /** Stored record for a specific record_hash, or null if absent. */
@@ -151,7 +153,8 @@ const CACHE_KIB = 32 * 1024
 
 const EVENT_TYPE_PREFIX = 'https://atrib.dev/v1/types/'
 
-const REVOCATION_TYPES = `('key_revocation', '${EVENT_TYPE_PREFIX}key_revocation')`
+const REVOCATION_TYPE_LIST = ['key_revocation', `${EVENT_TYPE_PREFIX}key_revocation`]
+const REVOCATION_TYPES = `('${REVOCATION_TYPE_LIST.join("', '")}')`
 
 // records_by_context covers the session summary query, so listing a creator's
 // sessions never reads record bodies. record_hash needs no separate token
@@ -293,6 +296,7 @@ function bindStore(db: DatabaseSync): RecordStore {
   let recordCount = 0
   let contextCount = 0
   let revision = 0
+  let revocationRevision = 0
   const recount = (): void => {
     recordCount = count(db, 'SELECT count(*) AS n FROM records')
     contextCount = count(db, 'SELECT count(DISTINCT context_id) AS n FROM records')
@@ -325,11 +329,13 @@ function bindStore(db: DatabaseSync): RecordStore {
           return false
         }
         revision += 1
+        if (REVOCATION_TYPE_LIST.includes(record.event_type)) revocationRevision += 1
         return true
       }
       recordCount += 1
       if (isNewContext) contextCount += 1
       revision += 1
+      if (REVOCATION_TYPE_LIST.includes(record.event_type)) revocationRevision += 1
       return true
     },
 
@@ -419,6 +425,10 @@ function bindStore(db: DatabaseSync): RecordStore {
 
     getRevision(): number {
       return revision
+    },
+
+    getRevocationRevision(): number {
+      return revocationRevision
     },
 
     getLogIndex(recordHashHex: string): number | null {

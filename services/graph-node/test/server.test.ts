@@ -25,6 +25,7 @@ async function makeRecord(overrides: Partial<{
   content_id: string
   informed_by: string[]
   chain_root: string
+  session_token: string
   key: Uint8Array
 }> = {}) {
   const key = overrides.key ?? TEST_KEY
@@ -39,6 +40,7 @@ async function makeRecord(overrides: Partial<{
     timestamp: overrides.timestamp ?? Date.now(),
     signature: '',
     ...(overrides.informed_by ? { informed_by: overrides.informed_by } : {}),
+    ...(overrides.session_token ? { session_token: overrides.session_token } : {}),
   }
   return signRecord(record, key)
 }
@@ -567,6 +569,139 @@ describe('graph-node server over a store that changes or fails', () => {
     expect(await sessionEdges(`graph/${chainedContext}?compact=false`)).toEqual([])
     expect(await sessionEdges(`chain/${hashOf(chained[4]!)}`)).toEqual([])
     expect(await sessionEdges(`creators/${creator}/graph`)).toEqual([])
+  })
+
+  // D205. 501 x 500 passes the limit of 250,000 links.
+  describe('a graph past the size limits', () => {
+    const TOKEN = 'STSTSTSTSTSTSTSTSTSTSt'
+    const TRANSACTION = 'https://atrib.dev/v1/types/transaction'
+
+    async function storeWith(
+      transactions: number,
+      contributors: number,
+      { spread = false, token = spread } = {},
+    ) {
+      const store = createRecordStore()
+      const template = await makeRecord()
+      for (let i = 0; i < transactions + contributors; i++) {
+        const context_id = spread ? i.toString(16).padStart(32, '0') : CONTEXT_ID
+        store.addRecord(
+          {
+            ...template,
+            context_id,
+            chain_root: genesisChainRoot(context_id),
+            timestamp: 1000 + i,
+            content_id: `sha256:${i.toString(16).padStart(64, '0')}`,
+            ...(i < transactions ? { event_type: TRANSACTION as never } : {}),
+            ...(token ? { session_token: TOKEN } : {}),
+          },
+          i,
+          true,
+        )
+      }
+      return { store, creator: encodeURIComponent(template.creator_key) }
+    }
+
+    it('is refused with 422, while its nodes and its transaction stay readable', async () => {
+      const { store } = await storeWith(501, 500)
+      const url = await serve({ store })
+      const res = await fetch(`${url}/v1/graph/${CONTEXT_ID}?include_gap_nodes=true`)
+      expect(res.status).toBe(422)
+      expect(res.headers.get('content-type')).toBe('application/problem+json')
+      expect(await res.json()).toMatchObject({
+        type: 'https://atrib.dev/problems/graph-too-large',
+        status: 422,
+        instance: `/v1/graph/${CONTEXT_ID}`,
+      })
+      const nodes = await fetch(`${url}/v1/graph/${CONTEXT_ID}/nodes`)
+      expect((await nodes.json()).nodes).toHaveLength(1001)
+      expect((await fetch(`${url}/v1/graph/${CONTEXT_ID}/transaction`)).status).toBe(200)
+    })
+
+    it('is served at the limit', async () => {
+      const { store } = await storeWith(500, 500)
+      const url = await serve({ store })
+      const res = await fetch(`${url}/v1/graph/${CONTEXT_ID}?shape=compact`)
+      expect(res.status).toBe(200)
+      const { edges } = (await res.json()) as { edges: Array<{ type: string }> }
+      expect(edges.filter((e) => e.type === 'CONVERGES_ON')).toHaveLength(250_000)
+    })
+
+    it('counts links across sessions too', async () => {
+      const { store, creator } = await storeWith(501, 500, { spread: true })
+      const url = await serve({ store })
+      const map = `${url}/v1/creators/${creator}/graph`
+      expect((await fetch(`${map}?limit=2000`)).status).toBe(422)
+      expect((await fetch(`${map}?limit=500`)).status).toBe(200)
+    })
+
+    it('does not count links inside the graph for its nodes', async () => {
+      const store = createRecordStore()
+      const template = await makeRecord()
+      const hashes: string[] = []
+      for (let i = 0; i < 800; i++) {
+        const record = { ...template, timestamp: 1000 + i, informed_by: hashes.slice(-400) }
+        hashes.push(`sha256:${hexEncode(sha256(canonicalRecord(record)))}`)
+        store.addRecord(record, i, true)
+      }
+      // Those name 239,800 earlier records. 24 transactions add 19,200 links.
+      for (let i = 0; i < 24; i++) {
+        store.addRecord({ ...template, event_type: TRANSACTION as never, timestamp: 5000 + i }, 800 + i, true)
+      }
+      const url = await serve({ store })
+      expect((await fetch(`${url}/v1/graph/${CONTEXT_ID}`)).status).toBe(422)
+      expect((await fetch(`${url}/v1/graph/${CONTEXT_ID}/nodes`)).status).toBe(200)
+      expect((await fetch(`${url}/v1/graph/${CONTEXT_ID}/transaction`)).status).toBe(200)
+    })
+
+    it('counts references to records outside the graph, for nodes and traces too', async () => {
+      const outside = (count: number, from: number) =>
+        Array.from({ length: count }, (_, i) => `sha256:${(from + i).toString(16).padStart(64, 'f')}`)
+      const template = await makeRecord()
+      const storeOf = (total: number) => {
+        const store = createRecordStore()
+        const hashes: string[] = []
+        for (let i = 0; i < 100; i++) {
+          const record = {
+            ...template,
+            timestamp: 1000 + i,
+            // The last record names every other one, so one trace reaches them all.
+            informed_by: i === 99 ? [...hashes] : outside(i === 0 ? total - 98 * 505 : 505, i * 1000),
+          }
+          hashes.push(`sha256:${hexEncode(sha256(canonicalRecord(record)))}`)
+          store.addRecord(record, i, true)
+        }
+        return { store, last: hashes[99]! }
+      }
+
+      const over = storeOf(50_001)
+      const url = await serve({ store: over.store })
+      for (const path of [
+        `graph/${CONTEXT_ID}`,
+        `graph/${CONTEXT_ID}/nodes`,
+        `trace/${over.last}`,
+        `creators/${encodeURIComponent(template.creator_key)}/graph`,
+      ]) {
+        expect((await fetch(`${url}/v1/${path}`)).status, path).toBe(422)
+      }
+      // One node is returned, or here none, so neither limit applies.
+      expect((await fetch(`${url}/v1/graph/${CONTEXT_ID}/transaction`)).status).toBe(404)
+
+      const at = storeOf(50_000)
+      const atUrl = await serve({ store: at.store })
+      expect((await fetch(`${atUrl}/v1/graph/${CONTEXT_ID}/nodes`)).status).toBe(200)
+    })
+
+    it('counts a pair in one session once, though it shares a token too', async () => {
+      const { store, creator } = await storeWith(400, 400, { token: true })
+      store.addRecord(await makeRecord({ context_id: 'e'.repeat(32) }), 800, true)
+      const url = await serve({ store })
+      const res = await fetch(`${url}/v1/creators/${creator}/graph?limit=2000`)
+      expect(res.status).toBe(200)
+      const { edges } = (await res.json()).graph as { edges: Array<{ type: string }> }
+      expect(edges.filter((e) => e.type === 'CONVERGES_ON')).toHaveLength(160_000)
+      expect(edges.filter((e) => e.type === 'CROSS_SESSION')).toHaveLength(0)
+    })
   })
 
   it('shows a record ingested after the same graph was already served', async () => {

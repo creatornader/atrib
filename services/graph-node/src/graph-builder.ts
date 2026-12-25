@@ -71,8 +71,9 @@ export interface BuildGraphOptions {
    *      free. Computed via Union-Find over the chain edges.
    *
    *   2. Adjacent-only emission. For pairs that ARE in different chain
-   *      components, emit one SESSION_PRECEDES edge per consecutive pair
-   *      in time order rather than the full N*(N-1)/2 pairwise set. The
+   *      components, emit one edge per consecutive pair in time order rather
+   *      than the full N*(N-1)/2 pairwise set: SESSION_PRECEDES when their
+   *      timestamps differ, SESSION_PARALLEL when they are equal. The
    *      transitive "X happens-before Z" relation is implied by "X→Y" +
    *      "Y→Z" and doesn't need to be materialized as an edge.
    *
@@ -92,6 +93,24 @@ export interface BuildGraphOptions {
    */
   compactIntraSessionEdges?: boolean
   /**
+   * Set to false for a caller that returns only nodes: leaves out CONVERGES_ON
+   * and CROSS_SESSION, and does not apply the `links` limit. Defaults to true.
+   */
+  includeTransactionEdges?: boolean
+  /**
+   * Set to false for a caller that returns only record nodes: leaves out steps
+   * 6 to 9 and their synthetic nodes, and does not apply the
+   * `outsideReferences` limit. Defaults to true.
+   */
+  includeReferences?: boolean
+  /**
+   * Throw GraphTooLargeError, before deriving steps 4 to 9, for a graph past
+   * either limit (§3.4.1.2). `links` counts CONVERGES_ON, CROSS_SESSION and
+   * INFORMED_BY edges. `outsideReferences` counts informed_by entries that name
+   * a record outside the response. Unlimited by default.
+   */
+  limits?: { links: number; outsideReferences: number }
+  /**
    * How to decide whether a record's signature is valid, given its hash hex.
    * Defaults to `verifyRecord`. The server remembers outcomes instead, because
    * checking costs over a millisecond per record on the thread that also takes
@@ -110,6 +129,12 @@ export interface BuildGraphOptions {
    */
   resolveProvenanceReference?: (token16: string, sourceContextId: string) => ReferenceTarget | null
 }
+
+// A value that is not a record hash or a 16-byte token names no record.
+const RECORD_REFERENCE_RE = /^sha256:[0-9a-f]{64}$/
+const TOKEN16_RE = /^[A-Za-z0-9_-]{22}$/
+
+export class GraphTooLargeError extends Error {}
 
 export interface ReferenceTarget {
   record_hash: string
@@ -277,10 +302,9 @@ export async function buildGraph(
   const byContext = groupByContextId(nodes)
 
   if (compact) {
-    // Compact path: sort each context's records by timestamp, walk pairwise,
-    // emit SESSION_PRECEDES only when consecutive records belong to different
-    // chain-connected-components. The transitive ordering is implied by the
-    // emitted edges plus CHAIN_PRECEDES, no information loss.
+    // Compact path, steps 2 and 3 together: sort each context's records by
+    // timestamp and link consecutive records that belong to different chain
+    // components. A session gets fewer of these edges than it has nodes.
     for (const contextNodes of byContext.values()) {
       const ts = [...contextNodes].sort((a, b) => {
         if (a.timestamp !== b.timestamp) return a.timestamp - b.timestamp
@@ -289,14 +313,12 @@ export async function buildGraph(
       for (let i = 0; i < ts.length - 1; i++) {
         const a = ts[i]!
         const b = ts[i + 1]!
-        if (a.timestamp >= b.timestamp) continue
-        const pairKey = `${a.id}->${b.id}`
-        const reversePairKey = `${b.id}->${a.id}`
-        if (chainPrecedesPairs.has(pairKey) || chainPrecedesPairs.has(reversePairKey)) continue
         if (findChainRoot(a.id) === findChainRoot(b.id)) continue
-        edges.push({ type: 'SESSION_PRECEDES', source: a.id, target: b.id, directed: true })
-        sessionPrecedesPairs.add(pairKey)
-        sessionPrecedesPairs.add(reversePairKey)
+        if (a.timestamp < b.timestamp) {
+          edges.push({ type: 'SESSION_PRECEDES', source: a.id, target: b.id, directed: true })
+        } else {
+          edges.push({ type: 'SESSION_PARALLEL', source: a.id, target: b.id, directed: false })
+        }
       }
     }
   } else {
@@ -327,35 +349,8 @@ export async function buildGraph(
   }
 
   // Step 3: SESSION_PARALLEL
-  if (compact) {
-    // Compact path: equal-timestamp pairs not already covered by CHAIN_PRECEDES
-    // and sitting in different chain-components. Group same-timestamp records
-    // per context_id; emit one undirected edge per pair within the group when
-    // their chain components differ.
-    for (const contextNodes of byContext.values()) {
-      const byTs = new Map<number, GraphNode[]>()
-      for (const n of contextNodes) {
-        const list = byTs.get(n.timestamp) ?? []
-        list.push(n)
-        byTs.set(n.timestamp, list)
-      }
-      for (const peers of byTs.values()) {
-        if (peers.length < 2) continue
-        for (let i = 0; i < peers.length; i++) {
-          for (let j = i + 1; j < peers.length; j++) {
-            const a = peers[i]!
-            const b = peers[j]!
-            const pairKey = `${a.id}->${b.id}`
-            const reversePairKey = `${b.id}->${a.id}`
-            if (chainPrecedesPairs.has(pairKey) || chainPrecedesPairs.has(reversePairKey)) continue
-            if (sessionPrecedesPairs.has(pairKey) || sessionPrecedesPairs.has(reversePairKey)) continue
-            if (findChainRoot(a.id) === findChainRoot(b.id)) continue
-            edges.push({ type: 'SESSION_PARALLEL', source: a.id, target: b.id, directed: false })
-          }
-        }
-      }
-    }
-  } else {
+  // The compact path emitted these with step 2.
+  if (!compact) {
     for (const contextNodes of byContext.values()) {
       for (let i = 0; i < contextNodes.length; i++) {
         for (let j = i + 1; j < contextNodes.length; j++) {
@@ -373,8 +368,44 @@ export async function buildGraph(
     }
   }
 
+  const includeTransactionEdges = options.includeTransactionEdges ?? true
+  const sessionTokenOf = (node: GraphNode): string | undefined =>
+    infoByNodeId.get(node.id)?.record.session_token
+  const includeReferences = options.includeReferences ?? true
+  if (options.limits) {
+    let links = 0
+    let outsideReferences = 0
+    for (const { informed_by } of sorted) {
+      if (!Array.isArray(informed_by)) continue
+      for (const ref of informed_by) {
+        if (!RECORD_REFERENCE_RE.test(ref)) continue
+        links += 1
+        if (!hashToNodeId.has(ref.slice('sha256:'.length))) outsideReferences += 1
+      }
+    }
+    if (includeTransactionEdges) {
+      links += countTransactionPairs(nodes, (n) => n.context_id)
+      if (includeCrossSession) {
+        // CROSS_SESSION needs the same token and a different context.
+        links += countTransactionPairs(nodes, sessionTokenOf)
+        links -= countTransactionPairs(nodes, (n) => {
+          const token = sessionTokenOf(n)
+          return token && `${n.context_id}:${token}`
+        })
+      }
+    }
+    if (includeTransactionEdges && links > options.limits.links) {
+      throw new GraphTooLargeError(`more than ${options.limits.links} links`)
+    }
+    if (includeReferences && outsideReferences > options.limits.outsideReferences) {
+      throw new GraphTooLargeError(
+        `more than ${options.limits.outsideReferences} references to records outside it`,
+      )
+    }
+  }
+
   // Step 4: CONVERGES_ON
-  for (const contextNodes of byContext.values()) {
+  for (const contextNodes of includeTransactionEdges ? byContext.values() : []) {
     const txNodes = contextNodes.filter((n) => n.event_type === 'transaction')
     const contributingNodes = contextNodes.filter(
       (n) => n.event_type === 'tool_call' || n.event_type === 'gap_node',
@@ -393,19 +424,22 @@ export async function buildGraph(
   }
 
   // Step 5: CROSS_SESSION
-  if (includeCrossSession) {
+  if (includeTransactionEdges && includeCrossSession) {
     const txNodes = nodes.filter((n) => n.event_type === 'transaction')
+    const toolCallsByToken = new Map<string, GraphNode[]>()
+    for (const node of nodes) {
+      const token = node.event_type === 'tool_call' ? sessionTokenOf(node) : undefined
+      if (!token) continue
+      const list = toolCallsByToken.get(token) ?? []
+      list.push(node)
+      toolCallsByToken.set(token, list)
+    }
     for (const txNode of txNodes) {
-      const txRecord = infoByNodeId.get(txNode.id)?.record
-      if (!txRecord || !('session_token' in txRecord) || !txRecord.session_token) continue
+      const token = sessionTokenOf(txNode)
+      if (!token) continue
 
-      for (const otherNode of nodes) {
+      for (const otherNode of toolCallsByToken.get(token) ?? []) {
         if (otherNode.context_id === txNode.context_id) continue
-        if (otherNode.event_type !== 'tool_call') continue
-
-        const otherRecord = infoByNodeId.get(otherNode.id)?.record
-        if (!otherRecord || !('session_token' in otherRecord)) continue
-        if (otherRecord.session_token !== txRecord.session_token) continue
 
         edges.push({ type: 'CROSS_SESSION', source: otherNode.id, target: txNode.id, directed: true })
       }
@@ -448,19 +482,32 @@ export async function buildGraph(
     nodeById.set(id, node)
   }
 
-  const classifyRecordReference = (refHash: string): { status: ReferenceStatus; target?: ReferenceTarget; reason?: string } => {
+  type Classified = { status: ReferenceStatus; target?: ReferenceTarget; reason?: string }
+
+  // Many records can name one target, and each lookup reads its stored body.
+  const remember = (classify: (...key: string[]) => Classified) => {
+    const seen = new Map<string, Classified>()
+    return (...key: string[]): Classified => {
+      const id = key.join(':')
+      let result = seen.get(id)
+      if (!result) seen.set(id, (result = classify(...key)))
+      return result
+    }
+  }
+
+  const classifyRecordReference = remember((refHash: string) => {
     const target = options.resolveRecordReference?.(refHash)
     if (target) return { status: 'external', target, reason: 'target_out_of_scope' }
     if (options.resolveRecordReference) return { status: 'missing', reason: 'target_not_found' }
     return { status: 'unresolved' }
-  }
+  })
 
-  const classifyProvenanceReference = (token16: string, sourceContextId: string): { status: ReferenceStatus; target?: ReferenceTarget; reason?: string } => {
+  const classifyProvenanceReference = remember((token16: string, sourceContextId: string) => {
     const target = options.resolveProvenanceReference?.(token16, sourceContextId)
     if (target) return { status: 'external', target, reason: 'target_out_of_scope' }
     if (options.resolveProvenanceReference) return { status: 'missing', reason: 'target_not_found' }
     return { status: 'unresolved', reason: 'no_token_source_in_record_set' }
-  }
+  })
 
   const danglingEdgeFields = (
     status: ReferenceStatus,
@@ -483,13 +530,14 @@ export async function buildGraph(
   // INFORMED_BY edge per entry. Direction A → B reads "A is informed by B".
   // Targets resolve via record_hash lookup; unresolved entries get a
   // synthetic dangling target so the agent's claim stays visible.
-  for (const record of sorted) {
+  const claims = includeReferences ? sorted : []
+  for (const record of claims) {
     const informedBy = record.informed_by
     if (!Array.isArray(informedBy) || informedBy.length === 0) continue
     const sourceHash = infoByRecord.get(record)!.hash
     const sourceId = `sha256:${sourceHash}`
     for (const ref of informedBy) {
-      if (typeof ref !== 'string' || !ref.startsWith('sha256:')) continue
+      if (typeof ref !== 'string' || !RECORD_REFERENCE_RE.test(ref)) continue
       const refHash = ref.slice('sha256:'.length)
       const targetId = hashToNodeId.get(refHash)
       if (targetId) {
@@ -515,20 +563,21 @@ export async function buildGraph(
   // U.context_id ≠ D.context_id. Direction D → U reads "D's session
   // descends from U's anchor." Non-genesis records carrying
   // provenance_token are malformed per §1.2.6 and excluded from derivation.
-  for (const record of sorted) {
+  const infoByToken16 = new Map<string, typeof recordInfo>()
+  for (const info of recordInfo) {
+    const list = infoByToken16.get(info.token16) ?? []
+    list.push(info)
+    infoByToken16.set(info.token16, list)
+  }
+  for (const record of claims) {
     const provenanceToken = record.provenance_token
-    if (typeof provenanceToken !== 'string' || provenanceToken.length === 0) continue
+    if (typeof provenanceToken !== 'string' || !TOKEN16_RE.test(provenanceToken)) continue
     if (record.chain_root !== genesisChainRoot(record.context_id)) continue
     const sourceHash = infoByRecord.get(record)!.hash
     const sourceId = `sha256:${sourceHash}`
-    let resolvedTargetId: string | undefined
-    for (const candidate of recordInfo) {
-      if (candidate.record.context_id === record.context_id) continue
-      if (candidate.token16 === provenanceToken) {
-        resolvedTargetId = candidate.nodeId
-        break
-      }
-    }
+    const resolvedTargetId = infoByToken16
+      .get(provenanceToken)
+      ?.find((candidate) => candidate.record.context_id !== record.context_id)?.nodeId
     if (resolvedTargetId) {
       edges.push({
         type: 'PROVENANCE_OF',
@@ -565,10 +614,10 @@ export async function buildGraph(
   // points at an earlier record) rather than backward-pointing (informed_by
   // points at records the current record was informed by). Multiple
   // annotations of the same target are normal and produce multiple edges.
-  for (const record of sorted) {
+  for (const record of claims) {
     if (record.event_type !== 'https://atrib.dev/v1/types/annotation') continue
     const annotates = record.annotates
-    if (typeof annotates !== 'string' || !annotates.startsWith('sha256:')) continue
+    if (typeof annotates !== 'string' || !RECORD_REFERENCE_RE.test(annotates)) continue
     const sourceHash = infoByRecord.get(record)!.hash
     const sourceId = `sha256:${sourceHash}`
     const targetHash = annotates.slice('sha256:'.length)
@@ -600,10 +649,10 @@ export async function buildGraph(
   // unresolved entries get a synthetic dangling target so the agent's
   // claim stays visible. Multiple revisions of the same target are
   // allowed (chain of mind-changes); the graph surfaces all of them.
-  for (const record of sorted) {
+  for (const record of claims) {
     if (record.event_type !== 'https://atrib.dev/v1/types/revision') continue
     const revises = record.revises
-    if (typeof revises !== 'string' || !revises.startsWith('sha256:')) continue
+    if (typeof revises !== 'string' || !RECORD_REFERENCE_RE.test(revises)) continue
     const sourceHash = infoByRecord.get(record)!.hash
     const sourceId = `sha256:${sourceHash}`
     const targetHash = revises.slice('sha256:'.length)
@@ -639,6 +688,29 @@ export async function buildGraph(
     nodes,
     edges,
   }
+}
+
+/** Transactions times contributors, summed over the groups that `keyOf` makes. */
+function countTransactionPairs(
+  nodes: GraphNode[],
+  keyOf: (node: GraphNode) => string | undefined,
+): number {
+  const groups = new Map<string, { transactions: number; contributors: number }>()
+  for (const node of nodes) {
+    const key = keyOf(node)
+    if (!key) continue
+    const group = groups.get(key) ?? { transactions: 0, contributors: 0 }
+    if (node.event_type === 'transaction') group.transactions += 1
+    else if (node.event_type === 'tool_call' || node.event_type === 'gap_node') {
+      group.contributors += 1
+    }
+    groups.set(key, group)
+  }
+  let total = 0
+  for (const { transactions, contributors } of groups.values()) {
+    total += transactions * contributors
+  }
+  return total
 }
 
 function groupByContextId(nodes: GraphNode[]): Map<string, GraphNode[]> {

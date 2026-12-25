@@ -233,6 +233,10 @@ export async function buildGraphFromRecords(
 const ANNOTATION_URI = 'https://atrib.dev/v1/types/annotation'
 const REVISION_URI = 'https://atrib.dev/v1/types/revision'
 
+// A value that is not a record hash or a 16-byte token names no record.
+const RECORD_REFERENCE_RE = /^sha256:[0-9a-f]{64}$/
+const TOKEN16_RE = /^[A-Za-z0-9_-]{22}$/
+
 export interface BuildGraphFromAllRecordsOptions {
   includeCrossSession?: boolean
   /**
@@ -312,7 +316,15 @@ export async function buildGraphFromAllRecords(
       curr = parent
       parent = chainParent.get(curr)
     }
-    return curr
+    // Path compression, so a long chain is walked once.
+    const root = curr
+    let walker = id
+    while (walker !== root) {
+      const next = chainParent.get(walker)!
+      chainParent.set(walker, root)
+      walker = next
+    }
+    return root
   }
   const unionChain = (a: string, b: string): void => {
     const rootA = findChainRoot(a)
@@ -353,14 +365,12 @@ export async function buildGraphFromAllRecords(
       for (let i = 0; i < ts.length - 1; i++) {
         const a = ts[i]!
         const b = ts[i + 1]!
-        if (a.timestamp >= b.timestamp) continue
-        const pairKey = `${a.id}->${b.id}`
-        const reversePairKey = `${b.id}->${a.id}`
-        if (chainPrecedesPairs.has(pairKey) || chainPrecedesPairs.has(reversePairKey)) continue
         if (findChainRoot(a.id) === findChainRoot(b.id)) continue
-        edges.push({ type: 'SESSION_PRECEDES', source: a.id, target: b.id, directed: true })
-        sessionPrecedesPairs.add(pairKey)
-        sessionPrecedesPairs.add(reversePairKey)
+        if (a.timestamp < b.timestamp) {
+          edges.push({ type: 'SESSION_PRECEDES', source: a.id, target: b.id, directed: true })
+        } else {
+          edges.push({ type: 'SESSION_PARALLEL', source: a.id, target: b.id, directed: false })
+        }
       }
     }
   } else {
@@ -387,31 +397,8 @@ export async function buildGraphFromAllRecords(
   }
 
   // Step 3. SESSION_PARALLEL (§3.2.4 step 3)
-  if (compact) {
-    for (const ctxNodes of byContext.values()) {
-      const byTs = new Map<number, GraphNode[]>()
-      for (const n of ctxNodes) {
-        const list = byTs.get(n.timestamp) ?? []
-        list.push(n)
-        byTs.set(n.timestamp, list)
-      }
-      for (const peers of byTs.values()) {
-        if (peers.length < 2) continue
-        for (let i = 0; i < peers.length; i++) {
-          for (let j = i + 1; j < peers.length; j++) {
-            const a = peers[i]!
-            const b = peers[j]!
-            const pairKey = `${a.id}->${b.id}`
-            const reversePairKey = `${b.id}->${a.id}`
-            if (chainPrecedesPairs.has(pairKey) || chainPrecedesPairs.has(reversePairKey)) continue
-            if (sessionPrecedesPairs.has(pairKey) || sessionPrecedesPairs.has(reversePairKey)) continue
-            if (findChainRoot(a.id) === findChainRoot(b.id)) continue
-            edges.push({ type: 'SESSION_PARALLEL', source: a.id, target: b.id, directed: false })
-          }
-        }
-      }
-    }
-  } else {
+  // The compact path emitted these with step 2.
+  if (!compact) {
     for (const ctxNodes of byContext.values()) {
       for (let i = 0; i < ctxNodes.length; i++) {
         for (let j = i + 1; j < ctxNodes.length; j++) {
@@ -493,7 +480,7 @@ export async function buildGraphFromAllRecords(
     if (!Array.isArray(informedBy) || informedBy.length === 0) continue
     const sourceId = idByRecord.get(r)!
     for (const ref of informedBy) {
-      if (typeof ref !== 'string' || !ref.startsWith('sha256:')) continue
+      if (typeof ref !== 'string' || !RECORD_REFERENCE_RE.test(ref)) continue
       const refHash = ref.slice('sha256:'.length)
       const targetId = hashToId.get(refHash)
       if (targetId) {
@@ -520,7 +507,7 @@ export async function buildGraphFromAllRecords(
   // per §1.2.6 and excluded.
   for (const r of sorted) {
     const provenanceToken = (r as { provenance_token?: unknown }).provenance_token
-    if (typeof provenanceToken !== 'string' || provenanceToken.length === 0) continue
+    if (typeof provenanceToken !== 'string' || !TOKEN16_RE.test(provenanceToken)) continue
     const expectedGenesis = `sha256:${hexEncode(sha256(new TextEncoder().encode(r.context_id)))}`
     if (r.chain_root !== expectedGenesis) continue
     const sourceId = idByRecord.get(r)!
@@ -554,7 +541,7 @@ export async function buildGraphFromAllRecords(
   for (const r of sorted) {
     if (r.event_type !== ANNOTATION_URI) continue
     const annotates = (r as { annotates?: unknown }).annotates
-    if (typeof annotates !== 'string' || !annotates.startsWith('sha256:')) continue
+    if (typeof annotates !== 'string' || !RECORD_REFERENCE_RE.test(annotates)) continue
     const sourceId = idByRecord.get(r)!
     const targetHash = annotates.slice('sha256:'.length)
     const targetId = hashToId.get(targetHash)
@@ -577,7 +564,7 @@ export async function buildGraphFromAllRecords(
   for (const r of sorted) {
     if (r.event_type !== REVISION_URI) continue
     const revises = (r as { revises?: unknown }).revises
-    if (typeof revises !== 'string' || !revises.startsWith('sha256:')) continue
+    if (typeof revises !== 'string' || !RECORD_REFERENCE_RE.test(revises)) continue
     const sourceId = idByRecord.get(r)!
     const targetHash = revises.slice('sha256:'.length)
     const targetId = hashToId.get(targetHash)
