@@ -1,6 +1,6 @@
 # atrib Payments Profile
 
-**payments-profile v1.2.1**
+**payments-profile v1.2.2**
 
 Editor: Nader Helmy
 
@@ -871,7 +871,7 @@ All arithmetic in the calculation algorithm uses IEEE 754 double-precision float
 
 Inputs:
 
-- `G`: the attribution graph for the session, as returned by the graph query API ([§3.4.1](../atrib-spec.md#341-get-v1graphcontext_id)) with `include_gap_nodes=true` and `include_cross_session=true`. Its session edges are reduced per [§3.4.1.1](../atrib-spec.md#3411-intra-session-edge-compaction); a party that builds the graph from records MUST apply the same reduction, because a policy can score the full set differently.
+- `G`: the attribution graph for the session, as returned by the graph query API ([§3.4.1](../atrib-spec.md#341-get-v1graphcontext_id)) with `include_gap_nodes=true` and `include_cross_session=true`. Its session edges are reduced per [§3.4.1.1](../atrib-spec.md#3411-intra-session-edge-compaction); a party that builds the graph from records MUST apply the same reduction, because a policy can score the full set differently. When the API refuses a graph for its size ([§3.4.1.2](../atrib-spec.md#3412-graph-size)), the party builds it from records.
 
 - `P`: the agreed policy document for the session ([§7.3](#73-session-policy-record)).
 
@@ -1179,7 +1179,7 @@ Step 4: Run the calculation algorithm ([§8](#8-the-calculation-algorithm)) with
 
 Step 5: Compare the output with the `distribution` field. Shares MUST match within a floating-point tolerance of `1e-9`. Any discrepancy beyond this tolerance indicates either a bug, a different policy was applied, or the recommendation was tampered with.
 
-**Important:** Verification requires the same graph snapshot\*\* The graph for a session can grow after a transaction closes: late attribution records may arrive, gap nodes may be resolved by creators who submit delayed records, CROSS_SESSION edges may be added as session_token links are discovered. The `graph_tree_size` field pins the graph to a specific log state. Independent verifiers MUST use the same tree size to reconstruct the same graph. Using the current graph state may produce a different result if the graph has grown since calculation time. This is not an error; it is expected behavior. If a merchant wishes to recalculate with a more complete graph, they may do so and produce a new recommendation.
+**Important:** Verification requires the same graph snapshot\*\* The graph for a session can grow after a transaction closes: late attribution records may arrive, gap nodes may be resolved by creators who submit delayed records, CROSS_SESSION edges may be added as session_token links are discovered. The `graph_tree_size` field pins the graph to a specific log state. Independent verifiers MUST use the same tree size, and derive the graph under the same edge rules, to reconstruct the same graph. Using the current graph state may produce a different result if the graph has grown since calculation time. This is not an error; it is expected behavior. If a merchant wishes to recalculate with a more complete graph, they may do so and produce a new recommendation.
 
 ---
 

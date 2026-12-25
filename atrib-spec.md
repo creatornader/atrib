@@ -3200,7 +3200,7 @@ INFORMED_BY edges MAY be intra-session or cross-session. Source and target may b
 
 **Step 7:** PROVENANCE_OF edges\*\*
 
-For each session-genesis record D carrying a non-empty `provenance_token` field of value T: search the record set for any record U where `base64url(SHA-256(JCS(U))[:16]) == T` and `U.context_id ≠ D.context_id`. If found, create PROVENANCE_OF D → U. The direction reads as "D's session descends from U's anchor."
+For each session-genesis record D carrying a `provenance_token` field of value T, where T is the 22-character base64url form of 16 bytes ([§1.2.6](#126-provenance_token)): search the record set for any record U where `base64url(SHA-256(JCS(U))[:16]) == T` and `U.context_id ≠ D.context_id`. If found, create PROVENANCE_OF D → U. The direction reads as "D's session descends from U's anchor."
 
 If no record U in the resolved set satisfies the derivation predicate, create PROVENANCE_OF D → synthetic_dangling_node(T) with `dangling: true` and `reason: "no_token_source_in_record_set"`. This makes the dangling case visible rather than silently dropping the edge.
 
@@ -3268,6 +3268,7 @@ GET /v1/graph/4bf92f3577b34da6a3ce929d0e0e4736
 // 200 OK  -> GraphResponse ([§3.5.1](#351-graph-response-object))
 // 404     -> no records with this context_id
 // 400     -> malformed context_id (not 32 hex chars)
+// 422     -> graph too large ([§3.4.1.2](#3412-graph-size))
 ```
 
 ##### 3.4.1.1 Intra-session edge compaction
@@ -3278,9 +3279,18 @@ The compaction rule:
 
 1. **Chain-component skip.** Treat the records sharing this `context_id` as a graph whose edges are CHAIN_PRECEDES. Compute connected components. For every pair of records `(a, b)` sitting in the same component, omit any SESSION_PRECEDES or SESSION_PARALLEL edge that would otherwise connect them, the chain relates them, and their node fields give any order the chain does not.
 2. **Adjacent-only emission.** For pairs that ARE in different chain components, sort by `timestamp` ascending, with ties broken by node `id` ascending, and emit one SESSION_PRECEDES edge per consecutive pair whose timestamps differ (rather than every cross-component pair). The transitive ordering "X happens-before Z" is implied by the emitted "X→Y" + "Y→Z" without materializing a third edge.
-3. SESSION_PARALLEL between equal-`timestamp` pairs is emitted only when both records belong to different chain components (rule 1 still applies).
+3. **Equal timestamps.** When the timestamps of such a consecutive pair are equal, emit one SESSION_PARALLEL edge instead. Rule 1 still applies. A session therefore always has fewer session edges than record and gap nodes.
 
 Compaction is information-preserving: steps 2–3 read only `context_id`, `timestamp`, `log_index` and the CHAIN_PRECEDES edges, so a consumer can recompute the full set over the record and gap nodes of a response from the response itself. Synthetic reference nodes take no part. The emitted edges alone do not always show the order of two records, for example when a chain forks, when a chain's timestamps run backwards, or when records share a timestamp; the node fields do. This is distinct from [§3.4.7](#347-get-v1creatorscreator_keygraph)'s identity-view filter, which drops intra-session edges entirely (lossy by design, that view shows cross-session activity, not within-session topology).
+
+##### 3.4.1.2 Graph size
+
+CONVERGES_ON and CROSS_SESSION link every contributing node to every transaction that shares its `context_id` or `session_token`, so their number is a product, not a sum. An `informed_by` array can name many records, and each one outside the response adds a synthetic reference node. None of these are reduced, because each states a fact about a node. An implementation MAY refuse a graph that passes a limit it publishes on either of:
+
+- **Links:** the CONVERGES_ON, CROSS_SESSION and INFORMED_BY edges in the graph. This limit MUST be at least 250,000. It does not apply to [§3.4.2](#342-get-v1graphcontext_idnodes) and [§3.4.3](#343-get-v1graphcontext_idtransaction), which return no edges.
+- **Outside references:** the `informed_by` entries that name a record outside the response. This limit MUST be at least 50,000. It does not apply to [§3.4.3](#343-get-v1graphcontext_idtransaction), which returns one node.
+
+It MUST then answer 422 with the `graph-too-large` problem type and MUST NOT return a partial graph.
 
 #### 3.4.2 GET /v1/graph/{context_id}/nodes
 
@@ -3298,6 +3308,7 @@ GET /v1/graph/4bf92f3577b34da6a3ce929d0e0e4736/nodes
 // Optional: verification_state=unsigned|signature_valid|log_committed|witnessed
 
 // 200 OK -> { "nodes": [NodeObject, ...] }
+// 422    -> too many outside references ([§3.4.1.2](#3412-graph-size))
 ```
 
 #### 3.4.3 GET /v1/graph/{context_id}/transaction
@@ -3353,6 +3364,7 @@ GET /v1/trace/4797633fc95a...
 //            the ancestor set + the starting record
 // 404     -> no record with this hash
 // 400     -> malformed record_hash (not 64 hex chars)
+// 422     -> graph too large ([§3.4.1.2](#3412-graph-size))
 ```
 
 The response carries the same `nodes` and `edges` shape as [§3.4.1](#341-get-v1graphcontext_id) so consumers can render trace responses with the same rendering pipeline. Truncation flags (`truncated_by_depth`, `truncated_by_count`) signal when the walk exceeded the configured limits; consumers can re-request with a deeper depth to extend the walk.
@@ -3373,6 +3385,7 @@ GET /v1/chain/4797633fc95a...
 //            the chain_precedes ancestor set + the starting record
 // 404     -> no record with this hash
 // 400     -> malformed record_hash (not 64 hex chars)
+// 422     -> graph too large ([§3.4.1.2](#3412-graph-size))
 ```
 
 The response carries the same `nodes` and `edges` shape as [§3.4.1](#341-get-v1graphcontext_id). The walk produces a linear chain (each non-genesis record has exactly one chain_precedes ancestor), so `truncated_by_count` is unreachable in practice; `truncated_by_depth` is the only truncation mode.
@@ -3409,6 +3422,7 @@ GET /v1/creators/ABC.../graph
 //            }
 // 404     -> creator has no records in store
 // 400     -> invalid time window or malformed creator_key
+// 422     -> graph too large ([§3.4.1.2](#3412-graph-size)); a smaller limit reduces it
 ```
 
 The response carries the same `nodes` and `edges` shape as [§3.4.1](#341-get-v1graphcontext_id) inside the `graph` field, so consumers can render creator activity-maps with the same rendering pipeline used for session graphs. The outer envelope (`creator_key`, `window`, `record_count`, `total_in_window`, `truncated`, `effective_window`, `intra_session_edges_filtered`) provides the metadata callers need to parameterize follow-up queries (paginate by adjusting `since`/`until`, refine by `event_type`, restore intra-session edges via `include_intra_session=true`, switch slice direction).
@@ -3508,6 +3522,7 @@ The `event_type_kind` field is a derived convenience: it maps the URI to one of 
 // atrib.dev/problems/invalid-context-id    400
 // atrib.dev/problems/invalid-creator-key   400
 // atrib.dev/problems/unauthorized          401
+// atrib.dev/problems/graph-too-large       422
 // atrib.dev/problems/graph-unavailable     503
 ```
 

@@ -25,7 +25,12 @@ import { getHeapStatistics } from 'node:v8'
 import { setImmediate } from 'node:timers/promises'
 import { canonicalRecord, validateSubmission, verifyRecord, sha256, hexEncode } from '@atrib/mcp'
 import type { AtribRecord } from '@atrib/mcp'
-import { buildGraph as deriveGraph, type BuildGraphOptions, type GapNode } from './graph-builder.js'
+import {
+  buildGraph as deriveGraph,
+  GraphTooLargeError,
+  type BuildGraphOptions,
+  type GapNode,
+} from './graph-builder.js'
 import { ResponseCache } from './response-cache.js'
 import { createRecordStore, type RecordStore } from './store.js'
 import type { IngestRecord } from './persistence.js'
@@ -41,15 +46,23 @@ import type {
   RevocationEntry,
 } from '@atrib/verify'
 
+// §3.4.1.2. A graph past either limit is refused, not built. Each limit is
+// about 50MB of JSON.
+const GRAPH_LIMITS = { links: 250_000, outsideReferences: 50_000 }
+
 // Every endpoint serves the reduced session edges of §3.4.1.1. The full pairwise
 // set of §3.2.4 grows with the square of a session's length and is there for the
 // conformance corpus.
 function buildGraph(
   records: AtribRecord[],
   gapNodes: GapNode[],
-  options: Omit<BuildGraphOptions, 'compactIntraSessionEdges'>,
+  options: Omit<BuildGraphOptions, 'compactIntraSessionEdges' | 'limits'>,
 ): Promise<GraphResponse> {
-  return deriveGraph(records, gapNodes, { ...options, compactIntraSessionEdges: true })
+  return deriveGraph(records, gapNodes, {
+    ...options,
+    compactIntraSessionEdges: true,
+    limits: GRAPH_LIMITS,
+  })
 }
 
 // Normalize an event_type query parameter to the short label form used by
@@ -177,6 +190,15 @@ export async function bindGraphServer(
       return
     }
     handleRequest(req, res, store, ingest, runtimeInfo).catch((err) => {
+      if (err instanceof GraphTooLargeError) {
+        return sendProblem(
+          res,
+          422,
+          'graph-too-large',
+          `This graph would have ${err.message}.`,
+          (req.url ?? '').split('?')[0]!,
+        )
+      }
       console.error('graph-node: request handler crashed', err)
       if (!res.headersSent) {
         sendProblem(res, 500, 'internal-error', 'Internal server error', '')
@@ -381,6 +403,9 @@ async function handleRequest(
  * but change no other record's state until the service can check their evidence.
  */
 async function buildRegistry(store: RecordStore): Promise<Map<string, RevocationEntry>> {
+  const revision = store.getRevocationRevision()
+  const known = registries.get(store)
+  if (known?.revision === revision) return known.registry
   const signatureValid = signatureCheck(store)
   const accepted: MinimalRecord[] = []
   for (const { record, log_index } of store.getRevocationRecords()) {
@@ -391,10 +416,21 @@ async function buildRegistry(store: RecordStore): Promise<Map<string, Revocation
     // The signer check compares keys only. Ingest verified the signature, but a
     // record replayed from the archive is first checked when it is read.
     const hash = hexEncode(sha256(canonicalRecord(record)))
-    if (await signatureValid(record, hash)) accepted.push({ ...revocation, log_index })
+    if (!(await signatureValid(record, hash))) continue
+    // The registry is kept, so it holds only the fields a node's state depends on.
+    const { event_type, revoked_key, revocation_reason } = revocation
+    accepted.push({ event_type, revoked_key, revocation_reason, log_index })
   }
-  return buildRevocationRegistry(accepted)
+  const registry = buildRevocationRegistry(accepted)
+  if (revision === store.getRevocationRevision()) registries.set(store, { revision, registry })
+  return registry
 }
+
+// Every graph request needs the registry, and it changes only with a revocation.
+const registries = new WeakMap<
+  RecordStore,
+  { revision: number; registry: Map<string, RevocationEntry> }
+>()
 
 const GRAPH_RESPONSE_CACHE_MAX_BYTES = 32 * 1024 * 1024
 
@@ -600,6 +636,7 @@ async function handleNodes(
   const records = store.getRecordsByContextId(contextId)
   const gapNodes = store.getGapNodesByContextId(contextId)
   const graph = await buildGraph(records, gapNodes, {
+    includeTransactionEdges: false,
     signatureCheck: signatureCheck(store),
     revocations: await buildRegistry(store),
     logIndexLookup: logIndexLookup(store),
@@ -643,6 +680,8 @@ async function handleTransaction(
 
   const records = store.getRecordsByContextId(contextId)
   const graph = await buildGraph(records, [], {
+    includeTransactionEdges: false,
+    includeReferences: false,
     signatureCheck: signatureCheck(store),
     revocations: await buildRegistry(store),
     logIndexLookup: logIndexLookup(store),

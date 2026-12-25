@@ -25,6 +25,12 @@ Responses carry the reduced session edges of
 pairwise set of [§3.2.4](../../atrib-spec.md#324-edge-derivation-rules) is not
 served. `buildGraph` in `src/graph-builder.ts` derives it from records.
 
+A graph with more than 250,000 CONVERGES_ON, CROSS_SESSION and INFORMED_BY
+edges, or more than 50,000 `informed_by` entries that name a record outside it,
+is answered with 422 and `graph-too-large`
+([§3.4.1.2](../../atrib-spec.md#3412-graph-size)). The nodes endpoint has only
+the second limit, and the transaction endpoint has neither.
+
 The bare service URL returns a JSON endpoint catalog. Browser reads are
 cross-origin enabled. Ingestion is intended for the configured log-to-graph
 fan-out or an equivalent trusted operator path.

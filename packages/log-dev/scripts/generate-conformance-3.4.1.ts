@@ -11,7 +11,7 @@
  * §3.4.1.1 introduces an information-preserving reduction to the
  * SESSION_PRECEDES (§3.2.4 step 2) and SESSION_PARALLEL (§3.2.4 step 3)
  * derivation that every graph query response with session edges carries.
- * The corpus exercises five properties:
+ * The corpus exercises six properties:
  *
  *   1. Chain-component skip (fully-chained). When N records form a
  *      single CHAIN_PRECEDES connected component, NO SESSION_PRECEDES
@@ -25,11 +25,13 @@
  *      CHAIN_PRECEDES connected components emit SESSION_PRECEDES only
  *      at chain-component boundaries when consecutive in time.
  *   4. Equal-timestamp SESSION_PARALLEL across chain components.
- *      Records with equal timestamps in different chain components
- *      emit a single SESSION_PARALLEL edge; records with equal
- *      timestamps inside the same chain component do not.
+ *      Two records with equal timestamps in different chain components
+ *      emit a single SESSION_PARALLEL edge; two in the same chain
+ *      component do not.
  *   5. Tie order. The time sort breaks equal timestamps by node id
  *      ascending, which decides the record that borders the next one.
+ *   6. Adjacent-only emission for equal timestamps. N unchained records with
+ *      one timestamp emit N-1 SESSION_PARALLEL edges.
  *
  * Compaction is information-preserving: the full pairwise set can be
  * recomputed from the node fields and CHAIN_PRECEDES edges. That set is
@@ -271,10 +273,9 @@ async function caseEqualTimestampParallel(): Promise<Case> {
   //     each genesis record is its own chain-connected-component since
   //     CHAIN_PRECEDES Step 1 skips genesis records).
   //
-  // This shape does not depend on the tie order in the time-sort: the compact-mode adjacent walk (step 2) skips the
-  // equal-timestamp pair, and step 3's byTs grouping puts a0 and b0
-  // in the same equal-timestamp bucket. The single emitted edge is
-  // undirected, so orientation is irrelevant.
+  // This shape does not depend on the tie order in the time-sort: the two
+  // records are consecutive either way, and the single edge is undirected, so
+  // orientation is irrelevant.
   const a0 = await makeRecord({
     contextId: CTX,
     chainRoot: genesisChainRoot(CTX),
@@ -363,6 +364,41 @@ async function caseEqualTimestampTieOrder(): Promise<Case> {
   }
 }
 
+async function caseEqualTimestampAdjacentOnly(): Promise<Case> {
+  // Four unchained records with one timestamp, listed in node id order. Each is
+  // linked to the next one only: 3 edges, not the 6 of the all-pairs set.
+  const records = await Promise.all(
+    ['d000', 'd001', 'd002', 'd003'].map((label) =>
+      makeRecord({
+        contextId: CTX,
+        chainRoot: genesisChainRoot(CTX),
+        timestamp: REFERENCE_TIME_MS + 7000,
+        contentId: `sha256:${label.padEnd(64, '0')}`,
+      }),
+    ),
+  )
+  records.sort((a, b) => (recordHash(a) < recordHash(b) ? -1 : 1))
+  return {
+    name: 'equal-timestamp-adjacent-only',
+    description:
+      'Four unchained records sharing one context_id and one timestamp, listed in node id order. Compact derivation emits one SESSION_PARALLEL edge per consecutive pair (3 edges), down from 6 in the all-pairs derivation.',
+    input: { records, compact: true },
+    expected: {
+      edges: [0, 1, 2].map((i) => ({
+        type: 'SESSION_PARALLEL' as const,
+        source_record_index: i,
+        target_record_index: i + 1,
+        directed: false,
+      })),
+      edge_count_by_type: {
+        CHAIN_PRECEDES: 0,
+        SESSION_PRECEDES: 0,
+        SESSION_PARALLEL: 3,
+      },
+    },
+  }
+}
+
 async function main() {
   mkdirSync(CASES_DIR, { recursive: true })
 
@@ -372,6 +408,7 @@ async function main() {
     await caseMixedChains(),
     await caseEqualTimestampParallel(),
     await caseEqualTimestampTieOrder(),
+    await caseEqualTimestampAdjacentOnly(),
   ]
 
   for (const c of cases) {

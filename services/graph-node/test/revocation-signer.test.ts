@@ -112,6 +112,31 @@ describe('graph-node applies a revocation only from the key it retires (spec §1
     expect(await victimStateAfter([revocation, 5])).toBe('revoked_after_revocation')
   })
 
+  it('honours a revocation that arrives, or learns its log index, after a read', async () => {
+    const { url, close } = await bindGraphServer(0)
+    const post = async (r: AtribRecord, index?: number) => {
+      const headers = { 'content-type': 'application/json' }
+      const response = await fetch(`${url}/v1/ingest`, {
+        method: 'POST',
+        headers:
+          index === undefined ? headers : { ...headers, 'x-atrib-log-index': String(index) },
+        body: JSON.stringify(r),
+      })
+      expect(response.status).toBe(200)
+    }
+    try {
+      await post(await record(VICTIM, 'tool_call', CTX, 1000), 10)
+      expect(await victimState(url)).toBe('signature_valid')
+      const revocation = await revocationBy(VICTIM, { revocation_reason: 'retirement' })
+      await post(revocation)
+      expect(await victimState(url)).toBe('signature_valid')
+      await post(revocation, 5)
+      expect(await victimState(url)).toBe('revoked_after_revocation')
+    } finally {
+      await close()
+    }
+  })
+
   it("does not let another key's earlier revocation move the effective index", async () => {
     const stranger = await revocationBy(STRANGER, { revocation_reason: 'compromise' })
     const own = await revocationBy(VICTIM, { revocation_reason: 'retirement' })

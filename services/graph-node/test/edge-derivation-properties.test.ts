@@ -88,6 +88,22 @@ describe('§3.2.4 edge derivation properties', () => {
     )
   })
 
+  it('compact mode links unchained records once each, whatever their timestamps', async () => {
+    await fc.assert(
+      fc.asyncProperty(fc.array(fc.integer({ min: 0, max: 3 }), { minLength: 2, maxLength: 12 }), async (offsets) => {
+        const records = await Promise.all(
+          offsets.map((offset, index) => makeRecord({ index, timestamp: BASE_TS + offset })),
+        )
+        const graph = await buildGraph(records, [], { compactIntraSessionEdges: true })
+        const distinct = new Set(offsets).size
+
+        expect(edgeCount(graph.edges, 'SESSION_PRECEDES')).toBe(distinct - 1)
+        expect(edgeCount(graph.edges, 'SESSION_PARALLEL')).toBe(offsets.length - distinct)
+      }),
+      { numRuns: 20 },
+    )
+  })
+
   it('linear chains keep immediate chain edges and compact mode drops redundant session edges', async () => {
     await fc.assert(
       fc.asyncProperty(fc.integer({ min: 2, max: 8 }), async (n) => {
