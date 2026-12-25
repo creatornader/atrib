@@ -81,7 +81,7 @@ If a host surfaces prior records before a tool call, read them: revise, annotate
 - Trivial edits: typos, formatting, style sweeps.
 - Pure computation: rendering, parsing, applying a known rule across many files.
 
-`attest` is for the why: your reasoning, conclusions and importance marks. Auto-signing layers, such as a wrapped MCP server, record the what. If only MCP tools are wrapped on your host, your built-in tool work (shell, file edits, reads) leaves no record, so attest explicitly at decision points.
+`attest` is for the why: what you concluded, the evidence for it, and what matters most. Auto-signing layers, such as a wrapped MCP server, record the what. If only MCP tools are wrapped on your host, your built-in tool work (shell, file edits, reads) leaves no record, so attest explicitly at decision points.
 
 ## Pre-write checklist
 
