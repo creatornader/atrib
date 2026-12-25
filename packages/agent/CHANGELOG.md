@@ -1,5 +1,25 @@
 # @atrib/agent
 
+## 0.6.8
+
+### Patch Changes
+
+- 3b4f04d: `detectTransaction()` ignored a failed AP2 payment receipt, so a declined payment was detected as completed when a successful checkout receipt, or a `status: "success"` envelope, came with it ([D203](https://github.com/creatornader/atrib/blob/main/DECISIONS.md#d203-each-completed-payment-is-one-transaction-read-from-a-named-place)). A payment receipt with `status: "Error"`, decoded or in the receipt JWT's payload, now overrides a success for the same payment and any checkout receipt in the same response. A successful payment receipt for another payment still counts, and so does a checkout receipt on its own.
+- 3b4f04d: `detectTransaction()` treated any string with two dots in an AP2 `payment_receipt` or `checkout_receipt` field as a receipt JWT, so a receipt URL, a file name or a version string next to `status: "success"` was detected as a completed AP2 payment. The field now counts only when it is a compact JWS: three non-empty base64url segments whose header is a JSON object with an `alg`. The signature is still not checked.
+- 3b4f04d: `detectTransaction()` accepted an AP2 receipt under any key at any depth, so a refund or an order history that quoted an old receipt was detected as a new payment ([D203](https://github.com/creatornader/atrib/blob/main/DECISIONS.md#d203-each-completed-payment-is-one-transaction-read-from-a-named-place)). A receipt now counts only at these places: the `ap2.PaymentReceipt` and `ap2.CheckoutReceipt` data parts of A2A artifacts, and `payment_receipt` and `checkout_receipt` at the root of a tool result or of its `structuredContent`. A receipt beside a `status` other than `success`, such as `refunded`, does not count. The lookup no longer stops after 80 values, so a receipt after a long task history is found.
+- 3b4f04d: Only a completed payment is emitted as a `transaction` ([D200](https://github.com/creatornader/atrib/blob/main/DECISIONS.md#d200-only-a-completed-payment-is-emitted-as-a-transaction)).
+
+  - `@atrib/mcp`: a tool in `transactionTools` could emit a `transaction` for a payment that failed (in `verifiable-action` mode with receipt injection) or had not finished (an `input_required` or task result, in any mode). Those outcomes now sign `tool_call`, or nothing where a failed call already emitted nothing. `@atrib/mcp-wrap` gets the fix through this dependency.
+  - `@atrib/agent`: `detectTransaction()` treated any x402 settlement header as a completed payment. A header that decodes to `success: false` is now ignored.
+
+- 3b4f04d: The agent looked for the merchant's attribution token only in a result's `_meta`. When it arrived only in the HTTP response headers (`tracestate` or `X-atrib-Chain`), the agent signed a second `transaction` for a payment the merchant had already recorded, and did not chain to the merchant's record ([D203](https://github.com/creatornader/atrib/blob/main/DECISIONS.md#d203-each-completed-payment-is-one-transaction-read-from-a-named-place)). It now reads the headers too, and matches both names in any letter case.
+- 3b4f04d: The agent signed a new `transaction` each time a completed payment was reported, so polling a finished task or receiving an order webhook after the completion response repeated the record ([D203](https://github.com/creatornader/atrib/blob/main/DECISIONS.md#d203-each-completed-payment-is-one-transaction-read-from-a-named-place)). An `atrib()` interceptor now signs one transaction per payment, known by its AP2 issuer and payment id, its ACP or UCP merchant and checkout id, its x402 network and transaction, or its MPP method and reference with the challenge and running totals. An order id links a report without that id to one that has it, and never makes two different payments one. A payment with no usable id is never treated as a repeat. A response that reports several new payments, such as an a2a-x402 receipt history, now signs one transaction for each.
+- 3b4f04d: `detectTransaction()` read x402 settlements only from HTTP headers. It now also detects a successful settlement at `result._meta["x402/payment-response"]`, where x402 v2 puts it on an MCP result ([D203](https://github.com/creatornader/atrib/blob/main/DECISIONS.md#d203-each-completed-payment-is-one-transaction-read-from-a-named-place)).
+- Updated dependencies [07ef734]
+- Updated dependencies [3b4f04d]
+  - @atrib/verify@0.20.0
+  - @atrib/mcp@0.30.2
+
 ## 0.6.7
 
 ### Patch Changes

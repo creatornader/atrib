@@ -1,5 +1,14 @@
 # @atrib/action-gate
 
+## 0.3.7
+
+### Patch Changes
+
+- Updated dependencies [07ef734]
+- Updated dependencies [3b4f04d]
+  - @atrib/verify@0.20.0
+  - @atrib/mcp@0.30.2
+
 ## 0.3.6
 
 ### Patch Changes
