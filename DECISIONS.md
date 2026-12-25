@@ -11451,7 +11451,8 @@ differently.
 3. The reduction sorts equal timestamps by node `id`, as both implementations
    already did, so every implementation gets the same set.
 4. A party that builds the payments profile's input graph from records applies
-   the same reduction.
+   the same reduction. The profile already took the API's default graph, which
+   was reduced, so this clarifies its input and changes no result.
 5. [§3.2.4](atrib-spec.md#324-edge-derivation-rules) is unchanged. It defines
    the full set that the reduction starts from, and its corpus still tests all
    of it. `buildGraph` keeps the full derivation for that purpose.

@@ -310,8 +310,9 @@ async function caseEqualTimestampParallel(): Promise<Case> {
 async function caseEqualTimestampTieOrder(): Promise<Case> {
   // A chain root with two children at one timestamp, then a later unchained
   // record. The children are in one chain component, so nothing links them. The
-  // one that sorts last borders the later record. It is listed first here, so
-  // an implementation that only keeps input order picks the other child.
+  // one that sorts last borders the later record. The child with the greater id
+  // is listed first and has the lesser content_id, so an implementation that
+  // keeps input order or breaks the tie by content_id picks the other child.
   const root = await makeRecord({
     contextId: CTX,
     chainRoot: genesisChainRoot(CTX),
@@ -319,7 +320,7 @@ async function caseEqualTimestampTieOrder(): Promise<Case> {
     contentId: `sha256:${'c000'.padEnd(64, '0')}`,
   })
   const children = await Promise.all(
-    ['c001', 'c002'].map((label) =>
+    ['c001', 'c006'].map((label) =>
       makeRecord({
         contextId: CTX,
         chainRoot: `sha256:${recordHash(root)}`,
@@ -328,12 +329,14 @@ async function caseEqualTimestampTieOrder(): Promise<Case> {
       }),
     ),
   )
-  children.sort((a, b) => (recordHash(a) < recordHash(b) ? 1 : -1))
+  if (recordHash(children[0]!) < recordHash(children[1]!)) {
+    throw new Error('equal-timestamp-tie-order: id order must oppose content_id order')
+  }
   const later = await makeRecord({
     contextId: CTX,
     chainRoot: genesisChainRoot(CTX),
     timestamp: REFERENCE_TIME_MS + 6002,
-    contentId: `sha256:${'c003'.padEnd(64, '0')}`,
+    contentId: `sha256:${'c007'.padEnd(64, '0')}`,
   })
   return {
     name: 'equal-timestamp-tie-order',

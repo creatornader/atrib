@@ -1,6 +1,6 @@
 # atrib Payments Profile
 
-**payments-profile v1.2.0**
+**payments-profile v1.2.1**
 
 Editor: Nader Helmy
 
