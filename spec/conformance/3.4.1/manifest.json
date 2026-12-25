@@ -24,6 +24,10 @@
     {
       "file": "cases/equal-timestamp-tie-order.json",
       "name": "equal-timestamp-tie-order"
+    },
+    {
+      "file": "cases/equal-timestamp-adjacent-only.json",
+      "name": "equal-timestamp-adjacent-only"
     }
   ],
   "keys": {

@@ -11,6 +11,7 @@ import {
   hexEncode,
   genesisChainRoot,
 } from '@atrib/mcp'
+import type { AtribRecord } from '@atrib/mcp'
 
 const TEST_KEY = new Uint8Array(32).fill(42)
 const CONTEXT_ID = 'a'.repeat(32)
@@ -119,6 +120,30 @@ describe('buildGraph (section 3.2.4)', () => {
     const convergesEdges = graph.edges.filter((e) => e.type === 'CONVERGES_ON')
     expect(convergesEdges).toHaveLength(1)
     expect(graph.has_transaction).toBe(true)
+  })
+
+  it('derives no edge from a reference that names no record', async () => {
+    const base = await makeRecord({ timestamp: 1000 })
+    const long = 'a'.repeat(1000)
+    const records = [
+      { ...base, informed_by: [`sha256:${long}`, 'sha256:'] },
+      { ...base, timestamp: 1001, provenance_token: long },
+      {
+        ...base,
+        timestamp: 1002,
+        event_type: 'https://atrib.dev/v1/types/annotation',
+        annotates: `sha256:${long}`,
+      },
+      {
+        ...base,
+        timestamp: 1003,
+        event_type: 'https://atrib.dev/v1/types/revision',
+        revises: `sha256:${long}`,
+      },
+    ] as AtribRecord[]
+    const graph = await buildGraph(records, [], { compactIntraSessionEdges: true })
+    expect(graph.nodes).toHaveLength(4)
+    expect(new Set(graph.edges.map((e) => e.type))).toEqual(new Set(['SESSION_PRECEDES']))
   })
 
   it('creates SESSION_PARALLEL for same-context records with identical timestamps', async () => {

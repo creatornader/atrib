@@ -1,0 +1,76 @@
+{
+  "name": "equal-timestamp-adjacent-only",
+  "description": "Four unchained records sharing one context_id and one timestamp, listed in node id order. Compact derivation emits one SESSION_PARALLEL edge per consecutive pair (3 edges), down from 6 in the all-pairs derivation.",
+  "input": {
+    "records": [
+      {
+        "spec_version": "atrib/1.0",
+        "content_id": "sha256:d001000000000000000000000000000000000000000000000000000000000000",
+        "creator_key": "0EqyMnQrtKs6E2i9RhXk5tAiSrcaAWuvhSCjMsl3hzc",
+        "chain_root": "sha256:3ba3f5f43b92602683c19aee62a20342b084dd5971ddd33808d81a328879a547",
+        "event_type": "https://atrib.dev/v1/types/tool_call",
+        "context_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "timestamp": 1767225607000,
+        "signature": "Z-DHmQ37qdb1TO0oxruIZrYDmBuROZ9hd_NJpThc0lS0Zi0ywZpEmxHl1tIslSRDx83bVGCpqaJkTwM3obraAA"
+      },
+      {
+        "spec_version": "atrib/1.0",
+        "content_id": "sha256:d003000000000000000000000000000000000000000000000000000000000000",
+        "creator_key": "0EqyMnQrtKs6E2i9RhXk5tAiSrcaAWuvhSCjMsl3hzc",
+        "chain_root": "sha256:3ba3f5f43b92602683c19aee62a20342b084dd5971ddd33808d81a328879a547",
+        "event_type": "https://atrib.dev/v1/types/tool_call",
+        "context_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "timestamp": 1767225607000,
+        "signature": "p5buST0e8hl0dAfmx7CqZh2DsjIapIvmtonAJrcCZYEkiN2XlhIHWvlI59VfWBbgyu7RmDs3LDDkbSYEgYRdDw"
+      },
+      {
+        "spec_version": "atrib/1.0",
+        "content_id": "sha256:d002000000000000000000000000000000000000000000000000000000000000",
+        "creator_key": "0EqyMnQrtKs6E2i9RhXk5tAiSrcaAWuvhSCjMsl3hzc",
+        "chain_root": "sha256:3ba3f5f43b92602683c19aee62a20342b084dd5971ddd33808d81a328879a547",
+        "event_type": "https://atrib.dev/v1/types/tool_call",
+        "context_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "timestamp": 1767225607000,
+        "signature": "TDDNzxF-H-8_mN8WGlE6Jo_W4kLEHygvCkE7odq1bvvUv-6qTwfjsh2J36-mJcX5Ks6mvS-dVKVPlNRebrpFCw"
+      },
+      {
+        "spec_version": "atrib/1.0",
+        "content_id": "sha256:d000000000000000000000000000000000000000000000000000000000000000",
+        "creator_key": "0EqyMnQrtKs6E2i9RhXk5tAiSrcaAWuvhSCjMsl3hzc",
+        "chain_root": "sha256:3ba3f5f43b92602683c19aee62a20342b084dd5971ddd33808d81a328879a547",
+        "event_type": "https://atrib.dev/v1/types/tool_call",
+        "context_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "timestamp": 1767225607000,
+        "signature": "MD8ToG4ARNttIrDDlU6i-EujwDA866QriTQ-vm3KMG-U5-R7Gi9v0F8D9AYnqbpTH_6RQCe3XXdiR6qediaLDg"
+      }
+    ],
+    "compact": true
+  },
+  "expected": {
+    "edges": [
+      {
+        "type": "SESSION_PARALLEL",
+        "source_record_index": 0,
+        "target_record_index": 1,
+        "directed": false
+      },
+      {
+        "type": "SESSION_PARALLEL",
+        "source_record_index": 1,
+        "target_record_index": 2,
+        "directed": false
+      },
+      {
+        "type": "SESSION_PARALLEL",
+        "source_record_index": 2,
+        "target_record_index": 3,
+        "directed": false
+      }
+    ],
+    "edge_count_by_type": {
+      "CHAIN_PRECEDES": 0,
+      "SESSION_PRECEDES": 0,
+      "SESSION_PARALLEL": 3
+    }
+  }
+}
