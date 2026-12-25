@@ -4,46 +4,57 @@ name: Dependabot auto-merge
 # Grouped npm updates require compatibility review in separate lanes, even when CI passes.
 # GitHub blocks pull_request_target in public repositories by default since
 # December 2, 2026, so this runs on pull_request, where a run uses the pull
-# request's own copy of this file. The first job, which can only read, stops a
-# pull request that changes this file: a new version of the action below must
-# not run with write access before a person has merged it.
-# Never check out or execute PR code.
+# request's own copy of this file. Never check out or execute PR code.
+#
+# The scope job can only read. It holds back a pull request that someone other
+# than Dependabot pushed to, or that changes this file or a workflow that
+# publishes or deploys, because a new action version there would get the
+# release credentials. Those wait for a person.
 # Metadata contract: https://github.com/dependabot/fetch-metadata#usage
 
 on: pull_request
 
 permissions: {}
 
+# One run at a time per pull request, in the order the events arrived.
+concurrency:
+  group: dependabot-auto-merge-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
+
 jobs:
   scope:
     runs-on: ubuntu-latest
-    if: github.actor == 'dependabot[bot]' && github.event.pull_request.user.login == 'dependabot[bot]'
+    if: github.event.pull_request.user.login == 'dependabot[bot]'
     permissions:
       pull-requests: read
     outputs:
-      changes-this-file: ${{ steps.files.outputs.changes-this-file }}
+      held: ${{ steps.files.outputs.held }}
     steps:
-      - name: Check whether the pull request changes this workflow
+      - name: Hold back other pushers, and changes to this file or a publishing workflow
         id: files
         run: |
           files=$(gh api --paginate "repos/$REPO/pulls/$NUMBER/files" --jq '.[] | .filename, (.previous_filename // empty)')
-          if grep -qxF '.github/workflows/dependabot-auto-merge.yml' <<< "$files"; then
-            echo "changes-this-file=true" >> "$GITHUB_OUTPUT"
+          if [ "$ACTOR" != 'dependabot[bot]' ] || grep -qE "$HELD" <<< "$files"; then
+            echo "held=true" >> "$GITHUB_OUTPUT"
           else
-            echo "changes-this-file=false" >> "$GITHUB_OUTPUT"
+            echo "held=false" >> "$GITHUB_OUTPUT"
           fi
         env:
+          HELD: '^\.github/workflows/(dependabot-auto-merge|release|deploy|witness-image)'
+          ACTOR: ${{ github.actor }}
           REPO: ${{ github.repository }}
           NUMBER: ${{ github.event.pull_request.number }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
   dependabot:
     needs: scope
-    if: needs.scope.outputs.changes-this-file == 'false'
+    if: needs.scope.outputs.held == 'false'
     runs-on: ubuntu-latest
     permissions:
       contents: write
       pull-requests: write
+    outputs:
+      eligible: ${{ steps.arm.outputs.eligible }}
     steps:
       - name: Fetch Dependabot metadata
         id: meta
@@ -52,6 +63,7 @@ jobs:
           github-token: '${{ secrets.GITHUB_TOKEN }}'
 
       - name: Auto-approve + enable eligible patch/minor auto-merge
+        id: arm
         if: >-
           (steps.meta.outputs.update-type == 'version-update:semver-patch' ||
            steps.meta.outputs.update-type == 'version-update:semver-minor') &&
@@ -66,7 +78,34 @@ jobs:
           )
         run: |
           gh pr review --approve "$PR_URL"
-          gh pr merge --auto --squash "$PR_URL"
+          gh pr merge --auto --squash --match-head-commit "$HEAD_SHA" "$PR_URL"
+          echo "eligible=true" >> "$GITHUB_OUTPUT"
+        env:
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  # A push by someone else, or an update that grew into a major or a group,
+  # must not ride an auto-merge that an earlier run turned on. This job uses
+  # no action, so it is safe to run for a pull request that scope held.
+  turn-off:
+    needs: [scope, dependabot]
+    if: >-
+      !cancelled() &&
+      github.event.pull_request.user.login == 'dependabot[bot]' &&
+      needs.dependabot.outputs.eligible != 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Turn auto-merge off
+        run: |
+          # If the state cannot be read, assume it is on.
+          state=$(gh pr view "$PR_URL" --json autoMergeRequest --jq '.autoMergeRequest != null') || state=true
+          if [ "$state" = "true" ]; then
+            gh pr merge --disable-auto "$PR_URL"
+          fi
         env:
           PR_URL: ${{ github.event.pull_request.html_url }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
