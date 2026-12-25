@@ -2,19 +2,48 @@ name: Dependabot auto-merge
 
 # Individual npm patch/minor updates and eligible non-npm updates may auto-merge.
 # Grouped npm updates require compatibility review in separate lanes, even when CI passes.
-# Read this policy from the protected base branch. Never check out or execute PR code.
+# GitHub blocks pull_request_target in public repositories by default since
+# December 2, 2026, so this runs on pull_request, where a run uses the pull
+# request's own copy of this file. The first job, which can only read, stops a
+# pull request that changes this file: a new version of the action below must
+# not run with write access before a person has merged it.
+# Never check out or execute PR code.
 # Metadata contract: https://github.com/dependabot/fetch-metadata#usage
 
-on: pull_request_target
+on: pull_request
 
-permissions:
-  contents: write
-  pull-requests: write
+permissions: {}
 
 jobs:
-  dependabot:
+  scope:
     runs-on: ubuntu-latest
     if: github.actor == 'dependabot[bot]' && github.event.pull_request.user.login == 'dependabot[bot]'
+    permissions:
+      pull-requests: read
+    outputs:
+      changes-this-file: ${{ steps.files.outputs.changes-this-file }}
+    steps:
+      - name: Check whether the pull request changes this workflow
+        id: files
+        run: |
+          files=$(gh api --paginate "repos/$REPO/pulls/$NUMBER/files" --jq '.[] | .filename, (.previous_filename // empty)')
+          if grep -qxF '.github/workflows/dependabot-auto-merge.yml' <<< "$files"; then
+            echo "changes-this-file=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "changes-this-file=false" >> "$GITHUB_OUTPUT"
+          fi
+        env:
+          REPO: ${{ github.repository }}
+          NUMBER: ${{ github.event.pull_request.number }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  dependabot:
+    needs: scope
+    if: needs.scope.outputs.changes-this-file == 'false'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
     steps:
       - name: Fetch Dependabot metadata
         id: meta
