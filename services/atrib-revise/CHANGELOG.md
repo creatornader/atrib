@@ -1,5 +1,11 @@
 # @atrib/revise
 
+## 2.0.8
+
+### Patch Changes
+
+- @atrib/attest@0.8.4
+
 ## 2.0.7
 
 ### Patch Changes

@@ -1,5 +1,11 @@
 # @atrib/emit
 
+## 2.1.4
+
+### Patch Changes
+
+- @atrib/attest@0.8.4
+
 ## 2.1.3
 
 ### Patch Changes
