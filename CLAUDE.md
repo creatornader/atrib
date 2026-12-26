@@ -78,7 +78,7 @@ A subset of triggers is mechanically enforced by `scripts/check-doc-sync.mjs` (r
 
 [`docs/docs-map.json`](docs/docs-map.json) binds each doc, or a section of one, to the code it describes, and [`scripts/docs-map.mjs`](scripts/docs-map.mjs) checks it in `pnpm doc-sync` and on pull requests. It fails when a mapped doc, heading or path is gone or a doc is in no entry, and on a pull request flags each section whose code changed while the section did not, and warns about thin edits.
 
-Before asking for review, run `node scripts/docs-map.mjs --base origin/main`. Edit each flagged section in the same PR, or say why it needs no edit in a commit message or the PR description (a bot PR can only use the description):
+Before asking for review, run `node scripts/docs-map.mjs --base origin/main`. Edit each flagged section in the same PR, or say why it needs no edit in a commit message or the PR description (a release bot's PR can only use the description, and Dependabot's own pushes are not flagged):
 
 ```
 docs-map: packages/mcp/README.md: internal refactor, public API unchanged

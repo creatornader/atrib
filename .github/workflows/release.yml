@@ -106,11 +106,14 @@ jobs:
         uses: actions/setup-node@v7
         with:
           node-version: "24"
-          cache: "pnpm"
+          package-manager-cache: false
           registry-url: "https://registry.npmjs.org"
 
+      # Packages' install scripts don't run here, next to the publishing
+      # credentials, and no cache is restored, because jobs that do run them
+      # write to it. No build or release step needs a script.
       - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+        run: pnpm install --frozen-lockfile --ignore-scripts
 
       - name: Create release PR or publish to npm
         id: changesets
@@ -147,11 +150,14 @@ jobs:
         uses: actions/setup-node@v7
         with:
           node-version: "24"
-          cache: "pnpm"
+          package-manager-cache: false
           registry-url: "https://registry.npmjs.org"
 
+      # Packages' install scripts don't run here, next to the publishing
+      # credentials, and no cache is restored, because jobs that do run them
+      # write to it. No build or release step needs a script.
       - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+        run: pnpm install --frozen-lockfile --ignore-scripts
 
       - name: Build
         run: pnpm -r build

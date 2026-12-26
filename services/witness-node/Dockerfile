@@ -4,12 +4,13 @@ RUN corepack enable
 WORKDIR /app
 
 COPY . .
-RUN pnpm install --frozen-lockfile --filter @atrib/witness-node... \
+# No package's install script runs in an image that gets deployed or published.
+RUN pnpm install --frozen-lockfile --ignore-scripts --filter @atrib/witness-node... \
   && pnpm --recursive \
     --filter @atrib/witness-node... \
     --workspace-concurrency=1 \
     run build \
-  && pnpm --filter @atrib/witness-node deploy --prod /opt/atrib-witness
+  && pnpm --filter @atrib/witness-node deploy --prod --ignore-scripts /opt/atrib-witness
 
 FROM node:24-bookworm-slim
 

@@ -12,7 +12,8 @@ COPY packages/mcp/ packages/mcp/
 COPY packages/verify/ packages/verify/
 COPY services/graph-node/ services/graph-node/
 
-RUN pnpm install --frozen-lockfile --filter @atrib/graph-node...
+# No package's install script runs in an image that gets deployed or published.
+RUN pnpm install --frozen-lockfile --ignore-scripts --filter @atrib/graph-node...
 RUN pnpm --filter @atrib/mcp build
 RUN pnpm --filter @atrib/verify build
 RUN pnpm --filter @atrib/graph-node build

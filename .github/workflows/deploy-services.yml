@@ -306,7 +306,7 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: '24'
-          cache: pnpm
+          package-manager-cache: false
 
       # Runs before the install: it has no dependencies, and it fails in
       # seconds with a specific message when graph-node is wedged, where the
@@ -316,8 +316,10 @@ jobs:
         shell: bash
         run: node .github/scripts/check-graph-smoke.mjs
 
+      # No install scripts, and no cache from jobs that run them, in the jobs
+      # that hold a key or token. No build here needs a script.
       - name: Install canary dependencies
-        run: pnpm install --frozen-lockfile
+        run: pnpm install --frozen-lockfile --ignore-scripts
 
       - name: Build canary dependencies
         run: pnpm --filter @atrib/mcp build
@@ -442,10 +444,11 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: '24'
-          cache: pnpm
+          package-manager-cache: false
 
+      # No install scripts, as in the graph canary job.
       - name: Install archive dependencies
-        run: pnpm install --frozen-lockfile
+        run: pnpm install --frozen-lockfile --ignore-scripts
 
       - name: Build archive dependencies
         run: |
