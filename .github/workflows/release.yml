@@ -109,8 +109,10 @@ jobs:
           cache: "pnpm"
           registry-url: "https://registry.npmjs.org"
 
+      # Packages' install scripts don't run here, next to the publishing
+      # credentials. No build or release step needs one.
       - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+        run: pnpm install --frozen-lockfile --ignore-scripts
 
       - name: Create release PR or publish to npm
         id: changesets
@@ -150,8 +152,10 @@ jobs:
           cache: "pnpm"
           registry-url: "https://registry.npmjs.org"
 
+      # Packages' install scripts don't run here, next to the publishing
+      # credentials. No build or release step needs one.
       - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+        run: pnpm install --frozen-lockfile --ignore-scripts
 
       - name: Build
         run: pnpm -r build

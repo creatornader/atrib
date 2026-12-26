@@ -116,8 +116,9 @@ jobs:
 
       # The cross-impl judge drives the built TS SDK, and the §1.9.2 rule 2
       # corpus needs @atrib/directory's lookup-proof check; a filtered install
-      # keeps this workflow from paying for the whole workspace.
-      - run: pnpm install --frozen-lockfile --filter @atrib/sdk... --filter @atrib/directory...
+      # keeps this workflow from paying for the whole workspace. No install
+      # scripts run, because this job builds the files that get published.
+      - run: pnpm install --frozen-lockfile --ignore-scripts --filter @atrib/sdk... --filter @atrib/directory...
 
       - run: pnpm --filter @atrib/sdk... --filter @atrib/directory... build
 

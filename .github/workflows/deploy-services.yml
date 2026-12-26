@@ -316,8 +316,10 @@ jobs:
         shell: bash
         run: node .github/scripts/check-graph-smoke.mjs
 
+      # No install scripts in the jobs that hold a key or token; no build here
+      # needs one.
       - name: Install canary dependencies
-        run: pnpm install --frozen-lockfile
+        run: pnpm install --frozen-lockfile --ignore-scripts
 
       - name: Build canary dependencies
         run: pnpm --filter @atrib/mcp build
@@ -444,8 +446,9 @@ jobs:
           node-version: '24'
           cache: pnpm
 
+      # No install scripts, as in the graph canary job.
       - name: Install archive dependencies
-        run: pnpm install --frozen-lockfile
+        run: pnpm install --frozen-lockfile --ignore-scripts
 
       - name: Build archive dependencies
         run: |

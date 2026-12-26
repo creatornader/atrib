@@ -5,7 +5,8 @@ name: docs-map
 # docs/docs-map.json). A flag clears when the PR edits the section or a
 # commit message or the PR body carries "docs-map: <doc>#<section>: <why>".
 # A body edit reruns this job alone, not the full CI. The map's own
-# integrity check runs in `pnpm doc-sync` in ci.yml.
+# integrity check runs in `pnpm doc-sync` in ci.yml. Dependabot can't edit a
+# doc or write that line, so its own pushes are not flagged.
 
 on:
   pull_request:
@@ -26,6 +27,9 @@ jobs:
   docs-map:
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    env:
+      # Someone else's push to a Dependabot branch is checked like any other.
+      BY_DEPENDABOT: ${{ github.event.pull_request.user.login == 'dependabot[bot]' && github.actor == 'dependabot[bot]' }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -37,4 +41,9 @@ jobs:
       - name: Flag doc sections this branch may have outdated
         env:
           DOCS_MAP_PR_BODY: ${{ github.event.pull_request.body }}
-        run: node scripts/docs-map.mjs --base "origin/$GITHUB_BASE_REF"
+        run: |
+          if [ "$BY_DEPENDABOT" = true ]; then
+            node scripts/docs-map.mjs
+          else
+            node scripts/docs-map.mjs --base "origin/$GITHUB_BASE_REF"
+          fi
