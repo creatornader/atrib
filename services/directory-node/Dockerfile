@@ -15,7 +15,8 @@ COPY packages/mcp/ packages/mcp/
 COPY packages/directory/ packages/directory/
 COPY services/directory-node/ services/directory-node/
 
-RUN pnpm install --frozen-lockfile --filter @atrib/directory-node...
+# No package's install script runs in an image that gets deployed or published.
+RUN pnpm install --frozen-lockfile --ignore-scripts --filter @atrib/directory-node...
 RUN pnpm --filter @atrib/mcp build
 RUN pnpm --filter @atrib/directory build
 RUN pnpm --filter @atrib/directory-node build

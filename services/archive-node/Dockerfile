@@ -12,7 +12,8 @@ COPY packages/mcp/ packages/mcp/
 COPY packages/verify/ packages/verify/
 COPY services/archive-node/ services/archive-node/
 
-RUN pnpm install --frozen-lockfile --filter @atrib/archive-node...
+# No package's install script runs in an image that gets deployed or published.
+RUN pnpm install --frozen-lockfile --ignore-scripts --filter @atrib/archive-node...
 RUN pnpm --filter @atrib/mcp build
 RUN pnpm --filter @atrib/verify build
 RUN pnpm --filter @atrib/archive-node build

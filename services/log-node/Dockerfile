@@ -20,7 +20,8 @@ COPY services/log-node/ services/log-node/
 # binary assets referenced by the HTML's <link> tags.
 COPY apps/dashboard/ apps/dashboard/
 
-RUN pnpm install --frozen-lockfile --filter @atrib/log-node...
+# No package's install script runs in an image that gets deployed or published.
+RUN pnpm install --frozen-lockfile --ignore-scripts --filter @atrib/log-node...
 RUN pnpm --filter @atrib/mcp build
 RUN pnpm --filter @atrib/directory build
 RUN pnpm --filter @atrib/log-node build
