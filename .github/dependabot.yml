@@ -23,8 +23,8 @@
 #
 # Strategy: individual minor/patch updates and non-npm groups may auto-merge.
 # Grouped npm updates need separate compatibility review, including SDK minor
-# and patch versions, except npm-lint-test: tools that only lint, format, test
-# or typecheck, and that no build, release or deploy step runs. Major versions get manual review. TypeScript and A2A
+# and patch versions, except npm-lint-test: tools that only lint, test or
+# typecheck, and that no build, release or deploy step starts. Major versions get manual review. TypeScript and A2A
 # majors each receive their own review path because either can require parser
 # or protocol migrations. SHA-pinned actions get their SHA re-pinned
 # automatically by Dependabot when a new tag version is detected (Dependabot
@@ -69,32 +69,35 @@ updates:
     cooldown:
       default-days: 7
     open-pull-requests-limit: 5
-    # A package joins the first group that matches it, so a new package waits
-    # for review until it is listed here.
+    # Dependabot puts a package in the group whose pattern names it most
+    # exactly: a full name, then a wildcard, then '*'. A group with no patterns
+    # beats a wildcard, so npm-minor-patch needs its '*'. A new package lands
+    # there and waits for review until it is listed above it.
     groups:
-      # Merges by itself when the checks pass (dependabot-auto-merge.yml). Never
-      # list a tool that builds, publishes or deploys: typescript, turbo, tsx,
-      # vite, wrangler, @changesets/cli.
+      # Merges by itself when the checks pass (dependabot-auto-merge.yml).
+      # release.yml and deploy-services.yml install these next to credentials.
+      # Before adding one, check that no script in those workflows, in
+      # witness-image.yml or in a Dockerfile starts it, also through another
+      # tool (Changesets runs prettier), that it brings in no package with an
+      # install script (vitest and @cloudflare/vitest-plugin bring esbuild), and
+      # that no package ships it. Write full names, no wildcards.
       npm-lint-test:
         patterns:
-          - '@cloudflare/vitest-plugin'
           - '@cloudflare/workers-types'
           - '@eslint/js'
           - '@playwright/test'
-          - '@types/*'
+          - '@types/node'
           - eslint
           - eslint-config-prettier
           - fast-check
           - globals
           - playwright
-          - prettier
           - typescript-eslint
-          - vitest
         update-types:
           - minor
           - patch
-      # SDKs that atrib only tests its adapters and examples against. Their
-      # breaking changes must not hold back what atrib ships.
+      # SDKs of other products that atrib tests its adapters and examples
+      # against. Their breaking changes must not hold back what atrib ships.
       npm-sdks:
         patterns:
           - '@ai-sdk/*'
@@ -115,6 +118,8 @@ updates:
           - minor
           - patch
       npm-minor-patch:
+        patterns:
+          - '*'
         update-types:
           - minor
           - patch
