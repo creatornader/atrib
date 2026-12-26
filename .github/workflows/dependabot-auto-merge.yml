@@ -1,7 +1,8 @@
 name: Dependabot auto-merge
 
 # Individual npm patch/minor updates and eligible non-npm updates may auto-merge.
-# Grouped npm updates require compatibility review in separate lanes, even when CI passes.
+# Grouped npm updates require compatibility review in separate lanes, even when CI passes,
+# except the npm-lint-test group: tools that no build, release or deploy step runs.
 # GitHub blocks pull_request_target in public repositories by default since
 # December 2, 2026, so this runs on pull_request, where a run uses the pull
 # request's own copy of this file. Never check out or execute PR code.
@@ -73,6 +74,7 @@ jobs:
             (steps.meta.outputs.package-ecosystem == 'npm' ||
              steps.meta.outputs.package-ecosystem == 'npm_and_yarn' ||
              startsWith(github.head_ref, 'dependabot/npm_and_yarn/')) &&
+            steps.meta.outputs.dependency-group != 'npm-lint-test' &&
             (steps.meta.outputs.dependency-group != '' ||
              contains(steps.meta.outputs.dependency-names, ','))
           )

@@ -8,7 +8,8 @@
 #
 # 2. npm, the pnpm-workspace TypeScript monorepo (13 workspace packages,
 #    86+ published @atrib/* packages). Weekly with minor/patch vs major
-#    split: grouped npm updates and all majors reviewed manually.
+#    split. Lint and test tools merge by themselves; the other npm groups
+#    and all majors are reviewed manually.
 #
 # 3. cargo, the Rust bridge at packages/directory-bridge/ (compiled to
 #    WASM and shipped inside @atrib/directory). Security-relevant since
@@ -22,7 +23,8 @@
 #
 # Strategy: individual minor/patch updates and non-npm groups may auto-merge.
 # Grouped npm updates need separate compatibility review, including SDK minor
-# and patch versions. Major versions get manual review. TypeScript and A2A
+# and patch versions, except npm-lint-test: tools that only lint, format, test
+# or typecheck, and that no build, release or deploy step runs. Major versions get manual review. TypeScript and A2A
 # majors each receive their own review path because either can require parser
 # or protocol migrations. SHA-pinned actions get their SHA re-pinned
 # automatically by Dependabot when a new tag version is detected (Dependabot
@@ -67,7 +69,51 @@ updates:
     cooldown:
       default-days: 7
     open-pull-requests-limit: 5
+    # A package joins the first group that matches it, so a new package waits
+    # for review until it is listed here.
     groups:
+      # Merges by itself when the checks pass (dependabot-auto-merge.yml). Never
+      # list a tool that builds, publishes or deploys: typescript, turbo, tsx,
+      # vite, wrangler, @changesets/cli.
+      npm-lint-test:
+        patterns:
+          - '@cloudflare/vitest-plugin'
+          - '@cloudflare/workers-types'
+          - '@eslint/js'
+          - '@playwright/test'
+          - '@types/*'
+          - eslint
+          - eslint-config-prettier
+          - fast-check
+          - globals
+          - playwright
+          - prettier
+          - typescript-eslint
+          - vitest
+        update-types:
+          - minor
+          - patch
+      # SDKs that atrib only tests its adapters and examples against. Their
+      # breaking changes must not hold back what atrib ships.
+      npm-sdks:
+        patterns:
+          - '@ai-sdk/*'
+          - '@anthropic-ai/sdk'
+          - '@arizeai/openinference-vercel'
+          - '@browserbasehq/stagehand'
+          - '@google/adk'
+          - '@langchain/*'
+          - '@mastra/*'
+          - '@openai/agents'
+          - '@proof.com/*'
+          - agents
+          - ai
+          - llamaindex
+          - mem0ai
+          - openai
+        update-types:
+          - minor
+          - patch
       npm-minor-patch:
         update-types:
           - minor
