@@ -11054,6 +11054,12 @@ had not finished.
    [D016](#d016-x402-and-mpp-detect-on-different-headers-not-a-shared-one)'s
    reason for not validating the body.
 
+**Update (2026-12-27).** Rule 1 reads `resultType` as the upstream server sent
+it. Under protocol versions before 2026-07-28 the MCP client removes the field.
+`createAtribProxy` therefore reads the field from the raw response, so a wrapped
+transaction tool that returns an unfinished result is recorded as a `tool_call`
+under those versions too.
+
 **Alternatives considered.**
 
 - _Sign the failed outcome as an `observation`._ That would keep it out of the

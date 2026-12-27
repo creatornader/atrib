@@ -42,14 +42,17 @@
  * surfaced to the host as a tool error; atrib stays out of the failure path.
  */
 
+import { AsyncLocalStorage } from 'node:async_hooks'
 import { McpServer } from '@modelcontextprotocol/server'
-import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client'
+import {
+  Client,
+  isJSONRPCResultResponse,
+  StreamableHTTPClientTransport,
+} from '@modelcontextprotocol/client'
 import { StdioClientTransport } from '@modelcontextprotocol/client/stdio'
 import { atrib, type AtribOptions, type AtribServer } from './middleware.js'
-import {
-  ATTRIBUTION_EXTENSION_ID,
-  ATTRIBUTION_EXTENSION_VERSION,
-} from './extension-attribution.js'
+import { ATTRIBUTION_EXTENSION_ID, ATTRIBUTION_EXTENSION_VERSION } from './extension-attribution.js'
+import { isUnfinishedResultType, markUnfinishedResult } from './unfinished-result.js'
 
 type ClientTransport = Parameters<Client['connect']>[0]
 
@@ -149,6 +152,7 @@ export async function createAtribProxy(options: AtribProxyOptions): Promise<Atri
     name: `atrib-proxy:${options.name}`,
     version: options.version ?? '0.0.0',
   })
+  const callUpstreamTool = observeUnfinishedResults(upstreamTransport, upstreamClient)
   let upstreamClosed = false
   await upstreamClient.connect(upstreamTransport)
 
@@ -219,11 +223,7 @@ export async function createAtribProxy(options: AtribProxyOptions): Promise<Atri
     'tools/call',
     async (request: { params: { name: string; arguments?: Record<string, unknown> } }) => {
       const { name, arguments: args } = request.params
-      const result = await upstreamClient.callTool({
-        name,
-        arguments: args ?? {},
-      })
-      return result
+      return callUpstreamTool({ name, arguments: args ?? {} })
     },
   )
 
@@ -236,6 +236,65 @@ export async function createAtribProxy(options: AtribProxyOptions): Promise<Atri
       upstreamClosed = true
       await upstreamClient.close()
     },
+  }
+}
+
+/**
+ * Return a `callTool` that marks unfinished results for the middleware.
+ *
+ * The client drops `resultType` while decoding a response under protocol
+ * versions before 2026-07-28. This reads the field from the raw response
+ * instead. Neither the messages nor the returned result are changed.
+ *
+ * Must run before `client.connect()`, which chains an `onmessage` that is
+ * already set on the transport. Reads only the transport passed here.
+ */
+function observeUnfinishedResults(
+  transport: ClientTransport,
+  client: Client,
+): (params: Parameters<Client['callTool']>[0]) => ReturnType<Client['callTool']> {
+  interface UpstreamCall {
+    requestId?: number
+    unfinished: boolean
+  }
+  const currentCall = new AsyncLocalStorage<UpstreamCall>()
+  const callsByRequestId = new Map<number, UpstreamCall>()
+
+  const send = transport.send.bind(transport)
+  transport.send = (message, sendOptions) => {
+    const call = currentCall.getStore()
+    if (call && 'method' in message && message.method === 'tools/call' && 'id' in message) {
+      call.requestId = Number(message.id)
+      callsByRequestId.set(call.requestId, call)
+    }
+    return send(message, sendOptions)
+  }
+
+  const onmessage = transport.onmessage
+  transport.onmessage = (message, extra) => {
+    if (isJSONRPCResultResponse(message)) {
+      // Match as the client does: by numeric id, and only the first response.
+      const requestId = Number(message.id)
+      const call = callsByRequestId.get(requestId)
+      if (call) {
+        call.unfinished = isUnfinishedResultType(message.result['resultType'])
+        callsByRequestId.delete(requestId)
+      }
+    }
+    onmessage?.(message, extra)
+  }
+
+  return async (params) => {
+    const call: UpstreamCall = { unfinished: false }
+    try {
+      const result = await currentCall.run(call, () => client.callTool(params))
+      // From 2026-07-28 (the `modern` era) the client completes an input round
+      // itself and returns only completed results.
+      if (call.unfinished && client.getProtocolEra() !== 'modern') markUnfinishedResult(result)
+      return result
+    } finally {
+      if (call.requestId !== undefined) callsByRequestId.delete(call.requestId)
+    }
   }
 }
 
