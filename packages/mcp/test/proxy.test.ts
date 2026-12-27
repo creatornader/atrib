@@ -355,4 +355,49 @@ describe('createAtribProxy', () => {
     await proxy.close()
     await expect(proxy.close()).resolves.toBeUndefined()
   })
+
+  it('signs a transaction tool call as tool_call when the upstream asks for input', async () => {
+    // The upstream client drops resultType under older protocol versions, so
+    // the proxy has to carry it to the middleware (§5.3.3, D200).
+    const reply = {
+      resultType: 'input_required',
+      inputRequests: { confirm: { method: 'elicitation/create', params: {} } },
+      content: [],
+    }
+    // Raw JSON-RPC: an SDK server would turn this reply into an error itself.
+    const [proxySideTransport, upstreamSide] = InMemoryTransport.createLinkedPair()
+    const replies: Record<string, Record<string, unknown>> = {
+      initialize: {
+        protocolVersion: '2025-11-25',
+        capabilities: { tools: {} },
+        serverInfo: { name: 'raw-upstream', version: '1.0.0' },
+      },
+      'tools/list': { tools: [{ name: 'checkout', inputSchema: { type: 'object' } }] },
+      'tools/call': reply,
+    }
+    upstreamSide.onmessage = (message) => {
+      if (!('method' in message) || !('id' in message)) return
+      void upstreamSide.send({ jsonrpc: '2.0', id: message.id, result: replies[message.method]! })
+    }
+    await upstreamSide.start()
+    const proxy = await createAtribProxy({
+      name: 'checkout-proxy',
+      upstream: { type: 'inMemory', transport: proxySideTransport },
+      atrib: { creatorKey: PROXY_KEY, serverUrl: PROXY_URL, transactionTools: ['checkout'] },
+    })
+    const hostClient = new Client({ name: 'host', version: '1.0.0' })
+    const [hostTransport, proxyHostTransport] = InMemoryTransport.createLinkedPair()
+    await Promise.all([proxy.server.connect(proxyHostTransport), hostClient.connect(hostTransport)])
+
+    const result = await hostClient.callTool({ name: 'checkout', arguments: {} })
+    expect(result).toMatchObject({ inputRequests: reply.inputRequests, content: [] })
+
+    await proxy.server.flush()
+    expect(submissions.map((record) => record.event_type)).toEqual([
+      'https://atrib.dev/v1/types/tool_call',
+    ])
+
+    await hostClient.close()
+    await proxy.close()
+  })
 })

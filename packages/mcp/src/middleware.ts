@@ -28,6 +28,7 @@ import { createSubmissionQueue } from './submission.js'
 import { createAnchorFanout } from './anchors.js'
 import type { AnchorSetConfig } from './anchors.js'
 import { zeroize } from './zeroize.js'
+import { isMarkedUnfinishedResult, isUnfinishedResultType } from './unfinished-result.js'
 import { EVENT_TYPE_TOOL_CALL_URI, EVENT_TYPE_TRANSACTION_URI } from './types.js'
 import { buildMcpOAuthEvidenceFromExtra } from './oauth-evidence.js'
 import { buildX401EvidenceFromExtra } from './x401-evidence.js'
@@ -530,8 +531,7 @@ function createNoopSubmissionQueue(): SubmissionQueue {
  */
 function isCompletedToolResult(result: Record<string, unknown>): boolean {
   if (result['isError'] === true) return false
-  const resultType = result['resultType']
-  if (resultType !== undefined && resultType !== 'complete') return false
+  if (isUnfinishedResultType(result['resultType']) || isMarkedUnfinishedResult(result)) return false
   const task = result['task']
   const isTaskHandle =
     !Array.isArray(result['content']) &&
