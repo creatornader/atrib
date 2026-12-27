@@ -3,7 +3,7 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { BasicTracerProvider } from '@opentelemetry/sdk-trace-base'
 import { context } from '@opentelemetry/api'
-import { AsyncHooksContextManager } from '@opentelemetry/context-async-hooks'
+import { AsyncLocalStorageContextManager } from '@opentelemetry/context-async-hooks'
 import {
   verifyOpenTelemetryContextPropagation,
   ContextPropagationError,
@@ -23,8 +23,8 @@ describe('verifyOpenTelemetryContextPropagation', () => {
     }
   })
 
-  it('passes when AsyncHooksContextManager is registered', async () => {
-    const ctxManager = new AsyncHooksContextManager()
+  it('passes when AsyncLocalStorageContextManager is registered', async () => {
+    const ctxManager = new AsyncLocalStorageContextManager()
     ctxManager.enable()
     context.setGlobalContextManager(ctxManager)
 
@@ -46,7 +46,7 @@ describe('verifyOpenTelemetryContextPropagation', () => {
     expect(caught).toBeInstanceOf(ContextPropagationError)
     if (caught instanceof Error) {
       expect(caught.message).toContain('NOT propagating')
-      expect(caught.message).toContain('AsyncHooksContextManager')
+      expect(caught.message).toContain('AsyncLocalStorageContextManager')
     }
   })
 
@@ -65,7 +65,7 @@ describe('verifyOpenTelemetryContextPropagation', () => {
   })
 
   it('uses the global tracer provider when no provider is passed', async () => {
-    const ctxManager = new AsyncHooksContextManager()
+    const ctxManager = new AsyncLocalStorageContextManager()
     ctxManager.enable()
     context.setGlobalContextManager(ctxManager)
     // Without a provider arg, it falls through to the global default.

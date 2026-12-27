@@ -13,7 +13,7 @@ import { appendFile, mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { BasicTracerProvider } from '@opentelemetry/sdk-trace-base'
-import { AsyncHooksContextManager } from '@opentelemetry/context-async-hooks'
+import { AsyncLocalStorageContextManager } from '@opentelemetry/context-async-hooks'
 import { context, SpanStatusCode, trace } from '@opentelemetry/api'
 import {
   base64urlEncode,
@@ -43,7 +43,7 @@ async function flush(): Promise<void> {
 }
 
 async function main(): Promise<void> {
-  const ctxManager = new AsyncHooksContextManager()
+  const ctxManager = new AsyncLocalStorageContextManager()
   ctxManager.enable()
   context.setGlobalContextManager(ctxManager)
 

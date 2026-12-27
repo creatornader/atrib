@@ -178,19 +178,19 @@ LANGFUSE_AUTH_STRING="${AUTH_STRING}" \
 
 ## Required: register an async context manager
 
-For Node.js consumers using the bare `BasicTracerProvider`: register `AsyncHooksContextManager` BEFORE the tracer provider, otherwise Vercel AI SDK (and similar instrumented frameworks) emit each async-boundary-crossing span as its own root with a fresh trace_id. atrib then signs each into its own context_id, breaking session chain composition.
+For Node.js consumers using the bare `BasicTracerProvider`: register `AsyncLocalStorageContextManager` BEFORE the tracer provider, otherwise Vercel AI SDK (and similar instrumented frameworks) emit each async-boundary-crossing span as its own root with a fresh trace_id. atrib then signs each into its own context_id, breaking session chain composition.
 
 ```ts
-import { AsyncHooksContextManager } from '@opentelemetry/context-async-hooks'
+import { AsyncLocalStorageContextManager } from '@opentelemetry/context-async-hooks'
 import { context } from '@opentelemetry/api'
 
-const ctxManager = new AsyncHooksContextManager()
+const ctxManager = new AsyncLocalStorageContextManager()
 ctxManager.enable()
 context.setGlobalContextManager(ctxManager)
 // ... then construct your TracerProvider + processors
 ```
 
-Pipelines using `NodeSDK` from `@opentelemetry/sdk-node` already register a context manager by default; this only applies to bare `BasicTracerProvider` setups. Empirically: a single `generateText` Vercel AI SDK call with this manager produces 1 trace_id across all 4 spans (LLM/TOOL/LLM/AGENT); without it, 4 distinct trace_ids.
+Pipelines using `NodeSDK` from `@opentelemetry/sdk-node` already register a context manager by default; this only applies to bare `BasicTracerProvider` setups. The four spans from a single Vercel AI SDK `generateText` call (LLM/TOOL/LLM/AGENT) should share one trace_id.
 
 ### Preflight verification (recommended)
 
@@ -235,7 +235,7 @@ Current coverage:
 - Dual-export smoke at `packages/integration/examples/openinference/dual-export-smoke.ts`, with local OTLP HTTP receiver by default and Phoenix/Langfuse-compatible endpoint override via `ATRIB_OPENINFERENCE_OTLP_ENDPOINT`.
 - Conformance fixtures in `test/fixtures/` capture four canonical span shapes (TOOL, two LLMs, AGENT) live-captured from a real run. The fixture-replay test catches upstream attribute-schema drift before it reaches consumers.
 
-Pilot evidence: a single tool-using `generateText` call produces 4 spans (LLM + TOOL + LLM + AGENT) that sign to 2 distinct event_types (`observation` + `tool_call`) under ONE shared `context_id`, given the required `AsyncHooksContextManager` is registered (see "Required: register an async context manager" above).
+Pilot evidence: a single tool-using `generateText` call produces 4 spans (LLM + TOOL + LLM + AGENT) that sign to 2 distinct event_types (`observation` + `tool_call`) under ONE shared `context_id`, when a context manager propagates the trace (see "Required: register an async context manager" above).
 
 Roadmap:
 

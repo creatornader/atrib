@@ -13,7 +13,7 @@
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import { randomUUID } from 'node:crypto'
 import { context, trace, type Span } from '@opentelemetry/api'
-import { AsyncHooksContextManager } from '@opentelemetry/context-async-hooks'
+import { AsyncLocalStorageContextManager } from '@opentelemetry/context-async-hooks'
 import { BasicTracerProvider, SimpleSpanProcessor } from '@opentelemetry/sdk-trace-base'
 import { OTLPTraceExporter } from '@opentelemetry/exporter-trace-otlp-proto'
 import { SemanticConventions } from '@arizeai/openinference-semantic-conventions'
@@ -329,7 +329,7 @@ function matchBackendPayload(
 }
 
 async function main(): Promise<void> {
-  const ctxManager = new AsyncHooksContextManager()
+  const ctxManager = new AsyncLocalStorageContextManager()
   ctxManager.enable()
   context.setGlobalContextManager(ctxManager)
   await verifyOpenTelemetryContextPropagation()
