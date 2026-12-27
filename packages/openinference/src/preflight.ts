@@ -14,7 +14,7 @@
  * crosses an async boundary, opens a child span inside the root's
  * context, and verifies the child shares the root's trace_id. If not,
  * the host application is missing context propagation and should
- * register `AsyncHooksContextManager` (or use `NodeSDK` from
+ * register `AsyncLocalStorageContextManager` (or use `NodeSDK` from
  * `@opentelemetry/sdk-node`, which registers one by default).
  *
  * Recommended usage: call once at application startup, before instantiating
@@ -31,13 +31,13 @@ export class ContextPropagationError extends Error {
 }
 
 const FIX_INSTRUCTIONS = `
-To fix: register an async-hooks context manager before creating your
+To fix: register an async context manager before creating your
 TracerProvider:
 
-  import { AsyncHooksContextManager } from '@opentelemetry/context-async-hooks'
+  import { AsyncLocalStorageContextManager } from '@opentelemetry/context-async-hooks'
   import { context } from '@opentelemetry/api'
 
-  const ctxManager = new AsyncHooksContextManager()
+  const ctxManager = new AsyncLocalStorageContextManager()
   ctxManager.enable()
   context.setGlobalContextManager(ctxManager)
 

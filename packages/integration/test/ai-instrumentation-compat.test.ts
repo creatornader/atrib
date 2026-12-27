@@ -4,7 +4,7 @@ import { createServer } from 'node:http'
 import { once } from 'node:events'
 import { afterEach, describe, expect, it } from 'vitest'
 import { context } from '@opentelemetry/api'
-import { AsyncHooksContextManager } from '@opentelemetry/context-async-hooks'
+import { AsyncLocalStorageContextManager } from '@opentelemetry/context-async-hooks'
 import { BasicTracerProvider, InMemorySpanExporter } from '@opentelemetry/sdk-trace-base'
 import {
   OpenInferenceSimpleSpanProcessor,
@@ -30,7 +30,7 @@ import {
 } from '@atrib/mcp'
 
 async function pipeline(batch: boolean) {
-  const manager = new AsyncHooksContextManager().enable()
+  const manager = new AsyncLocalStorageContextManager().enable()
   context.setGlobalContextManager(manager)
   const privateKey = new Uint8Array(32).fill(19)
   const records: AtribRecord[] = []

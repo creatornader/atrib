@@ -28,7 +28,7 @@
  */
 
 import { BasicTracerProvider } from '@opentelemetry/sdk-trace-base'
-import { AsyncHooksContextManager } from '@opentelemetry/context-async-hooks'
+import { AsyncLocalStorageContextManager } from '@opentelemetry/context-async-hooks'
 import { context, SpanStatusCode } from '@opentelemetry/api'
 import {
   OpenInferenceSimpleSpanProcessor,
@@ -49,15 +49,14 @@ import { createOpenAICompatible } from '@ai-sdk/openai-compatible'
 import { z } from 'zod'
 
 async function main() {
-  // 0. Register the async-hooks context manager BEFORE any tracer-provider
+  // 0. Register the async context manager BEFORE any tracer-provider
   //    setup. Without this, Vercel AI SDK's child spans (LLM/TOOL/LLM/AGENT
   //    of a single `generateText` call) lose their parent-context across
   //    async boundaries and emit as 4 separate trace_ids -- which means
   //    atrib's adapter signs each as its own context_id, breaking session
   //    chain composition. With it, all 4 spans share one trace_id and
-  //    therefore one atrib context_id. Empirically verified: with this
-  //    line removed, distinct traces = 4; with it, distinct traces = 1.
-  const ctxManager = new AsyncHooksContextManager()
+  //    therefore one atrib context_id.
+  const ctxManager = new AsyncLocalStorageContextManager()
   ctxManager.enable()
   context.setGlobalContextManager(ctxManager)
 

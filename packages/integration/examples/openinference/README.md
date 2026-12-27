@@ -102,17 +102,17 @@ LANGFUSE_AUTH_STRING="${AUTH_STRING}" \
 
 The script also accepts `LANGFUSE_PUBLIC_KEY` and `LANGFUSE_SECRET_KEY` instead of `LANGFUSE_AUTH_STRING`. Use `ATRIB_OPENINFERENCE_BACKEND_VERIFY_TIMEOUT_MS` and `ATRIB_OPENINFERENCE_BACKEND_VERIFY_INTERVAL_MS` to tune polling when the backend ingests slowly.
 
-## Critical setup: the async-hooks context manager
+## Critical setup: the async context manager
 
-The example registers `AsyncHooksContextManager` BEFORE creating the TracerProvider. Without it, Vercel AI SDK's child spans (LLM/TOOL/LLM/AGENT of a single `generateText` call) lose parent-context across async boundaries and each becomes its own root span with a fresh trace_id. atrib's adapter then signs each as its own context_id, breaking session chain composition.
+The example registers `AsyncLocalStorageContextManager` BEFORE creating the TracerProvider. Without it, Vercel AI SDK's child spans (LLM/TOOL/LLM/AGENT of a single `generateText` call) lose parent-context across async boundaries and each becomes its own root span with a fresh trace_id. atrib's adapter then signs each as its own context_id, breaking session chain composition.
 
-Empirical observation: without `AsyncHooksContextManager`, a single `generateText` call produces 4 distinct trace_ids (one per child span). With it, all 4 spans share one trace_id and therefore one atrib context_id. The change is one block at the top of the script:
+Register the manager at the top of the script so all four spans share one trace_id and one atrib context_id:
 
 ```ts
-import { AsyncHooksContextManager } from '@opentelemetry/context-async-hooks'
+import { AsyncLocalStorageContextManager } from '@opentelemetry/context-async-hooks'
 import { context } from '@opentelemetry/api'
 
-const ctxManager = new AsyncHooksContextManager()
+const ctxManager = new AsyncLocalStorageContextManager()
 ctxManager.enable()
 context.setGlobalContextManager(ctxManager)
 ```

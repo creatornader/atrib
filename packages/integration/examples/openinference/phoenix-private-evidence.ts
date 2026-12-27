@@ -22,7 +22,7 @@ import canonicalize from 'canonicalize'
 import * as ed from '@noble/ed25519'
 import { sha512 } from '@noble/hashes/sha2.js'
 import { context, trace, type Span } from '@opentelemetry/api'
-import { AsyncHooksContextManager } from '@opentelemetry/context-async-hooks'
+import { AsyncLocalStorageContextManager } from '@opentelemetry/context-async-hooks'
 import { OTLPTraceExporter } from '@opentelemetry/exporter-trace-otlp-proto'
 import {
   BasicTracerProvider,
@@ -511,7 +511,7 @@ async function publishPublicProofs(
 }
 
 async function main(): Promise<void> {
-  const ctxManager = new AsyncHooksContextManager()
+  const ctxManager = new AsyncLocalStorageContextManager()
   ctxManager.enable()
   context.setGlobalContextManager(ctxManager)
   await verifyOpenTelemetryContextPropagation()

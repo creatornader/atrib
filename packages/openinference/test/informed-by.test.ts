@@ -3,7 +3,7 @@
 import { describe, it, expect } from 'vitest'
 import { BasicTracerProvider } from '@opentelemetry/sdk-trace-base'
 import { context, trace } from '@opentelemetry/api'
-import { AsyncHooksContextManager } from '@opentelemetry/context-async-hooks'
+import { AsyncLocalStorageContextManager } from '@opentelemetry/context-async-hooks'
 import {
   base64urlEncode,
   getPublicKey,
@@ -24,9 +24,9 @@ const TEST_KEY_BYTES = new Uint8Array(32).fill(7)
 beforeEachInstallContextManager()
 
 function beforeEachInstallContextManager() {
-  // Ensure async-hooks context manager is registered so child spans
+  // Ensure async context manager is registered so child spans
   // share the parent's traceId. Required for these tests.
-  const ctxManager = new AsyncHooksContextManager()
+  const ctxManager = new AsyncLocalStorageContextManager()
   ctxManager.enable()
   context.setGlobalContextManager(ctxManager)
 }
