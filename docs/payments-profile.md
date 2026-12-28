@@ -558,7 +558,7 @@ AP2 receipt JWT signatures and Verifiable Intent credentials are not Path 2 coun
 
 The session boundary is atrib's own. No payment protocol limits a payment's identity to a session, and a webhook or a retry can arrive in another one. A repeat seen in another session is recorded again.
 
-In both paths, when Path 2 is taken, the record MUST be submitted to the log immediately, because the transaction event is the closing anchor of the attribution graph.
+In both paths, when Path 2 is taken, the record MUST be submitted to the log immediately, because the transaction event is the closing anchor of the attribution graph. A producer whose publication level is `off` ([§2.13.7](../atrib-spec.md#2137-publication-levels)) submits nothing, so its sessions cannot be settled from the log.
 
 **Custom detector note:** The default detector does not infer completion from a
 tool name. A caller-provided heuristic detector remains possible through the

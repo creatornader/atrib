@@ -1,0 +1,87 @@
+{
+  "name": "record-time-after-seal",
+  "spec_section": "2.13",
+  "description": "The record claims a time 50 minutes after the seal that covers it. The proof is valid and record_after_seal is true, because the record existed before the time it states.",
+  "input": {
+    "record": {
+      "spec_version": "atrib/1.0",
+      "content_id": "sha256:fc9964708c50c3424b92837c85df1758caf7e5f69b6ceccd8b4b30cc85b156f7",
+      "creator_key": "5_FioQvsVZr-oZXk3OhLaVaNXSywlj60RsBoXisX8vA",
+      "chain_root": "sha256:86a2c7b552acd17be8852fa8cca825d8d45dd07dbfa8f6edc3b6f0a3ab72932f",
+      "event_type": "https://atrib.dev/v1/types/observation",
+      "context_id": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+      "timestamp": 1796119200000,
+      "signature": "i-DDRKEubHpYBiNHi4zj1NMliSeRiLqp14p5Zgh0AxZ6Eh8JhjPRz4S1S8E_5MtPma0ABOcsSID03f-_kBfWAA"
+    },
+    "proof": {
+      "proof_type": "atrib/seal-proof/v1",
+      "record_hash": "sha256:8e6cb06796e059e41e2725756be2b493cd2aae889fb581b75862e5d550dd9892",
+      "batch": {
+        "record": {
+          "spec_version": "atrib/1.0",
+          "creator_key": "rcFAEfgtHFbZVqpPnXPYhYNhpgYEhSXg0Ixjjcdd2Mc",
+          "chain_root": "sha256:6bb44fb338886edd1ff901b3412e50a5376dc365e6a522aee786a9e02f73a113",
+          "event_type": "https://atrib.dev/v1/types/record_batch",
+          "context_id": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+          "timestamp": 1796116020000,
+          "args_hash": "sha256:09993a3c5d41130846b06c0cee3d93a29d54a90dcec13b3650cd015eecbf0eff",
+          "signature": "m2PbzPE52v0ETUamG58l1dKyIFLHdebFKBuaux2N66bC-_18fbbQlzIq2FMQzezKXO5kCcYCpe921d0W4OJBCQ"
+        },
+        "root": "sha256:63f76f119ae9b79e537c78cfc49332efaad57d9e15dedc49bcc6614c6dbc5568",
+        "size": 1,
+        "index": 0,
+        "path": []
+      },
+      "seal": {
+        "record": {
+          "spec_version": "atrib/1.0",
+          "creator_key": "C0eCPnEJXdWb54rCccV27zifh7ZFYasHz5pOvNAtIEE",
+          "chain_root": "sha256:5517305996955e932bd34ade377dfb9594778118b93eca5dcf7330de0827a793",
+          "event_type": "https://atrib.dev/v1/types/seal",
+          "context_id": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e",
+          "timestamp": 1796116200000,
+          "args_hash": "sha256:fdcce1015339224e42cae7336bcdde00f0d1e06f0b40499e888d4c0d5f66484a",
+          "signature": "ipenLL0GqUhlmMqlQ1Q17xUY20VMfi_2rN_4bIpXcbEOW64p7OgxiaDydDrAbH5BjZNTHFPJv_oFdT3Whg2MDQ"
+        },
+        "root": "sha256:33e965d3c7020fb5a20d7cdbed8b5a970547c2e4b0d72a5b680d290dfef79036",
+        "size": 256,
+        "index": 41,
+        "path": [
+          "jBKvk8q5agRY8qto7OBRNkm/9/v4Z+MaisMFHtsKaS8=",
+          "7Rf7ec5cg6trA9pWi1JmtbY7UXhspjQkGIBnYKUyr30=",
+          "SuAdxGHY23PBEA3e1hFNHgjU1SyTTpkWsUCrfS+5Q7U=",
+          "/iFUff+rYc4yblhmJOrxHS234W3SQWCHm+jybaT7rBI=",
+          "mN6hg1Ce9601jFpzBuiOcrK0A5N3IIbo96KLbXSFoqM=",
+          "O1idHxHnR6d0c9OXu+IugbOJVzPMTFSVtyColf+sAE8=",
+          "4e+amCNYOVD2KZMkGwBhdcAdnntEm/Bn1e5qMmJBlCA=",
+          "f3b5VycnqrAM2NiIdkRPi8THu6ZiSJ5dseVyBZNVcf8="
+        ]
+      },
+      "log_proofs": [
+        {
+          "log_id": "log.example.test/v1",
+          "log_index": 0,
+          "checkpoint": "log.example.test/v1\n1\nzyB5BEph1XgeWIbHxOH/ctxY00BfhP26pKfpEwrEemc=\n\n— log.example.test/v1 N0X8V3qzE1y+jRFVm+CInAaXMznvErn/8RFnE2Q4BderYewxiyAs49ymCgnv4+sAeGOrBjcvYnbpkkMG31/wJu64MQw=\n",
+          "inclusion_proof": []
+        }
+      ]
+    },
+    "trusted_logs": {
+      "log.example.test/v1": "dSnEVtk40rj-kPpsz5FtNGdwpkvLt7UyO2h6zeIM0Aw"
+    }
+  },
+  "expected": {
+    "valid": true,
+    "errors": [],
+    "log_positions": {
+      "log.example.test/v1": 0
+    },
+    "batch_size": 1,
+    "batch_key": "rcFAEfgtHFbZVqpPnXPYhYNhpgYEhSXg0Ixjjcdd2Mc",
+    "seal_key": "C0eCPnEJXdWb54rCccV27zifh7ZFYasHz5pOvNAtIEE",
+    "seal_time_claim_ms": 1796116200000,
+    "seal_padded": true,
+    "sealed_late": false,
+    "record_after_seal": true
+  }
+}

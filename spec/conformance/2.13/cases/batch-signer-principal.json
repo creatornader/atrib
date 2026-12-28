@@ -1,0 +1,231 @@
+{
+  "name": "batch-signer-principal",
+  "spec_section": "2.13",
+  "description": "The batch size, gaps and forks speak for the record’s machine only when the batch signer and the record signer resolve to the same principal. A key with no certificate stands for itself. The proof made with another machine’s batch still gives the log position.",
+  "input": {
+    "machine_key": "ebVWLo_mVPlAeLES6KmLp5AfhTrmlb7X4OORC60ElmQ",
+    "record": {
+      "spec_version": "atrib/1.0",
+      "content_id": "sha256:55be9901e440a8659e6c93bd64e5f4cebd6dbb45d48a40d82b31293ca4844dbe",
+      "creator_key": "5_FioQvsVZr-oZXk3OhLaVaNXSywlj60RsBoXisX8vA",
+      "chain_root": "sha256:ca3842ff1bf0ffb632731dc409b5c3e6ba3b2c8c75aef32c80bba67df9f3c328",
+      "event_type": "https://atrib.dev/v1/types/observation",
+      "context_id": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+      "timestamp": 1796115600000,
+      "signature": "Mfpsigh1hKfrk1gzzoqFQ8qMpTVEztmpNHmCB6cHY--ZZ60ZSNSa4R9gbioB5NEdpW6gHR4e52NlaZ2FsGVlDg"
+    },
+    "other_machine_proof": {
+      "proof_type": "atrib/seal-proof/v1",
+      "record_hash": "sha256:2a63ed04dce17b31d3e96c72b23f20cd53c7c864be0b93a013dd089ff87f2905",
+      "batch": {
+        "record": {
+          "spec_version": "atrib/1.0",
+          "creator_key": "AgvUJ0RrcjQk2A0srTUro982SdDvj6rgyn6yVEOUGyk",
+          "chain_root": "sha256:c089e1b6009578c8ec6855c07fcb98a7e970351ce3d5aa27dc884dd2e21fb6ac",
+          "event_type": "https://atrib.dev/v1/types/record_batch",
+          "context_id": "b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2",
+          "timestamp": 1796115720000,
+          "args_hash": "sha256:3191b8f1df05592509262cb655bd2a5ae1dd85c7a02b829030ff09fd4063150e",
+          "signature": "L2MQrDoBS7uEK9QHptaltbhSyPSMPmYB6mGtRXL948r_hA19fQNYqgFqajVMnPUmW9ayoZ55qYkbpKZlBCJADg"
+        },
+        "root": "sha256:0d5b163931482f5647ddc8814be80e6752a0353c1f7ceec87635b62141b72ade",
+        "size": 2,
+        "index": 0,
+        "path": [
+          "9en8f8yNX94+MjJg+CQiErnDbQZxu41IN3yoYKsigH8="
+        ]
+      },
+      "seal": {
+        "record": {
+          "spec_version": "atrib/1.0",
+          "creator_key": "C0eCPnEJXdWb54rCccV27zifh7ZFYasHz5pOvNAtIEE",
+          "chain_root": "sha256:0032288d308e5bb9cac3c896bd3d492df8c0a299af15adda7a7ddfa6d7f0a1ee",
+          "event_type": "https://atrib.dev/v1/types/seal",
+          "context_id": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e",
+          "timestamp": 1796209500000,
+          "args_hash": "sha256:c4feb252f330ad12d2bbaffb5017240af2e494297f1763f3567c709ba1bda1d7",
+          "signature": "phTXSeE-FRo-N7HXGK5Lb_DKsjW8wRBGRdvTrMdp9LEq9Sj3HYtMZrVZcwd4CsBpPzEhIpn8eleVvXHBDlS5DA"
+        },
+        "root": "sha256:6453bfcc87f9c7d927cf886c3a1ccddaf99e70755b99ac0ff803af8a0fb51414",
+        "size": 256,
+        "index": 235,
+        "path": [
+          "F9jR9JRtN9qneFhpc3NfwQCi3JeJGczsP16ECBYKK2o=",
+          "m9dXNRfQr8Y/Ofvc4bZ1SMKvECE8UwqYPEYlxJOcpt4=",
+          "IYKStgZ3/G+957U1kDhLtVZXqyPA2Gl3NlnNC2qiqRw=",
+          "kyY2XGS1jRbx+dvdo5Fq0Bp8aPUQPfNP19QDw1nzlQM=",
+          "WydcKgysaolnDjM1QJT0b5+ZN5a5BM8MGXTIlOpTlBw=",
+          "IVw85GlYsWJuXtSRfsOTLhkOBv2Nl3qPU3xAyHu8qRY=",
+          "+/zxFMbMHjz3G/44FYFZXhCxsTsWVDVoFdheQfouDkc=",
+          "80cMBgY6eRN25l0+3koscGZFNhbbwJ6bNNTrm6l/HuA="
+        ]
+      },
+      "log_proofs": [
+        {
+          "log_id": "log.example.test/v1",
+          "log_index": 8,
+          "checkpoint": "log.example.test/v1\n11\n+S1/nKW/Uz+tjmuxZwmbKJZYFMSJ0ndqzkwpiKomDxE=\n\n— log.example.test/v1 N0X8V72R73wVdB+dH/VoNH/zLJXh0wL9dYc9ygOTlNvdC2UCh4cYeWfUVkITnowbVaD7WGCMIVPhwtA2X1cF+O5RYQE=\n",
+          "inclusion_proof": [
+            "Bw5heTYDY+yuVkmNdvK7MysMqrtfFP76YtbWt5hdKTc=",
+            "qdWiNTVeLcIgE3gzwvuFJ2gI94ehl5oEa1meKzkLakk=",
+            "zlRp8fwB5DOyVvxXSoj9TmENOb5W66XLqtHIU2PDRFM="
+          ]
+        }
+      ]
+    },
+    "rows": [
+      {
+        "name": "two keys of one machine",
+        "batch": {
+          "spec_version": "atrib/1.0",
+          "creator_key": "rcFAEfgtHFbZVqpPnXPYhYNhpgYEhSXg0Ixjjcdd2Mc",
+          "chain_root": "sha256:113933d8bbc5853ad39774efe60e4780ccae26584467c413d88dcf681f0516dc",
+          "event_type": "https://atrib.dev/v1/types/record_batch",
+          "context_id": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+          "timestamp": 1796115660000,
+          "args_hash": "sha256:330048d557f3ca3a74dee3a091727b22d1dcdd3c488b2cf1ca4a587c9a1352f7",
+          "signature": "M3EWf2Sy6MQtvVu1oeAYXLsSMv5srnTKgCbKth4mzhm8id2H_vgFxY-v9dXBMZr-TAmgkXTyCIggkkDlMaDbAA"
+        },
+        "certificates": [
+          {
+            "cert_type": "atrib/delegation-cert/v1",
+            "context_id": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+            "not_after": 1796288400000,
+            "not_before": 1796112000000,
+            "principal_key": "ebVWLo_mVPlAeLES6KmLp5AfhTrmlb7X4OORC60ElmQ",
+            "run_pubkey": "5_FioQvsVZr-oZXk3OhLaVaNXSywlj60RsBoXisX8vA",
+            "signature": "Na1akXY-GXdHGocOwIhPRQRr_udXs4xvBj-65QorJJxYJBVlxeaz1MrV-7jmSm2TlXZkBaEOe93-79tRCwYhDg"
+          },
+          {
+            "cert_type": "atrib/delegation-cert/v1",
+            "context_id": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+            "not_after": 1796288400000,
+            "not_before": 1796112000000,
+            "principal_key": "ebVWLo_mVPlAeLES6KmLp5AfhTrmlb7X4OORC60ElmQ",
+            "run_pubkey": "rcFAEfgtHFbZVqpPnXPYhYNhpgYEhSXg0Ixjjcdd2Mc",
+            "signature": "_KTtmka59W8QrYMYZe3P0IxZmAHQMH26cgFdIxs_FC1vw70zvnEtgmWR00o4ifdpJsO2zXTt6KwIU91ZeY16Dw"
+          },
+          {
+            "cert_type": "atrib/delegation-cert/v1",
+            "context_id": "b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2",
+            "not_after": 1796288400000,
+            "not_before": 1796112000000,
+            "principal_key": "iC0Oo7KGTnpYfz5pjOpEWZmDEuZV4F-l6LURnYuqyM0",
+            "run_pubkey": "AgvUJ0RrcjQk2A0srTUro982SdDvj6rgyn6yVEOUGyk",
+            "signature": "j53dq5hmbt1EaKEzmXCK8zBCteSF2NBaIG6thKet_Q6d6nuhtcT7ow7Sj-_1_L_QUG3bhKUupB7WXWtulpTkCA"
+          }
+        ]
+      },
+      {
+        "name": "the machine key itself",
+        "batch": {
+          "spec_version": "atrib/1.0",
+          "creator_key": "ebVWLo_mVPlAeLES6KmLp5AfhTrmlb7X4OORC60ElmQ",
+          "chain_root": "sha256:113933d8bbc5853ad39774efe60e4780ccae26584467c413d88dcf681f0516dc",
+          "event_type": "https://atrib.dev/v1/types/record_batch",
+          "context_id": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+          "timestamp": 1796115720000,
+          "args_hash": "sha256:330048d557f3ca3a74dee3a091727b22d1dcdd3c488b2cf1ca4a587c9a1352f7",
+          "signature": "T4qUuvbTmI7BfXwkw8VyRQvwKiTTIe35bwC0gvRjvHXJyTYxEpVohCKUNNSK7KcoTQQNasH2pU5tNd_oQ06FAg"
+        },
+        "certificates": [
+          {
+            "cert_type": "atrib/delegation-cert/v1",
+            "context_id": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+            "not_after": 1796288400000,
+            "not_before": 1796112000000,
+            "principal_key": "ebVWLo_mVPlAeLES6KmLp5AfhTrmlb7X4OORC60ElmQ",
+            "run_pubkey": "5_FioQvsVZr-oZXk3OhLaVaNXSywlj60RsBoXisX8vA",
+            "signature": "Na1akXY-GXdHGocOwIhPRQRr_udXs4xvBj-65QorJJxYJBVlxeaz1MrV-7jmSm2TlXZkBaEOe93-79tRCwYhDg"
+          },
+          {
+            "cert_type": "atrib/delegation-cert/v1",
+            "context_id": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+            "not_after": 1796288400000,
+            "not_before": 1796112000000,
+            "principal_key": "ebVWLo_mVPlAeLES6KmLp5AfhTrmlb7X4OORC60ElmQ",
+            "run_pubkey": "rcFAEfgtHFbZVqpPnXPYhYNhpgYEhSXg0Ixjjcdd2Mc",
+            "signature": "_KTtmka59W8QrYMYZe3P0IxZmAHQMH26cgFdIxs_FC1vw70zvnEtgmWR00o4ifdpJsO2zXTt6KwIU91ZeY16Dw"
+          },
+          {
+            "cert_type": "atrib/delegation-cert/v1",
+            "context_id": "b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2",
+            "not_after": 1796288400000,
+            "not_before": 1796112000000,
+            "principal_key": "iC0Oo7KGTnpYfz5pjOpEWZmDEuZV4F-l6LURnYuqyM0",
+            "run_pubkey": "AgvUJ0RrcjQk2A0srTUro982SdDvj6rgyn6yVEOUGyk",
+            "signature": "j53dq5hmbt1EaKEzmXCK8zBCteSF2NBaIG6thKet_Q6d6nuhtcT7ow7Sj-_1_L_QUG3bhKUupB7WXWtulpTkCA"
+          }
+        ]
+      },
+      {
+        "name": "another machine",
+        "batch": {
+          "spec_version": "atrib/1.0",
+          "creator_key": "AgvUJ0RrcjQk2A0srTUro982SdDvj6rgyn6yVEOUGyk",
+          "chain_root": "sha256:c089e1b6009578c8ec6855c07fcb98a7e970351ce3d5aa27dc884dd2e21fb6ac",
+          "event_type": "https://atrib.dev/v1/types/record_batch",
+          "context_id": "b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2",
+          "timestamp": 1796115720000,
+          "args_hash": "sha256:3191b8f1df05592509262cb655bd2a5ae1dd85c7a02b829030ff09fd4063150e",
+          "signature": "L2MQrDoBS7uEK9QHptaltbhSyPSMPmYB6mGtRXL948r_hA19fQNYqgFqajVMnPUmW9ayoZ55qYkbpKZlBCJADg"
+        },
+        "certificates": [
+          {
+            "cert_type": "atrib/delegation-cert/v1",
+            "context_id": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+            "not_after": 1796288400000,
+            "not_before": 1796112000000,
+            "principal_key": "ebVWLo_mVPlAeLES6KmLp5AfhTrmlb7X4OORC60ElmQ",
+            "run_pubkey": "5_FioQvsVZr-oZXk3OhLaVaNXSywlj60RsBoXisX8vA",
+            "signature": "Na1akXY-GXdHGocOwIhPRQRr_udXs4xvBj-65QorJJxYJBVlxeaz1MrV-7jmSm2TlXZkBaEOe93-79tRCwYhDg"
+          },
+          {
+            "cert_type": "atrib/delegation-cert/v1",
+            "context_id": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+            "not_after": 1796288400000,
+            "not_before": 1796112000000,
+            "principal_key": "ebVWLo_mVPlAeLES6KmLp5AfhTrmlb7X4OORC60ElmQ",
+            "run_pubkey": "rcFAEfgtHFbZVqpPnXPYhYNhpgYEhSXg0Ixjjcdd2Mc",
+            "signature": "_KTtmka59W8QrYMYZe3P0IxZmAHQMH26cgFdIxs_FC1vw70zvnEtgmWR00o4ifdpJsO2zXTt6KwIU91ZeY16Dw"
+          },
+          {
+            "cert_type": "atrib/delegation-cert/v1",
+            "context_id": "b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2",
+            "not_after": 1796288400000,
+            "not_before": 1796112000000,
+            "principal_key": "iC0Oo7KGTnpYfz5pjOpEWZmDEuZV4F-l6LURnYuqyM0",
+            "run_pubkey": "AgvUJ0RrcjQk2A0srTUro982SdDvj6rgyn6yVEOUGyk",
+            "signature": "j53dq5hmbt1EaKEzmXCK8zBCteSF2NBaIG6thKet_Q6d6nuhtcT7ow7Sj-_1_L_QUG3bhKUupB7WXWtulpTkCA"
+          }
+        ]
+      },
+      {
+        "name": "no certificates",
+        "batch": {
+          "spec_version": "atrib/1.0",
+          "creator_key": "rcFAEfgtHFbZVqpPnXPYhYNhpgYEhSXg0Ixjjcdd2Mc",
+          "chain_root": "sha256:113933d8bbc5853ad39774efe60e4780ccae26584467c413d88dcf681f0516dc",
+          "event_type": "https://atrib.dev/v1/types/record_batch",
+          "context_id": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+          "timestamp": 1796115660000,
+          "args_hash": "sha256:330048d557f3ca3a74dee3a091727b22d1dcdd3c488b2cf1ca4a587c9a1352f7",
+          "signature": "M3EWf2Sy6MQtvVu1oeAYXLsSMv5srnTKgCbKth4mzhm8id2H_vgFxY-v9dXBMZr-TAmgkXTyCIggkkDlMaDbAA"
+        },
+        "certificates": []
+      }
+    ],
+    "trusted_logs": {
+      "log.example.test/v1": "dSnEVtk40rj-kPpsz5FtNGdwpkvLt7UyO2h6zeIM0Aw"
+    }
+  },
+  "expected": {
+    "proof_valid": true,
+    "same_principal": [
+      true,
+      true,
+      false,
+      false
+    ]
+  }
+}

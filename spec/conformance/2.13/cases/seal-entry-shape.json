@@ -1,0 +1,35 @@
+{
+  "name": "seal-entry-shape",
+  "spec_section": "2.13",
+  "description": "The public entries of a seal that covers a batch and of one that covers nothing differ only in the record hash and the timestamp. Both trees have 256 leaves.",
+  "input": {
+    "busy": {
+      "spec_version": "atrib/1.0",
+      "creator_key": "C0eCPnEJXdWb54rCccV27zifh7ZFYasHz5pOvNAtIEE",
+      "chain_root": "sha256:5517305996955e932bd34ade377dfb9594778118b93eca5dcf7330de0827a793",
+      "event_type": "https://atrib.dev/v1/types/seal",
+      "context_id": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e",
+      "timestamp": 1796115900000,
+      "args_hash": "sha256:54b81b6c13a2da47b46d98aff15b5011402808783c3819551cb293de2122e752",
+      "signature": "cn8wnv9tugwk2uW5Uy96MRtXO5yVY1TykhBKzw8UKR-9UYtOBumCCBFvKaz9d3C5DjRTe5fTqwT2pi9pmADdDQ"
+    },
+    "quiet": {
+      "spec_version": "atrib/1.0",
+      "creator_key": "C0eCPnEJXdWb54rCccV27zifh7ZFYasHz5pOvNAtIEE",
+      "chain_root": "sha256:a51bbf9e428880a9a37e078573dc0bd3f09133ff0be1e9879eb7b69b6d8010ed",
+      "event_type": "https://atrib.dev/v1/types/seal",
+      "context_id": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e",
+      "timestamp": 1796116200000,
+      "args_hash": "sha256:71a3eecf33afb8b495d2a8c1d0aa37fc43b490b6de76700963e53d8c717a6f39",
+      "signature": "HELPQ2vW_yDunQsHgCrdic89xOEzfdq0o1IuMAD1NS9vjwjYGsQlg31DbizU3i3ug6NnoR6_V-Ms_P-emqPwCg"
+    }
+  },
+  "expected": {
+    "busy_entry_hex": "01a51bbf9e428880a9a37e078573dc0bd3f09133ff0be1e9879eb7b69b6d8010ed0b47823e71095dd59be78ac271c576ef389f87b64561ab07cf9a4ebcd02d20415e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e000001a230d9a660ff",
+    "quiet_entry_hex": "010032288d308e5bb9cac3c896bd3d492df8c0a299af15adda7a7ddfa6d7f0a1ee0b47823e71095dd59be78ac271c576ef389f87b64561ab07cf9a4ebcd02d20415e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e000001a230de3a40ff",
+    "event_type_byte": 255,
+    "size": 256,
+    "busy_root": "sha256:ac3b87604398111c0954329ff6ea3408e4bcf0e0b2bf002fde2eb66951303cc7",
+    "quiet_root": "sha256:beac5928bfe53a8e4397b3d8151e770adf63ac5e792c8f30fcc7238e0b7bea90"
+  }
+}

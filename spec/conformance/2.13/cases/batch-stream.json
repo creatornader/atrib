@@ -1,0 +1,412 @@
+{
+  "name": "batch-stream",
+  "spec_section": "2.13",
+  "description": "Gaps and forks in the stream of the first batch in each row.",
+  "input": {
+    "certificates": [
+      {
+        "cert_type": "atrib/delegation-cert/v1",
+        "context_id": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+        "not_after": 1796288400000,
+        "not_before": 1796112000000,
+        "principal_key": "ebVWLo_mVPlAeLES6KmLp5AfhTrmlb7X4OORC60ElmQ",
+        "run_pubkey": "rcFAEfgtHFbZVqpPnXPYhYNhpgYEhSXg0Ixjjcdd2Mc",
+        "signature": "_KTtmka59W8QrYMYZe3P0IxZmAHQMH26cgFdIxs_FC1vw70zvnEtgmWR00o4ifdpJsO2zXTt6KwIU91ZeY16Dw"
+      },
+      {
+        "cert_type": "atrib/delegation-cert/v1",
+        "context_id": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+        "not_after": 1796288400000,
+        "not_before": 1796112000000,
+        "principal_key": "ebVWLo_mVPlAeLES6KmLp5AfhTrmlb7X4OORC60ElmQ",
+        "run_pubkey": "yZ4rN96TAC32gyanhUk81KpIfRpF-iEXqhBQSJI794E",
+        "signature": "j_RDlh9yuiX5eIRvbnsZCLSXzzxt9CUudjyrqoweIU3wBj3W-YcTJt0hOi5zddWRX2KWb_HZkTopp2jKXxcTAw"
+      },
+      {
+        "cert_type": "atrib/delegation-cert/v1",
+        "context_id": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+        "not_after": 1796288400000,
+        "not_before": 1796112000000,
+        "principal_key": "iC0Oo7KGTnpYfz5pjOpEWZmDEuZV4F-l6LURnYuqyM0",
+        "run_pubkey": "AgvUJ0RrcjQk2A0srTUro982SdDvj6rgyn6yVEOUGyk",
+        "signature": "K5oatlKFpbEx7PZvW9SGCJuQmRPsUFE8dWrHOxbCzhBsSX5oX6Qp3HQrIymRt7MiXZdYyWyPEVm4ZizuobJwDA"
+      }
+    ],
+    "rows": [
+      {
+        "name": "whole stream",
+        "batches": [
+          {
+            "spec_version": "atrib/1.0",
+            "creator_key": "rcFAEfgtHFbZVqpPnXPYhYNhpgYEhSXg0Ixjjcdd2Mc",
+            "chain_root": "sha256:113933d8bbc5853ad39774efe60e4780ccae26584467c413d88dcf681f0516dc",
+            "event_type": "https://atrib.dev/v1/types/record_batch",
+            "context_id": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+            "timestamp": 1796115660000,
+            "args_hash": "sha256:330048d557f3ca3a74dee3a091727b22d1dcdd3c488b2cf1ca4a587c9a1352f7",
+            "signature": "M3EWf2Sy6MQtvVu1oeAYXLsSMv5srnTKgCbKth4mzhm8id2H_vgFxY-v9dXBMZr-TAmgkXTyCIggkkDlMaDbAA"
+          },
+          {
+            "spec_version": "atrib/1.0",
+            "creator_key": "rcFAEfgtHFbZVqpPnXPYhYNhpgYEhSXg0Ixjjcdd2Mc",
+            "chain_root": "sha256:752aee83a07c1e2c9b7285fc0a806c97bf95ad3302f4adecaf9e8822444d02e2",
+            "event_type": "https://atrib.dev/v1/types/record_batch",
+            "context_id": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+            "timestamp": 1796209200000,
+            "args_hash": "sha256:2884df87f45aa3ef91b0f5749c09d4280fb21007105109033991985232a4f017",
+            "signature": "qZrzvh1Qs3CSbIhOPUUZ3N6uf7sNaqfSDNadCGlI6XZwgMpHCpqSmCgwmDo7cC91T_ji7V-qVuAUM4jNjpwDBg"
+          },
+          {
+            "spec_version": "atrib/1.0",
+            "creator_key": "rcFAEfgtHFbZVqpPnXPYhYNhpgYEhSXg0Ixjjcdd2Mc",
+            "chain_root": "sha256:f82f730e419830859259f611e9472a0ae24d2dc5a900aaf18da51474d0326107",
+            "event_type": "https://atrib.dev/v1/types/record_batch",
+            "context_id": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+            "timestamp": 1796209201000,
+            "args_hash": "sha256:54e521e9ae880537cc831aa91f1e4f0c9f2d1239d156a57d2409bb7cbc74d8b1",
+            "signature": "8jCJ7k4N23c09Rh9PVRveQVwqFLTdltqw-ehBWepfB05x_L8EhzF4iqwwrXJ6FgbkvhvViBJNSMQlmhbl9pIBQ"
+          }
+        ]
+      },
+      {
+        "name": "order shown does not matter",
+        "batches": [
+          {
+            "spec_version": "atrib/1.0",
+            "creator_key": "rcFAEfgtHFbZVqpPnXPYhYNhpgYEhSXg0Ixjjcdd2Mc",
+            "chain_root": "sha256:f82f730e419830859259f611e9472a0ae24d2dc5a900aaf18da51474d0326107",
+            "event_type": "https://atrib.dev/v1/types/record_batch",
+            "context_id": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+            "timestamp": 1796209201000,
+            "args_hash": "sha256:54e521e9ae880537cc831aa91f1e4f0c9f2d1239d156a57d2409bb7cbc74d8b1",
+            "signature": "8jCJ7k4N23c09Rh9PVRveQVwqFLTdltqw-ehBWepfB05x_L8EhzF4iqwwrXJ6FgbkvhvViBJNSMQlmhbl9pIBQ"
+          },
+          {
+            "spec_version": "atrib/1.0",
+            "creator_key": "rcFAEfgtHFbZVqpPnXPYhYNhpgYEhSXg0Ixjjcdd2Mc",
+            "chain_root": "sha256:752aee83a07c1e2c9b7285fc0a806c97bf95ad3302f4adecaf9e8822444d02e2",
+            "event_type": "https://atrib.dev/v1/types/record_batch",
+            "context_id": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+            "timestamp": 1796209200000,
+            "args_hash": "sha256:2884df87f45aa3ef91b0f5749c09d4280fb21007105109033991985232a4f017",
+            "signature": "qZrzvh1Qs3CSbIhOPUUZ3N6uf7sNaqfSDNadCGlI6XZwgMpHCpqSmCgwmDo7cC91T_ji7V-qVuAUM4jNjpwDBg"
+          },
+          {
+            "spec_version": "atrib/1.0",
+            "creator_key": "rcFAEfgtHFbZVqpPnXPYhYNhpgYEhSXg0Ixjjcdd2Mc",
+            "chain_root": "sha256:113933d8bbc5853ad39774efe60e4780ccae26584467c413d88dcf681f0516dc",
+            "event_type": "https://atrib.dev/v1/types/record_batch",
+            "context_id": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+            "timestamp": 1796115660000,
+            "args_hash": "sha256:330048d557f3ca3a74dee3a091727b22d1dcdd3c488b2cf1ca4a587c9a1352f7",
+            "signature": "M3EWf2Sy6MQtvVu1oeAYXLsSMv5srnTKgCbKth4mzhm8id2H_vgFxY-v9dXBMZr-TAmgkXTyCIggkkDlMaDbAA"
+          }
+        ]
+      },
+      {
+        "name": "the same batch twice",
+        "batches": [
+          {
+            "spec_version": "atrib/1.0",
+            "creator_key": "rcFAEfgtHFbZVqpPnXPYhYNhpgYEhSXg0Ixjjcdd2Mc",
+            "chain_root": "sha256:113933d8bbc5853ad39774efe60e4780ccae26584467c413d88dcf681f0516dc",
+            "event_type": "https://atrib.dev/v1/types/record_batch",
+            "context_id": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+            "timestamp": 1796115660000,
+            "args_hash": "sha256:330048d557f3ca3a74dee3a091727b22d1dcdd3c488b2cf1ca4a587c9a1352f7",
+            "signature": "M3EWf2Sy6MQtvVu1oeAYXLsSMv5srnTKgCbKth4mzhm8id2H_vgFxY-v9dXBMZr-TAmgkXTyCIggkkDlMaDbAA"
+          },
+          {
+            "spec_version": "atrib/1.0",
+            "creator_key": "rcFAEfgtHFbZVqpPnXPYhYNhpgYEhSXg0Ixjjcdd2Mc",
+            "chain_root": "sha256:752aee83a07c1e2c9b7285fc0a806c97bf95ad3302f4adecaf9e8822444d02e2",
+            "event_type": "https://atrib.dev/v1/types/record_batch",
+            "context_id": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+            "timestamp": 1796209200000,
+            "args_hash": "sha256:2884df87f45aa3ef91b0f5749c09d4280fb21007105109033991985232a4f017",
+            "signature": "qZrzvh1Qs3CSbIhOPUUZ3N6uf7sNaqfSDNadCGlI6XZwgMpHCpqSmCgwmDo7cC91T_ji7V-qVuAUM4jNjpwDBg"
+          },
+          {
+            "spec_version": "atrib/1.0",
+            "creator_key": "rcFAEfgtHFbZVqpPnXPYhYNhpgYEhSXg0Ixjjcdd2Mc",
+            "chain_root": "sha256:f82f730e419830859259f611e9472a0ae24d2dc5a900aaf18da51474d0326107",
+            "event_type": "https://atrib.dev/v1/types/record_batch",
+            "context_id": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+            "timestamp": 1796209201000,
+            "args_hash": "sha256:54e521e9ae880537cc831aa91f1e4f0c9f2d1239d156a57d2409bb7cbc74d8b1",
+            "signature": "8jCJ7k4N23c09Rh9PVRveQVwqFLTdltqw-ehBWepfB05x_L8EhzF4iqwwrXJ6FgbkvhvViBJNSMQlmhbl9pIBQ"
+          },
+          {
+            "spec_version": "atrib/1.0",
+            "creator_key": "rcFAEfgtHFbZVqpPnXPYhYNhpgYEhSXg0Ixjjcdd2Mc",
+            "chain_root": "sha256:113933d8bbc5853ad39774efe60e4780ccae26584467c413d88dcf681f0516dc",
+            "event_type": "https://atrib.dev/v1/types/record_batch",
+            "context_id": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+            "timestamp": 1796115660000,
+            "args_hash": "sha256:330048d557f3ca3a74dee3a091727b22d1dcdd3c488b2cf1ca4a587c9a1352f7",
+            "signature": "M3EWf2Sy6MQtvVu1oeAYXLsSMv5srnTKgCbKth4mzhm8id2H_vgFxY-v9dXBMZr-TAmgkXTyCIggkkDlMaDbAA"
+          }
+        ]
+      },
+      {
+        "name": "from the middle",
+        "batches": [
+          {
+            "spec_version": "atrib/1.0",
+            "creator_key": "rcFAEfgtHFbZVqpPnXPYhYNhpgYEhSXg0Ixjjcdd2Mc",
+            "chain_root": "sha256:752aee83a07c1e2c9b7285fc0a806c97bf95ad3302f4adecaf9e8822444d02e2",
+            "event_type": "https://atrib.dev/v1/types/record_batch",
+            "context_id": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+            "timestamp": 1796209200000,
+            "args_hash": "sha256:2884df87f45aa3ef91b0f5749c09d4280fb21007105109033991985232a4f017",
+            "signature": "qZrzvh1Qs3CSbIhOPUUZ3N6uf7sNaqfSDNadCGlI6XZwgMpHCpqSmCgwmDo7cC91T_ji7V-qVuAUM4jNjpwDBg"
+          },
+          {
+            "spec_version": "atrib/1.0",
+            "creator_key": "rcFAEfgtHFbZVqpPnXPYhYNhpgYEhSXg0Ixjjcdd2Mc",
+            "chain_root": "sha256:f82f730e419830859259f611e9472a0ae24d2dc5a900aaf18da51474d0326107",
+            "event_type": "https://atrib.dev/v1/types/record_batch",
+            "context_id": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+            "timestamp": 1796209201000,
+            "args_hash": "sha256:54e521e9ae880537cc831aa91f1e4f0c9f2d1239d156a57d2409bb7cbc74d8b1",
+            "signature": "8jCJ7k4N23c09Rh9PVRveQVwqFLTdltqw-ehBWepfB05x_L8EhzF4iqwwrXJ6FgbkvhvViBJNSMQlmhbl9pIBQ"
+          }
+        ]
+      },
+      {
+        "name": "one skipped",
+        "batches": [
+          {
+            "spec_version": "atrib/1.0",
+            "creator_key": "rcFAEfgtHFbZVqpPnXPYhYNhpgYEhSXg0Ixjjcdd2Mc",
+            "chain_root": "sha256:113933d8bbc5853ad39774efe60e4780ccae26584467c413d88dcf681f0516dc",
+            "event_type": "https://atrib.dev/v1/types/record_batch",
+            "context_id": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+            "timestamp": 1796115660000,
+            "args_hash": "sha256:330048d557f3ca3a74dee3a091727b22d1dcdd3c488b2cf1ca4a587c9a1352f7",
+            "signature": "M3EWf2Sy6MQtvVu1oeAYXLsSMv5srnTKgCbKth4mzhm8id2H_vgFxY-v9dXBMZr-TAmgkXTyCIggkkDlMaDbAA"
+          },
+          {
+            "spec_version": "atrib/1.0",
+            "creator_key": "rcFAEfgtHFbZVqpPnXPYhYNhpgYEhSXg0Ixjjcdd2Mc",
+            "chain_root": "sha256:f82f730e419830859259f611e9472a0ae24d2dc5a900aaf18da51474d0326107",
+            "event_type": "https://atrib.dev/v1/types/record_batch",
+            "context_id": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+            "timestamp": 1796209201000,
+            "args_hash": "sha256:54e521e9ae880537cc831aa91f1e4f0c9f2d1239d156a57d2409bb7cbc74d8b1",
+            "signature": "8jCJ7k4N23c09Rh9PVRveQVwqFLTdltqw-ehBWepfB05x_L8EhzF4iqwwrXJ6FgbkvhvViBJNSMQlmhbl9pIBQ"
+          }
+        ]
+      },
+      {
+        "name": "fork by one key",
+        "batches": [
+          {
+            "spec_version": "atrib/1.0",
+            "creator_key": "rcFAEfgtHFbZVqpPnXPYhYNhpgYEhSXg0Ixjjcdd2Mc",
+            "chain_root": "sha256:113933d8bbc5853ad39774efe60e4780ccae26584467c413d88dcf681f0516dc",
+            "event_type": "https://atrib.dev/v1/types/record_batch",
+            "context_id": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+            "timestamp": 1796115660000,
+            "args_hash": "sha256:330048d557f3ca3a74dee3a091727b22d1dcdd3c488b2cf1ca4a587c9a1352f7",
+            "signature": "M3EWf2Sy6MQtvVu1oeAYXLsSMv5srnTKgCbKth4mzhm8id2H_vgFxY-v9dXBMZr-TAmgkXTyCIggkkDlMaDbAA"
+          },
+          {
+            "spec_version": "atrib/1.0",
+            "creator_key": "rcFAEfgtHFbZVqpPnXPYhYNhpgYEhSXg0Ixjjcdd2Mc",
+            "chain_root": "sha256:752aee83a07c1e2c9b7285fc0a806c97bf95ad3302f4adecaf9e8822444d02e2",
+            "event_type": "https://atrib.dev/v1/types/record_batch",
+            "context_id": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+            "timestamp": 1796209200000,
+            "args_hash": "sha256:2884df87f45aa3ef91b0f5749c09d4280fb21007105109033991985232a4f017",
+            "signature": "qZrzvh1Qs3CSbIhOPUUZ3N6uf7sNaqfSDNadCGlI6XZwgMpHCpqSmCgwmDo7cC91T_ji7V-qVuAUM4jNjpwDBg"
+          },
+          {
+            "spec_version": "atrib/1.0",
+            "creator_key": "rcFAEfgtHFbZVqpPnXPYhYNhpgYEhSXg0Ixjjcdd2Mc",
+            "chain_root": "sha256:f82f730e419830859259f611e9472a0ae24d2dc5a900aaf18da51474d0326107",
+            "event_type": "https://atrib.dev/v1/types/record_batch",
+            "context_id": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+            "timestamp": 1796209201000,
+            "args_hash": "sha256:54e521e9ae880537cc831aa91f1e4f0c9f2d1239d156a57d2409bb7cbc74d8b1",
+            "signature": "8jCJ7k4N23c09Rh9PVRveQVwqFLTdltqw-ehBWepfB05x_L8EhzF4iqwwrXJ6FgbkvhvViBJNSMQlmhbl9pIBQ"
+          },
+          {
+            "spec_version": "atrib/1.0",
+            "creator_key": "rcFAEfgtHFbZVqpPnXPYhYNhpgYEhSXg0Ixjjcdd2Mc",
+            "chain_root": "sha256:752aee83a07c1e2c9b7285fc0a806c97bf95ad3302f4adecaf9e8822444d02e2",
+            "event_type": "https://atrib.dev/v1/types/record_batch",
+            "context_id": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+            "timestamp": 1796209200000,
+            "args_hash": "sha256:d70aa16710bbdee509195d7e85d9f4cb50ca7452be508ec7754a32eb5feef406",
+            "signature": "IgXD7_bocod1lD4Qmgx1bSDicabgy-Yw62YOzytDFhbSGqSaoc0zTGZUaOJa5os7aOxxDzy1BaeLhBrDSgNtCg"
+          }
+        ]
+      },
+      {
+        "name": "fork by two keys of one principal",
+        "batches": [
+          {
+            "spec_version": "atrib/1.0",
+            "creator_key": "rcFAEfgtHFbZVqpPnXPYhYNhpgYEhSXg0Ixjjcdd2Mc",
+            "chain_root": "sha256:113933d8bbc5853ad39774efe60e4780ccae26584467c413d88dcf681f0516dc",
+            "event_type": "https://atrib.dev/v1/types/record_batch",
+            "context_id": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+            "timestamp": 1796115660000,
+            "args_hash": "sha256:330048d557f3ca3a74dee3a091727b22d1dcdd3c488b2cf1ca4a587c9a1352f7",
+            "signature": "M3EWf2Sy6MQtvVu1oeAYXLsSMv5srnTKgCbKth4mzhm8id2H_vgFxY-v9dXBMZr-TAmgkXTyCIggkkDlMaDbAA"
+          },
+          {
+            "spec_version": "atrib/1.0",
+            "creator_key": "rcFAEfgtHFbZVqpPnXPYhYNhpgYEhSXg0Ixjjcdd2Mc",
+            "chain_root": "sha256:752aee83a07c1e2c9b7285fc0a806c97bf95ad3302f4adecaf9e8822444d02e2",
+            "event_type": "https://atrib.dev/v1/types/record_batch",
+            "context_id": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+            "timestamp": 1796209200000,
+            "args_hash": "sha256:2884df87f45aa3ef91b0f5749c09d4280fb21007105109033991985232a4f017",
+            "signature": "qZrzvh1Qs3CSbIhOPUUZ3N6uf7sNaqfSDNadCGlI6XZwgMpHCpqSmCgwmDo7cC91T_ji7V-qVuAUM4jNjpwDBg"
+          },
+          {
+            "spec_version": "atrib/1.0",
+            "creator_key": "rcFAEfgtHFbZVqpPnXPYhYNhpgYEhSXg0Ixjjcdd2Mc",
+            "chain_root": "sha256:f82f730e419830859259f611e9472a0ae24d2dc5a900aaf18da51474d0326107",
+            "event_type": "https://atrib.dev/v1/types/record_batch",
+            "context_id": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+            "timestamp": 1796209201000,
+            "args_hash": "sha256:54e521e9ae880537cc831aa91f1e4f0c9f2d1239d156a57d2409bb7cbc74d8b1",
+            "signature": "8jCJ7k4N23c09Rh9PVRveQVwqFLTdltqw-ehBWepfB05x_L8EhzF4iqwwrXJ6FgbkvhvViBJNSMQlmhbl9pIBQ"
+          },
+          {
+            "spec_version": "atrib/1.0",
+            "creator_key": "yZ4rN96TAC32gyanhUk81KpIfRpF-iEXqhBQSJI794E",
+            "chain_root": "sha256:752aee83a07c1e2c9b7285fc0a806c97bf95ad3302f4adecaf9e8822444d02e2",
+            "event_type": "https://atrib.dev/v1/types/record_batch",
+            "context_id": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+            "timestamp": 1796209200000,
+            "args_hash": "sha256:d70aa16710bbdee509195d7e85d9f4cb50ca7452be508ec7754a32eb5feef406",
+            "signature": "oW2FhkaSmrPRmn8MXAInlyIWhb-uotSOzRA5rU7kIwKY571JCvYRtu6QlWO3lPd222BCnxAg4evDszRZHGnjBQ"
+          }
+        ]
+      },
+      {
+        "name": "a stranger on the same context is another stream",
+        "batches": [
+          {
+            "spec_version": "atrib/1.0",
+            "creator_key": "rcFAEfgtHFbZVqpPnXPYhYNhpgYEhSXg0Ixjjcdd2Mc",
+            "chain_root": "sha256:113933d8bbc5853ad39774efe60e4780ccae26584467c413d88dcf681f0516dc",
+            "event_type": "https://atrib.dev/v1/types/record_batch",
+            "context_id": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+            "timestamp": 1796115660000,
+            "args_hash": "sha256:330048d557f3ca3a74dee3a091727b22d1dcdd3c488b2cf1ca4a587c9a1352f7",
+            "signature": "M3EWf2Sy6MQtvVu1oeAYXLsSMv5srnTKgCbKth4mzhm8id2H_vgFxY-v9dXBMZr-TAmgkXTyCIggkkDlMaDbAA"
+          },
+          {
+            "spec_version": "atrib/1.0",
+            "creator_key": "rcFAEfgtHFbZVqpPnXPYhYNhpgYEhSXg0Ixjjcdd2Mc",
+            "chain_root": "sha256:752aee83a07c1e2c9b7285fc0a806c97bf95ad3302f4adecaf9e8822444d02e2",
+            "event_type": "https://atrib.dev/v1/types/record_batch",
+            "context_id": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+            "timestamp": 1796209200000,
+            "args_hash": "sha256:2884df87f45aa3ef91b0f5749c09d4280fb21007105109033991985232a4f017",
+            "signature": "qZrzvh1Qs3CSbIhOPUUZ3N6uf7sNaqfSDNadCGlI6XZwgMpHCpqSmCgwmDo7cC91T_ji7V-qVuAUM4jNjpwDBg"
+          },
+          {
+            "spec_version": "atrib/1.0",
+            "creator_key": "rcFAEfgtHFbZVqpPnXPYhYNhpgYEhSXg0Ixjjcdd2Mc",
+            "chain_root": "sha256:f82f730e419830859259f611e9472a0ae24d2dc5a900aaf18da51474d0326107",
+            "event_type": "https://atrib.dev/v1/types/record_batch",
+            "context_id": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+            "timestamp": 1796209201000,
+            "args_hash": "sha256:54e521e9ae880537cc831aa91f1e4f0c9f2d1239d156a57d2409bb7cbc74d8b1",
+            "signature": "8jCJ7k4N23c09Rh9PVRveQVwqFLTdltqw-ehBWepfB05x_L8EhzF4iqwwrXJ6FgbkvhvViBJNSMQlmhbl9pIBQ"
+          },
+          {
+            "spec_version": "atrib/1.0",
+            "creator_key": "AgvUJ0RrcjQk2A0srTUro982SdDvj6rgyn6yVEOUGyk",
+            "chain_root": "sha256:752aee83a07c1e2c9b7285fc0a806c97bf95ad3302f4adecaf9e8822444d02e2",
+            "event_type": "https://atrib.dev/v1/types/record_batch",
+            "context_id": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+            "timestamp": 1796209200000,
+            "args_hash": "sha256:d70aa16710bbdee509195d7e85d9f4cb50ca7452be508ec7754a32eb5feef406",
+            "signature": "9mY57qZZHEPGeEJCcagBwWgFdVnv1c1f-U4XUueJ1YUkQabFI6EyaZ1OGk4pac3_8JsYqZk3imiTC2P3r_OxDA"
+          }
+        ]
+      },
+      {
+        "name": "a fork whose shared parent is not shown is no gap",
+        "batches": [
+          {
+            "spec_version": "atrib/1.0",
+            "creator_key": "rcFAEfgtHFbZVqpPnXPYhYNhpgYEhSXg0Ixjjcdd2Mc",
+            "chain_root": "sha256:752aee83a07c1e2c9b7285fc0a806c97bf95ad3302f4adecaf9e8822444d02e2",
+            "event_type": "https://atrib.dev/v1/types/record_batch",
+            "context_id": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+            "timestamp": 1796209200000,
+            "args_hash": "sha256:2884df87f45aa3ef91b0f5749c09d4280fb21007105109033991985232a4f017",
+            "signature": "qZrzvh1Qs3CSbIhOPUUZ3N6uf7sNaqfSDNadCGlI6XZwgMpHCpqSmCgwmDo7cC91T_ji7V-qVuAUM4jNjpwDBg"
+          },
+          {
+            "spec_version": "atrib/1.0",
+            "creator_key": "rcFAEfgtHFbZVqpPnXPYhYNhpgYEhSXg0Ixjjcdd2Mc",
+            "chain_root": "sha256:752aee83a07c1e2c9b7285fc0a806c97bf95ad3302f4adecaf9e8822444d02e2",
+            "event_type": "https://atrib.dev/v1/types/record_batch",
+            "context_id": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+            "timestamp": 1796209200000,
+            "args_hash": "sha256:d70aa16710bbdee509195d7e85d9f4cb50ca7452be508ec7754a32eb5feef406",
+            "signature": "IgXD7_bocod1lD4Qmgx1bSDicabgy-Yw62YOzytDFhbSGqSaoc0zTGZUaOJa5os7aOxxDzy1BaeLhBrDSgNtCg"
+          }
+        ]
+      }
+    ]
+  },
+  "expected": {
+    "rows": [
+      {
+        "gaps": 0,
+        "forks": 0,
+        "from_genesis": true
+      },
+      {
+        "gaps": 0,
+        "forks": 0,
+        "from_genesis": true
+      },
+      {
+        "gaps": 0,
+        "forks": 0,
+        "from_genesis": true
+      },
+      {
+        "gaps": 0,
+        "forks": 0,
+        "from_genesis": false
+      },
+      {
+        "gaps": 1,
+        "forks": 0,
+        "from_genesis": true
+      },
+      {
+        "gaps": 0,
+        "forks": 1,
+        "from_genesis": true
+      },
+      {
+        "gaps": 0,
+        "forks": 1,
+        "from_genesis": true
+      },
+      {
+        "gaps": 0,
+        "forks": 0,
+        "from_genesis": true
+      },
+      {
+        "gaps": 0,
+        "forks": 1,
+        "from_genesis": false
+      }
+    ]
+  }
+}

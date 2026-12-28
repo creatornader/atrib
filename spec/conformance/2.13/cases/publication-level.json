@@ -1,0 +1,108 @@
+{
+  "name": "publication-level",
+  "spec_section": "2.13",
+  "description": "What happens to a signed record at each level. Null means that no level is configured. signer_publishes says whether the signer of a key_revocation chose to publish it. The directory_anchor and seal rows are the services’ own records.",
+  "input": {
+    "rows": [
+      {
+        "level": "off",
+        "event_type": "https://atrib.dev/v1/types/observation"
+      },
+      {
+        "level": "sealed",
+        "event_type": "https://atrib.dev/v1/types/observation"
+      },
+      {
+        "level": "public",
+        "event_type": "https://atrib.dev/v1/types/observation"
+      },
+      {
+        "level": null,
+        "event_type": "https://atrib.dev/v1/types/observation"
+      },
+      {
+        "level": "unrecognized",
+        "event_type": "https://atrib.dev/v1/types/observation"
+      },
+      {
+        "level": "off",
+        "event_type": "https://atrib.dev/v1/types/transaction"
+      },
+      {
+        "level": "sealed",
+        "event_type": "https://atrib.dev/v1/types/transaction"
+      },
+      {
+        "level": "public",
+        "event_type": "https://atrib.dev/v1/types/transaction"
+      },
+      {
+        "level": "off",
+        "event_type": "https://atrib.dev/v1/types/key_revocation",
+        "signer_publishes": true
+      },
+      {
+        "level": "sealed",
+        "event_type": "https://atrib.dev/v1/types/key_revocation",
+        "signer_publishes": true
+      },
+      {
+        "level": "public",
+        "event_type": "https://atrib.dev/v1/types/key_revocation",
+        "signer_publishes": true
+      },
+      {
+        "level": "sealed",
+        "event_type": "https://atrib.dev/v1/types/key_revocation",
+        "signer_publishes": false
+      },
+      {
+        "level": "public",
+        "event_type": "https://atrib.dev/v1/types/key_revocation",
+        "signer_publishes": false
+      },
+      {
+        "level": "sealed",
+        "event_type": "https://atrib.dev/v1/types/record_batch"
+      },
+      {
+        "level": "public",
+        "event_type": "https://atrib.dev/v1/types/record_batch"
+      },
+      {
+        "level": "off",
+        "event_type": "https://atrib.dev/v1/types/directory_anchor"
+      },
+      {
+        "level": "sealed",
+        "event_type": "https://atrib.dev/v1/types/directory_anchor"
+      },
+      {
+        "level": "sealed",
+        "event_type": "https://atrib.dev/v1/types/seal"
+      }
+    ]
+  },
+  "expected": {
+    "actions": [
+      "held",
+      "sealed",
+      "submitted",
+      "sealed",
+      "held",
+      "held",
+      "submitted",
+      "submitted",
+      "submitted",
+      "submitted",
+      "submitted",
+      "held",
+      "held",
+      "held",
+      "held",
+      "submitted",
+      "submitted",
+      "submitted"
+    ]
+  }
+}

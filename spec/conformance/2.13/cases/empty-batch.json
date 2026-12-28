@@ -1,0 +1,22 @@
+{
+  "name": "empty-batch",
+  "spec_section": "2.13",
+  "description": "A batch with no records commits to the RFC 6962 empty-tree root and size 0. It is a valid record that a machine can send on a schedule, so the service can’t tell a quiet interval from a busy one.",
+  "input": {
+    "record": {
+      "spec_version": "atrib/1.0",
+      "creator_key": "rcFAEfgtHFbZVqpPnXPYhYNhpgYEhSXg0Ixjjcdd2Mc",
+      "chain_root": "sha256:f82f730e419830859259f611e9472a0ae24d2dc5a900aaf18da51474d0326107",
+      "event_type": "https://atrib.dev/v1/types/record_batch",
+      "context_id": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+      "timestamp": 1796209201000,
+      "args_hash": "sha256:54e521e9ae880537cc831aa91f1e4f0c9f2d1239d156a57d2409bb7cbc74d8b1",
+      "signature": "8jCJ7k4N23c09Rh9PVRveQVwqFLTdltqw-ehBWepfB05x_L8EhzF4iqwwrXJ6FgbkvhvViBJNSMQlmhbl9pIBQ"
+    }
+  },
+  "expected": {
+    "valid": true,
+    "root": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "size": 0
+  }
+}

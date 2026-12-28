@@ -1,0 +1,17 @@
+{
+  "name": "tree-leaves-are-raw-bytes",
+  "spec_section": "2.13",
+  "description": "Leaves are the raw 32 bytes of each record hash. A tree over the \"sha256:<hex>\" strings has a different root.",
+  "input": {
+    "leaves": [
+      "sha256:2a63ed04dce17b31d3e96c72b23f20cd53c7c864be0b93a013dd089ff87f2905",
+      "sha256:1a446fd182a50d1148c9a2295d2ee688a0bc7b0409083774b70f8c473af842c4",
+      "sha256:e0663a891ad8be8396a3c138f6c3cc6a662e6c6488bfc239253ee382a70e196f"
+    ]
+  },
+  "expected": {
+    "root": "sha256:ada1190e9e7c44293e1eeaf3b1cecf8702f39e354994e52e35199a8d8eb38f22",
+    "root_over_strings": "sha256:74e9e65e44197f4266a65ae992fcaac99cb3bd4840d22f30f508e4e45c5ee93d",
+    "args_hash": "sha256:330048d557f3ca3a74dee3a091727b22d1dcdd3c488b2cf1ca4a587c9a1352f7"
+  }
+}
