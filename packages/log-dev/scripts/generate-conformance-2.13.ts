@@ -34,12 +34,15 @@ ed.hashes.sha512 = sha512
 
 const BATCH_TYPE = 'https://atrib.dev/v1/types/record_batch'
 const SEAL_TYPE = 'https://atrib.dev/v1/types/seal'
+const TRANSACTION_TYPE = 'https://atrib.dev/v1/types/transaction'
+const DIRECTORY_ANCHOR_TYPE = 'https://atrib.dev/v1/types/directory_anchor'
 const REVOCATION_TYPE = 'https://atrib.dev/v1/types/key_revocation'
 const OBSERVATION_TYPE = 'https://atrib.dev/v1/types/observation'
 const T0 = Date.UTC(2026, 11, 1, 9, 0, 0)
 const MINUTE = 60_000
 const SEAL_SIZE = 256
 const LOG_ORIGIN = 'log.example.test/v1'
+const OTHER_LOG_ORIGIN = 'log.other.test/v1'
 
 const seed = (first: number): Uint8Array => Uint8Array.from({ length: 32 }, (_, i) => first + i)
 const SEEDS = {
@@ -50,6 +53,8 @@ const SEEDS = {
   otherBatch: seed(129),
   service: seed(161),
   log: seed(193),
+  otherLog: seed(3),
+  secondBatch: seed(5),
 }
 
 const BATCH_CONTEXT = 'b1'.repeat(16)
@@ -103,11 +108,9 @@ async function signTree(options: {
   leaves: string[]
   extra?: Partial<AtribRecord> & { delegation_cert_hash?: string }
 }): Promise<TreeRecord> {
-  const name = options.type.slice(options.type.lastIndexOf('/') + 1)
   const record = await signRecord(
     {
       spec_version: 'atrib/1.0',
-      content_id: label(`atrib:${name}`),
       creator_key: base64urlEncode(await getPublicKey(options.key)),
       chain_root: options.prior ? ref(options.prior) : genesisChainRoot(options.context),
       event_type: options.type,
@@ -144,6 +147,7 @@ function sealLeaves(tag: string, waiting: string[], size = SEAL_SIZE): string[] 
 
 type OpenedTree = ReturnType<typeof opened>
 interface EditableProof {
+  proof_type: string
   note?: string
   record_hash: string
   batch: OpenedTree
@@ -157,7 +161,7 @@ interface Log {
   prove(index: number): Promise<Record<string, unknown>>
 }
 
-function makeLog(): Log {
+function makeLog(origin = LOG_ORIGIN, key = SEEDS.log): Log {
   const entries: Uint8Array[] = []
   return {
     entries,
@@ -166,16 +170,16 @@ function makeLog(): Log {
       return entries.length - 1
     },
     async prove(index) {
-      const body = `${LOG_ORIGIN}\n${entries.length}\n${b64(computeRoot(entries))}\n`
-      const publicKey = await getPublicKey(SEEDS.log)
+      const body = `${origin}\n${entries.length}\n${b64(computeRoot(entries))}\n`
+      const publicKey = await getPublicKey(key)
       // C2SP signed-note key id: first 4 bytes of SHA-256(name || 0x0A || 0x01 || key).
       const keyId = sha256(
-        Uint8Array.from([...utf8.encode(LOG_ORIGIN), 0x0a, 0x01, ...publicKey]),
+        Uint8Array.from([...utf8.encode(origin), 0x0a, 0x01, ...publicKey]),
       ).slice(0, 4)
-      const signature = await ed.signAsync(utf8.encode(body), SEEDS.log)
-      const line = `\u2014 ${LOG_ORIGIN} ${b64(Uint8Array.from([...keyId, ...signature]))}`
+      const signature = await ed.signAsync(utf8.encode(body), key)
+      const line = `\u2014 ${origin} ${b64(Uint8Array.from([...keyId, ...signature]))}`
       return {
-        log_id: LOG_ORIGIN,
+        log_id: origin,
         log_index: index,
         checkpoint: `${body}\n${line}\n`,
         inclusion_proof: computeInclusionProof(index, entries).map(b64),
@@ -335,7 +339,7 @@ async function main(): Promise<void> {
 
   const good = await proofFor(ref(records[1]!), batch1, seal1, seal1Index)
   const goodFacts = {
-    log_index: seal1Index,
+    log_positions: { [LOG_ORIGIN]: seal1Index },
     batch_size: 3,
     batch_key: batchKey,
     seal_key: serviceKey,
@@ -366,7 +370,7 @@ async function main(): Promise<void> {
     { record: lateRecord, proof: lateProof, ...trust },
     accept({
       ...goodFacts,
-      log_index: seal3Index,
+      log_positions: { [LOG_ORIGIN]: seal3Index },
       batch_size: 1,
       seal_time_claim_ms: seal3.record.timestamp,
       sealed_late: true,
@@ -407,7 +411,7 @@ async function main(): Promise<void> {
     },
     accept({
       ...goodFacts,
-      log_index: earlyIndex,
+      log_positions: { [LOG_ORIGIN]: earlyIndex },
       batch_size: 1,
       seal_time_claim_ms: earlySeal.record.timestamp,
       record_after_seal: true,
@@ -424,13 +428,136 @@ async function main(): Promise<void> {
     },
     accept({
       ...goodFacts,
-      log_index: tinyIndex,
+      log_positions: { [LOG_ORIGIN]: tinyIndex },
       seal_time_claim_ms: tiny.record.timestamp,
       seal_padded: false,
       sealed_late: true,
     }),
   )
 
+  const otherLog = makeLog(OTHER_LOG_ORIGIN, SEEDS.otherLog)
+  const otherIndex = otherLog.add(seal1.record)
+  const seal1Again = log.add(seal1.record)
+  const bothLogs = {
+    trusted_logs: {
+      [LOG_ORIGIN]: logKey,
+      [OTHER_LOG_ORIGIN]: base64urlEncode(await getPublicKey(SEEDS.otherLog)),
+    },
+  }
+  const twoLogs = {
+    ...good,
+    log_proofs: [
+      await log.prove(seal1Again),
+      await otherLog.prove(otherIndex),
+      await log.prove(seal1Index),
+    ],
+  }
+  writeCase(
+    'valid-lowest-position-per-log',
+    'The same seal is proved twice in one log and once in another. Each log has its own position, and the lowest index counts whatever the order of the elements.',
+    { record: records[1], proof: twoLogs, ...bothLogs },
+    accept({
+      ...goodFacts,
+      log_positions: { [LOG_ORIGIN]: seal1Index, [OTHER_LOG_ORIGIN]: otherIndex },
+    }),
+  )
+  const goodElement = await log.prove(seal1Index)
+  writeCase(
+    'valid-unusable-log-proofs-skipped',
+    'Elements that are malformed, of another anchor type, from a log the caller does not trust, or false are skipped. One good element is enough.',
+    {
+      record: records[1],
+      proof: {
+        ...good,
+        log_proofs: [
+          null,
+          { log_id: LOG_ORIGIN },
+          { ...goodElement, log_index: String(seal1Index) },
+          { ...goodElement, log_index: seal1Index + 0.5 },
+          { ...goodElement, log_index: 0 },
+          { ...goodElement, checkpoint: 'not a checkpoint' },
+          await otherLog.prove(otherIndex),
+          {
+            anchor_type: 'opentimestamps',
+            anchor_id: 'calendar.example.test',
+            proof: { ots_b64: '', commitment_hex: '00', status: 'pending' },
+          },
+          goodElement,
+        ],
+      },
+      ...trust,
+    },
+    accept(goodFacts),
+  )
+  writeCase(
+    'reject-first-failure',
+    'The batch size and the log proof are both wrong. The verifier reports the first failure in the order of the checks.',
+    {
+      record: records[1],
+      proof: edit((p) => {
+        p.batch.size = 4
+        p.log_proofs = []
+      }),
+      ...trust,
+    },
+    reject('batch_invalid'),
+  )
+  writeCase(
+    'reject-malformed-proof-type',
+    'A proof of a type the verifier does not know.',
+    {
+      record: records[1],
+      proof: edit((p) => (p.proof_type = 'atrib/seal-proof/v2')),
+      ...trust,
+    },
+    reject('malformed'),
+  )
+  writeCase(
+    'reject-malformed-path',
+    'A path element that is not the base64 of 32 bytes.',
+    { record: records[1], proof: edit((p) => (p.batch.path[0] = 'AAAA')), ...trust },
+    reject('malformed'),
+  )
+  writeCase(
+    'reject-malformed-index',
+    'A negative index.',
+    { record: records[1], proof: edit((p) => (p.batch.index = -1)), ...trust },
+    reject('malformed'),
+  )
+  writeCase(
+    'reject-index-past-size',
+    'An index equal to the number of leaves.',
+    { record: records[1], proof: edit((p) => (p.batch.index = 3)), ...trust },
+    reject('record_not_in_batch'),
+  )
+  const saltedBatch = await signTree({
+    type: BATCH_TYPE,
+    key: SEEDS.batch,
+    context: BATCH_CONTEXT,
+    timestamp: T0 + MINUTE,
+    leaves: records.map(ref),
+    extra: { args_salt: base64urlEncode(seed(7).slice(0, 16)) },
+  })
+  writeCase(
+    'reject-batch-salted',
+    'args_salt says that args_hash is a salted commitment, so a batch record can’t carry it.',
+    {
+      record: records[1],
+      proof: edit((p) => (p.batch = opened(saltedBatch, ref(records[1]!)))),
+      ...trust,
+    },
+    reject('batch_invalid'),
+  )
+  const notASeal = await signRecord(
+    { ...seal1.record, event_type: OBSERVATION_TYPE, signature: '' },
+    SEEDS.service,
+  )
+  writeCase(
+    'reject-seal-wrong-event-type',
+    'A signed observation with a valid tree commitment is not a seal.',
+    { record: records[1], proof: edit((p) => (p.seal.record = notASeal)), ...trust },
+    reject('seal_invalid'),
+  )
   writeCase(
     'reject-malformed-extra-member',
     'A member the format does not define is an error, so nothing unverified travels inside a proof.',
@@ -568,14 +695,18 @@ async function main(): Promise<void> {
 
   writeCase(
     'revocation-order',
-    'A revocation at an index after the seal leaves the sealed record’s state alone. The same revocation before the seal gives revoked_after_revocation, whatever time the record states.',
+    'A revocation after the seal in the same log leaves the sealed record’s state alone. One before the seal gives revoked_after_revocation, whatever time the record states. A lower index in another log says nothing, so the order is unknown.',
     {
-      revocation_log_index: revocationIndex,
+      revocation: { log_id: LOG_ORIGIN, log_index: revocationIndex },
       sealed_before: { record: records[1], proof: good },
       sealed_after: { record: lateRecord, proof: lateProof },
-      ...trust,
+      sealed_elsewhere: {
+        record: records[1],
+        proof: { ...good, log_proofs: [await otherLog.prove(otherIndex)] },
+      },
+      ...bothLogs,
     },
-    { sealed_before: 'log_committed', sealed_after: 'revoked_after_revocation' },
+    { sealed_before: 'before', sealed_after: 'after', sealed_elsewhere: 'unknown' },
   )
 
   const machineKey = base64urlEncode(await getPublicKey(SEEDS.machine))
@@ -598,60 +729,94 @@ async function main(): Promise<void> {
     { own: true, other: false, without_certificates: null },
   )
 
-  const forked = await signTree({
-    type: BATCH_TYPE,
-    key: SEEDS.batch,
-    context: BATCH_CONTEXT,
-    prior: batch1.record,
-    timestamp: T0 + 26 * 60 * MINUTE,
-    leaves: [label('a different second batch')],
-  })
+  const secondBatchCert = await issue(SEEDS.machine, SEEDS.secondBatch, BATCH_CONTEXT)
+  const strangerCert = await issue(SEEDS.otherMachine, SEEDS.otherBatch, BATCH_CONTEXT)
+  const secondAfterFirst = (key: Uint8Array) =>
+    signTree({
+      type: BATCH_TYPE,
+      key,
+      context: BATCH_CONTEXT,
+      prior: batch1.record,
+      timestamp: T0 + 26 * 60 * MINUTE,
+      leaves: [label('a different second batch')],
+    })
+  const forked = await secondAfterFirst(SEEDS.batch)
+  const forkedByOtherKey = await secondAfterFirst(SEEDS.secondBatch)
+  const stranger = await secondAfterFirst(SEEDS.otherBatch)
+  const stream = [batch1.record, batch2.record, batch3.record]
+  const rows = [
+    { name: 'whole stream', batches: stream, gaps: 0, forks: 0 },
+    { name: 'order shown does not matter', batches: [...stream].reverse(), gaps: 0, forks: 0 },
+    { name: 'the same batch twice', batches: [...stream, batch1.record], gaps: 0, forks: 0 },
+    { name: 'from the middle', batches: stream.slice(1), gaps: 0, forks: 0 },
+    { name: 'one skipped', batches: [batch1.record, batch3.record], gaps: 1, forks: 0 },
+    { name: 'fork by one key', batches: [...stream, forked.record], gaps: 0, forks: 1 },
+    {
+      name: 'fork by two keys of one principal',
+      batches: [...stream, forkedByOtherKey.record],
+      gaps: 0,
+      forks: 1,
+    },
+    {
+      name: 'a stranger on the same context is another stream',
+      batches: [...stream, stranger.record],
+      gaps: 0,
+      forks: 0,
+    },
+  ]
   writeCase(
     'batch-stream',
-    'Batches on one context chain through chain_root. Adjacent batches link, a skipped batch shows as a gap, and two batches with the same chain_root are a fork.',
+    'Gaps and forks in the stream of the first batch in each row.',
     {
-      adjacent: [batch1.record, batch2.record],
-      gap: [batch1.record, batch3.record],
-      fork: [batch2.record, forked.record],
+      certificates: [batchCert, secondBatchCert, strangerCert],
+      rows: rows.map(({ name, batches }) => ({ name, batches })),
     },
-    { adjacent: 'linked', gap: 'gap', fork: 'fork' },
+    { rows: rows.map(({ gaps, forks }) => ({ gaps, forks })) },
   )
 
+  const DAY = 24 * 60 * MINUTE
+  const facts = [
+    { record_before_seal_ms: DAY, size: 256, late: false, after: false, padded: true },
+    { record_before_seal_ms: DAY + 1, size: 512, late: true, after: false, padded: true },
+    { record_before_seal_ms: -5 * MINUTE, size: 128, late: false, after: false, padded: false },
+    { record_before_seal_ms: -5 * MINUTE - 1, size: 384, late: false, after: true, padded: false },
+  ]
+  writeCase(
+    'fact-bounds',
+    'The bounds behind sealed_late, record_after_seal and seal_padded, at and just past each limit.',
+    {
+      rows: facts.map(({ record_before_seal_ms, size }) => ({ record_before_seal_ms, size })),
+    },
+    {
+      rows: facts.map(({ late, after, padded }) => ({
+        sealed_late: late,
+        record_after_seal: after,
+        seal_padded: padded,
+      })),
+    },
+  )
+
+  const levels: [string | null, string, 'held' | 'sealed' | 'submitted'][] = [
+    ['off', OBSERVATION_TYPE, 'held'],
+    ['sealed', OBSERVATION_TYPE, 'sealed'],
+    ['public', OBSERVATION_TYPE, 'submitted'],
+    [null, OBSERVATION_TYPE, 'sealed'],
+    ['unrecognized', OBSERVATION_TYPE, 'held'],
+    ['off', TRANSACTION_TYPE, 'held'],
+    ['sealed', TRANSACTION_TYPE, 'submitted'],
+    ['public', TRANSACTION_TYPE, 'submitted'],
+    ['off', REVOCATION_TYPE, 'submitted'],
+    ['sealed', REVOCATION_TYPE, 'submitted'],
+    ['public', REVOCATION_TYPE, 'submitted'],
+    ['off', DIRECTORY_ANCHOR_TYPE, 'submitted'],
+    ['sealed', DIRECTORY_ANCHOR_TYPE, 'submitted'],
+    ['sealed', SEAL_TYPE, 'submitted'],
+  ]
   writeCase(
     'publication-level',
-    'What a producer does with a signed record for each configured level. With no sealing service it holds the record and never falls back to publishing it.',
-    {
-      rows: [
-        { level: 'off', service: true, event_type: OBSERVATION_TYPE },
-        { level: 'sealed', service: true, event_type: OBSERVATION_TYPE },
-        { level: 'sealed', service: false, event_type: OBSERVATION_TYPE },
-        { level: null, service: true, event_type: OBSERVATION_TYPE },
-        { level: null, service: false, event_type: OBSERVATION_TYPE },
-        { level: 'unrecognized', service: true, event_type: OBSERVATION_TYPE },
-        { level: 'public', service: true, event_type: OBSERVATION_TYPE },
-        { level: 'sealed', service: true, event_type: 'https://atrib.dev/v1/types/transaction' },
-        { level: 'off', service: true, event_type: 'https://atrib.dev/v1/types/transaction' },
-        { level: 'public', service: true, event_type: BATCH_TYPE },
-        { level: 'sealed', service: true, event_type: REVOCATION_TYPE },
-        { level: 'off', service: false, event_type: REVOCATION_TYPE },
-      ],
-    },
-    {
-      actions: [
-        'hold',
-        'seal',
-        'hold',
-        'seal',
-        'hold',
-        'hold',
-        'submit',
-        'submit',
-        'hold',
-        'seal',
-        'submit',
-        'submit',
-      ],
-    },
+    'What happens to a signed record at each level. Null means that no level is configured. The key_revocation rows are revocations their signer chose to publish, and the directory_anchor and seal rows are the services’ own.',
+    { rows: levels.map(([level, event_type]) => ({ level, event_type })) },
+    { actions: levels.map(([, , action]) => action) },
   )
 
   const manifestBody = {

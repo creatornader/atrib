@@ -17,9 +17,11 @@ import { applyRevocation, buildRevocationRegistry } from '../src/revocations.js'
 import {
   BATCH_TYPE,
   SEAL_TYPE,
-  batchRelation,
+  boundedFacts,
   entryBytes,
+  orderAgainst,
   publicationAction,
+  streamFacts,
   treeCommitment,
   treeRecordValid,
   treeRoot,
@@ -55,6 +57,7 @@ const OTHER_CASES = [
   'revocation-order',
   'batch-signer-principal',
   'batch-stream',
+  'fact-bounds',
   'publication-level',
 ]
 
@@ -117,32 +120,35 @@ describe('sealed commitments conformance (§2.13)', () => {
   })
 
   it('revocation-order', async () => {
+    type Side = 'sealed_before' | 'sealed_after' | 'sealed_elsewhere'
     const { input, expected } = load<
-      {
-        revocation_log_index: number
-        sealed_before: Presented
-        sealed_after: Presented
-      } & WithTrust,
-      Record<'sealed_before' | 'sealed_after', string>
+      Record<Side, Presented> & WithTrust & { revocation: { log_id: string; log_index: number } },
+      Record<Side, string>
     >('revocation-order')
-    for (const side of ['sealed_before', 'sealed_after'] as const) {
+    for (const side of Object.keys(expected) as Side[]) {
       const { record, proof } = input[side]
       const result = await verifySealProof(record, proof, input.trusted_logs)
       if (!result.valid) throw new Error(result.errors.join())
+      const order = orderAgainst(result.log_positions, input.revocation)
+      expect(order, side).toBe(expected[side])
+      if (order === 'unknown') continue
+      // The shipped §1.9.3 rule reads the position as an ordinary log index.
       const registry = buildRevocationRegistry([
         {
           event_type: 'https://atrib.dev/v1/types/key_revocation',
           revoked_key: record.creator_key,
           revocation_reason: 'compromise',
-          log_index: input.revocation_log_index,
+          log_index: input.revocation.log_index,
         },
       ])
       const node = {
         creator_key: record.creator_key,
-        log_index: result.log_index,
+        log_index: result.log_positions[input.revocation.log_id]!,
         verification_state: 'log_committed' as const,
       }
-      expect(applyRevocation(node, registry)).toBe(expected[side])
+      expect(applyRevocation(node, registry)).toBe(
+        order === 'before' ? 'log_committed' : 'revoked_after_revocation',
+      )
     }
   })
 
@@ -166,23 +172,43 @@ describe('sealed commitments conformance (§2.13)', () => {
     expect(await samePrincipal(input.own, [])).toBe(expected.without_certificates)
   })
 
-  it('batch-stream', () => {
+  it('batch-stream', async () => {
     const { input, expected } = load<
-      Record<string, [AtribRecord, AtribRecord]>,
-      Record<string, string>
+      {
+        certificates: DelegationCertificate[]
+        rows: { name: string; batches: AtribRecord[] }[]
+      },
+      { rows: { gaps: number; forks: number }[] }
     >('batch-stream')
-    for (const [name, [a, b]] of Object.entries(input)) {
-      expect(batchRelation(a, b), name).toBe(expected[name])
+    for (const [i, { name, batches }] of input.rows.entries()) {
+      const signers = await Promise.all(
+        batches.map(async (batch) => {
+          const { principal_key } = await evaluateDelegation(batch, null, input.certificates)
+          return principal_key ?? batch.creator_key
+        }),
+      )
+      const stream = batches.filter((_, k) => signers[k] === signers[0])
+      expect(streamFacts(stream), name).toEqual(expected.rows[i])
     }
+  })
+
+  it('fact-bounds', () => {
+    const { input, expected } = load<
+      { rows: { record_before_seal_ms: number; size: number }[] },
+      { rows: unknown[] }
+    >('fact-bounds')
+    expect(input.rows.map((row) => boundedFacts(row.record_before_seal_ms, row.size))).toEqual(
+      expected.rows,
+    )
   })
 
   it('publication-level', () => {
     const { input, expected } = load<
-      { rows: { level: string | null; service: boolean; event_type: string }[] },
+      { rows: { level: string | null; event_type: string }[] },
       { actions: string[] }
     >('publication-level')
-    expect(
-      input.rows.map((row) => publicationAction(row.level, row.service, row.event_type)),
-    ).toEqual(expected.actions)
+    expect(input.rows.map((row) => publicationAction(row.level, row.event_type))).toEqual(
+      expected.actions,
+    )
   })
 })

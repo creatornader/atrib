@@ -1,0 +1,49 @@
+{
+  "name": "fact-bounds",
+  "spec_section": "2.13",
+  "description": "The bounds behind sealed_late, record_after_seal and seal_padded, at and just past each limit.",
+  "input": {
+    "rows": [
+      {
+        "record_before_seal_ms": 86400000,
+        "size": 256
+      },
+      {
+        "record_before_seal_ms": 86400001,
+        "size": 512
+      },
+      {
+        "record_before_seal_ms": -300000,
+        "size": 128
+      },
+      {
+        "record_before_seal_ms": -300001,
+        "size": 384
+      }
+    ]
+  },
+  "expected": {
+    "rows": [
+      {
+        "sealed_late": false,
+        "record_after_seal": false,
+        "seal_padded": true
+      },
+      {
+        "sealed_late": true,
+        "record_after_seal": false,
+        "seal_padded": true
+      },
+      {
+        "sealed_late": false,
+        "record_after_seal": false,
+        "seal_padded": false
+      },
+      {
+        "sealed_late": false,
+        "record_after_seal": true,
+        "seal_padded": false
+      }
+    ]
+  }
+}

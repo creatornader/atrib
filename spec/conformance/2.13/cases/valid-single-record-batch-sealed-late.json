@@ -19,14 +19,13 @@
       "batch": {
         "record": {
           "spec_version": "atrib/1.0",
-          "content_id": "sha256:14e68be20d4591b7b3a6f30a4f2456112ad50bde14faa2eaebe7da61526cccb6",
           "creator_key": "rcFAEfgtHFbZVqpPnXPYhYNhpgYEhSXg0Ixjjcdd2Mc",
-          "chain_root": "sha256:b2a45af8739cbfd5ef66f7669b3d1bfed084acabbdd74a114bbffe3e7861e766",
+          "chain_root": "sha256:752aee83a07c1e2c9b7285fc0a806c97bf95ad3302f4adecaf9e8822444d02e2",
           "event_type": "https://atrib.dev/v1/types/record_batch",
           "context_id": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
           "timestamp": 1796209200000,
           "args_hash": "sha256:2884df87f45aa3ef91b0f5749c09d4280fb21007105109033991985232a4f017",
-          "signature": "mCDNfx5eL2Y648p02aAZOwDSAD3vcQ3uqHYZmULJL1BLPt8v3Yym0vIp2FZSaGuU6jI87CImu0OUmAOkZ8ILDA"
+          "signature": "qZrzvh1Qs3CSbIhOPUUZ3N6uf7sNaqfSDNadCGlI6XZwgMpHCpqSmCgwmDo7cC91T_ji7V-qVuAUM4jNjpwDBg"
         },
         "root": "sha256:f2b751e245b46448b1ca3ab006bc51d3d4e8a063385529990ba568a3c7096376",
         "size": 1,
@@ -36,16 +35,15 @@
       "seal": {
         "record": {
           "spec_version": "atrib/1.0",
-          "content_id": "sha256:bac9ddf97fbd71cae82387a8b34c24cf216ba68856b8fe08c9bd5c1b51cf333b",
           "creator_key": "C0eCPnEJXdWb54rCccV27zifh7ZFYasHz5pOvNAtIEE",
-          "chain_root": "sha256:baed1a74168171afd449a271c7001df2f839272b891b39482c8e22f849d4fdde",
+          "chain_root": "sha256:0032288d308e5bb9cac3c896bd3d492df8c0a299af15adda7a7ddfa6d7f0a1ee",
           "event_type": "https://atrib.dev/v1/types/seal",
           "context_id": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e",
           "timestamp": 1796209500000,
-          "args_hash": "sha256:f91b420abcfed1159aeb7884b945d9717721ef54a690e3108c6b1482e894e09c",
-          "signature": "65812mOFmC0T60KXhsMsntj8N6Kbc3fdCh1cqvRRnrbUAqllt65X4zqX7YaSceIT76jxhe2cuFPSfgqaSj0RCg"
+          "args_hash": "sha256:c4feb252f330ad12d2bbaffb5017240af2e494297f1763f3567c709ba1bda1d7",
+          "signature": "phTXSeE-FRo-N7HXGK5Lb_DKsjW8wRBGRdvTrMdp9LEq9Sj3HYtMZrVZcwd4CsBpPzEhIpn8eleVvXHBDlS5DA"
         },
-        "root": "sha256:21cafebb1573bfecbe295bcad4e6f74288c08bd399c85ab102303f256882ea06",
+        "root": "sha256:6453bfcc87f9c7d927cf886c3a1ccddaf99e70755b99ac0ff803af8a0fb51414",
         "size": 256,
         "index": 41,
         "path": [
@@ -56,17 +54,17 @@
           "cjXlQ7TtQ7ndXm/VreNSJxFCYQWGyl9hjRo2IKfNakM=",
           "ZSzfFvN00dvYth1rVB+dYwRtQGbH0fJwcCDPRPxhxNE=",
           "PlsSTNEB28CYlCVToCUOWRXgkRAJG6NScVcnvVpQdgE=",
-          "Z4V0CFt5/fZ4yDOX4w4az1Hiu+273P84sgbGTG8w6hg="
+          "Mew39teliJrZf34lRPFl5FYqHVD+I3rqvV1ZoERxHq4="
         ]
       },
       "log_proofs": [
         {
           "log_id": "log.example.test/v1",
           "log_index": 8,
-          "checkpoint": "log.example.test/v1\n10\nVkxIlPnJJovkkx1t6XlsDtwD/G81AaX3DN9M+zSD6+0=\n\n— log.example.test/v1 N0X8V/ozAfvvEoURa2NWcN8nibaI/iyy3DkGQkQzLRPZncklbpEAeEsXtRzXBNQIt9VhkOXnJcisOpB7tvbXRVdC4Qs=\n",
+          "checkpoint": "log.example.test/v1\n10\nyCZFD1rw5B8DGepJqRinPOoYL2QLO3/0IsSrwTbqJUo=\n\n— log.example.test/v1 N0X8V7E1CVHjqUX+czDrkfmT6HZ6bzvVb9Z5iZKkHh+X2dQ5U3wjmlVi8zpY16UhJcjvVDNyRO9pXaqSpfgQCk9tAwg=\n",
           "inclusion_proof": [
-            "tH1qOJnKLYBK7e4FZj8pLaamHCKN+hpDR10sKowrm2M=",
-            "BmcoeMYTahmXsAm0e0/NVCYJU8dyOp7SKAQzujQyIxc="
+            "Bw5heTYDY+yuVkmNdvK7MysMqrtfFP76YtbWt5hdKTc=",
+            "zlRp8fwB5DOyVvxXSoj9TmENOb5W66XLqtHIU2PDRFM="
           ]
         }
       ]
@@ -78,7 +76,9 @@
   "expected": {
     "valid": true,
     "errors": [],
-    "log_index": 8,
+    "log_positions": {
+      "log.example.test/v1": 8
+    },
     "batch_size": 1,
     "batch_key": "rcFAEfgtHFbZVqpPnXPYhYNhpgYEhSXg0Ixjjcdd2Mc",
     "seal_key": "C0eCPnEJXdWb54rCccV27zifh7ZFYasHz5pOvNAtIEE",

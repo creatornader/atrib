@@ -21,6 +21,42 @@
       "name": "seal-too-small"
     },
     {
+      "file": "cases/valid-lowest-position-per-log.json",
+      "name": "valid-lowest-position-per-log"
+    },
+    {
+      "file": "cases/valid-unusable-log-proofs-skipped.json",
+      "name": "valid-unusable-log-proofs-skipped"
+    },
+    {
+      "file": "cases/reject-first-failure.json",
+      "name": "reject-first-failure"
+    },
+    {
+      "file": "cases/reject-malformed-proof-type.json",
+      "name": "reject-malformed-proof-type"
+    },
+    {
+      "file": "cases/reject-malformed-path.json",
+      "name": "reject-malformed-path"
+    },
+    {
+      "file": "cases/reject-malformed-index.json",
+      "name": "reject-malformed-index"
+    },
+    {
+      "file": "cases/reject-index-past-size.json",
+      "name": "reject-index-past-size"
+    },
+    {
+      "file": "cases/reject-batch-salted.json",
+      "name": "reject-batch-salted"
+    },
+    {
+      "file": "cases/reject-seal-wrong-event-type.json",
+      "name": "reject-seal-wrong-event-type"
+    },
+    {
       "file": "cases/reject-malformed-extra-member.json",
       "name": "reject-malformed-extra-member"
     },
@@ -91,6 +127,10 @@
     {
       "file": "cases/batch-stream.json",
       "name": "batch-stream"
+    },
+    {
+      "file": "cases/fact-bounds.json",
+      "name": "fact-bounds"
     },
     {
       "file": "cases/publication-level.json",

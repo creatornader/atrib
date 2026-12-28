@@ -19,14 +19,13 @@
       "batch": {
         "record": {
           "spec_version": "atrib/1.0",
-          "content_id": "sha256:14e68be20d4591b7b3a6f30a4f2456112ad50bde14faa2eaebe7da61526cccb6",
           "creator_key": "rcFAEfgtHFbZVqpPnXPYhYNhpgYEhSXg0Ixjjcdd2Mc",
           "chain_root": "sha256:113933d8bbc5853ad39774efe60e4780ccae26584467c413d88dcf681f0516dc",
           "event_type": "https://atrib.dev/v1/types/observation",
           "context_id": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
           "timestamp": 1796115660000,
           "args_hash": "sha256:330048d557f3ca3a74dee3a091727b22d1dcdd3c488b2cf1ca4a587c9a1352f7",
-          "signature": "hX9oHjPDsJy10plIHHw8ORSrzlsqsyxe2tqV_k9IqT0AaQ2bEq5_zQa09p_ebIdlwq6k5orbaiA35Ep7_DV2Bg"
+          "signature": "lt919HDtfySGtJBMosviS1Aeg3mzA2C-NKUPdp8cCsKOOI0Gb8V06mGk3xCjErcwXeojYBy8Nn9lMoiVRzvVBA"
         },
         "root": "sha256:ada1190e9e7c44293e1eeaf3b1cecf8702f39e354994e52e35199a8d8eb38f22",
         "size": 3,
@@ -39,16 +38,15 @@
       "seal": {
         "record": {
           "spec_version": "atrib/1.0",
-          "content_id": "sha256:bac9ddf97fbd71cae82387a8b34c24cf216ba68856b8fe08c9bd5c1b51cf333b",
           "creator_key": "C0eCPnEJXdWb54rCccV27zifh7ZFYasHz5pOvNAtIEE",
           "chain_root": "sha256:5517305996955e932bd34ade377dfb9594778118b93eca5dcf7330de0827a793",
           "event_type": "https://atrib.dev/v1/types/seal",
           "context_id": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e",
           "timestamp": 1796115900000,
-          "args_hash": "sha256:98bbc5633e67d9093cd24fd7d8059745d7b8e9e4c1b9ad1f7f36bcf5af7dfccc",
-          "signature": "-h8AOtXzIQYbyavbK-Uw6tU5lpwPRhkp8sI5i8Hp3S9DpvpQJWYoqoOLRxIUAG2ZG2WybENYHl3V6bPtFFb0BA"
+          "args_hash": "sha256:54b81b6c13a2da47b46d98aff15b5011402808783c3819551cb293de2122e752",
+          "signature": "cn8wnv9tugwk2uW5Uy96MRtXO5yVY1TykhBKzw8UKR-9UYtOBumCCBFvKaz9d3C5DjRTe5fTqwT2pi9pmADdDQ"
         },
-        "root": "sha256:0eec81921ebb4aff9de867c400dd820a440863fd60e0f02ad477792136d65bfc",
+        "root": "sha256:ac3b87604398111c0954329ff6ea3408e4bcf0e0b2bf002fde2eb66951303cc7",
         "size": 256,
         "index": 41,
         "path": [
@@ -66,12 +64,12 @@
         {
           "log_id": "log.example.test/v1",
           "log_index": 5,
-          "checkpoint": "log.example.test/v1\n10\nVkxIlPnJJovkkx1t6XlsDtwD/G81AaX3DN9M+zSD6+0=\n\n— log.example.test/v1 N0X8V/ozAfvvEoURa2NWcN8nibaI/iyy3DkGQkQzLRPZncklbpEAeEsXtRzXBNQIt9VhkOXnJcisOpB7tvbXRVdC4Qs=\n",
+          "checkpoint": "log.example.test/v1\n10\nyCZFD1rw5B8DGepJqRinPOoYL2QLO3/0IsSrwTbqJUo=\n\n— log.example.test/v1 N0X8V7E1CVHjqUX+czDrkfmT6HZ6bzvVb9Z5iZKkHh+X2dQ5U3wjmlVi8zpY16UhJcjvVDNyRO9pXaqSpfgQCk9tAwg=\n",
           "inclusion_proof": [
             "EgRzG4w9xkHw1tqyvPty/inrKLbAORqf4mfDAxs35UE=",
-            "6byDvJC0480vC8oaQ4RERPNjt5zJTRmxT7kggIsh9RU=",
+            "wrgs9+knkMZef4wsrJxbJNEyYvBoHfiDAXlGk9FmeaI=",
             "O/9+ZxI9IxE57y3L8FUozKrwrPpYK+2zMKNugLcd8R4=",
-            "Z1W1tezHkKKMTYmUWmip9oT27Z4Ui2PHSCFT9H7CSwQ="
+            "gyp89wbqGraP7tTdAi2k1nSi0tkUhWSlam7p8g9gaT0="
           ]
         }
       ]

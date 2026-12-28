@@ -11601,9 +11601,11 @@ need a public entry per record.
 3. A producer has a publication level: `off`, `sealed` or `public`. The default is
    `sealed`. Without a sealing service a producer holds its records. It never falls
    back to publishing them, or its own batches.
-4. Transaction records and published revocations keep their own entries.
-5. A sealed record's position in the log is its seal's. Order against a
-   revocation uses it ([§1.9.3](atrib-spec.md#193-verifier-semantics)).
+4. Transaction records and published revocations keep their own entries. A revocation
+   sealed in secret has no effect, because its signer could open it later to disown
+   what the key signed since.
+5. A sealed record's position in a log is its seal's. Order against a revocation in
+   the same log uses it ([§1.9.3](atrib-spec.md#193-verifier-semantics)).
 6. Withdraw per-conversation key derivation. [D038](#d038-per-conversation-key-derivation)
    asks a verifier to derive a public key from a seed it does not have, and
    certified run keys ([§1.11](atrib-spec.md#111-delegation-certificates)) already
@@ -11635,11 +11637,14 @@ need a public entry per record.
   hash as it is made. They do not reveal a stream nobody mentioned.
 - Proof arrives after the next seal, in minutes, not seconds.
 - The sealing service learns which sender was active and when, unless senders batch
-  on a fixed schedule. It can delay or drop a hash but cannot forge a record or move
-  one earlier in the log.
+  on a fixed schedule. It can delay or drop a hash. It cannot forge a record, or move
+  one earlier in the log unless it also controls the log.
 - One hash per interval makes outside timestamps affordable for every sealed record.
 - Public graph endpoints cover only records with their own entries. A verifier
-  derives the graph of opened records itself.
+  derives the graph of opened records itself, and a session to be settled from the
+  public graph needs the `public` level.
+- Sealing hides a record, not a session. A transaction, or a tool server that
+  publishes its own records, still shows the session's context.
 - Records already in the log keep their entries.
 - The packages do not follow the new default yet. [Not built yet](README.md#not-built-yet)
   lists what is missing.
