@@ -1,7 +1,7 @@
 {
   "name": "valid-unusable-log-proofs-skipped",
   "spec_section": "2.13",
-  "description": "Elements that are malformed, of another anchor type, from a log the caller does not trust, or false are skipped. One good element is enough. The element with a proof member would have given a lower position.",
+  "description": "Elements that are malformed, of another anchor type, from a log the caller does not trust, or false are skipped. One good element is enough. The elements with a proof member would have given a lower position.",
   "input": {
     "record": {
       "spec_version": "atrib/1.0",
@@ -136,6 +136,19 @@
             "O/9+ZxI9IxE57y3L8FUozKrwrPpYK+2zMKNugLcd8R4=",
             "7TYeo4n0+HILOq0uS/+py0U0wzLsbMOiluUEoJ1v48c="
           ],
+          "proof": {}
+        },
+        {
+          "log_id": "log.example.test/v1",
+          "log_index": 5,
+          "checkpoint": "log.example.test/v1\n11\n+S1/nKW/Uz+tjmuxZwmbKJZYFMSJ0ndqzkwpiKomDxE=\n\n— log.example.test/v1 N0X8V72R73wVdB+dH/VoNH/zLJXh0wL9dYc9ygOTlNvdC2UCh4cYeWfUVkITnowbVaD7WGCMIVPhwtA2X1cF+O5RYQE=\n",
+          "inclusion_proof": [
+            "EgRzG4w9xkHw1tqyvPty/inrKLbAORqf4mfDAxs35UE=",
+            "wrgs9+knkMZef4wsrJxbJNEyYvBoHfiDAXlGk9FmeaI=",
+            "O/9+ZxI9IxE57y3L8FUozKrwrPpYK+2zMKNugLcd8R4=",
+            "7TYeo4n0+HILOq0uS/+py0U0wzLsbMOiluUEoJ1v48c="
+          ],
+          "anchor_type": "atrib-log",
           "proof": {}
         },
         {

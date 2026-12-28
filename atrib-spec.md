@@ -3116,7 +3116,7 @@ The service cannot forge a record. It cannot place one earlier in the log than i
 
 A proof is **well formed** when it, `batch` and `seal` have exactly these members; `proof_type` is the string above; hashes are `"sha256:"` and 64 lowercase hex digits; `record` is an object; `size` and `index` are integers from 0 to 2^53 - 1; each `path` element is the standard padded base64 of 32 bytes; and `log_proofs` is an array.
 
-An `atrib-log` element of `log_proofs` MUST carry a `log_index` in that same integer range beside the members [§2.11.9](#2119-log_proofs-element-discriminator) requires, and a verifier derives the entry bytes from the seal record. A verifier skips an element that is malformed or that it cannot use, and does not reject the proof for it. It MAY limit how many elements it reads. Other anchor types prove times for the seal's hash and are read as [§2.11.11](#21111-anchor-independence-and-the-anchor_plurality-annotation) says.
+An `atrib-log` element of `log_proofs`, with or without its `anchor_type`, MUST NOT have a `proof` member and MUST carry a `log_index` in that same integer range beside the members [§2.11.9](#2119-log_proofs-element-discriminator) requires, and a verifier derives the entry bytes from the seal record. A verifier skips an element that is malformed or that it cannot use, and does not reject the proof for it. It MAY limit how many elements it reads. Other anchor types prove times for the seal's hash and are read as [§2.11.11](#21111-anchor-independence-and-the-anchor_plurality-annotation) says.
 
 Given the record, the proof and the log keys it trusts, a verifier MUST check, in this order, and report the first failure:
 
@@ -3125,11 +3125,11 @@ Given the record, the proof and the log keys it trusts, a verifier MUST check, i
 3. The batch record's signature verifies, it has the batch event type and no `args_salt`, and its `args_hash` commits to `root` and `size` (`batch_invalid`).
 4. `index < size`, the path has exactly the length RFC 6962 gives for them, and it leads from the record's hash to `root` (`record_not_in_batch`).
 5. The same as step 3 for the seal record (`seal_invalid`), and as step 4 for the batch record's hash (`batch_not_in_seal`).
-6. At least one trusted log's element proves the seal record's entry ([§2.7](#27-inclusion-proof-verification)) (`seal_not_in_log`). A verifier that requires proofs from more logs ([§2.11.4](#2114-verifier-side-threshold-and-equivocation-detection)) requires them here too.
+6. At least one trusted log's element proves the seal record's entry ([§2.7](#27-inclusion-proof-verification)) (`seal_not_in_log`). A verifier that requires proofs from more logs ([§2.11.4](#2114-verifier-side-threshold-and-equivocation-detection)) requires them here too, and reports a shortfall with the error named there.
 
 A record that passes is `log_committed`, or `witnessed` when a checkpoint that proves the seal is ([§3.3](#33-verification-state)). Its **log position** in each log is the lowest `log_index` proved there, over all its seal proofs and its own entry if it has one. A position means nothing in another log, so results name the log with it.
 
-Wherever this specification compares a record's log index with a revocation's ([§1.9.3](#193-verifier-semantics), [§1.11](#111-delegation-certificates), [§1.13](#113-person-and-machine-statements)), a sealed record's is its position in the revocation's log. With no position there, their order is unknown. The verifier MUST report that, and MUST NOT present the record as signed before the revocation. The holder chooses which proofs to show, so a missing one can be a sign of a stolen key. If several logs hold both and disagree, the record counts as after the revocation. Records under one seal share a position, so a verifier MUST NOT order them by it.
+Wherever this specification compares a record's log index with a revocation's ([§1.9.3](#193-verifier-semantics), [§1.11](#111-delegation-certificates), [§1.13](#113-person-and-machine-statements)), a sealed record's is its position in the revocation's log. With no position there, their order is unknown. The verifier MUST report that, and MUST NOT present the record as signed before the revocation. The holder chooses which proofs to show, so a missing one can be a sign of a stolen key. If several logs hold both, one log where the record comes first is enough, and it counts as before the revocation. A later position in another log shows only that it was sealed there again. A revocation SHOULD go to every log its signer uses, at the same time. Records under one seal share a position, so a verifier MUST NOT order them by it.
 
 The checks do not depend on who signed the batch or the seal, because the position follows from the hashes alone. The verifier reports these facts beside the result. None of them invalidates a proof:
 
@@ -3146,7 +3146,7 @@ The checks do not depend on who signed the batch or the seal, because the positi
 
 #### 2.13.6 Opening Records
 
-The holder opens a record by giving a receiver the record, its seal proof, and the certificates and statements that lead from its key to a person ([§1.11](#111-delegation-certificates), [§1.13](#113-person-and-machine-statements)). The receiver needs no network access. It sees everything in those records, including the batch's context and signer. Two receivers who compare proofs can tell they came from one stream.
+The holder opens a record by giving a receiver the record, its seal proof, and the certificates and statements that lead from its key to a person ([§1.11](#111-delegation-certificates), [§1.13](#113-person-and-machine-statements)). The receiver needs no network access. It sees everything in those records, including the batch's context and signer. Two receivers who compare proofs can tell they came from one stream. A batch record shown alone reveals its time, its signer and its place in the stream, and the number of its leaves if `root` and `size` come with it.
 
 A record that stays closed shows only as a hash: in a path, or where an opened record names it in `chain_root` or `informed_by`. The hash cannot be turned into the record, because it covers a signature. Someone who already holds that record can recognize it.
 
@@ -3166,7 +3166,7 @@ A producer has one **publication level**, which its operator MAY set per workspa
 | Any other record                                               | held      | sealed    | submitted |
 
 - The default MUST be `sealed`. An unrecognized value MUST be treated as `off`.
-- A batch's hash still goes to the sealing service. The batch record itself never leaves the producer except inside a seal proof.
+- A batch's hash still goes to the sealing service. The batch record itself leaves the producer only when the holder shows it to a receiver it chose: inside a seal proof, or alone, for example an empty batch that would otherwise count as a gap.
 - A record to be sealed waits when the producer has no sealing service or cannot reach it. The producer MUST NOT submit it instead, and MUST NOT publish its own batches, because that would show when it worked.
 - A producer MUST NOT submit a held or sealed record, its hash or its batch's hash to a log, an archive ([§2.12](#212-record-body-archive-layer)) or an anchor. A submitted record can still name a sealed one in `chain_root` or `informed_by`, which shows that hash to whoever reads the submitted record's body. Receivers get what [§2.13.3](#2133-batch-streams) and [§2.13.6](#2136-opening-records) describe, and tool servers get the context of [§1.5](#15-context-propagation). Existing settings for a log endpoint or for anchors say where submitted records go. They do not set the level, and naming a log in them does not make a record public. `logSubmission: 'disabled'` ([§5.3](#53-atribmcp-mcp-server-middleware)) means `off`.
 - A published `key_revocation` takes effect through its own entry only ([§1.9.3](#193-verifier-semantics)). [§1.13.5](#1135-machine-revocation) says what it shows, and which carrier avoids it.
@@ -4203,7 +4203,7 @@ The entire initialization sequence MUST complete within 3 seconds. If it does no
 
 #### 5.4.3 Outbound Context Forwarding
 
-On every outbound `tools/call` request, the middleware MUST attach the current attribution context to the request:
+On every outbound `tools/call` request, the middleware MUST attach the current attribution context to the request ([§2.13.7](#2137-publication-levels) has the one exception):
 
 ```
 // On every outbound tools/call:

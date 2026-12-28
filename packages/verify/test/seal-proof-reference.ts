@@ -149,7 +149,7 @@ function logElement(value: unknown): LogElement | null {
   if (typeof value !== 'object' || value === null) return null
   const element = value as Record<string, unknown>
   const type = element.anchor_type
-  if (type === undefined ? 'proof' in element : type !== 'atrib-log') return null
+  if ((type !== undefined && type !== 'atrib-log') || 'proof' in element) return null
   return typeof element.log_id === 'string' &&
     count(element.log_index) &&
     typeof element.checkpoint === 'string' &&
@@ -268,14 +268,18 @@ export function boundedFacts(recordBeforeSealMs: number, sealSize: number) {
   }
 }
 
-/** §2.13.5: a sealed record against a revocation. Both are log positions by log_id. */
+/**
+ * §2.13.5: a sealed record against a revocation. Both are log positions by
+ * log_id. One log where the record comes first proves that it existed before the
+ * revocation got there, and sealing it again elsewhere can't undo that.
+ */
 export function orderAgainst(
   record: Record<string, number>,
   revocation: Record<string, number>,
 ): 'before' | 'after' | 'unknown' {
   const shared = Object.keys(revocation).filter((log) => Object.hasOwn(record, log))
   if (shared.length === 0) return 'unknown'
-  return shared.every((log) => record[log]! < revocation[log]!) ? 'before' : 'after'
+  return shared.some((log) => record[log]! < revocation[log]!) ? 'before' : 'after'
 }
 
 /** §2.13.3: the facts about the shown batches of one stream. */

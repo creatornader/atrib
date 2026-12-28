@@ -469,7 +469,7 @@ async function main(): Promise<void> {
   const laterElement = await log.prove(seal1Again)
   writeCase(
     'valid-unusable-log-proofs-skipped',
-    'Elements that are malformed, of another anchor type, from a log the caller does not trust, or false are skipped. One good element is enough. The element with a proof member would have given a lower position.',
+    'Elements that are malformed, of another anchor type, from a log the caller does not trust, or false are skipped. One good element is enough. The elements with a proof member would have given a lower position.',
     {
       record: records[1],
       proof: {
@@ -488,12 +488,26 @@ async function main(): Promise<void> {
             proof: { ots_b64: '', commitment_hex: '00', status: 'pending' },
           },
           { ...goodElement, proof: {} },
+          { ...goodElement, anchor_type: 'atrib-log', proof: {} },
           laterElement,
         ],
       },
       ...trust,
     },
     accept({ ...goodFacts, log_positions: { [LOG_ORIGIN]: seal1Again } }),
+  )
+  writeCase(
+    'reject-first-failure-batch',
+    'The batch record was changed after signing and the path is wrong. The batch record comes first in the order of the checks.',
+    {
+      record: records[1],
+      proof: edit((p) => {
+        p.batch.record.timestamp += 1
+        p.batch.index = 0
+      }),
+      ...trust,
+    },
+    reject('batch_invalid'),
   )
   writeCase(
     'reject-first-failure-path',
@@ -782,16 +796,16 @@ async function main(): Promise<void> {
       order: 'unknown',
     },
     {
-      name: 'two logs disagree',
+      name: 'first in one log, sealed again later in another',
       record: records[1],
       proof: twoLogs,
       revocation: inBothLogs,
-      order: 'after',
+      order: 'before',
     },
   ]
   writeCase(
     'revocation-order',
-    'The order of a sealed record and a revocation comes from a log that holds both. The record’s own time and an index in another log say nothing. If two logs disagree, the record counts as after.',
+    'The order of a sealed record and a revocation comes from a log that holds both. The record’s own time and an index in another log say nothing. One log where the record comes first is enough.',
     {
       rows: orders.map(({ name, record, proof, revocation }) => ({
         name,

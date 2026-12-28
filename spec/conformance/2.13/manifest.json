@@ -29,6 +29,10 @@
       "name": "valid-unusable-log-proofs-skipped"
     },
     {
+      "file": "cases/reject-first-failure-batch.json",
+      "name": "reject-first-failure-batch"
+    },
+    {
       "file": "cases/reject-first-failure-path.json",
       "name": "reject-first-failure-path"
     },
