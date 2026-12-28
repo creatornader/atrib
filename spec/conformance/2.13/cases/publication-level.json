@@ -1,0 +1,85 @@
+{
+  "name": "publication-level",
+  "spec_section": "2.13",
+  "description": "What a producer does with a signed record for each configured level. With no sealing service it holds the record and never falls back to publishing it.",
+  "input": {
+    "rows": [
+      {
+        "level": "off",
+        "service": true,
+        "event_type": "https://atrib.dev/v1/types/observation"
+      },
+      {
+        "level": "sealed",
+        "service": true,
+        "event_type": "https://atrib.dev/v1/types/observation"
+      },
+      {
+        "level": "sealed",
+        "service": false,
+        "event_type": "https://atrib.dev/v1/types/observation"
+      },
+      {
+        "level": null,
+        "service": true,
+        "event_type": "https://atrib.dev/v1/types/observation"
+      },
+      {
+        "level": null,
+        "service": false,
+        "event_type": "https://atrib.dev/v1/types/observation"
+      },
+      {
+        "level": "unrecognized",
+        "service": true,
+        "event_type": "https://atrib.dev/v1/types/observation"
+      },
+      {
+        "level": "public",
+        "service": true,
+        "event_type": "https://atrib.dev/v1/types/observation"
+      },
+      {
+        "level": "sealed",
+        "service": true,
+        "event_type": "https://atrib.dev/v1/types/transaction"
+      },
+      {
+        "level": "off",
+        "service": true,
+        "event_type": "https://atrib.dev/v1/types/transaction"
+      },
+      {
+        "level": "public",
+        "service": true,
+        "event_type": "https://atrib.dev/v1/types/record_batch"
+      },
+      {
+        "level": "sealed",
+        "service": true,
+        "event_type": "https://atrib.dev/v1/types/key_revocation"
+      },
+      {
+        "level": "off",
+        "service": false,
+        "event_type": "https://atrib.dev/v1/types/key_revocation"
+      }
+    ]
+  },
+  "expected": {
+    "actions": [
+      "hold",
+      "seal",
+      "hold",
+      "seal",
+      "hold",
+      "hold",
+      "submit",
+      "submit",
+      "hold",
+      "seal",
+      "submit",
+      "submit"
+    ]
+  }
+}

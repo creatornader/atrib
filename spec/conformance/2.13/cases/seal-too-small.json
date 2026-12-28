@@ -1,0 +1,86 @@
+{
+  "name": "seal-too-small",
+  "spec_section": "2.13",
+  "description": "A three-leaf seal still proves the record. seal_padded is false, because its size shows how few hashes shared it.",
+  "input": {
+    "record": {
+      "spec_version": "atrib/1.0",
+      "content_id": "sha256:5e7aca499c677ef03ba105d17f8af1ae4919180422f4eca14180e8a0bd998ae9",
+      "creator_key": "5_FioQvsVZr-oZXk3OhLaVaNXSywlj60RsBoXisX8vA",
+      "chain_root": "sha256:2a63ed04dce17b31d3e96c72b23f20cd53c7c864be0b93a013dd089ff87f2905",
+      "event_type": "https://atrib.dev/v1/types/observation",
+      "context_id": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+      "timestamp": 1796115601000,
+      "signature": "inEH8SlhsLadz2Pcd_VnYuUI-Y39PfmVTOYXgvxQ1osTZbJH8U1jijap-lNoye2S0z0Z5msGDKcYGZwRBxX4Cw"
+    },
+    "proof": {
+      "proof_type": "atrib/seal-proof/v1",
+      "record_hash": "sha256:1a446fd182a50d1148c9a2295d2ee688a0bc7b0409083774b70f8c473af842c4",
+      "batch": {
+        "record": {
+          "spec_version": "atrib/1.0",
+          "content_id": "sha256:14e68be20d4591b7b3a6f30a4f2456112ad50bde14faa2eaebe7da61526cccb6",
+          "creator_key": "rcFAEfgtHFbZVqpPnXPYhYNhpgYEhSXg0Ixjjcdd2Mc",
+          "chain_root": "sha256:113933d8bbc5853ad39774efe60e4780ccae26584467c413d88dcf681f0516dc",
+          "event_type": "https://atrib.dev/v1/types/record_batch",
+          "context_id": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+          "timestamp": 1796115660000,
+          "args_hash": "sha256:330048d557f3ca3a74dee3a091727b22d1dcdd3c488b2cf1ca4a587c9a1352f7",
+          "signature": "L6iZvbi6wmWTnPWIr3Ce7nMiVit7WOrv_hW2uXX5jab59d4__Xzp7482jw21K1QOrDFQ2dkF6NTeXgeEMXHVDw"
+        },
+        "root": "sha256:ada1190e9e7c44293e1eeaf3b1cecf8702f39e354994e52e35199a8d8eb38f22",
+        "size": 3,
+        "index": 1,
+        "path": [
+          "yw99kFF5ukqiGHCAaCM6n1ykdGAhqTQyjrR1lZCMXig=",
+          "QsLI96wtKBuSMpbFJXm3LJc0scjoBWqeZPGnqGpdCvk="
+        ]
+      },
+      "seal": {
+        "record": {
+          "spec_version": "atrib/1.0",
+          "content_id": "sha256:bac9ddf97fbd71cae82387a8b34c24cf216ba68856b8fe08c9bd5c1b51cf333b",
+          "creator_key": "C0eCPnEJXdWb54rCccV27zifh7ZFYasHz5pOvNAtIEE",
+          "chain_root": "sha256:0353a3b343295ee8bb6282858fcd4ba76ff1f7007c860d4a6b3982e0e37fedc5",
+          "event_type": "https://atrib.dev/v1/types/seal",
+          "context_id": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e",
+          "timestamp": 1796209800000,
+          "args_hash": "sha256:f17f49af865ce3852fcd2cf3bd7d6cef98b1e88ea326e122e489562480dfe844",
+          "signature": "EQWGx7vwYQYS0l9n-oUlM6jAWW9UuilpbK2SdeOOm-wYT1riLb5rQvfYqxZ06EG15JM69OPEu4rYOmgEiw4SBQ"
+        },
+        "root": "sha256:f3cb18086439bf44a496b474bb7cfdd48efeb2ee820a49f5d6bd56a54204fbb2",
+        "size": 3,
+        "index": 2,
+        "path": [
+          "I7ZkrT2hl6M60ppryADsvBtV7xfJl4Lt/S8+qtvkdec="
+        ]
+      },
+      "log_proofs": [
+        {
+          "log_id": "log.example.test/v1",
+          "log_index": 9,
+          "checkpoint": "log.example.test/v1\n10\nVkxIlPnJJovkkx1t6XlsDtwD/G81AaX3DN9M+zSD6+0=\n\n— log.example.test/v1 N0X8V/ozAfvvEoURa2NWcN8nibaI/iyy3DkGQkQzLRPZncklbpEAeEsXtRzXBNQIt9VhkOXnJcisOpB7tvbXRVdC4Qs=\n",
+          "inclusion_proof": [
+            "rzAeagqhp11PZNSZKX7p6sd+l3ks7y3LYaNaTilzmDQ=",
+            "BmcoeMYTahmXsAm0e0/NVCYJU8dyOp7SKAQzujQyIxc="
+          ]
+        }
+      ]
+    },
+    "trusted_logs": {
+      "log.example.test/v1": "dSnEVtk40rj-kPpsz5FtNGdwpkvLt7UyO2h6zeIM0Aw"
+    }
+  },
+  "expected": {
+    "valid": true,
+    "errors": [],
+    "log_index": 9,
+    "batch_size": 3,
+    "batch_key": "rcFAEfgtHFbZVqpPnXPYhYNhpgYEhSXg0Ixjjcdd2Mc",
+    "seal_key": "C0eCPnEJXdWb54rCccV27zifh7ZFYasHz5pOvNAtIEE",
+    "seal_time_claim_ms": 1796209800000,
+    "seal_padded": false,
+    "sealed_late": true,
+    "record_after_seal": false
+  }
+}

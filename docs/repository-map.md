@@ -159,6 +159,7 @@ atrib/
       1.4/                     # Signing conformance corpus (test vectors and adversarial vectors for §1.4, D101)
       1.9/                     # Key rotation/revocation conformance corpus (test vectors for §1.9, D033). Skeleton; fixtures land in an upcoming implementation phase.
       2.12/                    # Record Body Archive Layer API conformance corpus (D070, §2.12). Retrieval, evidence projection, retention, and uncommitted-record cases consumed by archive-node tests.
+      2.13/                    # Sealed-commitment conformance corpus (D206, §2.13). Seal proofs accepted and refused, the shape of a seal's log entry, order against a revocation, batch streams and publication levels. Generator at packages/log-dev/scripts/generate-conformance-2.13.ts; reference test at packages/verify/test/conformance-2.13.test.ts.
       ap2-vi-crypto/           # AP2 / Verifiable Intent crypto conformance corpus (D096, §5.5.4). Offline JOSE/JWKS/SD-JWT/clock adversarial cases consumed by @atrib/verify.
       runtime-log/             # Runtime-log proof manifest conformance corpus (D121). Pins log_window_manifest verifier cases for event roots, window bounds, projections, receipts, forks, compactions, and withheld fields.
       5.5.6/oauth/             # OAuth / MCP authorization evidence conformance corpus (D109/D110, §5.5.6). Offline JWT, introspection, scope, resource-binding, and DPoP cases consumed by @atrib/verify.

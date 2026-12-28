@@ -1,0 +1,89 @@
+{
+  "name": "reject-record-not-in-batch",
+  "spec_section": "2.13",
+  "description": "The path was made for another position in the same batch.",
+  "input": {
+    "record": {
+      "spec_version": "atrib/1.0",
+      "content_id": "sha256:5e7aca499c677ef03ba105d17f8af1ae4919180422f4eca14180e8a0bd998ae9",
+      "creator_key": "5_FioQvsVZr-oZXk3OhLaVaNXSywlj60RsBoXisX8vA",
+      "chain_root": "sha256:2a63ed04dce17b31d3e96c72b23f20cd53c7c864be0b93a013dd089ff87f2905",
+      "event_type": "https://atrib.dev/v1/types/observation",
+      "context_id": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+      "timestamp": 1796115601000,
+      "signature": "inEH8SlhsLadz2Pcd_VnYuUI-Y39PfmVTOYXgvxQ1osTZbJH8U1jijap-lNoye2S0z0Z5msGDKcYGZwRBxX4Cw"
+    },
+    "proof": {
+      "proof_type": "atrib/seal-proof/v1",
+      "record_hash": "sha256:1a446fd182a50d1148c9a2295d2ee688a0bc7b0409083774b70f8c473af842c4",
+      "batch": {
+        "record": {
+          "spec_version": "atrib/1.0",
+          "content_id": "sha256:14e68be20d4591b7b3a6f30a4f2456112ad50bde14faa2eaebe7da61526cccb6",
+          "creator_key": "rcFAEfgtHFbZVqpPnXPYhYNhpgYEhSXg0Ixjjcdd2Mc",
+          "chain_root": "sha256:113933d8bbc5853ad39774efe60e4780ccae26584467c413d88dcf681f0516dc",
+          "event_type": "https://atrib.dev/v1/types/record_batch",
+          "context_id": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+          "timestamp": 1796115660000,
+          "args_hash": "sha256:330048d557f3ca3a74dee3a091727b22d1dcdd3c488b2cf1ca4a587c9a1352f7",
+          "signature": "L6iZvbi6wmWTnPWIr3Ce7nMiVit7WOrv_hW2uXX5jab59d4__Xzp7482jw21K1QOrDFQ2dkF6NTeXgeEMXHVDw"
+        },
+        "root": "sha256:ada1190e9e7c44293e1eeaf3b1cecf8702f39e354994e52e35199a8d8eb38f22",
+        "size": 3,
+        "index": 0,
+        "path": [
+          "yw99kFF5ukqiGHCAaCM6n1ykdGAhqTQyjrR1lZCMXig=",
+          "QsLI96wtKBuSMpbFJXm3LJc0scjoBWqeZPGnqGpdCvk="
+        ]
+      },
+      "seal": {
+        "record": {
+          "spec_version": "atrib/1.0",
+          "content_id": "sha256:bac9ddf97fbd71cae82387a8b34c24cf216ba68856b8fe08c9bd5c1b51cf333b",
+          "creator_key": "C0eCPnEJXdWb54rCccV27zifh7ZFYasHz5pOvNAtIEE",
+          "chain_root": "sha256:5517305996955e932bd34ade377dfb9594778118b93eca5dcf7330de0827a793",
+          "event_type": "https://atrib.dev/v1/types/seal",
+          "context_id": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e",
+          "timestamp": 1796115900000,
+          "args_hash": "sha256:98bbc5633e67d9093cd24fd7d8059745d7b8e9e4c1b9ad1f7f36bcf5af7dfccc",
+          "signature": "-h8AOtXzIQYbyavbK-Uw6tU5lpwPRhkp8sI5i8Hp3S9DpvpQJWYoqoOLRxIUAG2ZG2WybENYHl3V6bPtFFb0BA"
+        },
+        "root": "sha256:0eec81921ebb4aff9de867c400dd820a440863fd60e0f02ad477792136d65bfc",
+        "size": 256,
+        "index": 41,
+        "path": [
+          "XyxulMM6b25iRNIlCJpeyHAQS9eEa0jJY4agMsbois0=",
+          "cTzfIWF7Lv+L8BsLJn1vUEiJQNLgSgkyNMxCJp5mOVw=",
+          "hBqkK+DoGRUXmajZy2/zgLt7Ick35+mj3lg1Nk5Q/LI=",
+          "6tcLo5MVkyNm2UlMfZXMv1l8KSb4W327IwfoKETMXxc=",
+          "8xlN5BUN8bmvauXY0iNcrRNqnhDrPQ4YEaOrZ7NOBUU=",
+          "qLulPCGhXxxYiYN2Ypq0CwbqrGnAtwLbAgwjctlHOJc=",
+          "jSjKpkLAknwLWxrFVqn4jmqDHMAgF+ysAozrH0/iyvA=",
+          "bK70qlabtSiKIvytBPz+er08yDrv/ehb6JvHZ2pj/dQ="
+        ]
+      },
+      "log_proofs": [
+        {
+          "log_id": "log.example.test/v1",
+          "log_index": 5,
+          "checkpoint": "log.example.test/v1\n10\nVkxIlPnJJovkkx1t6XlsDtwD/G81AaX3DN9M+zSD6+0=\n\n— log.example.test/v1 N0X8V/ozAfvvEoURa2NWcN8nibaI/iyy3DkGQkQzLRPZncklbpEAeEsXtRzXBNQIt9VhkOXnJcisOpB7tvbXRVdC4Qs=\n",
+          "inclusion_proof": [
+            "EgRzG4w9xkHw1tqyvPty/inrKLbAORqf4mfDAxs35UE=",
+            "6byDvJC0480vC8oaQ4RERPNjt5zJTRmxT7kggIsh9RU=",
+            "O/9+ZxI9IxE57y3L8FUozKrwrPpYK+2zMKNugLcd8R4=",
+            "Z1W1tezHkKKMTYmUWmip9oT27Z4Ui2PHSCFT9H7CSwQ="
+          ]
+        }
+      ]
+    },
+    "trusted_logs": {
+      "log.example.test/v1": "dSnEVtk40rj-kPpsz5FtNGdwpkvLt7UyO2h6zeIM0Aw"
+    }
+  },
+  "expected": {
+    "valid": false,
+    "errors": [
+      "record_not_in_batch"
+    ]
+  }
+}

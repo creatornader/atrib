@@ -1,0 +1,86 @@
+{
+  "name": "reject-batch-not-in-seal",
+  "spec_section": "2.13",
+  "description": "The batch is genuine, but this seal does not cover it.",
+  "input": {
+    "record": {
+      "spec_version": "atrib/1.0",
+      "content_id": "sha256:75dfc17bb43c1dd2e2374da2b9a8a6831f9c3fda94aea693b2ddf781416ca3a7",
+      "creator_key": "5_FioQvsVZr-oZXk3OhLaVaNXSywlj60RsBoXisX8vA",
+      "chain_root": "sha256:e0663a891ad8be8396a3c138f6c3cc6a662e6c6488bfc239253ee382a70e196f",
+      "event_type": "https://atrib.dev/v1/types/observation",
+      "context_id": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+      "timestamp": 1796115602000,
+      "signature": "Or9IzDqpN1BFghr-WIlyFxoHE5BEOGRiedYXp61i0x807e6NeSMLW9pKdTd_6D2iGHO1DvplXCiDJxmho52DCw"
+    },
+    "proof": {
+      "proof_type": "atrib/seal-proof/v1",
+      "record_hash": "sha256:86a2c7b552acd17be8852fa8cca825d8d45dd07dbfa8f6edc3b6f0a3ab72932f",
+      "batch": {
+        "record": {
+          "spec_version": "atrib/1.0",
+          "content_id": "sha256:14e68be20d4591b7b3a6f30a4f2456112ad50bde14faa2eaebe7da61526cccb6",
+          "creator_key": "rcFAEfgtHFbZVqpPnXPYhYNhpgYEhSXg0Ixjjcdd2Mc",
+          "chain_root": "sha256:b2a45af8739cbfd5ef66f7669b3d1bfed084acabbdd74a114bbffe3e7861e766",
+          "event_type": "https://atrib.dev/v1/types/record_batch",
+          "context_id": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+          "timestamp": 1796209200000,
+          "args_hash": "sha256:2884df87f45aa3ef91b0f5749c09d4280fb21007105109033991985232a4f017",
+          "signature": "mCDNfx5eL2Y648p02aAZOwDSAD3vcQ3uqHYZmULJL1BLPt8v3Yym0vIp2FZSaGuU6jI87CImu0OUmAOkZ8ILDA"
+        },
+        "root": "sha256:f2b751e245b46448b1ca3ab006bc51d3d4e8a063385529990ba568a3c7096376",
+        "size": 1,
+        "index": 0,
+        "path": []
+      },
+      "seal": {
+        "record": {
+          "spec_version": "atrib/1.0",
+          "content_id": "sha256:bac9ddf97fbd71cae82387a8b34c24cf216ba68856b8fe08c9bd5c1b51cf333b",
+          "creator_key": "C0eCPnEJXdWb54rCccV27zifh7ZFYasHz5pOvNAtIEE",
+          "chain_root": "sha256:5517305996955e932bd34ade377dfb9594778118b93eca5dcf7330de0827a793",
+          "event_type": "https://atrib.dev/v1/types/seal",
+          "context_id": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e",
+          "timestamp": 1796115900000,
+          "args_hash": "sha256:98bbc5633e67d9093cd24fd7d8059745d7b8e9e4c1b9ad1f7f36bcf5af7dfccc",
+          "signature": "-h8AOtXzIQYbyavbK-Uw6tU5lpwPRhkp8sI5i8Hp3S9DpvpQJWYoqoOLRxIUAG2ZG2WybENYHl3V6bPtFFb0BA"
+        },
+        "root": "sha256:0eec81921ebb4aff9de867c400dd820a440863fd60e0f02ad477792136d65bfc",
+        "size": 256,
+        "index": 41,
+        "path": [
+          "XyxulMM6b25iRNIlCJpeyHAQS9eEa0jJY4agMsbois0=",
+          "cTzfIWF7Lv+L8BsLJn1vUEiJQNLgSgkyNMxCJp5mOVw=",
+          "hBqkK+DoGRUXmajZy2/zgLt7Ick35+mj3lg1Nk5Q/LI=",
+          "6tcLo5MVkyNm2UlMfZXMv1l8KSb4W327IwfoKETMXxc=",
+          "8xlN5BUN8bmvauXY0iNcrRNqnhDrPQ4YEaOrZ7NOBUU=",
+          "qLulPCGhXxxYiYN2Ypq0CwbqrGnAtwLbAgwjctlHOJc=",
+          "jSjKpkLAknwLWxrFVqn4jmqDHMAgF+ysAozrH0/iyvA=",
+          "bK70qlabtSiKIvytBPz+er08yDrv/ehb6JvHZ2pj/dQ="
+        ]
+      },
+      "log_proofs": [
+        {
+          "log_id": "log.example.test/v1",
+          "log_index": 5,
+          "checkpoint": "log.example.test/v1\n10\nVkxIlPnJJovkkx1t6XlsDtwD/G81AaX3DN9M+zSD6+0=\n\n— log.example.test/v1 N0X8V/ozAfvvEoURa2NWcN8nibaI/iyy3DkGQkQzLRPZncklbpEAeEsXtRzXBNQIt9VhkOXnJcisOpB7tvbXRVdC4Qs=\n",
+          "inclusion_proof": [
+            "EgRzG4w9xkHw1tqyvPty/inrKLbAORqf4mfDAxs35UE=",
+            "6byDvJC0480vC8oaQ4RERPNjt5zJTRmxT7kggIsh9RU=",
+            "O/9+ZxI9IxE57y3L8FUozKrwrPpYK+2zMKNugLcd8R4=",
+            "Z1W1tezHkKKMTYmUWmip9oT27Z4Ui2PHSCFT9H7CSwQ="
+          ]
+        }
+      ]
+    },
+    "trusted_logs": {
+      "log.example.test/v1": "dSnEVtk40rj-kPpsz5FtNGdwpkvLt7UyO2h6zeIM0Aw"
+    }
+  },
+  "expected": {
+    "valid": false,
+    "errors": [
+      "batch_not_in_seal"
+    ]
+  }
+}

@@ -1,0 +1,84 @@
+{
+  "name": "batch-stream",
+  "spec_section": "2.13",
+  "description": "Batches on one context chain through chain_root. Adjacent batches link, a skipped batch shows as a gap, and two batches with the same chain_root are a fork.",
+  "input": {
+    "adjacent": [
+      {
+        "spec_version": "atrib/1.0",
+        "content_id": "sha256:14e68be20d4591b7b3a6f30a4f2456112ad50bde14faa2eaebe7da61526cccb6",
+        "creator_key": "rcFAEfgtHFbZVqpPnXPYhYNhpgYEhSXg0Ixjjcdd2Mc",
+        "chain_root": "sha256:113933d8bbc5853ad39774efe60e4780ccae26584467c413d88dcf681f0516dc",
+        "event_type": "https://atrib.dev/v1/types/record_batch",
+        "context_id": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+        "timestamp": 1796115660000,
+        "args_hash": "sha256:330048d557f3ca3a74dee3a091727b22d1dcdd3c488b2cf1ca4a587c9a1352f7",
+        "signature": "L6iZvbi6wmWTnPWIr3Ce7nMiVit7WOrv_hW2uXX5jab59d4__Xzp7482jw21K1QOrDFQ2dkF6NTeXgeEMXHVDw"
+      },
+      {
+        "spec_version": "atrib/1.0",
+        "content_id": "sha256:14e68be20d4591b7b3a6f30a4f2456112ad50bde14faa2eaebe7da61526cccb6",
+        "creator_key": "rcFAEfgtHFbZVqpPnXPYhYNhpgYEhSXg0Ixjjcdd2Mc",
+        "chain_root": "sha256:b2a45af8739cbfd5ef66f7669b3d1bfed084acabbdd74a114bbffe3e7861e766",
+        "event_type": "https://atrib.dev/v1/types/record_batch",
+        "context_id": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+        "timestamp": 1796209200000,
+        "args_hash": "sha256:2884df87f45aa3ef91b0f5749c09d4280fb21007105109033991985232a4f017",
+        "signature": "mCDNfx5eL2Y648p02aAZOwDSAD3vcQ3uqHYZmULJL1BLPt8v3Yym0vIp2FZSaGuU6jI87CImu0OUmAOkZ8ILDA"
+      }
+    ],
+    "gap": [
+      {
+        "spec_version": "atrib/1.0",
+        "content_id": "sha256:14e68be20d4591b7b3a6f30a4f2456112ad50bde14faa2eaebe7da61526cccb6",
+        "creator_key": "rcFAEfgtHFbZVqpPnXPYhYNhpgYEhSXg0Ixjjcdd2Mc",
+        "chain_root": "sha256:113933d8bbc5853ad39774efe60e4780ccae26584467c413d88dcf681f0516dc",
+        "event_type": "https://atrib.dev/v1/types/record_batch",
+        "context_id": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+        "timestamp": 1796115660000,
+        "args_hash": "sha256:330048d557f3ca3a74dee3a091727b22d1dcdd3c488b2cf1ca4a587c9a1352f7",
+        "signature": "L6iZvbi6wmWTnPWIr3Ce7nMiVit7WOrv_hW2uXX5jab59d4__Xzp7482jw21K1QOrDFQ2dkF6NTeXgeEMXHVDw"
+      },
+      {
+        "spec_version": "atrib/1.0",
+        "content_id": "sha256:14e68be20d4591b7b3a6f30a4f2456112ad50bde14faa2eaebe7da61526cccb6",
+        "creator_key": "rcFAEfgtHFbZVqpPnXPYhYNhpgYEhSXg0Ixjjcdd2Mc",
+        "chain_root": "sha256:064f237aeb704ec8d2506fda6737ce0dc73f7e962803a9957fe2675e1bb7f6d3",
+        "event_type": "https://atrib.dev/v1/types/record_batch",
+        "context_id": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+        "timestamp": 1796209201000,
+        "args_hash": "sha256:54e521e9ae880537cc831aa91f1e4f0c9f2d1239d156a57d2409bb7cbc74d8b1",
+        "signature": "983PJzDLWL4xHkW4mRF9gg7tkLVOBYusSxFmwhCsLH0gVg3KwYEmDgpW9mFe2V3wd4utka8M6iXRbZKzXg5iDg"
+      }
+    ],
+    "fork": [
+      {
+        "spec_version": "atrib/1.0",
+        "content_id": "sha256:14e68be20d4591b7b3a6f30a4f2456112ad50bde14faa2eaebe7da61526cccb6",
+        "creator_key": "rcFAEfgtHFbZVqpPnXPYhYNhpgYEhSXg0Ixjjcdd2Mc",
+        "chain_root": "sha256:b2a45af8739cbfd5ef66f7669b3d1bfed084acabbdd74a114bbffe3e7861e766",
+        "event_type": "https://atrib.dev/v1/types/record_batch",
+        "context_id": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+        "timestamp": 1796209200000,
+        "args_hash": "sha256:2884df87f45aa3ef91b0f5749c09d4280fb21007105109033991985232a4f017",
+        "signature": "mCDNfx5eL2Y648p02aAZOwDSAD3vcQ3uqHYZmULJL1BLPt8v3Yym0vIp2FZSaGuU6jI87CImu0OUmAOkZ8ILDA"
+      },
+      {
+        "spec_version": "atrib/1.0",
+        "content_id": "sha256:14e68be20d4591b7b3a6f30a4f2456112ad50bde14faa2eaebe7da61526cccb6",
+        "creator_key": "rcFAEfgtHFbZVqpPnXPYhYNhpgYEhSXg0Ixjjcdd2Mc",
+        "chain_root": "sha256:b2a45af8739cbfd5ef66f7669b3d1bfed084acabbdd74a114bbffe3e7861e766",
+        "event_type": "https://atrib.dev/v1/types/record_batch",
+        "context_id": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+        "timestamp": 1796209200000,
+        "args_hash": "sha256:d70aa16710bbdee509195d7e85d9f4cb50ca7452be508ec7754a32eb5feef406",
+        "signature": "JT74m681Fk1GciSADU1aExoDPwFBJkz4CyHp70aZ2SfJ484jaTYkOxPInR-pkqnonxaJPY_BpWNMU1uEsCgNDA"
+      }
+    ]
+  },
+  "expected": {
+    "adjacent": "linked",
+    "gap": "gap",
+    "fork": "fork"
+  }
+}

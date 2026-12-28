@@ -1,0 +1,100 @@
+{
+  "spec_section": "2.13",
+  "spec_title": "Sealed Commitments",
+  "decision_link": "D206",
+  "generator": "packages/log-dev/scripts/generate-conformance-2.13.ts",
+  "cases": [
+    {
+      "file": "cases/valid-three-record-batch.json",
+      "name": "valid-three-record-batch"
+    },
+    {
+      "file": "cases/valid-single-record-batch-sealed-late.json",
+      "name": "valid-single-record-batch-sealed-late"
+    },
+    {
+      "file": "cases/record-time-after-seal.json",
+      "name": "record-time-after-seal"
+    },
+    {
+      "file": "cases/seal-too-small.json",
+      "name": "seal-too-small"
+    },
+    {
+      "file": "cases/reject-malformed-extra-member.json",
+      "name": "reject-malformed-extra-member"
+    },
+    {
+      "file": "cases/reject-record-signature.json",
+      "name": "reject-record-signature"
+    },
+    {
+      "file": "cases/reject-record-hash-mismatch.json",
+      "name": "reject-record-hash-mismatch"
+    },
+    {
+      "file": "cases/reject-record-not-in-batch.json",
+      "name": "reject-record-not-in-batch"
+    },
+    {
+      "file": "cases/reject-batch-size-altered.json",
+      "name": "reject-batch-size-altered"
+    },
+    {
+      "file": "cases/reject-batch-wrong-event-type.json",
+      "name": "reject-batch-wrong-event-type"
+    },
+    {
+      "file": "cases/reject-batch-signature.json",
+      "name": "reject-batch-signature"
+    },
+    {
+      "file": "cases/reject-seal-size-altered.json",
+      "name": "reject-seal-size-altered"
+    },
+    {
+      "file": "cases/reject-batch-not-in-seal.json",
+      "name": "reject-batch-not-in-seal"
+    },
+    {
+      "file": "cases/reject-seal-not-in-log.json",
+      "name": "reject-seal-not-in-log"
+    },
+    {
+      "file": "cases/reject-untrusted-log-key.json",
+      "name": "reject-untrusted-log-key"
+    },
+    {
+      "file": "cases/reject-extra-path-element.json",
+      "name": "reject-extra-path-element"
+    },
+    {
+      "file": "cases/tree-leaves-are-raw-bytes.json",
+      "name": "tree-leaves-are-raw-bytes"
+    },
+    {
+      "file": "cases/empty-batch.json",
+      "name": "empty-batch"
+    },
+    {
+      "file": "cases/seal-entry-shape.json",
+      "name": "seal-entry-shape"
+    },
+    {
+      "file": "cases/revocation-order.json",
+      "name": "revocation-order"
+    },
+    {
+      "file": "cases/batch-signer-principal.json",
+      "name": "batch-signer-principal"
+    },
+    {
+      "file": "cases/batch-stream.json",
+      "name": "batch-stream"
+    },
+    {
+      "file": "cases/publication-level.json",
+      "name": "publication-level"
+    }
+  ]
+}

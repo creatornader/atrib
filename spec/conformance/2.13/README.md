@@ -1,0 +1,57 @@
+# Sealed commitments conformance corpus
+
+Cases for [§2.13](../../../atrib-spec.md#213-sealed-commitments)
+([D206](../../../DECISIONS.md#d206-records-reach-the-public-log-through-shared-seals-by-default)):
+batches, seals, seal proofs, batch streams and publication levels. Signatures,
+Merkle paths, log entries and log checkpoints are real. The keys and the log are
+made up.
+
+A verifier of seal proofs reads `input.record`, `input.proof` and
+`input.trusted_logs` (log id to base64url Ed25519 key), and must give exactly
+`expected`.
+
+## Seal proofs
+
+| Case                                    | What it shows                                                              |
+| --------------------------------------- | -------------------------------------------------------------------------- |
+| `valid-three-record-batch`              | A record proved through its batch, its seal and the log                    |
+| `valid-single-record-batch-sealed-late` | A batch of one has an empty path. `sealed_late` is a signal, not a failure |
+| `record-time-after-seal`                | A record that claims a time after its seal is valid and flagged            |
+| `seal-too-small`                        | A seal under 256 leaves still proves the record, with `seal_padded: false` |
+| `reject-malformed-extra-member`         | A member the format does not define                                        |
+| `reject-record-hash-mismatch`           | A genuine proof for another record                                         |
+| `reject-record-signature`               | A changed record that was sealed anyway                                    |
+| `reject-batch-size-altered`             | A batch size the batch record does not commit to                           |
+| `reject-batch-wrong-event-type`         | A signed observation in place of a batch record                            |
+| `reject-batch-signature`                | A batch record changed after signing                                       |
+| `reject-record-not-in-batch`            | The path of another position                                               |
+| `reject-extra-path-element`             | A path longer than the tree allows                                         |
+| `reject-seal-size-altered`              | A seal size the seal record does not commit to                             |
+| `reject-batch-not-in-seal`              | A genuine seal that does not cover the batch                               |
+| `reject-seal-not-in-log`                | A genuine log proof for another entry                                      |
+| `reject-untrusted-log-key`              | A checkpoint that does not verify under the trusted key                    |
+
+## Trees, order and levels
+
+| Case                        | What it shows                                                                                           |
+| --------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `tree-leaves-are-raw-bytes` | Leaves are raw 32-byte hashes, not their text form                                                      |
+| `empty-batch`               | A batch with no records commits to the empty-tree root                                                  |
+| `seal-entry-shape`          | The log entry of a seal that covers a batch and of one that covers nothing differ only in hash and time |
+| `revocation-order`          | The seal's index decides whether a record came before a revocation                                      |
+| `batch-signer-principal`    | When a batch speaks for the record's machine                                                            |
+| `batch-stream`              | Linked batches, a gap and a fork                                                                        |
+| `publication-level`         | What a producer does at each level, with and without a sealing service                                  |
+
+Not covered: the sealing service's schedule, its HTTP responses, random placement
+and rate limits ([§2.13.4](../../../atrib-spec.md#2134-sealing-service)). They need a
+running service, and none exists yet.
+
+## Regenerate
+
+```sh
+pnpm --filter @atrib/log-dev exec tsx scripts/generate-conformance-2.13.ts
+```
+
+Seeds and timestamps are fixed, so a second run writes the same bytes. The
+reference test is `packages/verify/test/conformance-2.13.test.ts`.

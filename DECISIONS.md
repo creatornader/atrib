@@ -1518,7 +1518,7 @@ The `keystore: 'callback'` mode (designed and merged but not yet wired end-to-en
 ## D038: Per-conversation key derivation
 
 **Date:** 2026-04-30
-**Status:** Accepted (spec only; implementation deferred to V2)
+**Status:** Withdrawn by [D206](#d206-records-reach-the-public-log-through-shared-seals-by-default), 2026-12-28. It was accepted for the spec only and never built.
 
 **Context.** A creator_key signs every record an agent emits, across every session, indefinitely. This couples three privacy/compromise concerns:
 
@@ -1530,7 +1530,7 @@ The mechanism: HKDF (RFC 5869) derives a per-conversation Ed25519 seed from a ma
 
 **Decision.**
 
-1. **Spec the derivation, defer the implementation to V2.** [§1.10](atrib-spec.md#110-per-conversation-key-derivation) (new subsection) is informative for v1, implementations MAY support derivation but MUST NOT require it. The bare creator_key path remains the default.
+1. **Spec the derivation, defer the implementation to V2.** [§1.10](atrib-spec.md#110-per-conversation-key-derivation-withdrawn) (new subsection) is informative for v1, implementations MAY support derivation but MUST NOT require it. The bare creator_key path remains the default.
 
 2. **Derivation rule.** Per-conversation keys derive as:
 
@@ -1560,7 +1560,7 @@ The mechanism: HKDF (RFC 5869) derives a per-conversation Ed25519 seed from a ma
    }
    ```
 
-   Verifiers seeing `derivation` consult [§1.10](atrib-spec.md#110-per-conversation-key-derivation) to re-derive the expected per-conversation public key for the record being verified.
+   Verifiers seeing `derivation` consult [§1.10](atrib-spec.md#110-per-conversation-key-derivation-withdrawn) to re-derive the expected per-conversation public key for the record being verified.
 
 4. **Backward compatibility.** Identity claims WITHOUT `derivation` continue to be verified against the bare `creator_key`. Records WITH `conversation_id` but whose claim has no `derivation` are flagged `claim_derivation_mismatch: true` (soft signal per [§6.3](atrib-spec.md#63-verifier-consultation-algorithm) failure semantics).
 
@@ -1576,7 +1576,7 @@ The mechanism: HKDF (RFC 5869) derives a per-conversation Ed25519 seed from a ma
 
 **Consequences.**
 
-- _Spec._ New [§1.10](atrib-spec.md#110-per-conversation-key-derivation) subsection (informative for v1, normative if/when an implementation adopts it). New optional `conversation_id` record field. New optional `claim_subject.derivation` field.
+- _Spec._ New [§1.10](atrib-spec.md#110-per-conversation-key-derivation-withdrawn) subsection (informative for v1, normative if/when an implementation adopts it). New optional `conversation_id` record field. New optional `claim_subject.derivation` field.
 - _Wrapper._ No code changes for v1. Future implementations add a `keyMode: 'derived' | 'master'` middleware option.
 - _Verifier._ No code changes for v1. Future implementations re-derive per-conversation public keys when verifying records that carry `conversation_id`.
 - _Directory._ No schema changes, `claim_subject` is already a free-form JSON object per [§6.1](atrib-spec.md#61-identity-claim-format).
@@ -2324,7 +2324,7 @@ A new optional field `inclusion_proof_refs: [{ log_id, record_hash, checkpoint_r
 4. Storage and verification cost trade-offs at high record volumes.
 5. Failure modes: how does a verifier surface "cited proof exists but doesn't verify against current checkpoint state"?
 
-**Implementation sequencing.** None for now. When formally written: spec subsection (the original [§2.12](atrib-spec.md#212-record-body-archive-layer) slot is taken by [D070](#d070-record-body-archive-layer) Record Body Archive Layer; aggregation lands in §2.13 or as a [§2.11](atrib-spec.md#211-cross-log-replication) extension) → record format extension → verifier-side cross-checking → conformance corpus → operator guidance.
+**Implementation sequencing.** None for now. When formally written: spec subsection (the original [§2.12](atrib-spec.md#212-record-body-archive-layer) slot is taken by [D070](#d070-record-body-archive-layer) Record Body Archive Layer; aggregation lands in a new subsection of [§2](atrib-spec.md#2-merkle-log-protocol) or as a [§2.11](atrib-spec.md#211-cross-log-replication) extension) → record format extension → verifier-side cross-checking → conformance corpus → operator guidance.
 
 **Caveat on this entry.** Because this ADR is a placeholder, anything described above is a sketch, not a commitment. The formal ADR (when authored) will follow the standard format and may diverge from this placeholder in any technical detail. Cross-references to [D053](#d053-inclusion-proof-aggregation-flagged-for-follow-up) from other ADRs or the spec MUST treat the substance as forward-looking, not normative.
 
@@ -11565,6 +11565,88 @@ adds a node too.
 - [§3.2.4](atrib-spec.md#324-edge-derivation-rules),
   [§3.5.4](atrib-spec.md#354-error-responses), and
   [payments profile §8](docs/payments-profile.md#8-the-calculation-algorithm).
+
+## D206: Records reach the public log through shared seals by default
+
+**Date:** 2026-12-28
+
+**Status:** Accepted for the spec. No package or service builds or reads seals yet.
+
+**Extends:** [D050](#d050-cross-log-replication-for-equivocation-defense),
+[D138](#d138-anchor-plurality-as-the-default-trust-posture),
+[D140](#d140-delegation-certificates-principal-keys-certify-ephemeral-run-keys).
+**Withdraws:** [D038](#d038-per-conversation-key-derivation).
+
+**Context.** Every signed record gets its own log entry with its key, context,
+time to the millisecond and event type ([§2.3.1](atrib-spec.md#231-entry-serialization)).
+No content is public, but the working pattern is: when an agent runs, for how
+long, and which records share a session. A key made for one session
+hides an identity only while nothing public ties it to a named one. Log entries
+cannot be withdrawn, so the default matters most before a producer's first record.
+
+Most producers want something narrower from the log: to prove later, to someone
+they choose, that a record existed by a point in the log's order. That does not
+need a public entry per record.
+
+**Decision.**
+
+1. Add sealed commitments ([§2.13](atrib-spec.md#213-sealed-commitments)). A
+   producer batches its record hashes in a private signed record. A sealing service
+   puts many producers' batch hashes in one tree, with random ones, and publishes
+   one entry per interval whether or not anyone sent a hash. A seal proof leads
+   from a record through its batch and seal to the log.
+2. Batches and seals are ordinary records with extension event types, and their
+   `args_hash` commits to the tree. The record format, the 90-byte entry, log
+   admission and the machine-key signer rules do not change.
+3. A producer has a publication level: `off`, `sealed` or `public`. The default is
+   `sealed`. Without a sealing service a producer holds its records. It never falls
+   back to publishing them, or its own batches.
+4. Transaction records and published revocations keep their own entries.
+5. A sealed record's position in the log is its seal's. Order against a
+   revocation uses it ([§1.9.3](atrib-spec.md#193-verifier-semantics)).
+6. Withdraw per-conversation key derivation. [D038](#d038-per-conversation-key-derivation)
+   asks a verifier to derive a public key from a seed it does not have, and
+   certified run keys ([§1.11](atrib-spec.md#111-delegation-certificates)) already
+   give each session its own key.
+
+**Alternatives considered.**
+
+- _Keep one entry per record and coarsen its time, or use unlinkable context ids._
+  Rejected as the default. Every action stays visible and grouped by session.
+- _Each producer publishes its own batches._ Rejected as the default. With one
+  producer per entry, the entries show when that producer worked.
+- _A log entry type that carries only a hash._ Rejected. It changes the entry format
+  and shows the same timing.
+- _Extend session checkpoints_ ([D139](#d139-session_checkpoint-event-type-the-session-stream-formalized)).
+  Rejected. A checkpoint covers one context, may not be empty, and its rules read
+  its leaves as that context's stream.
+- _A new signed field for the tree._ Rejected. Every validator, the signer rules and
+  each language's record type would have to learn it, and `args_hash` already commits
+  to content that stays local ([D099](#d099-explicit-emit-records-commit-local-content-through-default-args_hash)).
+- _Zero-knowledge proofs of membership._ Rejected for now. They would also hide a
+  record's batch from the receiver, at the price of new cryptography in every
+  verifier.
+
+**Consequences.**
+
+- Strangers can no longer list what a sealed producer logged. A producer could keep
+  two histories and open the better one, and a stolen key could sign without a
+  public trace. Batch streams make a split visible to a receiver who gets each batch
+  hash as it is made. They do not reveal a stream nobody mentioned.
+- Proof arrives after the next seal, in minutes, not seconds.
+- The sealing service learns which sender was active and when, unless senders batch
+  on a fixed schedule. It can delay or drop a hash but cannot forge a record or move
+  one earlier in the log.
+- One hash per interval makes outside timestamps affordable for every sealed record.
+- Public graph endpoints cover only records with their own entries. A verifier
+  derives the graph of opened records itself.
+- Records already in the log keep their entries.
+- The packages do not follow the new default yet. [Not built yet](README.md#not-built-yet)
+  lists what is missing.
+
+**What would change this decision.** A sealing service with too few senders to hide
+any of them from a receiver who already knows some, or receivers who need public
+listing more often than producers need privacy.
 
 ---
 

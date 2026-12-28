@@ -125,7 +125,6 @@ The spec defines the formats (key, JCS canonical form, token, genesis `chain_roo
 
 ## V2 deferrals (do not implement)
 
-- Per-conversation key derivation (deferred [D038](DECISIONS.md#d038-per-conversation-key-derivation))
 - Policy versioning (immutable snapshots)
 - Log federation across operators
 - Settlement webhook format, dispute mechanism, and multi-transaction session handling: profile-owned deferrals per [D147](DECISIONS.md#d147-payments-profile-spin-out-from-protocol-core), see [payments profile §13](docs/payments-profile.md#13-scope-boundaries)

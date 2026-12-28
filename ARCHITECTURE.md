@@ -566,6 +566,8 @@ Authorization evidence follows the same boundary. atrib verifies supplied OAuth,
 
 **`workspace:*` for shared packages ([D014](DECISIONS.md#d014-cross-package-integration-tests-live-in-a-private-workspace-package-and-re-derive-primitives)).** Cross-package integration tests re-derive primitives independently rather than importing shared code. This validates that JCS + SHA-256 produce identical output across independent code paths, which is the core reproducibility property the protocol depends on.
 
+**Shared seals by default ([D206](DECISIONS.md#d206-records-reach-the-public-log-through-shared-seals-by-default), Section 2.13).** A record with its own log entry shows its key, session, time and type to everyone. A sealed record shows nothing: the producer batches record hashes, a sealing service publishes one entry per interval over many producers' batches, and the holder gives a chosen receiver a proof from the record to the log. The spec defines this. The packages still submit each record by itself.
+
 **Edge weight uses `max()`, not `sum()` (Section 4.2.2).** Every non-transaction node has both a primary edge (CHAIN_PRECEDES, SESSION_PRECEDES, etc.) and a CONVERGES_ON edge. Summing would add a CONVERGES_ON bonus to every node, inflating all structural contributors equally. Taking the maximum means the primary structural relationship dominates.
 
 **Middleware pattern, not method calls ([D008](DECISIONS.md#d008-middleware-pattern-not-method-calls)).** One `atrib()` call at init. Zero ongoing surface area. No methods for developers to call. This is modeled on TCP/IP: you open a socket and write data, the protocol handles the rest.

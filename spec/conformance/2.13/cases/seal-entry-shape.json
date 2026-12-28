@@ -1,0 +1,37 @@
+{
+  "name": "seal-entry-shape",
+  "spec_section": "2.13",
+  "description": "The public entries of a seal that covers a batch and of one that covers nothing differ only in the record hash and the timestamp. Both trees have 256 leaves.",
+  "input": {
+    "busy": {
+      "spec_version": "atrib/1.0",
+      "content_id": "sha256:bac9ddf97fbd71cae82387a8b34c24cf216ba68856b8fe08c9bd5c1b51cf333b",
+      "creator_key": "C0eCPnEJXdWb54rCccV27zifh7ZFYasHz5pOvNAtIEE",
+      "chain_root": "sha256:5517305996955e932bd34ade377dfb9594778118b93eca5dcf7330de0827a793",
+      "event_type": "https://atrib.dev/v1/types/seal",
+      "context_id": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e",
+      "timestamp": 1796115900000,
+      "args_hash": "sha256:98bbc5633e67d9093cd24fd7d8059745d7b8e9e4c1b9ad1f7f36bcf5af7dfccc",
+      "signature": "-h8AOtXzIQYbyavbK-Uw6tU5lpwPRhkp8sI5i8Hp3S9DpvpQJWYoqoOLRxIUAG2ZG2WybENYHl3V6bPtFFb0BA"
+    },
+    "quiet": {
+      "spec_version": "atrib/1.0",
+      "content_id": "sha256:bac9ddf97fbd71cae82387a8b34c24cf216ba68856b8fe08c9bd5c1b51cf333b",
+      "creator_key": "C0eCPnEJXdWb54rCccV27zifh7ZFYasHz5pOvNAtIEE",
+      "chain_root": "sha256:c46ae6ada7106cec8c2c4ea0c03db3b16cc7f9ca891afe2bb0ae2b47867cd7ec",
+      "event_type": "https://atrib.dev/v1/types/seal",
+      "context_id": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e",
+      "timestamp": 1796116200000,
+      "args_hash": "sha256:71a3eecf33afb8b495d2a8c1d0aa37fc43b490b6de76700963e53d8c717a6f39",
+      "signature": "qqXgKW7cGw0ElVoR5QOzZlQdQoGkgB4cm4rBFW7wDb3-TwCdalSFc0tDX4TM8JhImhEqcjMmi3DTBM6cQ59wAQ"
+    }
+  },
+  "expected": {
+    "busy_entry_hex": "01c46ae6ada7106cec8c2c4ea0c03db3b16cc7f9ca891afe2bb0ae2b47867cd7ec0b47823e71095dd59be78ac271c576ef389f87b64561ab07cf9a4ebcd02d20415e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e000001a230d9a660ff",
+    "quiet_entry_hex": "01baed1a74168171afd449a271c7001df2f839272b891b39482c8e22f849d4fdde0b47823e71095dd59be78ac271c576ef389f87b64561ab07cf9a4ebcd02d20415e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e000001a230de3a40ff",
+    "event_type_byte": 255,
+    "size": 256,
+    "busy_root": "sha256:0eec81921ebb4aff9de867c400dd820a440863fd60e0f02ad477792136d65bfc",
+    "quiet_root": "sha256:beac5928bfe53a8e4397b3d8151e770adf63ac5e792c8f30fcc7238e0b7bea90"
+  }
+}
