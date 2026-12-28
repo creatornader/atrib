@@ -59,6 +59,9 @@ A verifier of seal proofs reads `input.record`, `input.proof` and
 | `fact-bounds`               | The limits behind `sealed_late`, `record_after_seal` and `seal_padded`                                                             |
 | `publication-level`         | Whether a record is held, sealed or submitted at each level                                                                        |
 
+`revocation-order` has four answers: `before`, `after`, `unknown`, and
+`no_revocation` when the revocation has no entry in any trusted log and so no effect.
+
 Not covered:
 
 - What a sealing service does over time ([§2.13.4](../../../atrib-spec.md#2134-sealing-service)):

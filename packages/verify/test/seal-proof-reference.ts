@@ -271,7 +271,8 @@ export function boundedFacts(recordBeforeSealMs: number, sealSize: number) {
 /**
  * §2.13.5: a sealed record against a revocation, both as log positions by
  * log_id. Only the log the verifier chose beforehand counts, because anyone can
- * seal the record again or copy the revocation in another log later.
+ * seal the record again or copy the revocation in another log later. The caller
+ * has looked the revocation up, and passes positions in trusted logs only.
  */
 export function orderAgainst(
   record: Record<string, number>,
