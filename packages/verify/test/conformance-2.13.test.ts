@@ -143,7 +143,7 @@ describe('sealed commitments conformance (§2.13)', () => {
       expect(orderAgainst(result.log_positions, row.revocation_positions, log), row.name).toBe(
         expected.orders[i],
       )
-      if (expected.orders[i] === 'unknown') continue
+      if (!['before', 'after'].includes(expected.orders[i]!)) continue
       // The shipped §1.9.3 rule reads the position as an ordinary log index.
       const registry = buildRevocationRegistry([
         {

@@ -819,10 +819,17 @@ async function main(): Promise<void> {
       revocation_positions: { ...inFirstLog, [OTHER_LOG_ORIGIN]: otherCopyIndex },
       order: 'unknown',
     },
+    {
+      name: 'revocation in no trusted log',
+      record: records[1],
+      proof: good,
+      revocation_positions: {},
+      order: 'no_revocation',
+    },
   ]
   writeCase(
     'revocation-order',
-    'The order of a sealed record and a revocation comes from order_log, the one log the verifier chose beforehand. The record’s own time and what another log holds say nothing.',
+    'The order of a sealed record and a revocation comes from order_log, the one log the verifier chose beforehand. The record’s own time and what another log holds say nothing. A revocation with no entry of its own in a trusted log has no effect, so there is nothing to order.',
     {
       order_log: LOG_ORIGIN,
       rows: orders.map(({ order: _order, ...row }) => row),

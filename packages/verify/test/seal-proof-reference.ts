@@ -277,7 +277,9 @@ export function orderAgainst(
   record: Record<string, number>,
   revocation: Record<string, number>,
   log: string,
-): 'before' | 'after' | 'unknown' {
+): 'before' | 'after' | 'unknown' | 'no_revocation' {
+  // §1.9.3: a revocation takes effect only through its own log entry.
+  if (Object.keys(revocation).length === 0) return 'no_revocation'
   const [position, revoked] = [record[log], revocation[log]]
   if (position === undefined || revoked === undefined) return 'unknown'
   return position < revoked ? 'before' : 'after'
