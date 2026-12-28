@@ -1,7 +1,7 @@
 {
   "name": "publication-level",
   "spec_section": "2.13",
-  "description": "What happens to a signed record at each level. Null means that no level is configured. The key_revocation rows are revocations their signer chose to publish, and the directory_anchor and seal rows are the services’ own.",
+  "description": "What happens to a signed record at each level. Null means that no level is configured. signer_publishes says whether the signer of a key_revocation chose to publish it. The directory_anchor and seal rows are the services’ own records.",
   "input": {
     "rows": [
       {
@@ -38,15 +38,36 @@
       },
       {
         "level": "off",
-        "event_type": "https://atrib.dev/v1/types/key_revocation"
+        "event_type": "https://atrib.dev/v1/types/key_revocation",
+        "signer_publishes": true
       },
       {
         "level": "sealed",
-        "event_type": "https://atrib.dev/v1/types/key_revocation"
+        "event_type": "https://atrib.dev/v1/types/key_revocation",
+        "signer_publishes": true
       },
       {
         "level": "public",
-        "event_type": "https://atrib.dev/v1/types/key_revocation"
+        "event_type": "https://atrib.dev/v1/types/key_revocation",
+        "signer_publishes": true
+      },
+      {
+        "level": "sealed",
+        "event_type": "https://atrib.dev/v1/types/key_revocation",
+        "signer_publishes": false
+      },
+      {
+        "level": "public",
+        "event_type": "https://atrib.dev/v1/types/key_revocation",
+        "signer_publishes": false
+      },
+      {
+        "level": "sealed",
+        "event_type": "https://atrib.dev/v1/types/record_batch"
+      },
+      {
+        "level": "public",
+        "event_type": "https://atrib.dev/v1/types/record_batch"
       },
       {
         "level": "off",
@@ -75,6 +96,10 @@
       "submitted",
       "submitted",
       "submitted",
+      "held",
+      "held",
+      "held",
+      "held",
       "submitted",
       "submitted",
       "submitted"

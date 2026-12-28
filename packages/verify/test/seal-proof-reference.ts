@@ -8,6 +8,7 @@
 import {
   canonicalRecord,
   computeRoot,
+  genesisChainRoot,
   hexDecode,
   hexEncode,
   leafHash,
@@ -21,11 +22,8 @@ import { verifyOperatorCheckpoint } from '../src/witness.js'
 
 export const BATCH_TYPE = 'https://atrib.dev/v1/types/record_batch'
 export const SEAL_TYPE = 'https://atrib.dev/v1/types/seal'
-const SUBMITTED_AT_EVERY_LEVEL = new Set([
-  'https://atrib.dev/v1/types/key_revocation',
-  'https://atrib.dev/v1/types/directory_anchor',
-  SEAL_TYPE,
-])
+const REVOCATION_TYPE = 'https://atrib.dev/v1/types/key_revocation'
+const DIRECTORY_ANCHOR_TYPE = 'https://atrib.dev/v1/types/directory_anchor'
 const TRANSACTION_TYPE = 'https://atrib.dev/v1/types/transaction'
 const LATE_MS = 24 * 60 * 60 * 1000
 const SKEW_MS = 5 * 60 * 1000
@@ -151,7 +149,7 @@ function logElement(value: unknown): LogElement | null {
   if (typeof value !== 'object' || value === null) return null
   const element = value as Record<string, unknown>
   const type = element.anchor_type
-  if (type !== undefined && type !== 'atrib-log') return null
+  if (type === undefined ? 'proof' in element : type !== 'atrib-log') return null
   return typeof element.log_id === 'string' &&
     count(element.log_index) &&
     typeof element.checkpoint === 'string' &&
@@ -209,6 +207,7 @@ function openedTreeShape(value: unknown): boolean {
     only(value, ['record', 'root', 'size', 'index', 'path']) &&
     typeof value.record === 'object' &&
     value.record !== null &&
+    !Array.isArray(value.record) &&
     typeof value.root === 'string' &&
     HASH.test(value.root) &&
     count(value.size) &&
@@ -258,43 +257,48 @@ export async function verifySealProof(
   }
 }
 
+const powerOfTwo = (n: bigint): boolean => (n & (n - 1n)) === 0n
+
 /** §2.13.5: the facts that depend on a bound. */
 export function boundedFacts(recordBeforeSealMs: number, sealSize: number) {
   return {
-    seal_padded: sealSize >= MIN_SEAL_SIZE && Number.isInteger(Math.log2(sealSize)),
+    seal_padded: sealSize >= MIN_SEAL_SIZE && powerOfTwo(BigInt(sealSize)),
     sealed_late: recordBeforeSealMs > LATE_MS,
     record_after_seal: -recordBeforeSealMs > SKEW_MS,
   }
 }
 
-/** §2.13.5: a sealed record against a revocation, which only its own log can order. */
+/** §2.13.5: a sealed record against a revocation. Both are log positions by log_id. */
 export function orderAgainst(
-  positions: Record<string, number>,
-  revocation: { log_id: string; log_index: number },
+  record: Record<string, number>,
+  revocation: Record<string, number>,
 ): 'before' | 'after' | 'unknown' {
-  const position = positions[revocation.log_id]
-  if (position === undefined) return 'unknown'
-  return position < revocation.log_index ? 'before' : 'after'
+  const shared = Object.keys(revocation).filter((log) => Object.hasOwn(record, log))
+  if (shared.length === 0) return 'unknown'
+  return shared.every((log) => record[log]! < revocation[log]!) ? 'before' : 'after'
 }
 
-/** §2.13.3: gaps and forks among the shown batches of one stream. */
-export function streamFacts(batches: AtribRecord[]): { gaps: number; forks: number } {
-  const shown = new Map(batches.map((batch) => [recordHash(batch), batch.chain_root]))
-  const priors = [...shown.values()]
-  const unlinked = priors.filter((prior) => !shown.has(prior)).length
-  const forks = new Set(priors.filter((prior, i) => priors.indexOf(prior) !== i)).size
-  return { gaps: Math.max(0, unlinked - 1), forks }
+/** §2.13.3: the facts about the shown batches of one stream. */
+export function streamFacts(batches: AtribRecord[]) {
+  const shown = new Map(batches.map((batch) => [recordHash(batch), batch]))
+  const priors = [...shown.values()].map((batch) => batch.chain_root)
+  const missing = new Set(priors.filter((prior) => !shown.has(prior)))
+  return {
+    gaps: Math.max(0, missing.size - 1),
+    forks: new Set(priors.filter((prior, i) => priors.indexOf(prior) !== i)).size,
+    from_genesis: batches.some((batch) => batch.chain_root === genesisChainRoot(batch.context_id)),
+  }
 }
 
-/**
- * §2.13.7. Revocations are ones their signer chose to publish. Directory
- * anchors and seals are the ones their own services make.
- */
+/** §2.13.7. Directory anchors and seals are the ones their own services make. */
 export function publicationAction(
   level: string | null,
   eventType: string,
+  signerPublishes = false,
 ): 'held' | 'sealed' | 'submitted' {
-  if (SUBMITTED_AT_EVERY_LEVEL.has(eventType)) return 'submitted'
+  if (eventType === BATCH_TYPE) return 'held'
+  if (eventType === REVOCATION_TYPE) return signerPublishes ? 'submitted' : 'held'
+  if (eventType === DIRECTORY_ANCHOR_TYPE || eventType === SEAL_TYPE) return 'submitted'
   const effective = level ?? 'sealed'
   if (effective === 'public') return 'submitted'
   if (effective !== 'sealed') return 'held'

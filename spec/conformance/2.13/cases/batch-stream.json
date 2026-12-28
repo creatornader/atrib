@@ -332,6 +332,31 @@
             "signature": "9mY57qZZHEPGeEJCcagBwWgFdVnv1c1f-U4XUueJ1YUkQabFI6EyaZ1OGk4pac3_8JsYqZk3imiTC2P3r_OxDA"
           }
         ]
+      },
+      {
+        "name": "a fork whose shared parent is not shown is no gap",
+        "batches": [
+          {
+            "spec_version": "atrib/1.0",
+            "creator_key": "rcFAEfgtHFbZVqpPnXPYhYNhpgYEhSXg0Ixjjcdd2Mc",
+            "chain_root": "sha256:752aee83a07c1e2c9b7285fc0a806c97bf95ad3302f4adecaf9e8822444d02e2",
+            "event_type": "https://atrib.dev/v1/types/record_batch",
+            "context_id": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+            "timestamp": 1796209200000,
+            "args_hash": "sha256:2884df87f45aa3ef91b0f5749c09d4280fb21007105109033991985232a4f017",
+            "signature": "qZrzvh1Qs3CSbIhOPUUZ3N6uf7sNaqfSDNadCGlI6XZwgMpHCpqSmCgwmDo7cC91T_ji7V-qVuAUM4jNjpwDBg"
+          },
+          {
+            "spec_version": "atrib/1.0",
+            "creator_key": "rcFAEfgtHFbZVqpPnXPYhYNhpgYEhSXg0Ixjjcdd2Mc",
+            "chain_root": "sha256:752aee83a07c1e2c9b7285fc0a806c97bf95ad3302f4adecaf9e8822444d02e2",
+            "event_type": "https://atrib.dev/v1/types/record_batch",
+            "context_id": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+            "timestamp": 1796209200000,
+            "args_hash": "sha256:d70aa16710bbdee509195d7e85d9f4cb50ca7452be508ec7754a32eb5feef406",
+            "signature": "IgXD7_bocod1lD4Qmgx1bSDicabgy-Yw62YOzytDFhbSGqSaoc0zTGZUaOJa5os7aOxxDzy1BaeLhBrDSgNtCg"
+          }
+        ]
       }
     ]
   },
@@ -339,35 +364,48 @@
     "rows": [
       {
         "gaps": 0,
-        "forks": 0
+        "forks": 0,
+        "from_genesis": true
       },
       {
         "gaps": 0,
-        "forks": 0
+        "forks": 0,
+        "from_genesis": true
       },
       {
         "gaps": 0,
-        "forks": 0
+        "forks": 0,
+        "from_genesis": true
       },
       {
         "gaps": 0,
-        "forks": 0
+        "forks": 0,
+        "from_genesis": false
       },
       {
         "gaps": 1,
-        "forks": 0
+        "forks": 0,
+        "from_genesis": true
       },
       {
         "gaps": 0,
-        "forks": 1
+        "forks": 1,
+        "from_genesis": true
       },
       {
         "gaps": 0,
-        "forks": 1
+        "forks": 1,
+        "from_genesis": true
       },
       {
         "gaps": 0,
-        "forks": 0
+        "forks": 0,
+        "from_genesis": true
+      },
+      {
+        "gaps": 0,
+        "forks": 1,
+        "from_genesis": false
       }
     ]
   }

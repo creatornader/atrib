@@ -1250,7 +1250,7 @@ Implementations MUST pass all vectors in `spec/conformance/1.9/`:
 
 Forward secrecy of past records: an attacker who compromised `revoked_key` on day 100 can produce records that look legitimate under that key for the entire pre-revocation window. The verifier sees `'revoked_after_revocation'` only post-revocation. A "compromise window" annotation that retroactively flags pre-revocation records is V2 work.
 
-Undetected use of a stolen key: a thief who seals records ([§2.13](#213-sealed-commitments)) before the revocation leaves nothing in the log that the key's owner could find, and can open them later as valid. With one entry per record, the owner could have seen them. Short run-key windows ([§1.11](#111-delegation-certificates)) limit how long a stolen key works.
+Undetected use of a stolen key: a thief who seals records ([§2.13](#213-sealed-commitments)) before the revocation leaves nothing in the log that the key's owner could find, and can open them later as valid. With one entry per record, the owner could have seen them. Short run-key windows ([§1.11](#111-delegation-certificates)) limit how long a stolen key works, if the verifier compares the window with a time it trusts for the seal and not with the record's own `timestamp`.
 
 Operator/log-key rotation: see [§2](#2-merkle-log-protocol) for the log signing key. Rotating the log key invalidates all prior inclusion proofs' signatures and is a separate ADR (deferred to V2).
 
@@ -3016,7 +3016,7 @@ The retrieval, evidence-projection, retention, and uncommitted-record cases are 
 
 _This section is normative. Per [D206](DECISIONS.md#d206-records-reach-the-public-log-through-shared-seals-by-default)._
 
-_Informative: no package or service in this repository builds or reads seals yet. Until one does, the packages submit each record as [§2.6.1](#261-submit-entry) describes. See [Not built yet](README.md#not-built-yet)._
+_Informative: no package or service in this repository builds or reads seals yet. Until one does, the packages by default submit each record as [§2.6.1](#261-submit-entry) describes. See [Not built yet](README.md#not-built-yet)._
 
 A log entry of its own shows a record's key, context, time and type to everyone ([§2.10](#210-what-the-log-stores-and-what-it-does-not)). A **sealed** record reaches the log without one. The producer puts the record's hash in a private **batch**, a **sealing service** puts the hashes of many producers' batches in one tree, and only that tree's record, the **seal**, becomes a log entry. Whoever holds the record can later prove its place in the log. Everyone else sees that a service sealed something.
 
@@ -3050,9 +3050,12 @@ A batch record MUST NOT be submitted to a log and MUST NOT be sent to the sealin
 
 A producer keeps its batches on a `context_id` that holds nothing else and that nobody can compute from its other contexts. A producer that signs through a machine-key holder gets one by using a random `session_id` ([§1.13.12](#11312-machine-key-signer-interface)), and its machine statement's scope must allow the batch event type. Each batch's `chain_root` is the hash of the batch before it, or the genesis value for the first ([§1.2.3](#123-chain_root-for-genesis-records)). A producer that starts a new context, for example after losing its state, SHOULD name the last batch of the old one in `informed_by`.
 
+Each process that builds batches keeps a stream of its own. Two processes MUST NOT extend the same stream, because that looks like a fork. A producer chooses when to close a batch. It MUST keep a batch's leaves until it has kept the path of every record in it.
+
 A **stream** is the batches on one context whose signers are one key, or resolve to one principal ([§1.11.4](#1114-verifier-walk)). A verifier shown several batches of a stream MUST report:
 
-- **gaps**: the number of shown batches whose `chain_root` is not the hash of another shown batch, minus one. Consecutive batches give 0, wherever they start.
+- **gaps**: the number of different `chain_root` values among the shown batches that are not the hash of a shown batch, minus one. Consecutive batches give 0, wherever they start.
+- **from_genesis**: whether a shown batch carries the genesis value. If not, earlier batches exist that were not shown.
 - **forks**: the number of `chain_root` values that two or more different shown batches share. A fork is evidence of two histories.
 
 Neither invalidates a proof.
@@ -3066,11 +3069,13 @@ A producer MAY send batches on a fixed schedule, empty ones included, so that th
 A sealing service:
 
 - MUST publish one seal per interval on a fixed schedule that it states publicly, whether or not a hash is waiting. The interval SHOULD be five minutes and SHOULD NOT exceed ten.
-- MUST fill each seal tree with random values to a power of two of at least 256 leaves, and MUST place the waiting hashes at random positions. The size and path lengths then show the holder of a proof only a rough upper bound on how many hashes shared the seal.
+- MUST fill each seal tree with random values to the smallest power of two that is at least 256 and holds every waiting hash, and MUST place the waiting hashes at random positions. Both come from a cryptographic random source. The size and path lengths then show the holder of a proof only a rough upper bound on how many hashes shared the seal.
 - MUST keep its seals on one `context_id` that holds nothing else, chained as batches are.
 - MUST sign seals with a key it uses for nothing else and SHOULD publish that key in the directory ([§6](#6-key-directory)).
 - MUST NOT publish or pass on who sent a hash, how many it received, or a seal's leaves. It answers a request for one hash with that hash's path only.
 - MUST limit how many hashes one sender can have waiting, because a sender can otherwise grow every other sender's seal. It MAY require an account.
+- MUST state how long it keeps a seal's proof available, and SHOULD keep it for at least 30 days.
+- MUST keep making seals on schedule while the log is down, and submit them when it is back.
 - SHOULD anchor each seal with a service another operator runs ([§2.11.7](#2117-anchors-generalizing-the-replication-target)).
 
 _Informative until a service implements it: a possible interface._
@@ -3111,7 +3116,7 @@ The service cannot forge a record. It cannot place one earlier in the log than i
 
 A proof is **well formed** when it, `batch` and `seal` have exactly these members; `proof_type` is the string above; hashes are `"sha256:"` and 64 lowercase hex digits; `record` is an object; `size` and `index` are integers from 0 to 2^53 - 1; each `path` element is the standard padded base64 of 32 bytes; and `log_proofs` is an array.
 
-An `atrib-log` element of `log_proofs` MUST carry a `log_index` in that same integer range beside the members [§2.11.9](#2119-log_proofs-element-discriminator) requires, and a verifier derives the entry bytes from the seal record. A verifier skips an element that is malformed or that it cannot use, and does not reject the proof for it. Other anchor types prove times for the seal's hash and are read as [§2.11.11](#21111-anchor-independence-and-the-anchor_plurality-annotation) says.
+An `atrib-log` element of `log_proofs` MUST carry a `log_index` in that same integer range beside the members [§2.11.9](#2119-log_proofs-element-discriminator) requires, and a verifier derives the entry bytes from the seal record. A verifier skips an element that is malformed or that it cannot use, and does not reject the proof for it. It MAY limit how many elements it reads. Other anchor types prove times for the seal's hash and are read as [§2.11.11](#21111-anchor-independence-and-the-anchor_plurality-annotation) says.
 
 Given the record, the proof and the log keys it trusts, a verifier MUST check, in this order, and report the first failure:
 
@@ -3120,24 +3125,24 @@ Given the record, the proof and the log keys it trusts, a verifier MUST check, i
 3. The batch record's signature verifies, it has the batch event type and no `args_salt`, and its `args_hash` commits to `root` and `size` (`batch_invalid`).
 4. `index < size`, the path has exactly the length RFC 6962 gives for them, and it leads from the record's hash to `root` (`record_not_in_batch`).
 5. The same as step 3 for the seal record (`seal_invalid`), and as step 4 for the batch record's hash (`batch_not_in_seal`).
-6. At least one trusted log's element proves the seal record's entry ([§2.7](#27-inclusion-proof-verification)) (`seal_not_in_log`).
+6. At least one trusted log's element proves the seal record's entry ([§2.7](#27-inclusion-proof-verification)) (`seal_not_in_log`). A verifier that requires proofs from more logs ([§2.11.4](#2114-verifier-side-threshold-and-equivocation-detection)) requires them here too.
 
-A record that passes is `log_committed`, or `witnessed` when a checkpoint that proves the seal is ([§3.3](#33-verification-state)). Its **log position** in each log is the lowest `log_index` proved there. A position means nothing in another log, so results name the log with it.
+A record that passes is `log_committed`, or `witnessed` when a checkpoint that proves the seal is ([§3.3](#33-verification-state)). Its **log position** in each log is the lowest `log_index` proved there, over all its seal proofs and its own entry if it has one. A position means nothing in another log, so results name the log with it.
 
-Wherever this specification compares a record's log index with a revocation's ([§1.9.3](#193-verifier-semantics), [§1.11](#111-delegation-certificates), [§1.13](#113-person-and-machine-statements)), a sealed record's is its position in the revocation's log. With no position there, their order is unknown. Records under one seal share a position, so a verifier MUST NOT order them by it.
+Wherever this specification compares a record's log index with a revocation's ([§1.9.3](#193-verifier-semantics), [§1.11](#111-delegation-certificates), [§1.13](#113-person-and-machine-statements)), a sealed record's is its position in the revocation's log. With no position there, their order is unknown. The verifier MUST report that, and MUST NOT present the record as signed before the revocation. The holder chooses which proofs to show, so a missing one can be a sign of a stolen key. If several logs hold both and disagree, the record counts as after the revocation. Records under one seal share a position, so a verifier MUST NOT order them by it.
 
 The checks do not depend on who signed the batch or the seal, because the position follows from the hashes alone. The verifier reports these facts beside the result. None of them invalidates a proof:
 
-| Fact                 | Meaning                                                                                                                                                                                                                                                                              |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `log_positions`      | The position in each trusted log that proved the seal, by `log_id`.                                                                                                                                                                                                                  |
-| `batch_size`         | The leaf count the batch's signer claims. A dishonest signer can understate it, repeat a leaf, or add values that are no record, so "3 of 40 shown" is that signer's claim. A receiver counts distinct record hashes, not proofs.                                                    |
-| `batch_key`          | Who signed the batch. `batch_size`, gaps and forks speak for the record's machine only when this key and the record's `creator_key` are the same key or resolve to the same principal ([§1.11.4](#1114-verifier-walk)). A verifier MUST NOT present them as the machine's otherwise. |
-| `seal_key`           | Which service sealed it.                                                                                                                                                                                                                                                             |
-| `seal_time_claim_ms` | The seal's `timestamp`. It is the service's word. An outside anchor ([§2.11.8](#2118-anchor-type-registry)) shows that the seal existed by a time.                                                                                                                                   |
-| `sealed_late`        | The record's `timestamp` is more than 24 hours before the seal's. A verifier MAY use another bound. The record may have been signed late, or sealed late.                                                                                                                            |
-| `record_after_seal`  | The record's `timestamp` is more than five minutes after the seal's. If the service's clock is right, the record existed before the time it states.                                                                                                                                  |
-| `seal_padded`        | The seal's size is a power of two of at least 256.                                                                                                                                                                                                                                   |
+| Fact                 | Meaning                                                                                                                                                                                                                                                                                                                                      |
+| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `log_positions`      | The position in each trusted log that proved the seal, by `log_id`.                                                                                                                                                                                                                                                                          |
+| `batch_size`         | The leaf count the batch's signer claims. A dishonest signer can understate it, repeat a leaf, or add values that are no record, so "3 of 40 shown" is that signer's claim. A receiver counts distinct record hashes, not proofs.                                                                                                            |
+| `batch_key`          | Who signed the batch. `batch_size`, gaps and forks speak for the record's machine only when this key and the record's `creator_key` are the same key or resolve to the same principal ([§1.11.4](#1114-verifier-walk)). A key with no valid certificate stands only for itself. A verifier MUST NOT present them as the machine's otherwise. |
+| `seal_key`           | Which service sealed it.                                                                                                                                                                                                                                                                                                                     |
+| `seal_time_claim_ms` | The seal's `timestamp`. It is the service's word. An outside anchor ([§2.11.8](#2118-anchor-type-registry)) shows that the seal existed by a time.                                                                                                                                                                                           |
+| `sealed_late`        | The record's `timestamp` is more than 24 hours before the seal's. A verifier MAY use another bound. The record may have been signed late, or sealed late.                                                                                                                                                                                    |
+| `record_after_seal`  | The record's `timestamp` is more than five minutes after the seal's. If the service's clock is right, the record existed before the time it states.                                                                                                                                                                                          |
+| `seal_padded`        | The seal's size is a power of two of at least 256.                                                                                                                                                                                                                                                                                           |
 
 #### 2.13.6 Opening Records
 
@@ -3156,15 +3161,18 @@ A producer has one **publication level**, which its operator MAY set per workspa
 | `transaction`                                                  | held      | submitted | submitted |
 | `key_revocation` its signer chooses to publish                 | submitted | submitted | submitted |
 | `directory_anchor` and seals, from the services that make them | submitted | submitted | submitted |
+| `key_revocation` its signer has not chosen to publish          | held      | held      | held      |
+| `record_batch`                                                 | held      | held      | held      |
 | Any other record                                               | held      | sealed    | submitted |
 
 - The default MUST be `sealed`. An unrecognized value MUST be treated as `off`.
+- A batch's hash still goes to the sealing service. The batch record itself never leaves the producer except inside a seal proof.
 - A record to be sealed waits when the producer has no sealing service or cannot reach it. The producer MUST NOT submit it instead, and MUST NOT publish its own batches, because that would show when it worked.
-- A producer MUST NOT send a held or sealed record, its hash or its batch's hash to a log, an archive ([§2.12](#212-record-body-archive-layer)) or an anchor. Only the batch's hash goes out, and only to the sealing service. Existing settings for a log endpoint or for anchors say where submitted records go. They do not set the level, and naming a log in them does not make a record public. `logSubmission: 'disabled'` ([§5.3](#53-atribmcp-mcp-server-middleware)) means `off`.
+- A producer MUST NOT submit a held or sealed record, its hash or its batch's hash to a log, an archive ([§2.12](#212-record-body-archive-layer)) or an anchor. A submitted record can still name a sealed one in `chain_root` or `informed_by`, which shows that hash to whoever reads the submitted record's body. Receivers get what [§2.13.3](#2133-batch-streams) and [§2.13.6](#2136-opening-records) describe, and tool servers get the context of [§1.5](#15-context-propagation). Existing settings for a log endpoint or for anchors say where submitted records go. They do not set the level, and naming a log in them does not make a record public. `logSubmission: 'disabled'` ([§5.3](#53-atribmcp-mcp-server-middleware)) means `off`.
 - A published `key_revocation` takes effect through its own entry only ([§1.9.3](#193-verifier-semantics)). [§1.13.5](#1135-machine-revocation) says what it shows, and which carrier avoids it.
-- Changing the level affects later records only. A held record MAY be sealed or submitted later. An entry in the log cannot be taken back.
+- Changing the level affects later records only. A held record other than a batch record MAY be sealed or submitted later. An entry in the log cannot be taken back.
 
-Sealing hides the record. It does not hide the session from others who publish. A `transaction` shows the session's key and context. The context sent to tool servers ([§1.5](#15-context-propagation)) lets a server that submits its own records show that context and when it was active. A producer that needs to hide this MUST NOT send its `context_id` or token to such servers.
+Sealing hides the record. It does not hide the session from others who publish. A `transaction` shows the session's key and context. The context sent to tool servers ([§1.5](#15-context-propagation)) lets a server that submits its own records show that context and when it was active. A producer that needs to hide this MUST NOT send its `context_id` or token to such servers. For those servers this overrides the rules that it MUST attach them ([§1.5.4](#154-mcp-transport-params_meta), [§5.4.3](#543-outbound-context-forwarding)): the trigger still fires and attaches nothing.
 
 The [payments profile](docs/payments-profile.md) reads a session from the public graph, which does not hold sealed records. A session to be settled from that graph needs `public` for all its records. Otherwise the parties settle from opened records.
 
@@ -4072,7 +4080,7 @@ The tracestate value MUST NOT replace existing tracestate entries. Per W3C Trace
 
 #### 5.3.5 Log Submission
 
-This section covers records submitted by themselves. Which records those are follows from the publication level ([§2.13.7](#2137-publication-levels)). The packages do not have levels yet and submit every record. Handing a record to a batch, and a batch's hash to a sealing service, is non-blocking in the same way, and a failure there never reaches the caller.
+This section covers records submitted by themselves. Which records those are follows from the publication level ([§2.13.7](#2137-publication-levels)). The packages do not have levels yet and submit every record by default. Handing a record to a batch, and a batch's hash to a sealing service, is non-blocking in the same way, and a failure there never reaches the caller.
 
 Log submission is always non-blocking. The tool response is returned to the caller before any submission begins. Submission failures MUST NEVER propagate to the tool response or the caller. This applies to both `tool_call` and `transaction` records without exception; the degradation contract ([§5.8](#58-degradation-contract)) takes precedence over any desire to confirm log commitment before responding.
 
@@ -5516,6 +5524,8 @@ Even under the assumption that any individual record may be poisoned, the substr
 3. **Forensic depth.** When something goes wrong, `informed_by` and `chain_root` linkages let an investigator trace back through the chain to find what record (legitimate or poisoned) was the source. Root-cause analysis becomes structural rather than heuristic.
 4. **Reputation accumulation.** A creator_key with consistent honest behavior over time accrues trust. A key exhibiting poisoning patterns can be flagged. There is no accumulating reputation surface for agent identities outside the substrate today.
 5. **Asymmetric attacker cost.** To poison records, an attacker must compromise a real signing key, and the resulting records are permanent and publicly visible. The cost-benefit shifts against the attacker compared to the unattested baseline.
+
+For a sealed record ([§2.13](#213-sealed-commitments)) this evidence becomes visible when someone opens the record, not when it is signed. Until then a stolen key can be used unseen ([§1.9.5](#195-what-this-does-not-cover)).
 
 #### 8.7.4 The honest framing
 

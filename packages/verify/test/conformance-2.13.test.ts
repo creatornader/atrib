@@ -42,6 +42,15 @@ interface Presented {
 }
 type WithTrust = { trusted_logs: Record<string, string> }
 
+/** §1.11.4: a key with no valid certificate stands for itself. */
+async function principal(
+  record: AtribRecord,
+  certificates: DelegationCertificate[],
+): Promise<string> {
+  const { principal_key } = await evaluateDelegation(record, null, certificates)
+  return principal_key ?? record.creator_key
+}
+
 function load<I, E>(name: string): CaseFile<I, E> {
   return JSON.parse(readFileSync(join(CORPUS, 'cases', `${name}.json`), 'utf8')) as CaseFile<I, E>
 }
@@ -120,56 +129,61 @@ describe('sealed commitments conformance (§2.13)', () => {
   })
 
   it('revocation-order', async () => {
-    type Side = 'sealed_before' | 'sealed_after' | 'sealed_elsewhere'
     const { input, expected } = load<
-      Record<Side, Presented> & WithTrust & { revocation: { log_id: string; log_index: number } },
-      Record<Side, string>
+      WithTrust & {
+        rows: (Presented & { name: string; revocation_positions: Record<string, number> })[]
+      },
+      { orders: string[] }
     >('revocation-order')
-    for (const side of Object.keys(expected) as Side[]) {
-      const { record, proof } = input[side]
-      const result = await verifySealProof(record, proof, input.trusted_logs)
+    for (const [i, row] of input.rows.entries()) {
+      const result = await verifySealProof(row.record, row.proof, input.trusted_logs)
       if (!result.valid) throw new Error(result.errors.join())
-      const order = orderAgainst(result.log_positions, input.revocation)
-      expect(order, side).toBe(expected[side])
-      if (order === 'unknown') continue
-      // The shipped §1.9.3 rule reads the position as an ordinary log index.
+      expect(orderAgainst(result.log_positions, row.revocation_positions), row.name).toBe(
+        expected.orders[i],
+      )
+      // In one log, the shipped §1.9.3 rule reads the position as an ordinary log index.
+      const [log, ...others] = Object.keys(row.revocation_positions)
+      const log_index = result.log_positions[log!]
+      if (others.length > 0 || log_index === undefined) continue
       const registry = buildRevocationRegistry([
         {
           event_type: 'https://atrib.dev/v1/types/key_revocation',
-          revoked_key: record.creator_key,
+          revoked_key: row.record.creator_key,
           revocation_reason: 'compromise',
-          log_index: input.revocation.log_index,
+          log_index: row.revocation_positions[log!]!,
         },
       ])
       const node = {
-        creator_key: record.creator_key,
-        log_index: result.log_positions[input.revocation.log_id]!,
+        creator_key: row.record.creator_key,
+        log_index,
         verification_state: 'log_committed' as const,
       }
-      expect(applyRevocation(node, registry)).toBe(
-        order === 'before' ? 'log_committed' : 'revoked_after_revocation',
+      expect(applyRevocation(node, registry), row.name).toBe(
+        expected.orders[i] === 'before' ? 'log_committed' : 'revoked_after_revocation',
       )
     }
   })
 
   it('batch-signer-principal', async () => {
     const { input, expected } = load<
-      { certificates: DelegationCertificate[]; own: Presented; other: Presented } & WithTrust,
-      { own: boolean; other: boolean; without_certificates: null }
+      WithTrust & {
+        record: AtribRecord
+        other_machine_proof: SealProof
+        rows: { name: string; batch: AtribRecord; certificates: DelegationCertificate[] }[]
+      },
+      { proof_valid: boolean; same_principal: boolean[] }
     >('batch-signer-principal')
-    const samePrincipal = async (
-      { record, proof }: Presented,
-      certificates: DelegationCertificate[],
-    ): Promise<boolean | null> => {
-      expect((await verifySealProof(record, proof, input.trusted_logs)).valid).toBe(true)
-      const signer = await evaluateDelegation(record, null, certificates)
-      const batch = await evaluateDelegation(proof.batch.record, null, certificates)
-      if (signer.principal_key === null || batch.principal_key === null) return null
-      return signer.principal_key === batch.principal_key
+    const { valid } = await verifySealProof(
+      input.record,
+      input.other_machine_proof,
+      input.trusted_logs,
+    )
+    expect(valid).toBe(expected.proof_valid)
+    for (const [i, { name, batch, certificates }] of input.rows.entries()) {
+      const same =
+        (await principal(input.record, certificates)) === (await principal(batch, certificates))
+      expect(same, name).toBe(expected.same_principal[i])
     }
-    expect(await samePrincipal(input.own, input.certificates)).toBe(expected.own)
-    expect(await samePrincipal(input.other, input.certificates)).toBe(expected.other)
-    expect(await samePrincipal(input.own, [])).toBe(expected.without_certificates)
   })
 
   it('batch-stream', async () => {
@@ -178,14 +192,11 @@ describe('sealed commitments conformance (§2.13)', () => {
         certificates: DelegationCertificate[]
         rows: { name: string; batches: AtribRecord[] }[]
       },
-      { rows: { gaps: number; forks: number }[] }
+      { rows: unknown[] }
     >('batch-stream')
     for (const [i, { name, batches }] of input.rows.entries()) {
       const signers = await Promise.all(
-        batches.map(async (batch) => {
-          const { principal_key } = await evaluateDelegation(batch, null, input.certificates)
-          return principal_key ?? batch.creator_key
-        }),
+        batches.map((batch) => principal(batch, input.certificates)),
       )
       const stream = batches.filter((_, k) => signers[k] === signers[0])
       expect(streamFacts(stream), name).toEqual(expected.rows[i])
@@ -204,11 +215,11 @@ describe('sealed commitments conformance (§2.13)', () => {
 
   it('publication-level', () => {
     const { input, expected } = load<
-      { rows: { level: string | null; event_type: string }[] },
+      { rows: { level: string | null; event_type: string; signer_publishes?: boolean }[] },
       { actions: string[] }
     >('publication-level')
-    expect(input.rows.map((row) => publicationAction(row.level, row.event_type))).toEqual(
-      expected.actions,
-    )
+    expect(
+      input.rows.map((row) => publicationAction(row.level, row.event_type, row.signer_publishes)),
+    ).toEqual(expected.actions)
   })
 })

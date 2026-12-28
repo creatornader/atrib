@@ -29,6 +29,18 @@
       "name": "valid-unusable-log-proofs-skipped"
     },
     {
+      "file": "cases/reject-first-failure-path.json",
+      "name": "reject-first-failure-path"
+    },
+    {
+      "file": "cases/reject-malformed-path-encoding.json",
+      "name": "reject-malformed-path-encoding"
+    },
+    {
+      "file": "cases/reject-malformed-record.json",
+      "name": "reject-malformed-record"
+    },
+    {
       "file": "cases/reject-first-failure.json",
       "name": "reject-first-failure"
     },
@@ -55,6 +67,14 @@
     {
       "file": "cases/reject-seal-wrong-event-type.json",
       "name": "reject-seal-wrong-event-type"
+    },
+    {
+      "file": "cases/reject-seal-signature.json",
+      "name": "reject-seal-signature"
+    },
+    {
+      "file": "cases/reject-seal-salted.json",
+      "name": "reject-seal-salted"
     },
     {
       "file": "cases/reject-malformed-extra-member.json",

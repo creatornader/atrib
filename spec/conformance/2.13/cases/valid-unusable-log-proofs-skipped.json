@@ -1,7 +1,7 @@
 {
   "name": "valid-unusable-log-proofs-skipped",
   "spec_section": "2.13",
-  "description": "Elements that are malformed, of another anchor type, from a log the caller does not trust, or false are skipped. One good element is enough.",
+  "description": "Elements that are malformed, of another anchor type, from a log the caller does not trust, or false are skipped. One good element is enough. The element with a proof member would have given a lower position.",
   "input": {
     "record": {
       "spec_version": "atrib/1.0",
@@ -111,9 +111,11 @@
         },
         {
           "log_id": "log.other.test/v1",
-          "log_index": 0,
-          "checkpoint": "log.other.test/v1\n1\nqdWiNTVeLcIgE3gzwvuFJ2gI94ehl5oEa1meKzkLakk=\n\n— log.other.test/v1 9gj6ZyN81E9xg4kw0pobGYiQFjdyEW5B3P+YrZJJ0io21yWmk9oSUEFxQvu24nfTyRf60UD1S1UPNdQ8ykfd4A79KQ4=\n",
-          "inclusion_proof": []
+          "log_index": 1,
+          "checkpoint": "log.other.test/v1\n2\nr/tE5R+9RBTNGQmchFqUqZtLZpeJ++ySlBcP3ROIVU4=\n\n— log.other.test/v1 9gj6Z2vVFBkUsfWNUH1qWgK7/xFIsHItzqYCoPWRFGY4uRaWwL3X/bwlDl5tcU5b7yNN7b/wR/UL7uC5uIL4ud1WHAw=\n",
+          "inclusion_proof": [
+            "Sv4L770IygWECuHALs61j2s/eI0B8FyfLbKrwfH+FbU="
+          ]
         },
         {
           "anchor_type": "opentimestamps",
@@ -133,6 +135,16 @@
             "wrgs9+knkMZef4wsrJxbJNEyYvBoHfiDAXlGk9FmeaI=",
             "O/9+ZxI9IxE57y3L8FUozKrwrPpYK+2zMKNugLcd8R4=",
             "7TYeo4n0+HILOq0uS/+py0U0wzLsbMOiluUEoJ1v48c="
+          ],
+          "proof": {}
+        },
+        {
+          "log_id": "log.example.test/v1",
+          "log_index": 10,
+          "checkpoint": "log.example.test/v1\n11\n+S1/nKW/Uz+tjmuxZwmbKJZYFMSJ0ndqzkwpiKomDxE=\n\n— log.example.test/v1 N0X8V72R73wVdB+dH/VoNH/zLJXh0wL9dYc9ygOTlNvdC2UCh4cYeWfUVkITnowbVaD7WGCMIVPhwtA2X1cF+O5RYQE=\n",
+          "inclusion_proof": [
+            "gyp89wbqGraP7tTdAi2k1nSi0tkUhWSlam7p8g9gaT0=",
+            "zlRp8fwB5DOyVvxXSoj9TmENOb5W66XLqtHIU2PDRFM="
           ]
         }
       ]
@@ -145,7 +157,7 @@
     "valid": true,
     "errors": [],
     "log_positions": {
-      "log.example.test/v1": 5
+      "log.example.test/v1": 10
     },
     "batch_size": 3,
     "batch_key": "rcFAEfgtHFbZVqpPnXPYhYNhpgYEhSXg0Ixjjcdd2Mc",

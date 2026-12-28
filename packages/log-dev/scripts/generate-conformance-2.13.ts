@@ -436,6 +436,10 @@ async function main(): Promise<void> {
   )
 
   const otherLog = makeLog(OTHER_LOG_ORIGIN, SEEDS.otherLog)
+  // Here the revocation came first.
+  const otherRevocationIndex = otherLog.add(
+    await observe(201, T0 + 4 * MINUTE, label('stands in for the revocation, other log')),
+  )
   const otherIndex = otherLog.add(seal1.record)
   const seal1Again = log.add(seal1.record)
   const bothLogs = {
@@ -462,9 +466,10 @@ async function main(): Promise<void> {
     }),
   )
   const goodElement = await log.prove(seal1Index)
+  const laterElement = await log.prove(seal1Again)
   writeCase(
     'valid-unusable-log-proofs-skipped',
-    'Elements that are malformed, of another anchor type, from a log the caller does not trust, or false are skipped. One good element is enough.',
+    'Elements that are malformed, of another anchor type, from a log the caller does not trust, or false are skipped. One good element is enough. The element with a proof member would have given a lower position.',
     {
       record: records[1],
       proof: {
@@ -482,12 +487,46 @@ async function main(): Promise<void> {
             anchor_id: 'calendar.example.test',
             proof: { ots_b64: '', commitment_hex: '00', status: 'pending' },
           },
-          goodElement,
+          { ...goodElement, proof: {} },
+          laterElement,
         ],
       },
       ...trust,
     },
-    accept(goodFacts),
+    accept({ ...goodFacts, log_positions: { [LOG_ORIGIN]: seal1Again } }),
+  )
+  writeCase(
+    'reject-first-failure-path',
+    'The batch path and the seal size are both wrong. The path comes first in the order of the checks.',
+    {
+      record: records[1],
+      proof: edit((p) => {
+        p.batch.index = 0
+        p.seal.size = 512
+      }),
+      ...trust,
+    },
+    reject('record_not_in_batch'),
+  )
+  writeCase(
+    'reject-malformed-path-encoding',
+    'A path element that decodes to 32 bytes but is not padded base64.',
+    {
+      record: records[1],
+      proof: edit((p) => (p.batch.path[0] = p.batch.path[0]!.replace(/=+$/, ''))),
+      ...trust,
+    },
+    reject('malformed'),
+  )
+  writeCase(
+    'reject-malformed-record',
+    'An array in place of the batch record.',
+    {
+      record: records[1],
+      proof: edit((p) => (p.batch.record = [] as unknown as AtribRecord)),
+      ...trust,
+    },
+    reject('malformed'),
   )
   writeCase(
     'reject-first-failure',
@@ -556,6 +595,30 @@ async function main(): Promise<void> {
     'reject-seal-wrong-event-type',
     'A signed observation with a valid tree commitment is not a seal.',
     { record: records[1], proof: edit((p) => (p.seal.record = notASeal)), ...trust },
+    reject('seal_invalid'),
+  )
+  writeCase(
+    'reject-seal-signature',
+    'The seal record was changed after signing.',
+    { record: records[1], proof: edit((p) => (p.seal.record.timestamp += 1)), ...trust },
+    reject('seal_invalid'),
+  )
+  const saltedSeal = await signTree({
+    type: SEAL_TYPE,
+    key: SEEDS.service,
+    context: SEAL_CONTEXT,
+    timestamp: T0 + 5 * MINUTE,
+    leaves: seal1.leaves,
+    extra: { args_salt: base64urlEncode(seed(7).slice(0, 16)) },
+  })
+  writeCase(
+    'reject-seal-salted',
+    'A seal record can’t carry args_salt either.',
+    {
+      record: records[1],
+      proof: edit((p) => (p.seal = opened(saltedSeal, ref(batch1.record)))),
+      ...trust,
+    },
     reject('seal_invalid'),
   )
   writeCase(
@@ -693,40 +756,88 @@ async function main(): Promise<void> {
     },
   )
 
+  const inFirstLog = { [LOG_ORIGIN]: revocationIndex }
+  const inBothLogs = { ...inFirstLog, [OTHER_LOG_ORIGIN]: otherRevocationIndex }
+  const onlyOtherLog = { ...good, log_proofs: [await otherLog.prove(otherIndex)] }
+  const orders = [
+    {
+      name: 'sealed first',
+      record: records[1],
+      proof: good,
+      revocation: inFirstLog,
+      order: 'before',
+    },
+    {
+      name: 'sealed later, with an earlier timestamp',
+      record: lateRecord,
+      proof: lateProof,
+      revocation: inFirstLog,
+      order: 'after',
+    },
+    {
+      name: 'no log holds both',
+      record: records[1],
+      proof: onlyOtherLog,
+      revocation: inFirstLog,
+      order: 'unknown',
+    },
+    {
+      name: 'two logs disagree',
+      record: records[1],
+      proof: twoLogs,
+      revocation: inBothLogs,
+      order: 'after',
+    },
+  ]
   writeCase(
     'revocation-order',
-    'A revocation after the seal in the same log leaves the sealed record’s state alone. One before the seal gives revoked_after_revocation, whatever time the record states. A lower index in another log says nothing, so the order is unknown.',
+    'The order of a sealed record and a revocation comes from a log that holds both. The record’s own time and an index in another log say nothing. If two logs disagree, the record counts as after.',
     {
-      revocation: { log_id: LOG_ORIGIN, log_index: revocationIndex },
-      sealed_before: { record: records[1], proof: good },
-      sealed_after: { record: lateRecord, proof: lateProof },
-      sealed_elsewhere: {
-        record: records[1],
-        proof: { ...good, log_proofs: [await otherLog.prove(otherIndex)] },
-      },
+      rows: orders.map(({ name, record, proof, revocation }) => ({
+        name,
+        record,
+        proof,
+        revocation_positions: revocation,
+      })),
       ...bothLogs,
     },
-    { sealed_before: 'before', sealed_after: 'after', sealed_elsewhere: 'unknown' },
+    { orders: orders.map(({ order }) => order) },
   )
 
   const machineKey = base64urlEncode(await getPublicKey(SEEDS.machine))
   const sessionCert = await issue(SEEDS.machine, SEEDS.session, SESSION_CONTEXT)
   const batchCert = await issue(SEEDS.machine, SEEDS.batch, BATCH_CONTEXT)
   const otherCert = await issue(SEEDS.otherMachine, SEEDS.otherBatch, OTHER_BATCH_CONTEXT)
+  const certificates = [sessionCert, batchCert, otherCert]
+  const machineBatch = await signTree({
+    type: BATCH_TYPE,
+    key: SEEDS.machine,
+    context: BATCH_CONTEXT,
+    timestamp: T0 + 2 * MINUTE,
+    leaves: records.map(ref),
+  })
+  const strangerProof = await proofFor(ref(records[0]!), strangerBatch, seal3, seal3Index)
+  const signers = [
+    { name: 'two keys of one machine', batch: batch1.record, certificates, same: true },
+    { name: 'the machine key itself', batch: machineBatch.record, certificates, same: true },
+    { name: 'another machine', batch: strangerBatch.record, certificates, same: false },
+    { name: 'no certificates', batch: batch1.record, certificates: [], same: false },
+  ]
   writeCase(
     'batch-signer-principal',
-    'The batch size and the gaps between batches speak for the record’s machine only when the batch signer and the record signer resolve to the same principal. A batch signed for another machine still proves the log position.',
+    'The batch size, gaps and forks speak for the record’s machine only when the batch signer and the record signer resolve to the same principal. A key with no certificate stands for itself. The proof made with another machine’s batch still gives the log position.',
     {
       machine_key: machineKey,
-      certificates: [sessionCert, batchCert, otherCert],
-      own: { record: records[1], proof: good },
-      other: {
-        record: records[0],
-        proof: await proofFor(ref(records[0]!), strangerBatch, seal3, seal3Index),
-      },
+      record: records[0],
+      other_machine_proof: strangerProof,
+      rows: signers.map(({ name, batch, certificates: certs }) => ({
+        name,
+        batch,
+        certificates: certs,
+      })),
       ...trust,
     },
-    { own: true, other: false, without_certificates: null },
+    { proof_valid: true, same_principal: signers.map(({ same }) => same) },
   )
 
   const secondBatchCert = await issue(SEEDS.machine, SEEDS.secondBatch, BATCH_CONTEXT)
@@ -745,23 +856,56 @@ async function main(): Promise<void> {
   const stranger = await secondAfterFirst(SEEDS.otherBatch)
   const stream = [batch1.record, batch2.record, batch3.record]
   const rows = [
-    { name: 'whole stream', batches: stream, gaps: 0, forks: 0 },
-    { name: 'order shown does not matter', batches: [...stream].reverse(), gaps: 0, forks: 0 },
-    { name: 'the same batch twice', batches: [...stream, batch1.record], gaps: 0, forks: 0 },
-    { name: 'from the middle', batches: stream.slice(1), gaps: 0, forks: 0 },
-    { name: 'one skipped', batches: [batch1.record, batch3.record], gaps: 1, forks: 0 },
-    { name: 'fork by one key', batches: [...stream, forked.record], gaps: 0, forks: 1 },
+    { name: 'whole stream', batches: stream, gaps: 0, forks: 0, genesis: true },
+    {
+      name: 'order shown does not matter',
+      batches: [...stream].reverse(),
+      gaps: 0,
+      forks: 0,
+      genesis: true,
+    },
+    {
+      name: 'the same batch twice',
+      batches: [...stream, batch1.record],
+      gaps: 0,
+      forks: 0,
+      genesis: true,
+    },
+    { name: 'from the middle', batches: stream.slice(1), gaps: 0, forks: 0, genesis: false },
+    {
+      name: 'one skipped',
+      batches: [batch1.record, batch3.record],
+      gaps: 1,
+      forks: 0,
+      genesis: true,
+    },
+    {
+      name: 'fork by one key',
+      batches: [...stream, forked.record],
+      gaps: 0,
+      forks: 1,
+      genesis: true,
+    },
     {
       name: 'fork by two keys of one principal',
       batches: [...stream, forkedByOtherKey.record],
       gaps: 0,
       forks: 1,
+      genesis: true,
     },
     {
       name: 'a stranger on the same context is another stream',
       batches: [...stream, stranger.record],
       gaps: 0,
       forks: 0,
+      genesis: true,
+    },
+    {
+      name: 'a fork whose shared parent is not shown is no gap',
+      batches: [batch2.record, forked.record],
+      gaps: 0,
+      forks: 1,
+      genesis: false,
     },
   ]
   writeCase(
@@ -771,7 +915,9 @@ async function main(): Promise<void> {
       certificates: [batchCert, secondBatchCert, strangerCert],
       rows: rows.map(({ name, batches }) => ({ name, batches })),
     },
-    { rows: rows.map(({ gaps, forks }) => ({ gaps, forks })) },
+    {
+      rows: rows.map(({ gaps, forks, genesis }) => ({ gaps, forks, from_genesis: genesis })),
+    },
   )
 
   const DAY = 24 * 60 * MINUTE
@@ -780,6 +926,13 @@ async function main(): Promise<void> {
     { record_before_seal_ms: DAY + 1, size: 512, late: true, after: false, padded: true },
     { record_before_seal_ms: -5 * MINUTE, size: 128, late: false, after: false, padded: false },
     { record_before_seal_ms: -5 * MINUTE - 1, size: 384, late: false, after: true, padded: false },
+    {
+      record_before_seal_ms: 0,
+      size: Number.MAX_SAFE_INTEGER,
+      late: false,
+      after: false,
+      padded: false,
+    },
   ]
   writeCase(
     'fact-bounds',
@@ -796,7 +949,8 @@ async function main(): Promise<void> {
     },
   )
 
-  const levels: [string | null, string, 'held' | 'sealed' | 'submitted'][] = [
+  type Action = 'held' | 'sealed' | 'submitted'
+  const levels: [string | null, string, Action, boolean?][] = [
     ['off', OBSERVATION_TYPE, 'held'],
     ['sealed', OBSERVATION_TYPE, 'sealed'],
     ['public', OBSERVATION_TYPE, 'submitted'],
@@ -805,17 +959,27 @@ async function main(): Promise<void> {
     ['off', TRANSACTION_TYPE, 'held'],
     ['sealed', TRANSACTION_TYPE, 'submitted'],
     ['public', TRANSACTION_TYPE, 'submitted'],
-    ['off', REVOCATION_TYPE, 'submitted'],
-    ['sealed', REVOCATION_TYPE, 'submitted'],
-    ['public', REVOCATION_TYPE, 'submitted'],
+    ['off', REVOCATION_TYPE, 'submitted', true],
+    ['sealed', REVOCATION_TYPE, 'submitted', true],
+    ['public', REVOCATION_TYPE, 'submitted', true],
+    ['sealed', REVOCATION_TYPE, 'held', false],
+    ['public', REVOCATION_TYPE, 'held', false],
+    ['sealed', BATCH_TYPE, 'held'],
+    ['public', BATCH_TYPE, 'held'],
     ['off', DIRECTORY_ANCHOR_TYPE, 'submitted'],
     ['sealed', DIRECTORY_ANCHOR_TYPE, 'submitted'],
     ['sealed', SEAL_TYPE, 'submitted'],
   ]
   writeCase(
     'publication-level',
-    'What happens to a signed record at each level. Null means that no level is configured. The key_revocation rows are revocations their signer chose to publish, and the directory_anchor and seal rows are the services’ own.',
-    { rows: levels.map(([level, event_type]) => ({ level, event_type })) },
+    'What happens to a signed record at each level. Null means that no level is configured. signer_publishes says whether the signer of a key_revocation chose to publish it. The directory_anchor and seal rows are the services’ own records.',
+    {
+      rows: levels.map(([level, event_type, , signer_publishes]) => ({
+        level,
+        event_type,
+        ...(signer_publishes === undefined ? {} : { signer_publishes }),
+      })),
+    },
     { actions: levels.map(([, , action]) => action) },
   )
 

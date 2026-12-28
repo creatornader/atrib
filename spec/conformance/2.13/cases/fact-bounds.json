@@ -19,6 +19,10 @@
       {
         "record_before_seal_ms": -300001,
         "size": 384
+      },
+      {
+        "record_before_seal_ms": 0,
+        "size": 9007199254740991
       }
     ]
   },
@@ -42,6 +46,11 @@
       {
         "sealed_late": false,
         "record_after_seal": true,
+        "seal_padded": false
+      },
+      {
+        "sealed_late": false,
+        "record_after_seal": false,
         "seal_padded": false
       }
     ]

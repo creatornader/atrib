@@ -72,9 +72,11 @@
         },
         {
           "log_id": "log.other.test/v1",
-          "log_index": 0,
-          "checkpoint": "log.other.test/v1\n1\nqdWiNTVeLcIgE3gzwvuFJ2gI94ehl5oEa1meKzkLakk=\n\n— log.other.test/v1 9gj6ZyN81E9xg4kw0pobGYiQFjdyEW5B3P+YrZJJ0io21yWmk9oSUEFxQvu24nfTyRf60UD1S1UPNdQ8ykfd4A79KQ4=\n",
-          "inclusion_proof": []
+          "log_index": 1,
+          "checkpoint": "log.other.test/v1\n2\nr/tE5R+9RBTNGQmchFqUqZtLZpeJ++ySlBcP3ROIVU4=\n\n— log.other.test/v1 9gj6Z2vVFBkUsfWNUH1qWgK7/xFIsHItzqYCoPWRFGY4uRaWwL3X/bwlDl5tcU5b7yNN7b/wR/UL7uC5uIL4ud1WHAw=\n",
+          "inclusion_proof": [
+            "Sv4L770IygWECuHALs61j2s/eI0B8FyfLbKrwfH+FbU="
+          ]
         },
         {
           "log_id": "log.example.test/v1",
@@ -99,7 +101,7 @@
     "errors": [],
     "log_positions": {
       "log.example.test/v1": 5,
-      "log.other.test/v1": 0
+      "log.other.test/v1": 1
     },
     "batch_size": 3,
     "batch_key": "rcFAEfgtHFbZVqpPnXPYhYNhpgYEhSXg0Ixjjcdd2Mc",
