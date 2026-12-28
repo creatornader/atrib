@@ -269,17 +269,18 @@ export function boundedFacts(recordBeforeSealMs: number, sealSize: number) {
 }
 
 /**
- * §2.13.5: a sealed record against a revocation. Both are log positions by
- * log_id. One log where the record comes first proves that it existed before the
- * revocation got there, and sealing it again elsewhere can't undo that.
+ * §2.13.5: a sealed record against a revocation, both as log positions by
+ * log_id. Only the log the verifier chose beforehand counts, because anyone can
+ * seal the record again or copy the revocation in another log later.
  */
 export function orderAgainst(
   record: Record<string, number>,
   revocation: Record<string, number>,
+  log: string,
 ): 'before' | 'after' | 'unknown' {
-  const shared = Object.keys(revocation).filter((log) => Object.hasOwn(record, log))
-  if (shared.length === 0) return 'unknown'
-  return shared.some((log) => record[log]! < revocation[log]!) ? 'before' : 'after'
+  const [position, revoked] = [record[log], revocation[log]]
+  if (position === undefined || revoked === undefined) return 'unknown'
+  return position < revoked ? 'before' : 'after'
 }
 
 /** §2.13.3: the facts about the shown batches of one stream. */

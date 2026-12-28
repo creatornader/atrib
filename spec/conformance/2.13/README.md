@@ -48,16 +48,16 @@ A verifier of seal proofs reads `input.record`, `input.proof` and
 
 ## Trees, order and levels
 
-| Case                        | What it shows                                                                                                                                         |
-| --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `tree-leaves-are-raw-bytes` | Leaves are raw 32-byte hashes, not their text form                                                                                                    |
-| `empty-batch`               | A batch with no records commits to the empty-tree root                                                                                                |
-| `seal-entry-shape`          | The log entry of a seal that covers a batch and of one that covers nothing differ only in hash and time                                               |
-| `revocation-order`          | The seal's index decides the order against a revocation in the same log. In another log it is unknown. One log where the record comes first is enough |
-| `batch-signer-principal`    | When a batch speaks for the record's machine                                                                                                          |
-| `batch-stream`              | Gaps and forks in one stream, and a stranger's batch that belongs to another                                                                          |
-| `fact-bounds`               | The limits behind `sealed_late`, `record_after_seal` and `seal_padded`                                                                                |
-| `publication-level`         | Whether a record is held, sealed or submitted at each level                                                                                           |
+| Case                        | What it shows                                                                                                                      |
+| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `tree-leaves-are-raw-bytes` | Leaves are raw 32-byte hashes, not their text form                                                                                 |
+| `empty-batch`               | A batch with no records commits to the empty-tree root                                                                             |
+| `seal-entry-shape`          | The log entry of a seal that covers a batch and of one that covers nothing differ only in hash and time                            |
+| `revocation-order`          | The seal's index decides the order against a revocation, in the one log the verifier chose. What another log holds changes nothing |
+| `batch-signer-principal`    | When a batch speaks for the record's machine                                                                                       |
+| `batch-stream`              | Gaps and forks in one stream, and a stranger's batch that belongs to another                                                       |
+| `fact-bounds`               | The limits behind `sealed_late`, `record_after_seal` and `seal_padded`                                                             |
+| `publication-level`         | Whether a record is held, sealed or submitted at each level                                                                        |
 
 Not covered:
 

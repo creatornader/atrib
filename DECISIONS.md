@@ -11604,8 +11604,8 @@ need a public entry per record.
 4. Transaction records and published revocations keep their own entries. A revocation
    sealed in secret has no effect, because its signer could open it later to disown
    what the key signed since.
-5. A sealed record's position in a log is its seal's. Order against a revocation in
-   the same log uses it ([§1.9.3](atrib-spec.md#193-verifier-semantics)).
+5. A sealed record's position in a log is its seal's. Order against a revocation
+   uses it, in one log the verifier chooses beforehand ([§1.9.3](atrib-spec.md#193-verifier-semantics)).
 6. Withdraw per-conversation key derivation. [D038](#d038-per-conversation-key-derivation)
    asks a verifier to derive a public key from a seed it does not have, and
    certified run keys ([§1.11](atrib-spec.md#111-delegation-certificates)) already

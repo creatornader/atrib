@@ -1,8 +1,9 @@
 {
   "name": "revocation-order",
   "spec_section": "2.13",
-  "description": "The order of a sealed record and a revocation comes from a log that holds both. The record’s own time and an index in another log say nothing. One log where the record comes first is enough.",
+  "description": "The order of a sealed record and a revocation comes from order_log, the one log the verifier chose beforehand. The record’s own time and what another log holds say nothing.",
   "input": {
+    "order_log": "log.example.test/v1",
     "rows": [
       {
         "name": "sealed first",
@@ -154,7 +155,7 @@
         }
       },
       {
-        "name": "no log holds both",
+        "name": "record not in the chosen log",
         "record": {
           "spec_version": "atrib/1.0",
           "content_id": "sha256:5e7aca499c677ef03ba105d17f8af1ae4919180422f4eca14180e8a0bd998ae9",
@@ -216,9 +217,10 @@
             {
               "log_id": "log.other.test/v1",
               "log_index": 1,
-              "checkpoint": "log.other.test/v1\n2\nr/tE5R+9RBTNGQmchFqUqZtLZpeJ++ySlBcP3ROIVU4=\n\n— log.other.test/v1 9gj6Z2vVFBkUsfWNUH1qWgK7/xFIsHItzqYCoPWRFGY4uRaWwL3X/bwlDl5tcU5b7yNN7b/wR/UL7uC5uIL4ud1WHAw=\n",
+              "checkpoint": "log.other.test/v1\n3\noIU/UJc8n+dJ119dFTIIEpAwbCCfnc24ofjuREGu4WQ=\n\n— log.other.test/v1 9gj6ZyGG1gK6K3ZjIzrpO1Wo4TDTwhf2IW3Ic3baHWyh/RNfEwl3ZzqsvFUoFXAve2fWLPuSd3qXXZ5wqiUILRj36w0=\n",
               "inclusion_proof": [
-                "Sv4L770IygWECuHALs61j2s/eI0B8FyfLbKrwfH+FbU="
+                "Sv4L770IygWECuHALs61j2s/eI0B8FyfLbKrwfH+FbU=",
+                "4zAnLfDEJxwPH4pPCWLj/Iy6FiqT7w1LverB+/oTP2k="
               ]
             }
           ]
@@ -228,7 +230,7 @@
         }
       },
       {
-        "name": "first in one log, sealed again later in another",
+        "name": "revocation not in the chosen log",
         "record": {
           "spec_version": "atrib/1.0",
           "content_id": "sha256:5e7aca499c677ef03ba105d17f8af1ae4919180422f4eca14180e8a0bd998ae9",
@@ -299,9 +301,105 @@
             {
               "log_id": "log.other.test/v1",
               "log_index": 1,
-              "checkpoint": "log.other.test/v1\n2\nr/tE5R+9RBTNGQmchFqUqZtLZpeJ++ySlBcP3ROIVU4=\n\n— log.other.test/v1 9gj6Z2vVFBkUsfWNUH1qWgK7/xFIsHItzqYCoPWRFGY4uRaWwL3X/bwlDl5tcU5b7yNN7b/wR/UL7uC5uIL4ud1WHAw=\n",
+              "checkpoint": "log.other.test/v1\n3\noIU/UJc8n+dJ119dFTIIEpAwbCCfnc24ofjuREGu4WQ=\n\n— log.other.test/v1 9gj6ZyGG1gK6K3ZjIzrpO1Wo4TDTwhf2IW3Ic3baHWyh/RNfEwl3ZzqsvFUoFXAve2fWLPuSd3qXXZ5wqiUILRj36w0=\n",
               "inclusion_proof": [
-                "Sv4L770IygWECuHALs61j2s/eI0B8FyfLbKrwfH+FbU="
+                "Sv4L770IygWECuHALs61j2s/eI0B8FyfLbKrwfH+FbU=",
+                "4zAnLfDEJxwPH4pPCWLj/Iy6FiqT7w1LverB+/oTP2k="
+              ]
+            },
+            {
+              "log_id": "log.example.test/v1",
+              "log_index": 5,
+              "checkpoint": "log.example.test/v1\n11\n+S1/nKW/Uz+tjmuxZwmbKJZYFMSJ0ndqzkwpiKomDxE=\n\n— log.example.test/v1 N0X8V72R73wVdB+dH/VoNH/zLJXh0wL9dYc9ygOTlNvdC2UCh4cYeWfUVkITnowbVaD7WGCMIVPhwtA2X1cF+O5RYQE=\n",
+              "inclusion_proof": [
+                "EgRzG4w9xkHw1tqyvPty/inrKLbAORqf4mfDAxs35UE=",
+                "wrgs9+knkMZef4wsrJxbJNEyYvBoHfiDAXlGk9FmeaI=",
+                "O/9+ZxI9IxE57y3L8FUozKrwrPpYK+2zMKNugLcd8R4=",
+                "7TYeo4n0+HILOq0uS/+py0U0wzLsbMOiluUEoJ1v48c="
+              ]
+            }
+          ]
+        },
+        "revocation_positions": {
+          "log.other.test/v1": 0
+        }
+      },
+      {
+        "name": "sealed again in another log after the revocation there",
+        "record": {
+          "spec_version": "atrib/1.0",
+          "content_id": "sha256:5e7aca499c677ef03ba105d17f8af1ae4919180422f4eca14180e8a0bd998ae9",
+          "creator_key": "5_FioQvsVZr-oZXk3OhLaVaNXSywlj60RsBoXisX8vA",
+          "chain_root": "sha256:2a63ed04dce17b31d3e96c72b23f20cd53c7c864be0b93a013dd089ff87f2905",
+          "event_type": "https://atrib.dev/v1/types/observation",
+          "context_id": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+          "timestamp": 1796115601000,
+          "signature": "inEH8SlhsLadz2Pcd_VnYuUI-Y39PfmVTOYXgvxQ1osTZbJH8U1jijap-lNoye2S0z0Z5msGDKcYGZwRBxX4Cw"
+        },
+        "proof": {
+          "proof_type": "atrib/seal-proof/v1",
+          "record_hash": "sha256:1a446fd182a50d1148c9a2295d2ee688a0bc7b0409083774b70f8c473af842c4",
+          "batch": {
+            "record": {
+              "spec_version": "atrib/1.0",
+              "creator_key": "rcFAEfgtHFbZVqpPnXPYhYNhpgYEhSXg0Ixjjcdd2Mc",
+              "chain_root": "sha256:113933d8bbc5853ad39774efe60e4780ccae26584467c413d88dcf681f0516dc",
+              "event_type": "https://atrib.dev/v1/types/record_batch",
+              "context_id": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+              "timestamp": 1796115660000,
+              "args_hash": "sha256:330048d557f3ca3a74dee3a091727b22d1dcdd3c488b2cf1ca4a587c9a1352f7",
+              "signature": "M3EWf2Sy6MQtvVu1oeAYXLsSMv5srnTKgCbKth4mzhm8id2H_vgFxY-v9dXBMZr-TAmgkXTyCIggkkDlMaDbAA"
+            },
+            "root": "sha256:ada1190e9e7c44293e1eeaf3b1cecf8702f39e354994e52e35199a8d8eb38f22",
+            "size": 3,
+            "index": 1,
+            "path": [
+              "yw99kFF5ukqiGHCAaCM6n1ykdGAhqTQyjrR1lZCMXig=",
+              "QsLI96wtKBuSMpbFJXm3LJc0scjoBWqeZPGnqGpdCvk="
+            ]
+          },
+          "seal": {
+            "record": {
+              "spec_version": "atrib/1.0",
+              "creator_key": "C0eCPnEJXdWb54rCccV27zifh7ZFYasHz5pOvNAtIEE",
+              "chain_root": "sha256:5517305996955e932bd34ade377dfb9594778118b93eca5dcf7330de0827a793",
+              "event_type": "https://atrib.dev/v1/types/seal",
+              "context_id": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e",
+              "timestamp": 1796115900000,
+              "args_hash": "sha256:54b81b6c13a2da47b46d98aff15b5011402808783c3819551cb293de2122e752",
+              "signature": "cn8wnv9tugwk2uW5Uy96MRtXO5yVY1TykhBKzw8UKR-9UYtOBumCCBFvKaz9d3C5DjRTe5fTqwT2pi9pmADdDQ"
+            },
+            "root": "sha256:ac3b87604398111c0954329ff6ea3408e4bcf0e0b2bf002fde2eb66951303cc7",
+            "size": 256,
+            "index": 41,
+            "path": [
+              "XyxulMM6b25iRNIlCJpeyHAQS9eEa0jJY4agMsbois0=",
+              "cTzfIWF7Lv+L8BsLJn1vUEiJQNLgSgkyNMxCJp5mOVw=",
+              "hBqkK+DoGRUXmajZy2/zgLt7Ick35+mj3lg1Nk5Q/LI=",
+              "6tcLo5MVkyNm2UlMfZXMv1l8KSb4W327IwfoKETMXxc=",
+              "8xlN5BUN8bmvauXY0iNcrRNqnhDrPQ4YEaOrZ7NOBUU=",
+              "qLulPCGhXxxYiYN2Ypq0CwbqrGnAtwLbAgwjctlHOJc=",
+              "jSjKpkLAknwLWxrFVqn4jmqDHMAgF+ysAozrH0/iyvA=",
+              "bK70qlabtSiKIvytBPz+er08yDrv/ehb6JvHZ2pj/dQ="
+            ]
+          },
+          "log_proofs": [
+            {
+              "log_id": "log.example.test/v1",
+              "log_index": 10,
+              "checkpoint": "log.example.test/v1\n11\n+S1/nKW/Uz+tjmuxZwmbKJZYFMSJ0ndqzkwpiKomDxE=\n\n— log.example.test/v1 N0X8V72R73wVdB+dH/VoNH/zLJXh0wL9dYc9ygOTlNvdC2UCh4cYeWfUVkITnowbVaD7WGCMIVPhwtA2X1cF+O5RYQE=\n",
+              "inclusion_proof": [
+                "gyp89wbqGraP7tTdAi2k1nSi0tkUhWSlam7p8g9gaT0=",
+                "zlRp8fwB5DOyVvxXSoj9TmENOb5W66XLqtHIU2PDRFM="
+              ]
+            },
+            {
+              "log_id": "log.other.test/v1",
+              "log_index": 1,
+              "checkpoint": "log.other.test/v1\n3\noIU/UJc8n+dJ119dFTIIEpAwbCCfnc24ofjuREGu4WQ=\n\n— log.other.test/v1 9gj6ZyGG1gK6K3ZjIzrpO1Wo4TDTwhf2IW3Ic3baHWyh/RNfEwl3ZzqsvFUoFXAve2fWLPuSd3qXXZ5wqiUILRj36w0=\n",
+              "inclusion_proof": [
+                "Sv4L770IygWECuHALs61j2s/eI0B8FyfLbKrwfH+FbU=",
+                "4zAnLfDEJxwPH4pPCWLj/Iy6FiqT7w1LverB+/oTP2k="
               ]
             },
             {
@@ -321,6 +419,82 @@
           "log.example.test/v1": 6,
           "log.other.test/v1": 0
         }
+      },
+      {
+        "name": "revocation copied into another log after the record",
+        "record": {
+          "spec_version": "atrib/1.0",
+          "content_id": "sha256:5e7aca499c677ef03ba105d17f8af1ae4919180422f4eca14180e8a0bd998ae9",
+          "creator_key": "5_FioQvsVZr-oZXk3OhLaVaNXSywlj60RsBoXisX8vA",
+          "chain_root": "sha256:2a63ed04dce17b31d3e96c72b23f20cd53c7c864be0b93a013dd089ff87f2905",
+          "event_type": "https://atrib.dev/v1/types/observation",
+          "context_id": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+          "timestamp": 1796115601000,
+          "signature": "inEH8SlhsLadz2Pcd_VnYuUI-Y39PfmVTOYXgvxQ1osTZbJH8U1jijap-lNoye2S0z0Z5msGDKcYGZwRBxX4Cw"
+        },
+        "proof": {
+          "proof_type": "atrib/seal-proof/v1",
+          "record_hash": "sha256:1a446fd182a50d1148c9a2295d2ee688a0bc7b0409083774b70f8c473af842c4",
+          "batch": {
+            "record": {
+              "spec_version": "atrib/1.0",
+              "creator_key": "rcFAEfgtHFbZVqpPnXPYhYNhpgYEhSXg0Ixjjcdd2Mc",
+              "chain_root": "sha256:113933d8bbc5853ad39774efe60e4780ccae26584467c413d88dcf681f0516dc",
+              "event_type": "https://atrib.dev/v1/types/record_batch",
+              "context_id": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+              "timestamp": 1796115660000,
+              "args_hash": "sha256:330048d557f3ca3a74dee3a091727b22d1dcdd3c488b2cf1ca4a587c9a1352f7",
+              "signature": "M3EWf2Sy6MQtvVu1oeAYXLsSMv5srnTKgCbKth4mzhm8id2H_vgFxY-v9dXBMZr-TAmgkXTyCIggkkDlMaDbAA"
+            },
+            "root": "sha256:ada1190e9e7c44293e1eeaf3b1cecf8702f39e354994e52e35199a8d8eb38f22",
+            "size": 3,
+            "index": 1,
+            "path": [
+              "yw99kFF5ukqiGHCAaCM6n1ykdGAhqTQyjrR1lZCMXig=",
+              "QsLI96wtKBuSMpbFJXm3LJc0scjoBWqeZPGnqGpdCvk="
+            ]
+          },
+          "seal": {
+            "record": {
+              "spec_version": "atrib/1.0",
+              "creator_key": "C0eCPnEJXdWb54rCccV27zifh7ZFYasHz5pOvNAtIEE",
+              "chain_root": "sha256:5517305996955e932bd34ade377dfb9594778118b93eca5dcf7330de0827a793",
+              "event_type": "https://atrib.dev/v1/types/seal",
+              "context_id": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e",
+              "timestamp": 1796115900000,
+              "args_hash": "sha256:54b81b6c13a2da47b46d98aff15b5011402808783c3819551cb293de2122e752",
+              "signature": "cn8wnv9tugwk2uW5Uy96MRtXO5yVY1TykhBKzw8UKR-9UYtOBumCCBFvKaz9d3C5DjRTe5fTqwT2pi9pmADdDQ"
+            },
+            "root": "sha256:ac3b87604398111c0954329ff6ea3408e4bcf0e0b2bf002fde2eb66951303cc7",
+            "size": 256,
+            "index": 41,
+            "path": [
+              "XyxulMM6b25iRNIlCJpeyHAQS9eEa0jJY4agMsbois0=",
+              "cTzfIWF7Lv+L8BsLJn1vUEiJQNLgSgkyNMxCJp5mOVw=",
+              "hBqkK+DoGRUXmajZy2/zgLt7Ick35+mj3lg1Nk5Q/LI=",
+              "6tcLo5MVkyNm2UlMfZXMv1l8KSb4W327IwfoKETMXxc=",
+              "8xlN5BUN8bmvauXY0iNcrRNqnhDrPQ4YEaOrZ7NOBUU=",
+              "qLulPCGhXxxYiYN2Ypq0CwbqrGnAtwLbAgwjctlHOJc=",
+              "jSjKpkLAknwLWxrFVqn4jmqDHMAgF+ysAozrH0/iyvA=",
+              "bK70qlabtSiKIvytBPz+er08yDrv/ehb6JvHZ2pj/dQ="
+            ]
+          },
+          "log_proofs": [
+            {
+              "log_id": "log.other.test/v1",
+              "log_index": 1,
+              "checkpoint": "log.other.test/v1\n3\noIU/UJc8n+dJ119dFTIIEpAwbCCfnc24ofjuREGu4WQ=\n\n— log.other.test/v1 9gj6ZyGG1gK6K3ZjIzrpO1Wo4TDTwhf2IW3Ic3baHWyh/RNfEwl3ZzqsvFUoFXAve2fWLPuSd3qXXZ5wqiUILRj36w0=\n",
+              "inclusion_proof": [
+                "Sv4L770IygWECuHALs61j2s/eI0B8FyfLbKrwfH+FbU=",
+                "4zAnLfDEJxwPH4pPCWLj/Iy6FiqT7w1LverB+/oTP2k="
+              ]
+            }
+          ]
+        },
+        "revocation_positions": {
+          "log.example.test/v1": 6,
+          "log.other.test/v1": 2
+        }
       }
     ],
     "trusted_logs": {
@@ -333,7 +507,9 @@
       "before",
       "after",
       "unknown",
-      "before"
+      "unknown",
+      "before",
+      "unknown"
     ]
   }
 }

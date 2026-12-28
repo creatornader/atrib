@@ -441,6 +441,9 @@ async function main(): Promise<void> {
     await observe(201, T0 + 4 * MINUTE, label('stands in for the revocation, other log')),
   )
   const otherIndex = otherLog.add(seal1.record)
+  const otherCopyIndex = otherLog.add(
+    await observe(202, T0 + 8 * MINUTE, label('stands in for a copy of the revocation')),
+  )
   const seal1Again = log.add(seal1.record)
   const bothLogs = {
     trusted_logs: {
@@ -778,41 +781,51 @@ async function main(): Promise<void> {
       name: 'sealed first',
       record: records[1],
       proof: good,
-      revocation: inFirstLog,
+      revocation_positions: inFirstLog,
       order: 'before',
     },
     {
       name: 'sealed later, with an earlier timestamp',
       record: lateRecord,
       proof: lateProof,
-      revocation: inFirstLog,
+      revocation_positions: inFirstLog,
       order: 'after',
     },
     {
-      name: 'no log holds both',
+      name: 'record not in the chosen log',
       record: records[1],
       proof: onlyOtherLog,
-      revocation: inFirstLog,
+      revocation_positions: inFirstLog,
       order: 'unknown',
     },
     {
-      name: 'first in one log, sealed again later in another',
+      name: 'revocation not in the chosen log',
       record: records[1],
       proof: twoLogs,
-      revocation: inBothLogs,
+      revocation_positions: { [OTHER_LOG_ORIGIN]: otherRevocationIndex },
+      order: 'unknown',
+    },
+    {
+      name: 'sealed again in another log after the revocation there',
+      record: records[1],
+      proof: twoLogs,
+      revocation_positions: inBothLogs,
       order: 'before',
+    },
+    {
+      name: 'revocation copied into another log after the record',
+      record: records[1],
+      proof: onlyOtherLog,
+      revocation_positions: { ...inFirstLog, [OTHER_LOG_ORIGIN]: otherCopyIndex },
+      order: 'unknown',
     },
   ]
   writeCase(
     'revocation-order',
-    'The order of a sealed record and a revocation comes from a log that holds both. The record’s own time and an index in another log say nothing. One log where the record comes first is enough.',
+    'The order of a sealed record and a revocation comes from order_log, the one log the verifier chose beforehand. The record’s own time and what another log holds say nothing.',
     {
-      rows: orders.map(({ name, record, proof, revocation }) => ({
-        name,
-        record,
-        proof,
-        revocation_positions: revocation,
-      })),
+      order_log: LOG_ORIGIN,
+      rows: orders.map(({ order: _order, ...row }) => row),
       ...bothLogs,
     },
     { orders: orders.map(({ order }) => order) },

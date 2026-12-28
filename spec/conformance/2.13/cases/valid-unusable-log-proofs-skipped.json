@@ -112,9 +112,10 @@
         {
           "log_id": "log.other.test/v1",
           "log_index": 1,
-          "checkpoint": "log.other.test/v1\n2\nr/tE5R+9RBTNGQmchFqUqZtLZpeJ++ySlBcP3ROIVU4=\n\n— log.other.test/v1 9gj6Z2vVFBkUsfWNUH1qWgK7/xFIsHItzqYCoPWRFGY4uRaWwL3X/bwlDl5tcU5b7yNN7b/wR/UL7uC5uIL4ud1WHAw=\n",
+          "checkpoint": "log.other.test/v1\n3\noIU/UJc8n+dJ119dFTIIEpAwbCCfnc24ofjuREGu4WQ=\n\n— log.other.test/v1 9gj6ZyGG1gK6K3ZjIzrpO1Wo4TDTwhf2IW3Ic3baHWyh/RNfEwl3ZzqsvFUoFXAve2fWLPuSd3qXXZ5wqiUILRj36w0=\n",
           "inclusion_proof": [
-            "Sv4L770IygWECuHALs61j2s/eI0B8FyfLbKrwfH+FbU="
+            "Sv4L770IygWECuHALs61j2s/eI0B8FyfLbKrwfH+FbU=",
+            "4zAnLfDEJxwPH4pPCWLj/Iy6FiqT7w1LverB+/oTP2k="
           ]
         },
         {

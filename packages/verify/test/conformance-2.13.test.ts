@@ -131,31 +131,31 @@ describe('sealed commitments conformance (§2.13)', () => {
   it('revocation-order', async () => {
     const { input, expected } = load<
       WithTrust & {
+        order_log: string
         rows: (Presented & { name: string; revocation_positions: Record<string, number> })[]
       },
       { orders: string[] }
     >('revocation-order')
+    const log = input.order_log
     for (const [i, row] of input.rows.entries()) {
       const result = await verifySealProof(row.record, row.proof, input.trusted_logs)
       if (!result.valid) throw new Error(result.errors.join())
-      expect(orderAgainst(result.log_positions, row.revocation_positions), row.name).toBe(
+      expect(orderAgainst(result.log_positions, row.revocation_positions, log), row.name).toBe(
         expected.orders[i],
       )
-      // In one log, the shipped §1.9.3 rule reads the position as an ordinary log index.
-      const [log, ...others] = Object.keys(row.revocation_positions)
-      const log_index = result.log_positions[log!]
-      if (others.length > 0 || log_index === undefined) continue
+      if (expected.orders[i] === 'unknown') continue
+      // The shipped §1.9.3 rule reads the position as an ordinary log index.
       const registry = buildRevocationRegistry([
         {
           event_type: 'https://atrib.dev/v1/types/key_revocation',
           revoked_key: row.record.creator_key,
           revocation_reason: 'compromise',
-          log_index: row.revocation_positions[log!]!,
+          log_index: row.revocation_positions[log]!,
         },
       ])
       const node = {
         creator_key: row.record.creator_key,
-        log_index,
+        log_index: result.log_positions[log]!,
         verification_state: 'log_committed' as const,
       }
       expect(applyRevocation(node, registry), row.name).toBe(

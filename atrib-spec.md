@@ -1223,7 +1223,7 @@ When a verifier sees a valid `key_revocation` record at log index `R` retiring `
 - A signing rule 4 revocation ([§1.13.5](#1135-machine-revocation)) whose referenced machine statement the verifier cannot resolve is rejected as `'unsigned'`, unless the verifier holds another valid machine statement whose `person_key` is the record's `creator_key` and whose `machine_key` is `revoked_key`. In that case the revoker has standing and only the reference is missing, so the verifier reports the record as `revocation_unresolved`, applies neither branch above, and reports the standing of `revoked_key`, and of the run keys it certified under the [§1.11.4](#1114-verifier-walk) step 6 cascade, from `R` on as unverifiable. A stranger who names a statement no one holds therefore changes nothing.
 - When `successor_key` is present, the directory's active key for the identity claim MUST be updated to `successor_key`. Records signed by the successor inherit the identity claim that was active at the moment of rotation.
 
-A sealed record's log index is its seal's position in the same log as the revocation ([§2.13.5](#2135-seal-proof)). A record with neither a log entry nor a seal proof in that log has no index there, so its order against the revocation is unknown.
+A sealed record's log index is its seal's position ([§2.13.5](#2135-seal-proof)). That section also says which log gives the order when a verifier trusts several. A record with neither a log entry nor a seal proof in that log has no index there, so its order against the revocation is unknown.
 
 A `key_revocation` takes effect only through its own log entry, and `R` is that entry's index. A seal proof never gives a revocation a position. Otherwise a signer could seal a revocation in secret and open it later to disown what the key signed since.
 
@@ -3129,7 +3129,11 @@ Given the record, the proof and the log keys it trusts, a verifier MUST check, i
 
 A record that passes is `log_committed`, or `witnessed` when a checkpoint that proves the seal is ([§3.3](#33-verification-state)). Its **log position** in each log is the lowest `log_index` proved there, over all its seal proofs and its own entry if it has one. A position means nothing in another log, so results name the log with it.
 
-Wherever this specification compares a record's log index with a revocation's ([§1.9.3](#193-verifier-semantics), [§1.11](#111-delegation-certificates), [§1.13](#113-person-and-machine-statements)), a sealed record's is its position in the revocation's log. With no position there, their order is unknown. The verifier MUST report that, and MUST NOT present the record as signed before the revocation. The holder chooses which proofs to show, so a missing one can be a sign of a stolen key. If several logs hold both, one log where the record comes first is enough, and it counts as before the revocation. A later position in another log shows only that it was sealed there again. A revocation SHOULD go to every log its signer uses, at the same time. Records under one seal share a position, so a verifier MUST NOT order them by it.
+Wherever this specification compares a record's log index with a revocation's ([§1.9.3](#193-verifier-semantics), [§1.11](#111-delegation-certificates), [§1.13](#113-person-and-machine-statements)), a sealed record's is its log position. A verifier that trusts several logs MUST take the order from one of them, which it chooses before it sees the proof. What the other logs hold does not change the order, because anyone can seal a record again or copy a revocation there later. If the record or a revocation the verifier knows of has no position in the chosen log, their order is unknown. The verifier MUST report that, and MUST NOT present the record as signed before the revocation. The holder chooses which proofs to show, so a missing one can be a sign of a stolen key.
+
+A revocation protects in a log only from the index it has there. A signer SHOULD submit it to every log its receivers may choose, at the same time.
+
+Records under one seal share a position, so a verifier MUST NOT order them by it.
 
 The checks do not depend on who signed the batch or the seal, because the position follows from the hashes alone. The verifier reports these facts beside the result. None of them invalidates a proof:
 
