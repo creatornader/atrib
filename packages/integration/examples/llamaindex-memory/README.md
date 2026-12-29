@@ -10,7 +10,7 @@ pnpm --filter @atrib/integration llamaindex-memory-smoke
 
 What the smoke proves:
 
-- A real `llamaindex@0.12.1` `createMemory()` instance can be wrapped.
+- A real `createMemory()` instance from `@llamaindex/core@0.6.22` can be wrapped. The `llamaindex` package re-exports the same function.
 - App code still calls `memory.add()`, `memory.get()`, `memory.getLLM()`, and `memory.snapshot()`.
 - LlamaIndex returns the same messages and snapshots it returns without atrib.
 - Public atrib records carry hashes, operation names, signatures, and chain roots.

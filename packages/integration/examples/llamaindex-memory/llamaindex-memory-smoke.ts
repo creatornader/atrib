@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import { deepStrictEqual, strict as assert } from 'node:assert'
-import { createMemory, loadMemory, staticBlock } from 'llamaindex'
+import { createMemory, loadMemory, staticBlock } from '@llamaindex/core/memory'
 import { canonicalRecord, hexEncode, sha256, verifyRecord } from '@atrib/mcp'
 import type { AtribRecord } from '@atrib/mcp'
 import {
@@ -78,7 +78,7 @@ console.log(
   JSON.stringify(
     {
       ok: true,
-      note: 'Runs a real llamaindex createMemory() instance through an attributed memory wrapper.',
+      note: 'Runs a real LlamaIndex.TS createMemory() instance through an attributed memory wrapper.',
       context_id: contextId,
       signed_records: records.length,
       operations: records.map((record: AtribRecord) => record.tool_name),
