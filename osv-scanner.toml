@@ -4,4 +4,4 @@
 [[IgnoredVulns]]
 id = "GHSA-4vv7-w5fq-6r65"
 ignoreUntil = 2027-01-31
-reason = "The npm browser-use has no 1.0.0 release (latest 0.9.0). The advisory describes a raw startsWith() check of allowed domains. npm 0.8.0 does not have it: it compares parsed hostnames, and rejects example.com@attacker.com and example.com.attacker.com. atrib uses it only in a private example test, which opens its own page."
+reason = "The npm browser-use has no 1.0.0 release (latest 0.9.0). The advisory describes a raw startsWith() check of allowed domains. npm 0.8.0 does not have it: it compares parsed hostnames, and rejects example.com@attacker.com and example.com.attacker.com. atrib uses it only in the private integration package, whose smoke test loads its own page."
