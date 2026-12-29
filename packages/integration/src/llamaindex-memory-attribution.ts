@@ -17,7 +17,7 @@ import {
   signRecord,
 } from '@atrib/mcp'
 import type { AtribRecord, ProofBundle, SubmissionQueue } from '@atrib/mcp'
-import type { Memory as LlamaIndexMemory } from 'llamaindex'
+import type { Memory as LlamaIndexMemory } from '@llamaindex/core/memory'
 
 type MaybePromise<T> = T | Promise<T>
 

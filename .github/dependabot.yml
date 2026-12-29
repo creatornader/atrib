@@ -106,12 +106,12 @@ updates:
           - '@browserbasehq/stagehand'
           - '@google/adk'
           - '@langchain/*'
+          - '@llamaindex/*'
           - '@mastra/*'
           - '@openai/agents'
           - '@proof.com/*'
           - agents
           - ai
-          - llamaindex
           - mem0ai
           - openai
         update-types:

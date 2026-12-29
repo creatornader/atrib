@@ -2,6 +2,6 @@
 # Remove an entry as soon as a fixed release exists.
 
 [[IgnoredVulns]]
-id = "GHSA-gcqx-w48m-w2h4"
+id = "GHSA-4vv7-w5fq-6r65"
 ignoreUntil = 2027-01-31
-reason = "deepmerge has no patched release. It reaches the tree only through html-to-text in @llamaindex/node-parser, used by the LlamaIndex integration example, which merges its own option objects rather than untrusted input."
+reason = "The npm browser-use has no 1.0.0 release (latest 0.9.0). The advisory describes a raw startsWith() check of allowed domains. npm 0.8.0 does not have it: it compares parsed hostnames, and rejects example.com@attacker.com and example.com.attacker.com. atrib uses it only in a private example test, which opens its own page."

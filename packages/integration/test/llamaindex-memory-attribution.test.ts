@@ -1,4 +1,4 @@
-import { createMemory, loadMemory, staticBlock } from 'llamaindex'
+import { createMemory, loadMemory, staticBlock } from '@llamaindex/core/memory'
 import { describe, expect, it } from 'vitest'
 import {
   base64urlEncode,
