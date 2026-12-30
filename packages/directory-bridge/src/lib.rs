@@ -8,7 +8,7 @@
 //   - history:        retrieve a label's full version chain
 //   - prove_absence:  verifiable non-membership proof for an unregistered label
 //
-// akd 0.12 proves membership at the latest epoch only and has no public
+// akd 0.13 proves membership at the latest epoch only and has no public
 // call for the absence of a whole label. A proof at an earlier epoch comes
 // from a directory rebuilt to that epoch by deterministic replay (the
 // caller's job; see services/directory-node). The absence proof is the
@@ -437,7 +437,7 @@ async fn absence_verify(
     verify_nonmembership_inline::<Cfg>(root, &proof.non_membership)
 }
 
-// Mirrors akd_core 0.12 verify::base::verify_nonmembership and
+// Mirrors akd_core 0.13 verify::base::verify_nonmembership and
 // verify_membership, which are crate-private (exported only under the
 // public_tests feature). The tests compare this copy with upstream.
 fn verify_nonmembership_inline<TC: Configuration>(
@@ -560,7 +560,7 @@ pub async fn verify_audit_proof(
 // Mirrors akd::auditor::audit_verify / verify_consecutive_append_only /
 // verify_append_only_hash but threads `AzksParallelismConfig::disabled()`
 // through the only call site that hardcoded the default. Mirror updates:
-// any change to the upstream chain in akd-0.12 should be reflected here.
+// any change to the upstream chain in akd 0.13 should be reflected here.
 
 use akd::append_only_zks::InsertMode;
 use akd::configuration::Configuration;
@@ -647,7 +647,7 @@ async fn verify_append_only_hash_wasm_safe<TC: Configuration>(
 
 // =============================================================================
 // Tests, drift-detection between our inlined audit_verify chain and the
-// upstream akd 0.12 prover side.
+// upstream akd 0.13 prover side.
 // =============================================================================
 //
 // These tests run via `cargo test` (native, not WASM). They drive AKD's
@@ -933,6 +933,45 @@ mod tests {
         let proof = dir.audit(1, 4).await.expect("audit proof");
         let result = audit_verify_wasm_safe::<Cfg>(hashes, proof).await;
         assert!(result.is_err(), "audit_verify should reject tampered intermediate hash");
+    }
+
+    /// A value rewritten between two epochs, hidden by an "unchanged" node whose
+    /// label is a prefix of the rewritten leaf's. akd 0.12 dropped that node and
+    /// accepted the proof (facebook/akd#495).
+    #[tokio::test]
+    async fn audit_verify_rejects_a_rewritten_value_behind_a_prefix_node() {
+        use akd::NodeLabel;
+        let shell = NodeLabel::new([0u8; 32], 1);
+        let label = NodeLabel::new([0u8; 32], 256);
+        let parent_hash = |child: NodeLabel, value: AzksValue| {
+            Cfg::compute_parent_hash_from_children(
+                &value,
+                &child.value::<Cfg>(),
+                &Cfg::empty_node_hash(),
+                &Cfg::empty_label().value::<Cfg>(),
+            )
+        };
+        let old = AzksValue(Cfg::hash_leaf_with_commitment(AzksValue(Cfg::hash(b"old")), 1).0);
+        let new = AzksValue(Cfg::hash(b"new"));
+        let new_leaf = AzksValue(Cfg::hash_leaf_with_commitment(new, 2).0);
+        let root = |leaf: AzksValue| {
+            Cfg::compute_root_hash_from_val(&parent_hash(shell, parent_hash(label, leaf)))
+        };
+        let proof = AppendOnlyProof {
+            proofs: vec![SingleAppendOnlyProof {
+                unchanged_nodes: vec![AzksElement { label: shell, value: parent_hash(label, old) }],
+                inserted: vec![AzksElement { label, value: new }],
+            }],
+            epochs: vec![1],
+        };
+        let result = audit_verify_wasm_safe::<Cfg>(vec![root(old), root(new_leaf)], proof).await;
+        assert!(
+            matches!(
+                result,
+                Err(akd::errors::AkdError::AzksErr(akd::errors::AzksError::BatchInsertDroppedNode(_)))
+            ),
+            "audit_verify should reject the rewritten value: {result:?}"
+        );
     }
 
     #[tokio::test]
