@@ -175,8 +175,11 @@ describe('graph outbox', () => {
     const before = open()
     before.enqueue(record('bad'), 'bad', 0)
     before.enqueue(record('a'), 'a', 1)
-    await vi.waitFor(() => expect(graph.taken).toEqual(['a']))
-    expect(before.stats()).toMatchObject({ pending: 1, rejected: 1, durable: true })
+    // The graph has answered before the outbox has written the answers down, so wait for the outbox.
+    await vi.waitFor(() =>
+      expect(before.stats()).toMatchObject({ pending: 1, rejected: 1, durable: true }),
+    )
+    expect(graph.taken).toEqual(['a'])
     expect(graph.tries.filter((t) => t === 'bad')).toHaveLength(1)
     await before.close()
 
