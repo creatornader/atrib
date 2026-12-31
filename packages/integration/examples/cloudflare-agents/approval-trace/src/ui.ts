@@ -1,3 +1,5 @@
+import { CODEMODE_VERSION } from './versions.js'
+
 export function renderApp(options: { colo?: string } = {}): string {
   const colo = (options.colo ?? 'IAD').replace(/[^A-Za-z0-9-]/gu, '').slice(0, 12) || 'IAD'
 
@@ -4525,7 +4527,7 @@ export function renderApp(options: { colo?: string } = {}): string {
       }
 
       function codeModeRuntimeVersionLabel() {
-        return 'CodemodeRuntime@0.5.4';
+        return 'CodemodeRuntime@${CODEMODE_VERSION}';
       }
 
       function currentReceiptState(run = currentRun) {
