@@ -17,7 +17,7 @@ Both integrations are zero-deploy: no extra Worker, no proxy hop, no architectur
 
 In a Worker, import from `@atrib/mcp/worker`. The package root also exports Node-only helpers for stdio proxying, local mirror reads, and host-side instrumentation. The Worker subpath keeps those modules out of the Cloudflare bundle.
 
-`Agent.addMcpServer` uses an internal `MCPClientManager` whose `callTool({ serverId, name, arguments })` method delegates straight to `mcpConnections[serverId].client.callTool(...)`. The `client` field is publicly exposed on `MCPClientConnection`, so we can wrap it in place after `addMcpServer` runs. Subsequent tool calls go through atrib's interceptor for context propagation, inbound attribution-token consumption, unsigned gap-node tracking, and agent-side fallback transaction emission when the response matches a known commerce close signal. The Cloudflare approval-trace example targets `agents@0.28.1` and `@cloudflare/codemode@0.5.4`.
+`Agent.addMcpServer` uses an internal `MCPClientManager` whose `callTool({ serverId, name, arguments })` method delegates straight to `mcpConnections[serverId].client.callTool(...)`. The `client` field is publicly exposed on `MCPClientConnection`, so we can wrap it in place after `addMcpServer` runs. Subsequent tool calls go through atrib's interceptor for context propagation, inbound attribution-token consumption, unsigned gap-node tracking, and agent-side fallback transaction emission when the response matches a known commerce close signal. The Cloudflare approval-trace example targets the `agents` and `@cloudflare/codemode` versions pinned in [its package.json](approval-trace/package.json).
 
 See `DECISIONS.md` [D022](../../../../DECISIONS.md#d022-cloudflare-agents-adapter-mcpagent-server-side-is-zero-code-agent-client-side-uses-attributecloudflareagentmcp-not-createatribproxy) for the full architectural rationale.
 
@@ -256,7 +256,7 @@ connector approval metadata, pending action shape, approve/reject calls, and
 approval-continuation path. Production configuration uses `CodemodeRuntime`,
 `DynamicWorkerExecutor`, and a Worker Loader binding.
 
-This proof uses the lower-level `@cloudflare/codemode@0.5.4` runtime surface:
+This proof uses the lower-level `@cloudflare/codemode` runtime surface:
 `CodemodeRuntime`, `createCodemodeRuntime`, `pending()`, `approve()`,
 `reject()`, and `rollback()`. Cloudflare's public `createCodeTool` guide still
 routes approval-gated AI SDK tools through the standard HITL path instead of the

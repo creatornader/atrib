@@ -16,6 +16,7 @@ import {
   type ProofBundle,
 } from '@atrib/mcp/worker'
 import { buildGraph } from '@atrib/graph-node'
+import { CODEMODE_RUNTIME_VERSION } from '../src/versions.js'
 
 const execFile = promisify(execFileCallback)
 const HERE = dirname(fileURLToPath(import.meta.url))
@@ -35,7 +36,6 @@ type SignerRole = 'agent' | 'human' | 'action_mcp' | 'codemode_runtime'
 
 const APPROVAL_POLICY_ID = 'cloudflare-workers-payment-route-write'
 const APPROVAL_POLICY_VERSION = '2026-06-26.1'
-const CODEMODE_RUNTIME_VERSION = '@cloudflare/codemode@0.5.4'
 
 interface TraceRecord {
   label: string

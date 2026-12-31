@@ -41,6 +41,7 @@ import {
 } from '@atrib/mcp/worker'
 import { z } from 'zod'
 import { renderApp } from './ui.js'
+import { AGENTS_SDK_VERSION, CODEMODE_RUNTIME_VERSION } from './versions.js'
 
 type WorkflowStatus =
   | 'pending_approval'
@@ -237,8 +238,6 @@ interface ReceiptRecoveryGate {
 const TEXT_ENCODER = new TextEncoder()
 const STABLE_CONNECTOR_ID = 'cloudflare-demo-repository-write-mcp'
 const CODEMODE_RUNTIME_ID = 'cloudflare-demo-codemode-runtime'
-const CODEMODE_RUNTIME_VERSION = '@cloudflare/codemode@0.5.4'
-const AGENTS_SDK_VERSION = 'agents@0.28.1'
 const APPROVAL_POLICY_ID = 'cloudflare-workers-payment-route-write'
 const APPROVAL_POLICY_VERSION = '2026-06-26.1'
 const LOG_BASE_URL = 'https://log.atrib.dev/v1'
