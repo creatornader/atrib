@@ -1,5 +1,14 @@
 # @atrib/cli
 
+## 0.6.1
+
+### Patch Changes
+
+- Updated dependencies [25c996d]
+- Updated dependencies [3575c9a]
+  - @atrib/directory@0.4.1
+  - @atrib/mcp@0.30.3
+
 ## 0.6.0
 
 ### Minor Changes

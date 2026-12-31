@@ -1,5 +1,12 @@
 # @atrib/attest
 
+## 0.8.5
+
+### Patch Changes
+
+- Updated dependencies [3575c9a]
+  - @atrib/mcp@0.30.3
+
 ## 0.8.4
 
 ### Patch Changes

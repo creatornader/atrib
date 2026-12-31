@@ -1,5 +1,13 @@
 # @atrib/agent
 
+## 0.6.9
+
+### Patch Changes
+
+- Updated dependencies [3575c9a]
+  - @atrib/mcp@0.30.3
+  - @atrib/verify@0.20.1
+
 ## 0.6.8
 
 ### Patch Changes

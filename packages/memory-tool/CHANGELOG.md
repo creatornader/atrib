@@ -1,5 +1,12 @@
 # @atrib/memory-tool
 
+## 0.4.7
+
+### Patch Changes
+
+- Updated dependencies [3575c9a]
+  - @atrib/mcp@0.30.3
+
 ## 0.4.6
 
 ### Patch Changes

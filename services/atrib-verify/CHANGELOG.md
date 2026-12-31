@@ -1,5 +1,12 @@
 # @atrib/verify-mcp
 
+## 2.0.9
+
+### Patch Changes
+
+- @atrib/verify@0.20.1
+  - @atrib/recall@6.1.6
+
 ## 2.0.8
 
 ### Patch Changes
