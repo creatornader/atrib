@@ -1,5 +1,11 @@
 # @atrib/runtime-log
 
+## 0.7.7
+
+### Patch Changes
+
+- @atrib/verify@0.20.1
+
 ## 0.7.6
 
 ### Patch Changes
