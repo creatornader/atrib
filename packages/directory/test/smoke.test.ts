@@ -10,7 +10,8 @@
 //   7. verifyLookupProof rejects a lookup proof under a tampered root
 //   8. verifyAuditProof accepts an audit proof against the captured root chain (§6.3 step 5)
 //   9. verifyAuditProof rejects an audit proof under tampered hashes
-//   10. directoryVrfPublicKey returns 32 bytes (HardCodedAkdVRF reference)
+//   10. verifyAuditProof rejects a value rewritten behind a prefix node
+//   11. directoryVrfPublicKey returns 32 bytes (HardCodedAkdVRF reference)
 
 import { describe, it, expect, beforeAll } from 'vitest'
 import { randomBytes } from 'node:crypto'
@@ -357,6 +358,30 @@ describe('@atrib/directory smoke', () => {
       proof,
     })
     expect(ok).toBe(false)
+  })
+
+  // The proof keeps an "unchanged" node whose label is a prefix of a rewritten
+  // leaf's. akd before 0.13 dropped that node and accepted the rewrite
+  // (facebook/akd#495). The bridge's Rust test builds the same proof.
+  it('verifyAuditProof rejects a value rewritten behind a prefix node', async () => {
+    const proof = hexToBytes(
+      [
+        '01000000000000000100000000000000400000000000000030303030303030303030303030303030',
+        '30303030303030303030303030303030303030303030303030303030303030303030303030303030',
+        '30303030303030300001000040000000000000004232304142304130323041343844333439453043',
+        '36344431303943343431463837433942433433443439464337303143344135463646314231364141',
+        '34453332010000000000000040000000000000003030303030303030303030303030303030303030',
+        '30303030303030303030303030303030303030303030303030303030303030303030303030303030',
+        '30303030010000004000000000000000303246353245364434413144364538373238353531373531',
+        '41434632353333433133323133303231463537433546353542453836463431333746393936384343',
+        '01000000000000000100000000000000',
+      ].join(''),
+    )
+    const rootHashes = [
+      hexToBytes('90881ff9221f5b637a72cc6b2224bfe5c914884b77460edf8f3acea6c896c05b'),
+      hexToBytes('6dc7039b9cebf57e8dc98bd8e26240bc4aa05bc5e542850120c26003a1138651'),
+    ]
+    expect(await verifyAuditProof({ rootHashes, proof })).toBe(false)
   })
 
   // ===========================================================================

@@ -129,8 +129,10 @@ describe('graph outbox', () => {
     const outbox = open()
     outbox.enqueue(record('stuck'), 'stuck', 0)
     for (const name of ['a', 'b', 'c']) outbox.enqueue(record(name), name, 1)
-    await vi.waitFor(() => expect([...graph.taken].sort()).toEqual(['a', 'b', 'c']))
-    expect(outbox.stats()).toMatchObject({ pending: 1, rejected: 0, durable: true })
+    await vi.waitFor(() =>
+      expect(outbox.stats()).toMatchObject({ pending: 1, rejected: 0, durable: true }),
+    )
+    expect([...graph.taken].sort()).toEqual(['a', 'b', 'c'])
   })
 
   it('sends a new record first when older ones have not been tried yet', async () => {
@@ -175,8 +177,11 @@ describe('graph outbox', () => {
     const before = open()
     before.enqueue(record('bad'), 'bad', 0)
     before.enqueue(record('a'), 'a', 1)
-    await vi.waitFor(() => expect(graph.taken).toEqual(['a']))
-    expect(before.stats()).toMatchObject({ pending: 1, rejected: 1, durable: true })
+    // The graph takes a record before the outbox has written that down, so wait for the outbox.
+    await vi.waitFor(() =>
+      expect(before.stats()).toMatchObject({ pending: 1, rejected: 1, durable: true }),
+    )
+    expect(graph.taken).toEqual(['a'])
     expect(graph.tries.filter((t) => t === 'bad')).toHaveLength(1)
     await before.close()
 
@@ -303,20 +308,25 @@ describe('graph outbox', () => {
     await graph.start()
     const after = await start()
     cleanups.push(() => after.close())
+    // Each time, wait until the outbox has written the delivery down, or it forgets the resubmitted record too.
+    const handedOver = () =>
+      vi.waitFor(async () =>
+        expect(await stats(after.url)).toMatchObject({ graph_handoff: { pending: 0 } }),
+      )
     await vi.waitFor(() => expect(graph.taken).toEqual([contentId]))
+    await handedOver()
     // Resubmitting hands a record over again, first by the entry in the tree and
     // then by the cached proof. That is how a gap in the graph is refilled.
     for (const times of [2, 3]) {
       await fetch(`${after.url}/v1/entries`, { method: 'POST', body: JSON.stringify(signed) })
       await vi.waitFor(() => expect(graph.taken).toHaveLength(times))
+      await handedOver()
     }
     expect(graph.logIndexes).toEqual(['0', '0', '0'])
-    await vi.waitFor(async () =>
-      expect(await stats(after.url)).toMatchObject({
-        tree_size: 2,
-        distinct_records: 1,
-        graph_handoff: { pending: 0 },
-      }),
-    )
+    expect(await stats(after.url)).toMatchObject({
+      tree_size: 2,
+      distinct_records: 1,
+      graph_handoff: { pending: 0 },
+    })
   })
 })
